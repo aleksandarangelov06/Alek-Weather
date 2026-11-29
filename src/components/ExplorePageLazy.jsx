@@ -1,8 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { ChunkBoundary, RetryButton } from './ChunkBoundary'
 
-// The Explore page is an easter egg (three taps on "Alek Studios" in
-// Settings), so it is its own chunk and costs nothing until someone finds it.
 const makeImpl = () => lazy(() => import('./ExplorePage').then((m) => ({ default: m.ExplorePage })))
 let ExplorePageImpl = makeImpl()
 // A lazy component remembers a rejection forever, so a retry needs a new one.

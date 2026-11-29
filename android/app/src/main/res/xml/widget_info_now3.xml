@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Refreshed by WidgetRefreshWorker every 30 minutes, not by updatePeriodMillis
-     (which can't go below 30 minutes and wakes the device on its own schedule). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="com.alekweather.app.WidgetConfigActivity"
     android:description="@string/widget_desc_now3"

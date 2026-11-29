@@ -1,12 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Home-screen widget palettes. The Sky and Frosted glass styles use fixed
-         colors set in WidgetRenderer; the Material You style reads these.
-
-         wl_* is Material You light, wd_* dark, ws_* whichever the system is in
-         (values-night swaps ws_* to the dark set). Below Android 12 these are
-         the M3 baseline (the app's default seed, #6750a4); values-v31 points
-         the surfaces and text at the wallpaper's system colors instead. -->
     <color name="wl_surface">#f3edf7</color>
     <color name="wl_tile">#e8def8</color>
     <color name="wl_text">#1d1b20</color>

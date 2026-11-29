@@ -1,9 +1,3 @@
-// How an alert is coloured. Its own module rather than a export from
-// WeatherAlerts.jsx: the alerts card and the web app's header pill both need
-// it, and a component file that also exports helpers breaks fast refresh.
-
-// Colors are the --cond-* variables so they lighten on dark and sky-tinted
-// surfaces; withAlpha uses color-mix because the values are no longer raw hex.
 const SEVERITY_CONFIG = {
   Extreme:  { color: 'var(--cond-red)',    bg: withAlpha('var(--cond-red)', 0.12),    label: 'Extreme'  },
   Severe:   { color: 'var(--cond-orange)', bg: withAlpha('var(--cond-orange)', 0.12), label: 'Severe'   },
@@ -22,11 +16,6 @@ function withAlpha(color, a) {
   return `color-mix(in srgb, ${color} ${a * 100}%, transparent)`
 }
 
-// Colour an alert by the action it demands rather than by NWS severity alone:
-// Warnings (hazard happening/imminent) are red, Watches (be prepared) orange,
-// Advisories yellow. Air Quality Alerts are coloured by their announced
-// "Code <colour>" level, so a Code Red shows red, Code Orange orange, etc.
-// Falls back to the severity palette for anything that fits none of these.
 export function resolveStyle(props) {
   const base = SEVERITY_CONFIG[props.severity] ?? SEVERITY_CONFIG.Unknown
   const event = (props.event ?? '').trim()

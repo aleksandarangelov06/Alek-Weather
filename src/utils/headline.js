@@ -1,23 +1,8 @@
 import { precipTier, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 
-// A few words on what the weather is doing, for the splash's location pill:
-// "Thunderstorms now", "Rain in 15 minutes", "Showers on the way", "Great
-// weather out there".
-// The condition label ("Thunderstorm", "Partly Cloudy") says what the sky is;
-// this says what that means for the next couple of hours, which is the question
-// someone glancing at the splash is actually asking.
-//
-// `data` is a loadForecast result and `code` the live current code
-// (liveWeatherCode), so the headline never disagrees with the icon beside it.
-
-// Inches per 15 min, PrecipNowcast's bands: TRACE is "anything at all", LIGHT is
-// where the nowcast card starts calling it rain.
 const TRACE = 0.004
 const LIGHT = 0.02
 
-// How far ahead each source is trusted. minutely_15 is only a real nowcast for
-// its first couple of hours (see NOWCAST_HORIZON_HOURS in weatherCodes); the
-// hourly forecast carries "showers ahead" for the rest of the afternoon.
 const NOWCAST_SLOTS = 8 // 2 h of 15-minute slots
 const AHEAD_HOURS   = 6
 const AHEAD_POP     = 50 // %
@@ -38,14 +23,6 @@ function nowSlot(minutely, now) {
   return times.findIndex(t => t >= now)
 }
 
-// `place` is the place's name, so the line says where it is happening ("Light
-// rain falling in Bel Air"). Each phrase has a nameless form for a place found
-// from the device whose reverse geocode came back without one.
-// Longest place name worked into the line. The splash sets the headline large
-// and centred, and a long name ("Gallatin and Madison County Mountains and
-// Centennial Mountains", an NWS zone) wrapped it to six lines that ran up into
-// the icon. Past this the nameless phrase is used; the place is still on its
-// own card below.
 const MAX_PLACE_CHARS = 18
 
 export function weatherHeadline(data, code, place = '') {
@@ -59,8 +36,6 @@ export function weatherHeadline(data, code, place = '') {
   const si = nowSlot(minutely, cur.time)
   const rate = si >= 0 ? (minutely.precipitation[si] ?? 0) : null
 
-  // ── Something is falling ──────────────────────────────────────────────────
-  // Said as happening, not as a category: "Raining now" rather than "Rain".
   if (THUNDER_CODES.has(code)) {
     return code !== 95 || cur.severe_storm
       ? at(`Severe storms in ${p}`, 'Severe storms right now')
@@ -69,9 +44,6 @@ export function weatherHeadline(data, code, place = '') {
   const tier = precipTier(code)
   if (tier > 0) {
     const snow = SNOW_CODES.has(code)
-    // Only predict the end from a trace that agrees it is falling now. A
-    // station-confirmed code over a dry trace would otherwise "stop in 15
-    // minutes" when the trace was never right to begin with.
     if (rate != null && rate >= LIGHT) {
       for (let i = 1; i <= NOWCAST_SLOTS && si + i < minutely.time.length; i++) {
         if ((minutely.precipitation[si + i] ?? 0) < TRACE) {
@@ -89,7 +61,6 @@ export function weatherHeadline(data, code, place = '') {
     return tier === 1 ? at(`Light rain falling in ${p}`, 'Light rain falling') : at(`Raining in ${p}`, 'Raining now')
   }
 
-  // ── Coming soon ───────────────────────────────────────────────────────────
   const cold = cur.temperature_2m != null && cur.temperature_2m <= 32 // °F
   if (si >= 0) {
     for (let i = 1; i <= NOWCAST_SLOTS && si + i < minutely.time.length; i++) {
@@ -98,8 +69,6 @@ export function weatherHeadline(data, code, place = '') {
       }
     }
   }
-  // The minutely model is routinely blind to convection the hourly forecast
-  // (often NWS) has right, so the hours ahead get their own look.
   const hourly = data.hourly
   const hi = hourly?.time?.findIndex(t => t.slice(0, 13) === cur.time?.slice(0, 13)) ?? -1
   if (hi >= 0) {
@@ -111,7 +80,6 @@ export function weatherHeadline(data, code, place = '') {
     }
   }
 
-  // ── Dry ───────────────────────────────────────────────────────────────────
   const day = cur.is_day !== 0
   if (code === 45 || code === 48) return at(`Foggy in ${p}`, 'Foggy out there')
   const feels = cur.apparent_temperature ?? cur.temperature_2m

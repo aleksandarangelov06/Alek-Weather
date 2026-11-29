@@ -19,16 +19,6 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/**
- * The launch screen's artwork, for [BootOverlay]: the boot stage from
- * index.html (the logo, rain, a storm, snow and sun), layer for layer.
- *
- * Every moving part of the web stage is an <svg> box of its own. Here each is
- * a [Layer] with the same box (in dp, inside its slide), the same viewBox, the
- * same paths ([BootPaths]) and the same gradients. Layers are drawn once into
- * bitmaps, off the UI thread, so a frame of the animation only moves, turns,
- * scales and fades finished pictures.
- */
 internal object BootArt {
     const val STAGE_DP = 160f
 
@@ -59,7 +49,6 @@ internal object BootArt {
 
     sealed class Op(val path: Path)
 
-    /** A filled path; [glowSigma] adds a blurred copy underneath (an feGaussianBlur merged under its source). */
     class Fill(path: Path, val paint: Paint, val glowSigma: Float = 0f) : Op(path)
 
     /** An inner shadow along the path's edge, offset by [dy] (the logo cloud's filter). */
@@ -197,8 +186,6 @@ internal object BootArt {
             )
         },
 
-        // Sun: rays turning about the disc, the disc breathing. The viewBox is
-        // centred on the disc, so the box's centre is the disc's.
         glyph(4, Motion.SPIN, box = SUN_BOX) {
             val rays = path(BootPaths.SUN_RAYS)
             listOf(
@@ -244,8 +231,6 @@ internal object BootArt {
             layer.group?.let { preConcat(it) }
         }
 
-        // Only the part of the box the art covers gets a bitmap: a drop is a
-        // sliver of its glyph's box.
         val bounds = RectF()
         val r = RectF()
         for (op in ops) {
@@ -281,9 +266,6 @@ internal object BootArt {
         canvas.drawPath(op.path, op.paint)
     }
 
-    // The SVG filter: the shape's alpha, shifted by dy and blurred, cut out of
-    // the shape itself, leaves a soft band along the far edge, tinted. Drawn
-    // here as the blurred outside of the shifted shape, clipped to the shape.
     private fun inset(canvas: Canvas, shadow: Inset) {
         val area = RectF()
         shadow.path.computeBounds(area, true)

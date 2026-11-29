@@ -1,16 +1,3 @@
-// Thresholds that turn a raw reading into a label, a colour, and a sentence.
-// Shared by the mobile details card and the web Details / Air Quality pages so
-// the same humidity reading never gets two different verdicts.
-//
-// Condition colors are the --cond-* variables from App.css, which swap to
-// lighter tones on dark and sky-tinted card surfaces so the readings stay
-// legible there (e.g. red on a slate-blue card).
-
-// Whether the radar's precipitation should be drawn as snow (see RadarRain).
-// The radar tiles can't tell rain from snow, so this goes off the location's
-// current conditions: at or below freezing (temperatures are °F throughout), or
-// the current weather code already saying snow. It is the location's reading
-// applied to the whole map — fine for the area around it, a guess further out.
 const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86])
 export function isSnowing(current) {
   if (!current) return false
@@ -110,10 +97,6 @@ export function getPrecipInfo(pct) {
   return              { color: 'var(--cond-blue)',    label: 'Very Likely' }
 }
 
-// CAPE (J/kg): the energy available to a rising parcel of air. It is the fuel
-// for thunderstorms, not a forecast of them — something still has to set them
-// off. This colours the "storm energy" figure only; the storm level itself
-// comes from utils/stormRisk, which weighs rain and wind in as well.
 export function getStormInfo(cape) {
   if (cape < 300)  return { color: 'var(--cond-green)',  label: 'Minimal'  }
   if (cape < 1000) return { color: 'var(--cond-lime)',   label: 'Low'      }
@@ -131,10 +114,6 @@ export function getSnowInfo(inches) {
   return                { color: 'var(--cond-red)',     label: 'Very Heavy' }
 }
 
-// Pollen in grains/m³. Trees, grasses and weeds provoke reactions at very
-// different counts, so each group has its own bands (after the US National
-// Allergy Bureau scale). Trees take the worst of alder, birch and olive, weeds
-// the worst of mugwort and ragweed.
 const POLLEN_GROUPS = {
   Tree:  { keys: ['alder_pollen', 'birch_pollen', 'olive_pollen'], bands: [15, 90, 1500] },
   Grass: { keys: ['grass_pollen'],                                 bands: [5, 20, 200] },
@@ -155,8 +134,6 @@ const POLLEN_NOTES = [
   'Very high; keep windows shut and limit time outside.',
 ]
 
-// Per-group levels plus the worst of them, or null where the feed has no
-// pollen at all (anywhere outside Europe).
 export function getPollenInfo(aq) {
   if (!aq) return null
   const groups = []
@@ -172,8 +149,6 @@ export function getPollenInfo(aq) {
   return { groups, worst, note: POLLEN_NOTES[worst.level] }
 }
 
-// Pressure trend over the last 3 hours — the part that actually forecasts
-// anything. A ±1 hPa deadband keeps normal noise from reading as a trend.
 export function getPressureTrend(hourly, hStart) {
   const series = hourly?.surface_pressure
   if (!series || hStart < 3) return null

@@ -16,23 +16,10 @@ import { Sparkline } from './web/Sparkline'
 import { smoothPath, useMeasure } from './web/chartUtils'
 import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../utils/sunTimes'
 
-// Metres per mile, for the miles the visibility thresholds in
-// utils/conditions.js are written in. That is deliberately separate from the
-// visibility *display* unit: the bands are fixed physical distances, so they
-// keep comparing against miles whatever the tile is showing.
 const METERS_PER_MILE = 1609.34
 
-// Hours in the hourly timeline at the foot of the precipitation, humidity,
-// wind, pressure and visibility covers: two rows of four, laid out as a grid
-// that fills the cover's spare height (see .hour-grid in App.css). Each cover
-// is clipped to the Details card and must fit it without scrolling on any
-// phone; twelve hours made three rows on a phone, which is what pushed every
-// one of them past the card. The 24-hour chart above still shows the rest of
-// the day.
 const TIMELINE_HOURS = 8
 
-// Shared hero block at the top of an expanded detail: the current reading, its
-// condition label, and a note explaining it.
 function DetailSummary({ value, unit, label, note, color }) {
   return (
     <div className="detail-summary">
@@ -64,13 +51,9 @@ function DetailStats({ items }) {
   )
 }
 
-// The next 24 hours of a reading as a sparkline, with "Now", the range and the
-// last hour along the bottom: the same chart the desktop Details panels carry.
 function DetailChart({ values, times, timezone, color, step, format }) {
   const [ref, width] = useMeasure()
   const clean = values.filter(v => v != null && Number.isFinite(v))
-  // A dead-flat day (0 J/kg storm energy, 0% rain) would draw a bare line over
-  // "0 – 0", which says nothing the reading above hasn't. Leave it out.
   if (clean.length < 2 || Math.min(...clean) === Math.max(...clean)) return null
   return (
     <div className="detail-chart" ref={ref}>
@@ -84,8 +67,6 @@ function DetailChart({ values, times, timezone, color, step, format }) {
   )
 }
 
-// What is behind a storm reading (utils/stormRisk), as an icon. A quiet hour
-// gets a plain sky rather than a storm glyph.
 function StormIcon({ kind, quiet, isDay = true, size }) {
   if (quiet) return isDay ? <CloudSun size={size} /> : <CloudMoon size={size} />
   if (kind === 'rain') return <CloudRain size={size} />
@@ -94,10 +75,6 @@ function StormIcon({ kind, quiet, isDay = true, size }) {
   return <CloudLightning size={size} />
 }
 
-// Storm risk hour by hour for the next 24 hours: one bar per hour, its height
-// the 0–100 risk score and its colour the level, over faint lines at each
-// level's edge, so a quiet day reads as low on a fixed scale rather than as a
-// broken chart. A bolt marks any hour with thunder in the forecast itself.
 function StormHourlyChart({ hours, timezone, ink }) {
   if (hours.length < 2) return null
   return (
@@ -123,16 +100,8 @@ function StormHourlyChart({ hours, timezone, ink }) {
   )
 }
 
-// The US AQI category boundaries. Colours come from getAQIInfo, so the outlook
-// chart and the reading above it can never disagree.
 const AQI_BOUNDS = [50, 100, 150, 200, 300]
 
-// AQI over the whole air-quality forecast (from now to five days out), as on
-// the desktop Details page. The line takes the colour of the band it is in at
-// each height and the category boundaries are drawn behind it, so a bad day
-// reads without a legend. Day names sit along the bottom at each midnight.
-// Drawn in real pixels from the measured width, like the desktop charts, so
-// the strokes and text keep their size at any card width.
 function AqiOutlookChart({ series, dayName, ink }) {
   const [ref, width] = useMeasure()
   const H = 92
@@ -155,16 +124,12 @@ function AqiOutlookChart({ series, dayName, ink }) {
   })
   stops.push([1, getAQIInfo(ceiling).color])
 
-  // Boundary labels at the right edge, skipping any that would crowd the one
-  // below it when a very bad week stretches the scale.
   const grid = []
   for (const b of AQI_BOUNDS.filter(b => b <= ceiling)) {
     const prev = grid[grid.length - 1]
     grid.push({ b, labelled: !prev || !prev.labelled || prev.y - y(b) >= 12, y: y(b) })
   }
 
-  // "Now" under the first reading, then each new day under its midnight
-  // divider, dropping a name that would run into the one before it.
   const LABEL_W = 30
   const days = []
   let lastEnd = PAD + LABEL_W
@@ -210,12 +175,6 @@ function AqiOutlookChart({ series, dayName, ink }) {
   )
 }
 
-// Arc tracing the sun's path, with a dot at its current position between sunrise
-// and sunset. The dot rides the arc itself, so its coordinates come from
-// evaluating that same quadratic Bezier at `progress` rather than a circular
-// angle. Each size carries its own geometry in user units that land ~1:1 on CSS
-// pixels, so the stroke and dot keep their weight instead of scaling up with the
-// viewBox when the wide variant is drawn.
 export function SunDial({ progress, wide = false, sunFill }) {
   const t = Math.min(1, Math.max(0, progress))
   const g = wide
@@ -237,8 +196,6 @@ export function SunDial({ progress, wide = false, sunFill }) {
   )
 }
 
-// `content` replaces the standard icon/label/value/sub body for tiles that need
-// their own layout (the Sun tile, which packs two times and a UV reading in).
 function DetailCard({ icon, label, value, sub, color, onClick, isExpanded, content }) {
   const expandable = Boolean(onClick)
   return (
@@ -266,25 +223,15 @@ function DetailCard({ icon, label, value, sub, color, onClick, isExpanded, conte
   )
 }
 
-// The tiles, in a fixed order. They used to be draggable at any time, which
-// moved them on a stray drag and never kept the new order past a reload; the
-// cards themselves now move only in reorder mode (App.jsx).
 const TILE_ORDER = ['precip', 'storm', 'humidity', 'wind', 'pressure', 'visibility', 'sun', 'aqi']
 
-// How long the cover stays mounted on the way out: the content fading, then the
-// rectangle shrinking back into the tile. Keep in step with --cover-content-out
-// + --cover-out in App.css.
 const COVER_OUT_MS = 400
 
-// Memoised: App re-renders for every overlay, toggle and keystroke, and the
-// props here are the reading and the settings, which those leave alone.
 export const WeatherDetails = memo(function WeatherDetails({ latitude, current, daily, hourly, timezone, unit, units, airQuality, colorCoding = true }) {
   const [expanded, setExpanded] = useState(null)
   const [closing, setClosing] = useState(false)
   // The tapped tile's box, which the cover grows out of (see coverFrom).
   const [from, setFrom] = useState(() => coverFrom(null))
-  // Opened as a full-screen page rather than over the card (connected layout;
-  // see coverAsPage).
   const [asPage, setAsPage] = useState(false)
   const cardRef = useRef(null)
   const closeTimer = useRef(null)
@@ -295,9 +242,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
     closeTimer.current = setTimeout(() => { setExpanded(null); setClosing(false) }, COVER_OUT_MS)
   }
 
-  // The cover grows out of the tile that was tapped, as a rectangle, to fill
-  // the card. Every way out (the header, Esc, a second tap on the open tile,
-  // the back gesture) goes through history; see useCoverHistory.
   const dismissDetail = useCoverHistory(expanded !== null && !closing, closeDetail)
 
   const openDetail = (key, e) => {
@@ -319,16 +263,10 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   }, [expanded]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const windDir = getWindDirection(current.wind_direction_10m)
-  // Miles, for the condition bands only — the tile and panel below render
-  // current.visibility through the chosen display unit instead.
   const visMi   = current.visibility / METERS_PER_MILE
   const sunrise = formatTime(daily.sunrise[0], timezone)
   const sunset  = formatTime(daily.sunset[0], timezone)
 
-  // How far the sun has travelled from sunrise to sunset, 0 to 1 (outside that
-  // range it's night). The API returns naive local times ("2026-07-16T05:51"),
-  // so this compares wall-clock minutes in the location's own timezone rather
-  // than Date objects, which would be parsed against the browser's zone.
   const sunProgress = (() => {
     const toMinutes = (iso) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16)
     const localNow = new Date().toLocaleString('sv', { timeZone: timezone })
@@ -341,14 +279,10 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
 
   const aqiInfo   = airQuality ? getAQIInfo(airQuality.us_aqi) : null
   const markerPct = airQuality ? Math.min((airQuality.us_aqi / 300) * 100, 100) : 0
-  // AQI > 150 is "Unhealthy" or worse — swap the leaf for a warning symbol.
-  // AQI > 200 is "Very Unhealthy"/"Hazardous" — advise wearing a mask outdoors.
   const aqiBad       = airQuality ? airQuality.us_aqi > 150 : false
   const aqiHazardous = airQuality ? airQuality.us_aqi > 200 : false
   const aqiMain = airQuality ? aqiDriver(airQuality) : null
 
-  // The AQI forecast from now to the end of the feed (it starts at midnight
-  // today and runs five days), for the outlook chart, and its highest hour.
   const aqiSeries = (() => {
     const times = airQuality?.hourly?.time ?? []
     const vals = airQuality?.hourly?.us_aqi ?? []
@@ -359,8 +293,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   })()
   const aqiPeak = aqiSeries.reduce((best, p) => (!best || p[1] > best[1] ? p : best), null)
 
-  // Every pollutant the feed reports, with how far each is toward its own
-  // concern level (the same scale as the desktop panel's bars).
   const pollutants = POLLUTANTS
     .map(p => ({ ...p, value: airQuality?.[p.key] }))
     .filter(p => p.value != null)
@@ -403,9 +335,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   // UV > 7 is "Very High"/"Extreme" — swap the sun for a warning symbol.
   const uvHigh = uvCurrent > 7
 
-  // The sun tile paints with raw golden-hour colours that the --cond-* mono
-  // override in App.css can't reach, so neutralise them here when detail
-  // colour-coding is off. Everything else on the card already goes mono via CSS.
   const sunTint = (p) => colorCoding ? sunColor(p) : 'var(--text-primary)'
   const sunBase = colorCoding ? SUN_ORANGE : 'var(--text-primary)'
 
@@ -418,8 +347,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   const humValues = hourly?.relative_humidity_2m ? sliceNext(hourly.relative_humidity_2m, TIMELINE_HOURS) : []
   const humTimes  = humValues.length > 0 ? sliceNext(hourly.time, TIMELINE_HOURS) : []
 
-  // Pressure — trend reads backwards from the current hour, so it needs the raw
-  // hourly series and hStart rather than the forward-only sliceNext window.
   const presValues = hourly?.surface_pressure ? sliceNext(hourly.surface_pressure, TIMELINE_HOURS) : []
   const presTimes  = presValues.length > 0 ? sliceNext(hourly.time, TIMELINE_HOURS) : []
   const presTrend  = getPressureTrend(hourly, hStart)
@@ -440,8 +367,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   // The chart colour follows colour coding like the rest of the card.
   const ink = (c) => colorCoding ? c : 'var(--text-primary)'
 
-  // Sun detail: what's next and how long until it, twilight and golden hour.
-  // All in minutes after the location's midnight, like the arc.
   const sun = sunTimes(daily.sunrise[0], daily.sunset[0], latitude ?? 0)
   const nowMin = (() => {
     const t = new Date().toLocaleString('sv', { timeZone: timezone })
@@ -470,8 +395,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   // UV over the next 24 hours, and its peak (at night, tomorrow's midday).
   const uvPeak = extreme(hourly?.uv_index, (a, b) => a > b)
 
-  // Precipitation chance (the desktop Details "Precipitation" panel): the
-  // chance this hour, when rain turns likely, and the day's totals.
   const popSeries = day(hourly?.precipitation_probability)
   const popNow    = popSeries[0] ?? 0
   const popInfo   = getPrecipInfo(popNow)
@@ -484,16 +407,10 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   const popTimes  = sliceNext(hourly?.time, TIMELINE_HOURS)
   const popNext   = sliceNext(hourly?.precipitation_probability, TIMELINE_HOURS)
 
-  // Storm risk (utils/stormRisk): thunder potential, rain or snow, and gusts
-  // together, so a wet, windy day reads as stormy and not only a thundery
-  // one. Every hour from now to the end of the forecast; the first 24 feed the
-  // chart, and the rest the week.
   const stormAll  = hourly ? stormHours(hourly, hStart, Infinity, current.severe_storm) : []
   const stormDay  = stormAll.slice(0, 24)
   const stormNow  = stormAll[0] ?? null
   const stormNext = stormPeak(stormDay)
-  // The week ahead: each day's worst hour (today's from now on), and whether
-  // thunder is in the forecast that day.
   const stormWeek = (() => {
     const out = []
     for (const h of stormAll) {
@@ -519,8 +436,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
       sub: <span style={{ color: popInfo.color, fontWeight: 600 }}>{popInfo.label}</span>,
       color: popInfo.color,
     },
-    // The risk level, and what is behind it. High or worse swaps the cloud
-    // for a warning symbol, as the UV and air-quality tiles do.
     storm: stormNow ? {
       icon: stormNow.level.index >= 3 ? <AlertTriangle size={19} /> : <CloudLightning size={19} />, label: 'Storms',
       value: stormNow.level.label,
@@ -552,20 +467,12 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
       sub: <span style={{ color: visInfo.color, fontWeight: 600 }}>{visInfo.label}</span>,
       color: visInfo.color,
     },
-    // Sunrise, sunset, and UV share one standard-size tile: all three describe
-    // the sun's arc through the day. The two times stand in for the usual big
-    // .detail-value, and the UV index rides the sub row as a small number.
     sun: {
       icon: uvHigh ? <AlertTriangle size={19} /> : <Sun size={19} />, label: 'Sun & UV',
       color: uv.color,
       content: (
         <div className="sun-body">
-          {/* Same icon/label/value/sub run as every other tile, so the UV reading
-              and its rating line up with their values and subs. */}
           <div className="sun-main">
-            {/* The sun tracks its live altitude colour — yellow high, orange near
-                the horizon — matching the dial's dot. Only the UV-warning triangle
-                keeps the severity colour. */}
             <div className="detail-icon" style={{ color: uvHigh ? uv.color : sunTint(sunProgress) }}>
               {uvHigh ? <AlertTriangle size={19} /> : <Sun size={19} />}
             </div>
@@ -576,9 +483,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
               {expanded === 'sun' ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
             </div>
           </div>
-          {/* Orange on the wrapper tints both rise/set icons and their times
-              (golden-hour colour); the dial's dot overrides to the sun's live
-              altitude colour — yellow high, orange near the horizon. */}
           <div className="sun-times" style={{ color: sunBase }}>
             <span className="sun-time">
               <Sunrise size={13} className="sun-time-icon" />{sunrise}
@@ -599,8 +503,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
     } : null,
   }
 
-  // Body of the expanded detail, rendered inside the cover that grows over the
-  // card. Returns bare content — .detail-cover-body supplies the column layout.
   const detailBody = (key) => {
     switch (key) {
       case 'precip':
@@ -643,9 +545,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
       case 'storm':
         return stormNow ? (
           <>
-            {/* The level leads, with an icon for what is driving it (thunder,
-                rain, snow or wind) in place of a number: the score behind it
-                is a blend, and only its band means anything. */}
             <div className="detail-summary">
               <div className="storm-badge" style={{ color: stormNow.level.color }}>
                 <StormIcon
@@ -900,9 +799,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
                 label={sunNext.label} color={sunBase}
                 note={sunNote}
               />
-              {/* Arc in golden-hour orange; the dot tracks the sun's live
-                  altitude. Sunrise and sunset sit under its ends, with the
-                  day's length between them. */}
               <div className="sun-dial-wrap" style={{ color: sunBase }}>
                 <SunDial progress={sunProgress} sunFill={sunTint(sunProgress)} wide />
               </div>
@@ -911,8 +807,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
                 <span className="sun-cover-daylight">{formatSpan(dayLen)} of daylight</span>
                 <span className="sun-cover-time"><Sunset size={14} style={{ color: sunBase }} aria-hidden="true" />{sunset}</span>
               </div>
-              {/* One row: the times that bound the usable light. Solar noon and
-                  tomorrow's change in daylight are left to the desktop panel. */}
               <DetailStats items={[
                 { label: 'First light', value: sun.dawn != null ? formatMinutes(sun.dawn) : null },
                 { label: 'Golden hour', value: sun.goldenEvening != null ? formatMinutes(sun.goldenEvening) : null, color: sunBase },
@@ -984,8 +878,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
                 Driven mainly by <strong>{aqiMain.name}</strong>, {aqiMain.desc.toLowerCase()}.
               </div>
             )}
-            {/* All six readings share one unit, so it is given once in the
-                heading rather than after every value. */}
             {pollutants.length > 0 && (
               <div className="detail-section">
                 <div className="detail-section-label">
@@ -1050,10 +942,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
               key={key}
               {...cardDefs[key]}
               onClick={(e) => openDetail(key, e)}
-              // Marked open only under the cover over the card. As a page
-              // (connected layout) the tile isn't the open thing, and its open
-              // look (an accent wash in place of the tile's own surface) showed
-              // through for a moment as the page closed.
               isExpanded={expanded === key && !asPage}
             />
           ))

@@ -1,15 +1,3 @@
-// Twilight and golden-hour times around the API's sunrise and sunset.
-//
-// The forecast gives sunrise and sunset but not when the sky starts to light
-// (civil dawn, sun 6° below the horizon) or when the low warm light begins
-// (golden hour, sun 6° above). Those come from the sun's hour angle at each
-// altitude, and are anchored to the API's own sunrise and sunset: only the
-// *gap* between, say, sunset and dusk is computed here, so everything stays
-// consistent with the times printed beside it.
-//
-// All times are minutes after local midnight; the API's sunrise and sunset are
-// naive local wall-clock strings ("2026-11-06T06:39"), read as such.
-
 const RAD = Math.PI / 180
 const SUNRISE_ALT = -0.833 // the disc's top edge on the horizon, with refraction
 
@@ -26,8 +14,6 @@ function declination(dateIso) {
     - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
 }
 
-// Half the time (minutes) the sun spends above `alt` degrees, or null if it
-// never crosses that altitude that day (polar day or night).
 function halfArc(latDeg, dec, alt) {
   const phi = latDeg * RAD
   const c = (Math.sin(alt * RAD) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec))
@@ -52,8 +38,6 @@ export function sunTimes(sunriseIso, sunsetIso, latitude) {
     noon: (rise + set) / 2,
     dawn: twilight == null ? null : rise - twilight,
     dusk: twilight == null ? null : set + twilight,
-    // The evening golden hour runs from when the sun drops below 6° to sunset;
-    // the morning one mirrors it after sunrise.
     goldenEvening: golden == null ? null : set + golden,
     goldenMorning: golden == null ? null : rise - golden,
   }

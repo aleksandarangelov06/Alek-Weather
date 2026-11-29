@@ -1,10 +1,6 @@
 import { hashString, niceBounds, smoothPath } from './chartUtils'
 
-// Small single-series line, used by the detail panels. Sized by the caller;
-// a `width` of 0 (before the first measure) renders nothing.
 export function Sparkline({ values, width, height = 56, color = 'var(--accent)', fill = true, step = 5 }) {
-  // A missing hour would put a NaN in the path and blank the whole line, so
-  // gaps are dropped and the remaining readings re-spaced across the width.
   const clean = values.filter((v) => v != null && Number.isFinite(v))
   if (!width || clean.length < 2) return null
   const pad = 6

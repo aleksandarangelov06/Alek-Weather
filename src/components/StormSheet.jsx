@@ -4,11 +4,6 @@ import { loadStormCenter, preloadStormCenter } from './stormCenterChunk'
 import { ChunkBoundary, RetryButton } from './ChunkBoundary'
 import './StormSheet.css'
 
-// The Storm Center on the phone styles. The web layout swaps Home for it while
-// something is happening; the phones keep their own card stack and show a
-// banner over it instead (StormCenterBanner), which opens the same page as a
-// full-screen sheet. The page itself is its own chunk (see stormCenterChunk.js).
-
 const makeImpl = () => lazy(() => loadStormCenter().then((m) => ({ default: m.StormCenterPage })))
 let StormCenterImpl = makeImpl()
 // A lazy component remembers a rejection forever, so a retry needs a new one.
@@ -16,8 +11,6 @@ const freshImpl = () => { StormCenterImpl = makeImpl() }
 
 const KIND_ICON = { extreme: TriangleAlert, storm: Zap, rain: CloudRain, snow: Snowflake }
 
-// The way in, at the top of the forecast while something is happening, or
-// coming (`phase` 'ahead', tagged so it doesn't read as happening now).
 export function StormCenterBanner({ kind, label, tint, phase, onOpen }) {
   const Icon = KIND_ICON[kind] ?? Zap
   return (
@@ -41,8 +34,6 @@ export function StormCenterBanner({ kind, label, tint, phase, onOpen }) {
   )
 }
 
-// The page, full screen over the app. Takes StormCenterPage's props and
-// `onClose`.
 export function StormSheet({ onClose, ...pageProps }) {
   const fallback = (retry, attempts) => (
     <div className="chunk-error chunk-error--page sc-sheet-error" role="alert">
@@ -67,8 +58,6 @@ export function StormSheet({ onClose, ...pageProps }) {
       </header>
       <div className="sc-sheet-scroll">
         <ChunkBoundary fallback={fallback} onRetry={freshImpl}>
-          {/* No fallback: the sheet's own dark fill is already up, and the
-              page rises in when it lands. */}
           <Suspense fallback={null}>
             <StormCenterImpl {...pageProps} mobile active />
           </Suspense>

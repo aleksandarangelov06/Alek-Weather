@@ -20,16 +20,9 @@ const COMPARE_ICON = { warmer: ArrowUp, colder: ArrowDown, same: Equal }
 // The day's weather icon beside its title, sized to the title.
 const DAY_ICON_STYLE = { fontSize: 22 }
 
-// The cover's two lengths. Keep in step with App.css: COVER_IN_MS is
-// --cover-in (the rectangle growing out of the row — the strip waits for it),
-// COVER_OUT_MS is --cover-content-out + --cover-out (content fading, then the
-// rectangle shrinking back; the cover stays mounted for all of it).
 const COVER_IN_MS = 380
 const COVER_OUT_MS = 400
 
-// Severity colours for the day cover's stats, mirroring the app-wide --cond-*
-// scale (UV, air quality) so they track the theme in light and dark. Returned as
-// CSS var strings; only applied when the daily colour-coding setting is on.
 function humidityColor(pct) {
   if (pct < 25) return 'var(--cond-blue)'
   if (pct < 50) return 'var(--cond-green)'
@@ -53,9 +46,6 @@ function precipColor(inches) {
   return 'var(--accent)'
 }
 
-// "7:01 AM" from the forecast's local time ("2026-11-27T07:01"). Read off the
-// string rather than through a Date, which would take it as the device's own
-// time zone and shift it for a place in another.
 function clockText(iso) {
   const m = /T(\d{2}):(\d{2})/.exec(iso ?? '')
   if (!m) return null
@@ -63,8 +53,6 @@ function clockText(iso) {
   return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-// The day's daylight: { length: "9h 32m", rise: "7:01 AM", set: "4:33 PM" },
-// or null when either end is missing (polar day and night have neither).
 function daylightOf(rise, set) {
   const a = clockText(rise), b = clockText(set)
   if (!a || !b) return null
@@ -73,8 +61,6 @@ function daylightOf(rise, set) {
   return { length: `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`, rise: a, set: b }
 }
 
-// "Today, Jul 17" / "Friday, Jul 18" — full weekday for the cover title, where
-// the abbreviated row label would look clipped.
 function coverTitle(date) {
   const d = new Date(date + 'T12:00:00')
   const name = d.toDateString() === new Date().toDateString()
@@ -83,31 +69,17 @@ function coverTitle(date) {
   return `${name}, ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 }
 
-// Memoised: App re-renders for every overlay, toggle and keystroke, and the
-// props here are the reading and the settings, which those leave alone.
 export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezone, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null, yesterday = null, airQuality = null }) {
   const [expanded, setExpanded] = useState(null)
   const [closing, setClosing] = useState(false)
   // The tapped row's box, which the cover grows out of (see coverFrom).
   const [from, setFrom] = useState(() => coverFrom(null))
-  // Opened as a full-screen page rather than over the card (connected layout;
-  // see coverAsPage). Fixed for as long as the day stays open.
   const [asPage, setAsPage] = useState(false)
-  // The day cover's hourly strip is ~24 icon items; building it synchronously on
-  // tap blocks the reveal's first frames and makes the open stutter. Hold it back
-  // until the reveal has finished, then fade it in — nothing competes with the
-  // animation. (The detail-card cover has no such strip, which is why only the
-  // 7-day open lagged.)
   const [hoursReady, setHoursReady] = useState(false)
   const cardRef = useRef(null)
   const closeTimer = useRef(null)
   const hoursTimer = useRef(null)
 
-  // Hold the hourly strip back until the rectangle has filled the card, counted
-  // from the moment it actually starts growing. That is not the tap: armCover below gives the mount a
-  // couple of frames first, and a delay counted from the tap therefore expires
-  // *inside* the animation's last frames — where mounting ~24 icon items takes
-  // them, and a reveal missing its last frames is one that looks cut short.
   const scheduleHours = () => {
     clearTimeout(hoursTimer.current)
     hoursTimer.current = setTimeout(() => setHoursReady(true), COVER_IN_MS)
@@ -121,15 +93,10 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
     closeTimer.current = setTimeout(() => { setExpanded(null); setClosing(false) }, COVER_OUT_MS)
   }
 
-  // The cover grows out of the row that was tapped, as a rectangle, to fill
-  // the card — the same opening as the detail tiles. Every way out (the header, Esc, a second tap on the open row, the back
-  // gesture) goes through history; see useCoverHistory.
   const dismissDay = useCoverHistory(expanded !== null && !closing, closeDay)
 
   const openDay = (date, e) => {
     if (expanded === date) { dismissDay(); return }
-    // Switching days keeps the open cover, which is already full; only a fresh
-    // open reads this.
     if (expanded === null) {
       setFrom(coverFrom(e?.currentTarget, '.card--daily'))
       setAsPage(coverAsPage())
@@ -138,11 +105,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
     setClosing(false)
     const wasOpen = expanded !== null
     setExpanded(date)
-    // Defer the hourly strip past the reveal (see hoursReady above). On a fresh
-    // open the cover is about to mount, so armCover owns the timing and starts the
-    // clock when it lets the animation go. Switching from one day to another keeps
-    // the cover it already has: nothing arms, nothing replays, so the wait is only
-    // to keep the strip's own render off the frame that swapped the day.
     setHoursReady(false)
     clearTimeout(hoursTimer.current)
     if (wasOpen) scheduleHours()
@@ -150,27 +112,11 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
 
   useEffect(() => () => { clearTimeout(closeTimer.current); clearTimeout(hoursTimer.current) }, [])
 
-  // A cover that has just mounted has to be laid out, painted and promoted to a
-  // composited layer before anything can move it, and the reveal starts on that
-  // same frame — so what gets dropped is the beginning of the animation. The two
-  // phone styles are where it shows, because they're where that paint is dear:
-  // glass rims and inset highlights over a blurred backdrop under iOS, tonal
-  // fills over a 28px radius under Android, against flat surfaces on web. And it
-  // shows on opening only, because closing moves a layer that is already
-  // rasterised.
-  //
-  // So the mount gets a frame to itself. --arming pins both animations to their
-  // start state; it goes on during the commit, which is before the browser has
-  // painted, and comes off two frames later. Two, because the first rAF still
-  // runs ahead of that paint — the second is the first one with a rasterised
-  // layer to animate. The whole cost is one frame of latency on the tap.
   const armCover = useCallback((el) => {
     if (!el) return
     el.classList.add('detail-cover--arming')
     requestAnimationFrame(() => requestAnimationFrame(() => {
       el.classList.remove('detail-cover--arming')
-      // This is the frame the reveal begins on, so it is the frame the strip's
-      // wait has to be measured from — see scheduleHours.
       scheduleHours()
     }))
   }, [])
@@ -185,8 +131,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
   const scrollRef = useRef(null)
   const cleanupRef = useRef(null)
 
-  // Callback ref: bind the wheel listener the moment the strip mounts so vertical
-  // wheel scrolling moves the strip horizontally — same as the hourly forecast.
   const setScrollEl = useCallback((el) => {
     if (cleanupRef.current) { cleanupRef.current(); cleanupRef.current = null }
     scrollRef.current = el
@@ -210,10 +154,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
   const weekMax = Math.max(...maxTemps)
   const range = weekMax - weekMin || 1
 
-  // Which hourly slots fall on a given day (date is "YYYY-MM-DD"). One pass of
-  // string compares and nothing else — this is the half of the work the tap
-  // frame needs (the cover's humidity average), kept apart from the half it
-  // doesn't (below).
   const dayIndices = (date) => {
     const out = []
     if (!hourly?.time) return out
@@ -223,10 +163,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
     return out
   }
 
-  // The strip's entries, with the same live/nowcast corrections the main hourly
-  // strip uses. Deliberately called only once hoursReady is set: a timezone
-  // format plus a scan of the whole minutely series per slot is real main-thread
-  // work, and on the tap frame it lands where the reveal is trying to start.
   const hoursForDay = (indices) => {
     if (!hourly?.time) return []
     // Current hour string in the location's timezone, e.g. "2025-06-23T17:00"
@@ -268,8 +204,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
     ? `Up to a ${openPrecip}% chance of precipitation.`
     : 'No precipitation expected.'
 
-  // "Today" in the forecast's own timezone, for the ratings window and for
-  // naming the neighbouring days. Only worked out while a day is open.
   let todayStr = null, hourStr = null
   if (di !== -1) {
     const now = new Date()
@@ -278,23 +212,15 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
     hourStr = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone }).replace(/^24$/, '00')
   }
 
-  // The Today tab's conditions for the open day: its 1-10 ratings for being
-  // outdoors, driving and exercise, over that day's waking hours (from now on,
-  // for today, so this and the Today tab agree).
   const openWin = di !== -1 ? dayWindow(hourly, expanded, todayStr, hourStr) : null
   const openRatings = openWin ? rateActivities(hourly, openWin, airQuality?.hourly) : null
 
-  // The open day's high against the days either side of it. Today's day before
-  // is yesterday, which useWeather keeps aside from the daily arrays.
   const neighbours = di === -1 ? [] : [
     di > 0
       ? { date: daily.time[di - 1], max: maxTemps[di - 1] }
       : yesterday?.max != null ? { date: yesterday.date, max: yesterday.max } : null,
     di + 1 < daily.time.length ? { date: daily.time[di + 1], max: maxTemps[di + 1] } : null,
   ]
-  // Relative words only where they're unambiguous: "tomorrow" on today's cover
-  // means the next day, but on Monday's it would read as Sunday's name for
-  // itself, so every other day goes by its weekday.
   const nameOf = (date) => {
     if (date === todayStr) return 'today'
     if (date < todayStr) return 'yesterday'
@@ -305,8 +231,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
     .filter(n => n && n.max != null)
     .map(n => {
       const diffF = maxTemps[di] - n.max
-      // A difference in the display unit, as on the Today tab: °C steps are
-      // bigger, so the same pair can be "4° colder" in °F and "2°" in °C.
       const d = Math.round(Math.abs(unit === 'C' ? diffF * 5 / 9 : diffF))
       const dir = d === 0 ? 'same' : direction(diffF)
       const name = nameOf(n.date)
@@ -317,8 +241,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
       }
     })
 
-  // Precip accumulation (in) and peak wind (mph) come straight from the daily
-  // series; humidity has no daily aggregate, so average the day's hourly values.
   const precipSum = di !== -1 ? daily.precipitation_sum?.[di] : null
   const windMax   = di !== -1 ? daily.wind_speed_10m_max?.[di] : null
   // No daily gust aggregate either: the day's peak hourly gust.
@@ -328,8 +250,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
   const humidityAvg = humVals.length
     ? Math.round(humVals.reduce((a, b) => a + b, 0) / humVals.length)
     : null
-  // The second row of readings. Feels-like has no daily aggregate either, so
-  // it is the day's hourly range.
   const feelsVals = openIdx.map(i => hourly?.apparent_temperature?.[i]).filter(Number.isFinite)
   const feelsHigh = feelsVals.length ? Math.max(...feelsVals) : null
   const feelsLow  = feelsVals.length ? Math.min(...feelsVals) : null
@@ -344,14 +264,8 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
           const info = getWeatherInfo(daily.weather_code[i])
           const high = toTemp(maxTemps[i], unit)
           const low = toTemp(minTemps[i], unit)
-          // The day's peak chance as forecast — not "right now", and not inferred
-          // from the row's icon.
           const precip = daily.precipitation_probability_max?.[i] ?? 0
 
-          // Map this day's low→high onto the week's overall range so pill
-          // position and width carry the actual temperature magnitudes. The
-          // low/high numbers ride the pill's ends (see .daily-range CSS), so the
-          // whole cluster shifts and scales together — quick to compare at a glance.
           const barLeft = ((minTemps[i] - weekMin) / range) * 100
           const barWidth = ((maxTemps[i] - minTemps[i]) / range) * 100
           const pillWidth = Math.max(barWidth, 8) // keep a capsule even for flat days
@@ -359,9 +273,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
           const pillRight = pillLeft + pillWidth
 
           const p = precip ?? 0
-          // Marked open only under the cover over the card; as a page
-          // (connected layout) the row's open highlight would only show
-          // through for a moment as the page closed.
           const isExpanded = expanded === date && !asPage
           return (
             <div
@@ -375,11 +286,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
                 <WeatherIcon id={info.icon} alt={info.label} />
               </span>
               <span className="daily-day">{formatDay(date)}</span>
-              {/* Shown on every day, 0% included: a blank cell left a dry day
-                  looking like missing data rather than a forecast of no rain.
-                  The droplet names the unit: a bare "45%" could read as
-                  humidity or cloud cover, and aria-label carries that meaning
-                  to screen readers, which otherwise hear only "45%". */}
               <span
                 className="daily-precip-badge"
                 aria-label={`${p}% chance of precipitation`}
@@ -418,9 +324,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
           onClose={dismissDay}
           bodyClass="day-cover-body"
         >
-            {/* The day at a glance: high / low, the sky, and how the high sits
-                against the days either side. The chance of rain that used to
-                be the line here is in the Precip stat below. */}
             <div className="detail-summary">
               <div className="detail-summary-val">
                 <span style={tempStyle(maxTemps[di], colorCoding, 0.4, glow, frost)}>{toTemp(maxTemps[di], unit)}°</span>
@@ -447,8 +350,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
               </div>
             </div>
 
-            {/* The Today tab's conditions, for this day: the overall score in
-                the heading, then the three activities side by side. */}
             {openRatings && (
               <section className="day-cond" aria-label="Conditions">
                 <div className="day-cond-head">
@@ -488,10 +389,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
               </section>
             )}
 
-            {/* Three readings as tiles on the same grid as the conditions
-                above, so the two rows line up column for column: a label, the
-                reading, and one line of detail, like the activity tiles. UV
-                isn't here; it counts toward the Outdoors and Exercise scores. */}
             <div className="day-stats">
               <div className="day-stat">
                 <span className="day-stat-label">Precip</span>
@@ -508,8 +405,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
                 <span className="day-stat-value" style={colorCoding && humidityAvg != null ? { color: humidityColor(humidityAvg) } : undefined}>{humidityAvg != null ? `${humidityAvg}%` : '-'}</span>
                 <span className="day-stat-sub">Day average</span>
               </div>
-              {/* A second row, from data the forecast already carries: the
-                  day's feels-like range, its peak UV, and its daylight. */}
               {feelsHigh != null && (
                 <div className="day-stat">
                   <span className="day-stat-label">Feels like</span>
@@ -536,9 +431,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
                 </div>
               )}
             </div>
-            {/* Which way the day's temperature goes, in words, over the hour
-                strip; the line itself is in the strip (DayTempPlot), so it
-                scrolls with the hours it belongs to. */}
             {hoursReady && openHours.length > 1 && (
               <div className="daily-hours-in day-temp-wrap">
                 <DayTempHead hours={openHours} unit={unit} />
@@ -548,9 +440,6 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
               <div className="hourly-scroll-wrapper daily-hours-in">
                 <button className="hourly-nav hourly-nav-left" onClick={() => scroll(-1)} aria-label="Scroll left">‹</button>
                 <div className="hourly-scroll" ref={setScrollEl}>
-                  {/* .hourly-track composites the scrolled content (will-change:
-                      transform) so horizontal scroll is a cheap GPU translate —
-                      same fix as the main hourly forecast strip. */}
                   <div className="hourly-track">
                     <DayTempPlot hours={openHours} unit={unit} colorCoding={colorCoding} timezone={timezone} />
                     <div className="hourly-row">

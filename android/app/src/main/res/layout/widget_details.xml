@@ -35,13 +35,6 @@
                     android:orientation="horizontal">
 
                     <include layout="@layout/widget_place" />
-
-                    <TextView
-                        android:id="@+id/updated"
-                        style="@style/WidgetText"
-                        android:paddingTop="2dp"
-                        android:textSize="13sp"
-                        android:text=" · 2:40 PM" />
                 </LinearLayout>
 
                 <LinearLayout

@@ -1,7 +1,5 @@
 import { Component } from 'react'
 
-// Catches render crashes anywhere in the tree and shows a recovery card
-// instead of a blank white page.
 export class ErrorBoundary extends Component {
   state = { hasError: false, confirmingReset: false }
 
@@ -13,8 +11,6 @@ export class ErrorBoundary extends Component {
     console.error('Unhandled render error:', error, info)
   }
 
-  // Resetting wipes every saved location and setting, so the button arms a
-  // confirmation step first rather than clearing storage on a single tap.
   reset = () => {
     localStorage.clear()
     location.reload()

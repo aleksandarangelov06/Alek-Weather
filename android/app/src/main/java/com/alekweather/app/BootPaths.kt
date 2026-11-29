@@ -1,11 +1,5 @@
 package com.alekweather.app
 
-/**
- * SVG path data for the launch screen's artwork ([BootArt]), copied verbatim
- * from the boot stage in index.html (the logo's cloud, then the rain, storm,
- * snow and sun glyphs), so the native screen draws exactly what the page's
- * loading animation draws. Change one, change the other.
- */
 internal object BootPaths {
     const val LOGO_PUFF = "M12.26 17.644a4.04 4.04 0 1 0 0-8.08 4.04 4.04 0 0 0 0 8.08"
     const val LOGO_BODY = "M27.29 9.56c-3.557-3.467-9.248-3.407-12.715.15a9 9 0 0 0-2.02 3.208.268.268 0 0 1-.399.129 6 6 0 0 0-.988-.532A6.47 6.47 0 0 0 2 18.397c0 1.523.531 2.926 1.413 4.038A6.5 6.5 0 0 0 8.593 25h12.715a8.39 8.39 0 0 0 6.844-3.527c2.725-3.567 2.435-8.697-.862-11.914"

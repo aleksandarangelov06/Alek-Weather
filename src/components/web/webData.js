@@ -1,9 +1,3 @@
-// Data slicing shared by the web pages. The API arrays include `past_days=1`,
-// so every page has to find "now" inside them before it can show anything —
-// this keeps that one piece of arithmetic in one place.
-
-// Index of the hour currently in progress at the location. Falls back to 0 when
-// the timestamp can't be found, which is what the mobile cards do too.
 export function currentHourIndex(hourly, timezone) {
   const now = new Date()
   const hour = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone })
@@ -12,9 +6,6 @@ export function currentHourIndex(hourly, timezone) {
   return idx === -1 ? 0 : idx
 }
 
-// `count` hours of every series the web pages read, starting at `start`.
-// Missing series (a field the API dropped) come back as arrays of nulls so
-// callers can index them without a guard on every access.
 export function sliceHourly(hourly, start, count) {
   const take = (arr) => (arr ? arr.slice(start, start + count) : new Array(count).fill(null))
   return {
@@ -43,8 +34,6 @@ export function hourIndexesForDate(hourly, date) {
   return out
 }
 
-// Average of a series over the given indexes, ignoring gaps. Null when the
-// whole window is missing.
 export function averageAt(series, indexes) {
   if (!series) return null
   let sum = 0, n = 0
@@ -86,8 +75,6 @@ export function localNow(timezone) {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
 }
 
-// Minutes since the epoch for a naive timestamp, read as UTC. Only ever
-// differenced against another one read the same way.
 export const naiveMinutes = (iso) => Date.UTC(
   +iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), +iso.slice(11, 13), +iso.slice(14, 16),
 ) / 60000

@@ -1,21 +1,6 @@
 import { useId } from 'react'
 import { tempInk, toTemp } from '../utils/weatherCodes'
 
-// The day's temperature, hour by hour, on the day cover and day page
-// (DailyForecast), in two parts:
-//
-//   DayTempHead  the title and a line of words saying which way the day goes
-//                ("Rising to 72° by 3 PM, then falling to 55°"), fixed above
-//                the hour strip
-//   DayTempPlot  the line itself, inside the hour strip's scrolled track, one
-//                point over the middle of each hour's column, so it scrolls
-//                with the icons and each point sits over its hour
-//
-// With color coding on, the line takes each hour's temperature colour, so a
-// warm afternoon reads warm at a glance. It is drawn in a stretched SVG
-// (non-scaling stroke keeps it even); the high and low labels are HTML laid
-// over it by percentage, so text never stretches.
-
 const W = 1000
 const H = 100
 // Room above the high and below the low for their labels.
@@ -40,10 +25,6 @@ function smoothPath(pts) {
   return d
 }
 
-// Which way the day goes, in words: from its first hour through the high and
-// the low, in the order they come, to its last ("Falling to 45° by 6 AM,
-// rising to 72° by 3 PM, then falling to 60°"). A change under 3° is left
-// out as noise.
 function trendText(pts, unit) {
   const t = (f) => `${toTemp(f, unit)}°`
   const hi = pts.reduce((a, b) => (b.temp > a.temp ? b : a))

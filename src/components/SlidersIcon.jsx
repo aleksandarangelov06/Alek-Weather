@@ -1,14 +1,3 @@
-// Settings icon: three horizontal sliders, each with a solid round knob.
-// Replaces the gear. The knobs are separate elements with their own classes so
-// the press animation (.settings-btn.is-opening in App.css) can slide each one
-// along its track — a different distance and direction per row — before they
-// settle back where they started, so the icon looks the same once the settings
-// panel has opened and closed again.
-//
-// Knobs are filled rather than outlined: they sit on top of the track line,
-// and a solid dot hides the line under it without needing a background colour
-// to mask with (the button is translucent glass on some styles).
-
 export function SlidersIcon({ size = 24, strokeWidth = 1.5, ...rest }) {
   return (
     <svg

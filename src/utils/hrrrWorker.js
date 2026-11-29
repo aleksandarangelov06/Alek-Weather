@@ -1,26 +1,6 @@
-// HrrrLayer's tile drawing, off the main thread.
-//
-// Drawing a smoothed radar tile is several milliseconds of pure arithmetic per
-// tile (decode the source colours, blur the field, resample it), and opening
-// the phone's full-screen radar asks for a whole screen of new tiles at once.
-// On the page that work was sliced into 6 ms turns, but a 6 ms slice still eats
-// most of a 120 Hz frame, so it competed with the very animation it was
-// trying to stay out of. Here it runs beside the page instead, and the page
-// only colours the finished tile (see paint in hrrrLayer.js).
-//
-// Messages in:
-//   { type: 'render', id, layer, geom, want, W, H }
-//       want: [{ tx, ty, key, url }] source tiles the patch overlaps; a
-//       missing url is a row off the map's edge, read as clear.
-//   { type: 'cancel', id }    the tile left the map; drop it unanswered.
-//   { type: 'focus', layer }  the layer on screen; its tiles go first.
-// Messages out:
-//   { id, rec, complete }  rec as renderField returns it (data transferred)
-//   { id, error }          every source tile failed
 import { T, decodePixels, renderField } from './hrrrCore'
+import { waitForTileHost, noteTileFailure, noteTileSuccess } from './tileTrip'
 
-// Decoded source tiles, shared by every layer, most-recently-used last. The
-// same budget the page kept (see sourceTile in hrrrLayer.js).
 const SRC_CACHE_MAX = 192
 const srcCache = new Map()
 
@@ -34,10 +14,20 @@ function scratch() {
 }
 
 async function fetchSource(url) {
-  const res = await fetch(url, { mode: 'cors', credentials: 'omit' })
-  if (!res.ok) throw new Error(`Radar source tile ${res.status}`)
-  // No colour management: the colours are data (each one is a reflectivity),
-  // and any conversion would move them off the ramp.
+  // Held back while the server is standing down (see tileTrip).
+  await waitForTileHost(url)
+  let res
+  try {
+    res = await fetch(url, { mode: 'cors', credentials: 'omit' })
+  } catch (err) {
+    noteTileFailure(url)
+    throw err
+  }
+  if (!res.ok) {
+    noteTileFailure(url, res.status)
+    throw new Error(`Radar source tile ${res.status}`)
+  }
+  noteTileSuccess(url)
   const bmp = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none' })
   const c = scratch()
   c.clearRect(0, 0, T, T)
@@ -61,9 +51,6 @@ function sourceTile(key, url) {
   return p
 }
 
-// Jobs by id while their sources load, and the ones ready to draw. Drawn one
-// per task, so a cancel or a change of focus that arrives meanwhile is seen
-// before the next one starts.
 const live = new Map()
 const ready = []
 let focus = null
@@ -100,8 +87,6 @@ async function render({ id, layer, geom, want, W, H }) {
     want.map((w) => (w.url ? sourceTile(w.key, w.url) : Promise.resolve(null))),
   )
   if (!live.has(id)) return // cancelled while its sources loaded
-  // Only a total loss is an error. A missing neighbour costs a sliver of
-  // margin, which is better drawn as clear than not drawn at all.
   if (got.every((g) => g.status === 'rejected')) {
     live.delete(id)
     self.postMessage({ id, error: 'Radar source tiles unavailable' })

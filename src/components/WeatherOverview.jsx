@@ -7,16 +7,9 @@ import { formatWind, unitSuffix, unitValue } from '../utils/units'
 import { LINE_ICON_FOR_ID } from '../utils/iconSet'
 import { getMoonInfo } from '../utils/moon'
 
-// Maps the icon key from getWeatherInfo() to a tintable lucide line icon, so
-// the current-conditions line can share the clothing line's look and take a
-// temperature color when color coding is on. The map is the Line icon set's
-// (see iconSet.js), so this line and the forecast icons always agree.
 const lucideForCode = (code, isNight) =>
   LINE_ICON_FOR_ID[getWeatherInfo(code, isNight).icon] ?? Thermometer
 
-// Picks a tintable line icon for an insight from its wording, so each insight
-// line reads at a glance the way the current-conditions and clothing lines do.
-// Ordered most-specific first (e.g. "freezing rain" before "rain").
 function iconForInsight(text, isDay) {
   const t = text.toLowerCase()
   if (/thunder|stormy|storms/.test(t))          return CloudLightning
@@ -36,8 +29,6 @@ function iconForInsight(text, isDay) {
   return isDay ? CloudSun : Cloud
 }
 
-// Level colors mirror the dot backgrounds in App.css so a tinted icon carries
-// the same severity signal the colored dot used to.
 const LEVEL_COLOR = {
   severe: 'var(--cond-red)', warning: 'var(--cond-orange)', info: 'var(--cond-info)',
   notice: '#8b949e', good: 'var(--cond-green)', neutral: 'var(--text-tertiary)',
@@ -64,9 +55,6 @@ function classify(code) {
   return 'clear'
 }
 
-// ── Narrative helpers ─────────────────────────────────────────────────────
-// Shared by the today day-arc and the tomorrow summary. classifyExt splits
-// 'clear' by cloudiness so transitions like "sunny → overcast" are visible.
 function classifyExt(code) {
   const base = classify(code)
   if (base !== 'clear') return base
@@ -100,8 +88,6 @@ function fmtClock(hour) {
   return hour < 12 ? `${hour}am` : `${hour - 12}pm`
 }
 
-// Clock label with minutes from a naive local ISO time, e.g. "4:58pm". On the
-// hour it falls back to fmtClock, so 18:00 still reads "6pm".
 function fmtClockMinutes(iso) {
   const h = parseInt(iso.slice(11, 13), 10)
   const m = iso.slice(14, 16)
@@ -109,9 +95,6 @@ function fmtClockMinutes(iso) {
   return `${h % 12 === 0 ? 12 : h % 12}:${m}${h < 12 ? 'am' : 'pm'}`
 }
 
-// FNV-1a string hash. Picks one wording out of a set (see `vary` below), so a
-// line keeps the same words every time the app redraws today but can be
-// phrased differently tomorrow.
 function hashStr(s) {
   let h = 2166136261
   for (let i = 0; i < s.length; i++) {
@@ -125,8 +108,6 @@ function hashStr(s) {
 const COMPASS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW']
 const compassDir = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]
 
-// One-word feel-of-the-air descriptor from a temperature in °F. Physical, so it
-// stays keyed to °F even when the card renders °C.
 const tempWord = (f) =>
   f >= 88 ? 'Hot'
   : f >= 80 ? 'Warm'
@@ -142,21 +123,15 @@ function timeDesc(slotIndex, currentMinute, hourlyTimes, start, timezone) {
   const slotHour = slotTimeStr ? parseInt(slotTimeStr.slice(11, 13), 10) : -1
 
   const mins = (60 - currentMinute) + (slotIndex - 1) * 60
-  // Imminent events keep urgency phrasing; anything further out gets a concrete
-  // clock time ("around 7pm") so the user knows exactly when to expect it.
   if (mins < 25) return 'in a few minutes'
   if (mins < 70) return 'within the hour'
   if (slotHour < 0) return `in about ${Math.round(mins / 60)} hours` // no slot time; best effort
 
   const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: timezone })
-  // Only tag "tomorrow" once the date has clearly turned (>6h out); a bare clock
-  // time reads naturally for anything sooner, even just past midnight.
   if (!slotTimeStr.startsWith(todayStr) && mins >= 360) return `tomorrow around ${fmtClock(slotHour)}`
   return `around ${fmtClock(slotHour)}`
 }
 
-// Memoised: App re-renders for every overlay, toggle and keystroke, and the
-// props here are the reading and the settings, which those leave alone.
 export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, current, minutely, radarClear = null, timezone, hasActiveAlert, unit, units, airQuality = null, showInsight = true, showConditions = true, showAirQuality = true, showClothing = true, colorCode = true }) {
   const now = new Date()
   const currentMinute = parseInt(
@@ -174,52 +149,28 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
 
   const codes = hourly.weather_code.slice(start, start + LOOK_AHEAD)
 
-  // Slot 0 is "right now". Re-derive from the live 15-min nowcast to match the
-  // Current Conditions card, but only accept a downgrade when the raw hourly code
-  // wasn't already precipitation (minutely under-reports at the very start of rain).
   const rawNowIsPrecip = codes.length > 0 && precipTier(codes[0]) > 0
   if (codes.length > 0) {
     const live = liveWeatherCode(current, minutely, radarClear)
-    // Normally we don't let the nowcast erase forecast-asserted precip (it
-    // under-reports at onset). But a positive radar-clear reading is a real
-    // observation of nothing overhead, so it's allowed to downgrade slot 0.
     if (live != null && (radarClear === true || precipTier(live) > 0 || !rawNowIsPrecip)) codes[0] = live
   }
 
-  // Slots 1+ (future hours): apply the same nowcast correction used by HourlyForecast
-  // so that all three forecast views agree. nowcastHourlyCode only downgrades a
-  // precipitation code when the minutely data covers that hour AND shows < TRACE
-  // precipitation — slots beyond the nowcast window are left unchanged.
   for (let i = 1; i < codes.length; i++) {
     const slotTime = hourly.time[start + i]
     if (slotTime) codes[i] = nowcastHourlyCode(codes[i], minutely, slotTime, current)
   }
 
-  // Precipitation chance (%) for a slot, exactly as forecast. An insight that
-  // names a condition and then quotes a low chance ("showers, 15% chance") is
-  // reporting the forecast, not contradicting itself — and the alternative was
-  // quoting a number no source published.
   const probAt = (slotIndex) => hourly.precipitation_probability?.[start + slotIndex]
 
-  // Indefinite article for a condition label; "" for plurals (e.g. "showers")
-  // since "a showers" is wrong.
   const article = (lower) =>
     lower.endsWith('s') ? '' : (/^[aeiou]/.test(lower) ? 'an ' : 'a ')
 
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
-  // One wording out of a set, steady for the day and the place. `key` names
-  // the situation, so two different lines don't always land on the same
-  // option index together.
   const vary = (key, options) => options[hashStr(`${todayStr}|${timezone}|${key}`) % options.length]
 
-  // Date (YYYY-MM-DD) of a look-ahead slot. Used to build a "tier:date" dedupe
-  // key so an hourly headline and the daily "tomorrow" summary describing the
-  // same storm collapse into one insight instead of appearing twice.
   const slotDateStr = (i) => hourly.time?.[start + i]?.slice(0, 10)
 
-  // Is precipitation *measurably* falling right now, per observed/minutely data?
-  // (Used to decide whether we can estimate an "ending in X" time below.)
   const precipMeasuredNow = (() => {
     if ((current?.precipitation ?? 0) > 0.001) return true
     const times = minutely?.time, precip = minutely?.precipitation
@@ -231,23 +182,11 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return false
   })()
 
-  // precipNow is true only when precipitation is actually observed — not when the
-  // hourly forecast slot merely predicts it. With NWS data, codes[0] reflects the
-  // full current-hour forecast window (e.g. a storm arriving in 15 min), so
-  // relying on precipTier(codes[0]) would produce "right now" text for imminent
-  // but not-yet-started events. precipMeasuredNow checks both current.precipitation
-  // (last-hour total) and the live minutely rate, covering the brief window where
-  // minutely underreports at the very start of a storm.
-  // Radar enhanced accuracy: if the radar sees nothing over the location, don't
-  // claim precipitation is falling right now even when a lagging total suggests it.
   const precipNow = precipMeasuredNow && radarClear !== true
 
   let firstSevere = -1, firstIce = -1, firstHeavy = -1, firstModerate = -1, firstLight = -1, firstFog = -1
   for (let i = 0; i < codes.length; i++) {
     const cat = classify(codes[i])
-    // Skip a current-hour precip claim only when neither the live nowcast nor the
-    // forecast backs it (precipNow) — i.e. truly nothing falling; otherwise defer
-    // to the next slot that genuinely has precipitation.
     if (i === 0 && isPrecipCat(cat) && !precipNow) continue
     if (cat === 'severe'   && firstSevere   === -1) firstSevere   = i
     if (cat === 'ice'      && firstIce      === -1) firstIce      = i
@@ -257,10 +196,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     if (cat === 'fog'      && firstFog      === -1) firstFog      = i
   }
 
-  // How much longer an ongoing event lasts, per the hourly codes: walk the
-  // consecutive slots still matching `pred` and phrase the end in day-part
-  // terms ("through the night"). Returns null when it ends within ~2 hours —
-  // the minutely "ending in X" estimate is more precise at that range.
   const spanPhrase = (pred) => {
     let end = 0
     while (end + 1 < codes.length && pred(codes[end + 1])) end++
@@ -275,13 +210,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return 'through the night'
   }
 
-  // Near-term precipitation from the 15-min nowcast (minutely_15.precipitation,
-  // inches/15min — the same data the PRECIPITATION card draws). The hourly
-  // weather_code is a coarse, often-lagging summary: in Montreal it flagged only
-  // a light-drizzle code ~3h out while the nowcast and probability already showed
-  // heavy rain within the hour. For the next 60 minutes we trust the nowcast so
-  // all three sections agree; beyond that we fall back to weather_code below.
-  // Thresholds match PrecipNowcast: LIGHT 0.02, MED 0.08, HEAVY 0.12 in/15min.
   const nowcastInsight = (() => {
     const times = minutely?.time, precip = minutely?.precipitation
     if (!times?.length || !precip?.length || !current?.time) return null
@@ -321,18 +249,11 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     }
   })()
 
-  // When rain/snow is falling right now, describe it and — if the 15-min nowcast
-  // shows it tapering below the light threshold and staying there — say when it
-  // ends, mirroring "rain ending in X min" from AccuWeather/Google. Uses the
-  // measured minutely trend, not the lagging weather_code.
   const precipNowInsight = (() => {
     if (!precipNow) return null
     const noun = ICE_CODES.has(codes[0]) ? 'freezing rain'
       : SNOW_CODES.has(codes[0]) ? 'snow' : 'rain'
 
-    // We're here on the forecast's word but the live nowcast shows nothing
-    // measurable — there's no trend to estimate an end time from, so state it
-    // plainly instead of computing a bogus "ending shortly".
     if (!precipMeasuredNow) {
       const cat = classify(codes[0])
       const heavy = cat === 'heavy' || cat === 'severe'
@@ -343,8 +264,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       }
     }
 
-    // Find the first slot where the nowcast drops below the light threshold AND
-    // stays there for ~30 min, so a momentary dip mid-storm doesn't read as "ending".
     let endSlot = -1
     const times = minutely?.time, precip = minutely?.precipitation
     if (times?.length && precip?.length && current?.time) {
@@ -371,16 +290,10 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
         : `in about ${Math.round(mins / 60)} hours`
       return { level: 'info', text: `${cap(noun)} ending ${when}.` }
     }
-    // Falling now with no end within the minutely horizon: say how long the
-    // hourly forecast keeps it going ("Rain continuing through the night.").
     const span = spanPhrase(c => precipTier(c) > 0)
     return { level: 'info', text: span ? `${cap(noun)} continuing ${span}.` : `${cap(noun)} expected to continue.` }
   })()
 
-  // ── Day-arc narrative ─────────────────────────────────────────────────────
-  // Generates sentences like "Some sun this morning, then a thunderstorm this
-  // afternoon." Fires when the remaining day transitions between meaningfully
-  // different weather categories.
   const dayArcInsight = (() => {
     const currentHour = parseInt(currentHourStr, 10)
     if (currentHour >= 18) return null
@@ -447,18 +360,9 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return text ? { level: 'neutral', text } : null
   })()
 
-  // ── Compound conditions summary ────────────────────────────────────────────
-  // One prose sentence combining sky, humidity, and every precipitation type in
-  // the window, e.g. "Cloudy and humid with a couple of showers and a heavy
-  // thunderstorm." Gives the overall character of the period, complementing the
-  // time-specific headline. Fires whenever the window holds precipitation (or
-  // notably humid air); when it names two or more distinct events it's "rich"
-  // and outranks the temporal day-arc narrative.
   const conditionsSummary = (() => {
     if (!codes.length) return null
 
-    // Window: the rest of today (incl. the current hour), or the next 8 hours
-    // when little of today is left.
     const win = []
     for (let i = 0; i < codes.length; i++) {
       const t = hourly.time?.[start + i]
@@ -521,16 +425,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     // Quantifier for countable events (showers, thunderstorms).
     const many = (n) => n <= 1 ? 'a' : n === 2 ? 'a couple of' : n <= 4 ? 'a few' : 'several'
 
-    // When a look-ahead slot falls, in the same vocabulary the day-arc narrative
-    // uses. Without this the summary named events but never said when they hit
-    // ("Cloudy and humid with a heavy thunderstorm."). A slot inside the period
-    // already underway gets "later this afternoon", so a storm three hours out
-    // never reads as one happening now.
-    //
-    // The small hours count as 'night', not 'morning' — 2am must never render as
-    // "tomorrow morning". Past midnight is still the same night to someone
-    // reading this in the evening, so it gets "overnight" rather than a
-    // "tomorrow" label that overshoots by a full day.
     const periodOf = (h) => h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night'
     const whenLabel = (i) => {
       const t = hourly.time?.[start + i]
@@ -543,11 +437,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       return p === 'night' ? 'tonight' : `this ${p}`
     }
 
-    // Start time for a plan-changing event. "around" is doing real work: these
-    // come from hourly slots, so the true onset is somewhere inside the hour and
-    // a bare "at 3pm" would overstate what the forecast knows. Slots past
-    // midnight are still the same night to an evening reader, so they say
-    // "tonight" instead of "tomorrow" — which would overshoot by a full day.
     const clockLabel = (i) => {
       const t = hourly.time?.[start + i]
       if (!t) return null
@@ -557,11 +446,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       return h < 5 ? `beginning around ${fmtClock(h)} tonight` : `beginning around ${fmtClock(h)} tomorrow`
     }
 
-    // Each event carries a severity rank so the sentence lists them worst-last.
-    // `clock: true` marks the plan-changing ones — precipitation you'd reschedule
-    // around, which earn an explicit start time ("beginning around 3pm") rather
-    // than a vaguer period label. Fog is ambient: it creeps in and lifts without
-    // a start hour worth naming, so it keeps the period wording.
     const events = []
 
     if (fogHours >= 2 && rain.hours === 0 && snow.hours === 0 && thunderHours === 0)
@@ -628,21 +512,10 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
 
     const head = humid ? `${base} and humid` : base
 
-    // Nothing plan-changing in the window. The guard above returns early on an
-    // empty list only when it isn't humid, so a muggy but otherwise uneventful
-    // day reaches here with no events to name — and everything below reads
-    // events[events.length - 1], which is undefined for an empty list. The sky
-    // descriptor is the whole summary: "Cloudy and humid."
     if (events.length === 0) return { level: 'neutral', text: `${head}.`, rich: false }
 
     events.sort((a, b) => a.rank - b.rank)
 
-    // The worst event always gets a time — it's the one worth planning around.
-    // A second time goes on the earliest event when it leads the worst by 2+
-    // hours, because "showers and a heavy thunderstorm beginning around 3pm"
-    // reads as though the showers hold off until 3pm too. Anything closer than
-    // that shares the one label rather than turning the sentence into a
-    // timetable.
     const worst = events[events.length - 1]
     const timeFor = (e) => e.at >= 0 ? (e.clock ? clockLabel(e.at) : whenLabel(e.at)) : null
 
@@ -654,8 +527,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
 
     const leadLabel = lead ? timeFor(lead) : null
     let worstLabel = timeFor(worst)
-    // Don't say "beginning" twice in one sentence; the second start reads as
-    // "and a heavy thunderstorm around 3pm".
     if (leadLabel?.startsWith('beginning ') && worstLabel?.startsWith('beginning '))
       worstLabel = worstLabel.slice('beginning '.length)
 
@@ -670,17 +541,12 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return { level: 'neutral', text: `${head}${tail}.`, rich: events.length >= 2 }
   })()
 
-  // A rich multi-event summary beats the temporal arc; otherwise prefer the arc
-  // and fall back to the summary (which also covers evenings the arc skips).
   const narrativeInsight = (conditionsSummary && conditionsSummary.rich)
     ? conditionsSummary
     : (dayArcInsight ?? conditionsSummary)
 
   const insights = []
 
-  // Max display probability across all future slots matching a given category.
-  // Mirrors daily.precipitation_probability_max: reports the peak chance for
-  // the look-ahead window instead of the probability of the first occurrence.
   const maxProbFor = (cat) => {
     let max = null
     for (let i = 1; i < codes.length; i++) {
@@ -691,37 +557,24 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return max
   }
 
-  // Suppress alarming insights for future slots whose probability is too low.
-  // Slot 0 (happening right now) is always shown regardless of probability.
   const aboveThreshold = (slotIndex, min) => {
     if (slotIndex === 0) return true
     const raw = probAt(slotIndex)
     return raw == null || raw >= min
   }
 
-  // Compute severe show-ccondition up front so the else-if chain falls through to
-  // nowcastInsight when a severe code exists but the probability threshold isn't met.
   const severeP = firstSevere > 0 ? maxProbFor('severe') : null
   const showSevere = firstSevere !== -1 &&
     (hasActiveAlert || firstSevere === 0 || aboveThreshold(firstSevere, 30))
 
-  // Build the severe headline (if any) up front so it can be slotted by urgency
-  // rather than always leading. A storm happening now or later today owns the top
-  // slot; one that's still a day or more out (immediate === false) is lowered so
-  // precipitation falling right now or arriving within the hour takes priority —
-  // the deferred storm is appended just below the headline instead.
   const severeInsight = (() => {
     if (!showSevere) return null
     const when = timeDesc(firstSevere, currentMinute, hourly.time, start, timezone)
     const isThunder = [95, 96, 99].includes(codes[firstSevere])
-    // A storm already overhead that the forecast keeps going for hours reads
-    // better as a duration ("continuing through the night") than as "right now".
     const stormSpan = firstSevere === 0 ? spanPhrase(c => SEVERE_CODES.has(c)) : null
     const stormNoun = isThunder ? 'Thunderstorms' : 'Violent showers'
     return {
       level: 'severe',
-      // Only a severe event happening today earns the pulsing dot; a storm that's
-      // still a day out (e.g. "tomorrow morning") shows a steady dot instead.
       immediate: firstSevere === 0 || slotDateStr(firstSevere) === todayStr,
       dedupeKey: `severe:${slotDateStr(firstSevere)}`,
       text: stormSpan
@@ -736,8 +589,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     }
   })()
 
-  // Only a same-day severe event leads. A later-date storm yields the top slot to
-  // "now" / "within the hour" precipitation and is re-added afterward.
   if (severeInsight?.immediate) {
     insights.push(severeInsight)
   } else if (precipNowInsight) {
@@ -747,8 +598,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
   } else if (severeInsight) {
     insights.push(severeInsight)
   } else if (firstIce !== -1 && aboveThreshold(firstIce, 30)) {
-    // Freezing rain outranks heavy rain: even light glaze ices roads. Lower
-    // probability threshold for the same reason.
     const when = timeDesc(firstIce, currentMinute, hourly.time, start, timezone)
     const p = maxProbFor('ice')
     insights.push({
@@ -785,8 +634,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     const when = timeDesc(firstLight, currentMinute, hourly.time, start, timezone)
     const prob = firstLight > 0 ? maxProbFor('light') : null
     const label = info.label.toLowerCase()
-    // Phrase upcoming light precip as a chance, e.g. "30% chance of a light drizzle
-    // within the hour."; keep the plain label when it's already happening now.
     insights.push({
       level: 'notice',
       dedupeKey: `light:${slotDateStr(firstLight)}`,
@@ -796,15 +643,10 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     })
   }
 
-  // A later-date severe storm that yielded the headline to now/within-the-hour
-  // precipitation still earns a slot — just below it, not at the top.
   if (severeInsight && !insights.includes(severeInsight)) {
     insights.push(severeInsight)
   }
 
-  // Fog is independent of rain, so it can accompany a precipitation insight.
-  // Fog already overhead gets its own wording: "Foggy conditions expected right
-  // now" read as a forecast for something that was already happening.
   if (firstFog !== -1 && insights.length < 2) {
     const when = timeDesc(firstFog, currentMinute, hourly.time, start, timezone)
     insights.push({
@@ -825,9 +667,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     })
   }
 
-  // Dangerous air quality is a health hazard on par with a weather warning, so
-  // it earns a prominent insight (US AQI: Very Unhealthy 201–300, Hazardous 301+).
-  // Placed high in the list so it survives the declutter pass below.
   if (showAirQuality && airQuality?.us_aqi != null) {
     const aqi = airQuality.us_aqi
     if (aqi > 300) {
@@ -846,9 +685,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     }
   }
 
-  // Narrative line (compound conditions summary, else the temporal day-arc):
-  // on dry days it replaces the generic "mostly sunny" fallback; on precipitation
-  // days it prepends the overall picture ahead of the time-specific headline.
   if (narrativeInsight) {
     if (insights.length === 0) {
       insights.push(narrativeInsight)
@@ -857,12 +693,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     }
   }
 
-  // ── Multi-day patterns: heat wave, cold spell, temperature trend, smoke ─────
-  // Several-day stories the single-day callouts can't tell. Reads the 7-day
-  // daily arrays (highs/lows are °F from the API) plus, when present, the hourly
-  // air-quality forecast to spot persistent particulate pollution. When a rich line
-  // fires it sets tempPatternActive / heatWaveActive so the single-day
-  // temperature and heat lines below stand down instead of repeating it.
   let tempPatternActive = false
   let heatWaveActive = false
   if (daily?.temperature_2m_max?.length > 2 && daily.temperature_2m_min) {
@@ -893,14 +723,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       return null
     }
 
-    // Fine-particulate pollution. Ozone smog reads a high AQI with low PM2.5, so
-    // we key off PM2.5 itself rather than the AQI number — particulates are
-    // worth flagging while the AQI still reads "moderate" (AQI ~90 is only
-    // ~30 µg/m³). When the hourly forecast is present, count how many days peak
-    // above the threshold so "right now" vs "at times through the week" stays
-    // truthful. The source isn't named: the forecast model's pollutant mix
-    // can't reliably tell wildfire smoke from urban smog or dust, and calling
-    // ordinary smog "wildfire smoke" was wrong too often. Thresholds are µg/m³.
     const smoke = (() => {
       if (!showAirQuality || !airQuality) return null
       const SMOKE_PM = 25   // elevated particulates (upper-moderate AQI and up)
@@ -935,8 +757,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       }
     })()
 
-    // A dedicated AQI-hazard line (aqi > 200) already owns air quality; if it's
-    // present, leave smoke out of the heat line and skip the standalone one.
     const hasAqiHazard = insights.some(it => it.dedupeKey === 'aqi')
 
     const HOT = 90, SEVERE_HEAT = 100, FREEZE_HI = 32
@@ -945,9 +765,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     const heatPeak = heat ? Math.max(...highs.slice(heat.start, heat.end + 1)) : null
     const isHeatWave = heat && (heat.len >= 3 || (heat.len >= 2 && heatPeak >= SEVERE_HEAT))
 
-    // Near-term direction: daily average marching one way over ~3 days. Skips a
-    // V- or A-shape (a dip then recovery isn't a "trend"). In the evening it
-    // anchors on tomorrow, since today is nearly over.
     const trend = (() => {
       const base = patternHour >= 20 && nDays > 4 ? 1 : 0
       const span = Math.min(3, nDays - 1 - base)
@@ -1006,7 +823,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     }
   }
 
-  // ── Shared readings for the calm-day line and the callouts below ──────────
   const hrNow = parseInt(currentHourStr, 10)
   const isDayNow = current?.is_day !== 0
   // Temperatures arrive in °F; shown in the user's unit.
@@ -1023,10 +839,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
   const darkSlots = []
   for (let i = 0; i < codes.length && hourly.is_day?.[start + i] === 0; i++) darkSlots.push(i)
 
-  // The sky over a run of slots: 'clear' when codes 0 and 1 (clear, mainly
-  // clear) dominate, 'overcast' when 3 and up do, 'mixed' otherwise. The old
-  // fallback tested classify() === 'clear', which is true of overcast too, so
-  // a gray, dry day was announced as "Clear skies all day".
   const skyOf = (slots) => {
     let sun = 0, over = 0
     for (const i of slots) {
@@ -1051,9 +863,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     if (g > gustPeak) { gustPeak = g; gustPeakIdx = i }
   }
 
-  // Tonight, 7pm through 8am: the low off the hourly curve (the daily minimum
-  // is the calendar day's, which by afternoon is usually this morning's low),
-  // how much of the night is clear, and its strongest wind.
   const tonight = (() => {
     let low = null, clear = 0, n = 0, windMax = 0
     for (let i = 1; i < codes.length; i++) {
@@ -1078,11 +887,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     if (v != null && v > uvPeakVal) { uvPeakVal = v; uvPeakIdx = i }
   }
 
-  // ── Line builders ─────────────────────────────────────────────────────────
-  // Each returns an insight or null. The calm-day picker below tries them in
-  // order; the callout block after it pushes the hazard ones on any day. A
-  // shared dedupeKey stops the two from listing the same line twice.
-
   // Extreme heat today (thresholds in °F).
   const heatLine = () => {
     const hi = daily?.temperature_2m_max?.[0]
@@ -1101,10 +905,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
         ]) }
   }
 
-  // Dropping below freezing tonight, or a clear, still night cold enough for
-  // frost: the ground cools below the air a couple of meters up, which is
-  // where the forecast temperature is taken, so frost forms a few degrees
-  // above freezing.
   const freezeLine = () => {
     if (hrNow < 15 || (current?.temperature_2m ?? 0) <= 32 || tonight?.low == null) return null
     const low = fmtTemp(tonight.low)
@@ -1121,8 +921,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return null
   }
 
-  // How the air feels when it's well off the thermometer: wind chill on a
-  // cold day, the heat index on a hot, humid one.
   const feelsLine = () => {
     const t = current?.temperature_2m, f = current?.apparent_temperature
     if (t == null || f == null) return null
@@ -1139,10 +937,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return null
   }
 
-  // Strong sustained wind, or gusts worth noting on a day that isn't windy
-  // overall. Speeds are rounded to a friendly step in mph, the scale the
-  // thresholds are written in, and only then converted: "up to 25 mph" becomes
-  // "up to 40 km/h" rather than the 40.2 a converted-then-rounded figure gives.
   const windLine = () => {
     if (windPeak >= 24) {
       const when = timeDesc(windPeakIdx, currentMinute, hourly.time, start, timezone)
@@ -1186,8 +980,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
         ]) }
   }
 
-  // A big swing worth dressing for: a cold morning that turns warm, or a warm
-  // afternoon that drops off fast after dark (common in dry climates).
   const swingLine = () => {
     const t = current?.temperature_2m, hi = daily?.temperature_2m_max?.[0]
     if (t == null) return null
@@ -1203,8 +995,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return null
   }
 
-  // Muggy air, read off the dew point: it says how the air feels better than
-  // relative humidity, which runs high on every cool morning.
   const humidLine = () => {
     const dew = current?.dew_point_2m, t = current?.temperature_2m
     if (dew == null || t == null || t < 70 || dew < 65) return null
@@ -1293,8 +1083,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return { level: 'good', dedupeKey: 'calm', icon: Moon, text: vary(`night-${options.length}-${moon.illumination >= 0.9 ? 'bright' : 'dim'}`, options) }
   }
 
-  // Several dry days in a row, or how long until the next rain or snow. Rain
-  // within the next three days is left to the tomorrow and next-few-days lines.
   const dryStretchLine = () => {
     const probs = daily?.precipitation_probability_max, dcodes = daily?.weather_code
     const n = daily?.time?.length ?? 0
@@ -1319,8 +1107,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     ]) }
   }
 
-  // The plain sky for the rest of the day or night. Always returns a line, as
-  // the last resort.
   const skyLine = () => {
     if (!isDayNow) {
       const sky = skyOf(darkSlots.length >= 2 ? darkSlots.slice(0, 8) : slotsAhead(8)) ?? 'mixed'
@@ -1355,13 +1141,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     }
   }
 
-  // ── Calm-day line ─────────────────────────────────────────────────────────
-  // Runs after the precipitation, air-quality and multi-day blocks, so it only
-  // speaks up when nothing else has. That's most days, so it tries to say
-  // something more useful than "staying dry": the candidates run in order of
-  // how much they change what you'd do (a freeze tonight beats a nice sunset),
-  // and the first that applies is the line. A long dry spell trades off with
-  // the plain sky line from day to day, or it would take every day it lasts.
   if (insights.length === 0) {
     const dry = dryStretchLine()
     insights.push(
@@ -1372,8 +1151,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
   }
 
   if (daily?.temperature_2m_max?.[0] != null) {
-    // All temps are in °F from the API.
-    // In the evening, most people care about tomorrow rather than the day that's ending.
     const currentHour = parseInt(currentHourStr, 10)
     const eveningMode = currentHour >= 20
     const baseIdx = eveningMode && daily.temperature_2m_max.length > 1 ? 1 : 0
@@ -1402,19 +1179,12 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     else if (diffWeek !== null && diffWeek < -3)
       comparison = 'cooler than the rest of the week'
 
-    // Temperature-trend text, then either merge it into the single precipitation
-    // insight already in the list (so the user sees one combined bullet instead
-    // of two) or push it as its own neutral insight.
     const tempText = comparison
       ? vary('week-compare', [`${dayLabel} will be ${comparison}.`, `${dayLabel} looks ${comparison}.`])
       : null
 
     // Suppressed when a multi-day pattern line above already states the direction.
     if (tempText && !tempPatternActive) {
-      // Merge into a lone precipitation headline, but not into a smoke/air-quality
-      // line, where a temperature aside reads as a non sequitur. Nor
-      // when the two together would run long: the calm-day lines can already be
-      // two sentences, and a third makes the card a paragraph.
       const mergedLen = (insights[0]?.text.length ?? 0) + tempText.length
       if (insights.length === 1 && insights[0].level !== 'severe' && insights[0].dedupeKey !== 'aqi' && mergedLen <= 100) {
         const base = insights[0].text.replace(/\.$/, '')
@@ -1424,9 +1194,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       }
     }
 
-    // Concrete tomorrow-vs-today change, high vs high in the display unit:
-    // "10 degrees warmer tomorrow than today." Only for jumps big enough to
-    // plan around (~7°F / 4°C).
     if (!tempPatternActive && daily.temperature_2m_max?.[1] != null) {
       const dF = daily.temperature_2m_max[1] - daily.temperature_2m_max[0]
       const deg = Math.round(unit === 'C' ? dF * 5 / 9 : dF)
@@ -1442,14 +1209,7 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       }
     }
 
-    // When showing tomorrow's forecast (evening mode), add an insight for any
-    // notable weather event so the user knows what to prepare for.
     if (baseIdx === 1 && daily?.weather_code?.[1] != null) {
-      // Prefer a narrative built from tomorrow's hourly codes: it can place
-      // events in a part of the day and combine two of them ("Foggy conditions
-      // tomorrow morning with a shower later in the day."). Falls back to the
-      // coarse daily code when hourly data is missing, and always defers to
-      // the alert-aware phrasing below for severe weather.
       const tomorrowArc = (() => {
         const dateStr = daily.time?.[1]
         if (!dateStr || !hourly?.time || !hourly.weather_code) return null
@@ -1565,29 +1325,16 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     }
   }
 
-  // ── Beyond precipitation: wind, freeze, UV, heat ──────────────────────────
-  // The hazard builders from the calm-day block, on any day. Behind a rain
-  // headline they only take the card as a warning (very windy, dangerous
-  // heat), so thresholds err toward genuinely notable. On a calm day the
-  // picker may already have used one; its dedupeKey drops the repeat.
   for (const line of [windLine(), freezeLine(), uvLine(), heatLine()]) {
     if (line && insights.length < 4) insights.push(line)
   }
 
-  // ── Next few days ─────────────────────────────────────────────────────────
-  // Look past tomorrow, but only through day 3: the most severe precipitation
-  // event in that window and any large temperature swing. Anything further out
-  // is too far to headline the single insight slot. Days this far out get
-  // weekday names — exact hours would be false precision. Today and tomorrow are
-  // already covered by the hourly insights above.
   if (daily?.time?.length > 2 && daily.weather_code) {
     const dayName = (i) =>
       new Date(`${daily.time[i]}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
 
     const EVENT_RANK = { severe: 3, ice: 2, heavy: 2, moderate: 1 }
     let evDay = -1, evRank = 0
-    // Only the next 3 days (indices 2 and 3). A discrete event further out is too
-    // far to headline and would just crowd the single insight slot.
     for (let i = 2; i < Math.min(4, daily.time.length); i++) {
       const rank = EVENT_RANK[classify(daily.weather_code[i])] ?? 0
       if (rank === 0) continue
@@ -1604,9 +1351,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       const isThunder = [95, 96, 99].includes(code)
 
       if (evRank === 3) {
-        // A storm several days out is planning context, not an active hazard, so
-        // it stays 'info'. A 'warning' here would trip the declutter pass below
-        // and bury today's heat, smoke, and other present-day lines.
         insights.push({
           level: 'info',
           text: isThunder
@@ -1633,8 +1377,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       }
     }
 
-    // Largest temperature swing versus today. Phrased without numbers since
-    // this component doesn't know the user's display unit.
     if (!tempPatternActive && daily.temperature_2m_max?.[0] != null && daily.temperature_2m_min?.[0] != null && insights.length < 4) {
       const dayAvg = (i) => (daily.temperature_2m_max[i] + daily.temperature_2m_min[i]) / 2
       const todayAvg = dayAvg(0)
@@ -1662,9 +1404,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     }
   }
 
-  // Collapse insights that describe the same event on the same day — e.g. the
-  // hourly "thunderstorm tomorrow morning" headline and the daily "thunderstorm
-  // tomorrow" summary. Keeps the first (more specific, time-of-day) one.
   const seenKeys = new Set()
   const deduped = insights.filter(it => {
     if (!it.dedupeKey) return true
@@ -1673,22 +1412,12 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return true
   })
 
-  // ── Pick the single most important insight ────────────────────────────────
-  // The card shows exactly one line. A severe event wins outright, then a
-  // warning; otherwise the list is already ordered now-first, so the first entry
-  // is the most relevant present-condition line. Far-out context (temperature
-  // swings, storms more than 3 days away) is never generated, so it can't win.
   const lead =
     deduped.find(i => i.level === 'severe') ??
     deduped.find(i => i.level === 'warning') ??
     deduped[0]
   const visible = lead ? [lead] : []
 
-  // ── Detail line ───────────────────────────────────────────────────────────
-  // An NWS zone-forecast-style summary of the day's raw numbers, e.g.
-  // "Hot. High near 90°F. Winds SSW at 10 to 20 mph. Chance of rain 30%."
-  // Complements the narrative insights above with concrete temperature, wind,
-  // and precipitation figures for the current day (or tonight's low after dark).
   const detailLine = (() => {
     const currentHour = parseInt(currentHourStr, 10)
     const showLow = current?.is_day === 0 || currentHour >= 20
@@ -1713,9 +1442,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     const degUnit = `°${unit}`
     const tempPhrase = `${showLow ? 'Low' : 'High'} near ${toDisplay(tempF)}${degUnit}`
 
-    // Wind: prevailing direction (circular mean) and a 5-mph-rounded range over
-    // the next 12 hours. The comparisons and the rounding stay in mph, matching
-    // the other wind insights; only the two endpoints are converted for display.
     let windPhrase = ''
     let wlo = Infinity, whi = 0, sx = 0, sy = 0, n = 0
     for (let i = 0; i < Math.min(12, codes.length); i++) {
@@ -1738,8 +1464,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       }
     }
 
-    // Chance of precipitation: today's peak as forecast. Shown only when worth
-    // noting.
     let precipPhraseTxt = ''
     const p = daily?.precipitation_probability_max?.[0]
     if (p != null) {
@@ -1753,16 +1477,10 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return `${tempWord(tempF)}. ${tempPhrase}.${windPhrase}${precipPhraseTxt}`
   })()
 
-  // ── Clothing suggestion ───────────────────────────────────────────────────
-  // A short "what to wear" phrase driven by the feels-like temperature, with a
-  // rain/snow add-on when precipitation is likely enough to plan around.
   const clothingLine = (() => {
     const feels = current?.apparent_temperature ?? current?.temperature_2m
     if (feels == null) return null
 
-    // Icon names the garment for the temperature band. A meaningful chance of
-    // rain or snow adds a second icon for the accessory to grab, rather than
-    // replacing the first — what to wear and what to carry are two answers.
     let advice, Icon, Accessory = null
     if (feels >= 100)     { advice = 'Stay cool, drink water'; Icon = TankTop }
     else if (feels >= 90) { advice = 'T-shirt and shorts';     Icon = Shorts }
@@ -1787,8 +1505,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     return { text: advice, Icon, Accessory, feels }
   })()
 
-  // Live current-conditions icon + color: the sky icon comes from the "right now"
-  // code (slot 0), the color from the actual current temperature.
   const conditions = (() => {
     if (current?.temperature_2m == null) return null
     return { Icon: lucideForCode(codes[0], current.is_day === 0), temp: current.temperature_2m }
@@ -1802,10 +1518,6 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       {showInsight && <div className="section-label">WEATHER INSIGHT</div>}
       {showInsight && <div className="overview-list">
         {visible.map((item, i) => {
-          // Live severe alerts keep the pulsing red dot so they still read as an
-          // urgent, active warning; every other insight gets a tinted line icon.
-          // A line that knows its own icon (the calm-day lines and hazard
-          // callouts) carries it; the rest are matched from their wording.
           const isLiveAlert = hasActiveAlert && item.level === 'severe' && item.immediate
           const Icon = item.icon ?? iconForInsight(item.text, isDay)
           return (

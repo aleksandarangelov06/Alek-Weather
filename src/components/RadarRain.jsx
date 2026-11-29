@@ -2,51 +2,7 @@ import { useEffect, useRef } from 'react'
 import { assertOpenMeteoQuota, noteOpenMeteo429 } from '../utils/openMeteoQuota'
 import { createRain, classifyMask, MASK_PX, PHASE_COLS, PHASE_ROWS } from '../utils/radarRainCore'
 
-// Rain and snow falling on the radar map — only where the radar has echoes, and
-// as whichever one is actually falling there.
-//
-// It started as a glitch: on the web Radar tab the header strip kept mirroring
-// the page's background rain (see mirrorToHeader in WeatherCanvas), so rain fell
-// out of the tab bar onto the map whether the radar had anything there or not.
-// It looked good enough to keep, so this is the deliberate version of it.
-//
-// Where: a few times a second the tiles of the radar frame on screen are drawn
-// into a small offscreen canvas lined up with the map, and read back as a grid
-// of where precipitation is. The tiles are fetched with crossOrigin (every feed
-// here is CORS-open), which is what lets them be read back; if a browser taints
-// the canvas anyway, the read throws and the overlay simply stays empty.
-//
-// What: radar reflectivity can't tell rain from snow, so that comes from surface
-// conditions instead — the current temperature and weather code at a grid of
-// points across the view (see fetchPhaseField), blended between them, so a
-// rain/snow line crossing the map is drawn where it actually is.
-//
-// The drops are one particle field over the whole map; each samples both grids
-// where it is, and is drawn as a streak or a flake — or not at all — accordingly.
-
-//
-// The drops and the mask themselves are in utils/radarRainCore.js; this
-// component finds the tiles, fetches the conditions, and decides where the
-// drawing runs (see "Where the work runs").
-
-// ── Rain or snow, per place ─────────────────────────────────────────────────
-//
-// A coarse grid of current conditions over the view, from Open-Meteo's
-// multi-location query (one request, every point). Each point becomes a single
-// number, its "snow score": negative means snow, positive means rain, and the
-// zero crossing of the blended field is the rain/snow line.
-//
-//   weather code says snow                     → snow, firmly
-//   weather code says freezing rain/drizzle    → rain: it is below freezing,
-//                                                but what is falling is liquid
-//   otherwise                                  → the temperature against 32°F
 const PHASE_URL = 'https://api.open-meteo.com/v1/forecast'
-// Open-Meteo bills a multi-location request one call per point, so the grid is
-// kept small: 12 points, refreshed every half hour, and asked for only while
-// the radar actually shows something falling (see ensureField). It used to be
-// 48 points every five minutes, which on its own could use up the free tier's
-// daily allowance. A rain/snow line moves slowly, and the blend between points
-// still places it smoothly.
 const PHASE_PAD = 0.5              // fetch this much beyond each edge of the view, so a pan rarely leaves it
 const PHASE_MAX_AGE = 30 * 60 * 1000
 const PHASE_RETRY_MS = 2 * 60 * 1000 // after a failed fetch, wait this long before the next
@@ -62,12 +18,8 @@ function snowScore(tempF, code) {
 
 const wrapLng = (lng) => ((((lng + 180) % 360) + 360) % 360) - 180
 
-// The last field fetched, shared across mounts: the web Radar tab is rebuilt on
-// every visit, and a field that still covers the view needn't be asked for again.
 let lastField = null
 
-// Whether `field` is still good for this view: fresh, covering it, and not so
-// much wider than it that its points have become too sparse to place a line.
 function fieldFits(field, b) {
   if (!field || Date.now() - field.at > PHASE_MAX_AGE) return false
   if (b.getSouth() < field.s || b.getNorth() > field.n || b.getWest() < field.w || b.getEast() > field.e) return false
@@ -107,20 +59,8 @@ async function fetchPhaseField(b) {
   return { s, n, w, e, val, temp, at: Date.now() }
 }
 
-// How often the mask is rebuilt from the tiles. Pans between rebuilds are
-// tracked exactly (see createRain), so this only has to keep up with frame
-// changes and tiles arriving.
 const MASK_MS = 180
 
-// ── Where the work runs ──────────────────────────────────────────────────────
-//
-// In a worker wherever the browser can hand it the canvas (radarRainWorker.js):
-// the mask's read-back and every frame's drawing then happen beside the page,
-// not on the thread that is also moving the map and running the phone's
-// full-screen opening. The page keeps only what needs the DOM: finding the
-// tiles, copying them small (createImageBitmap, which the browser does off the
-// main thread), and the map's position. Elsewhere it all runs on the page, as
-// it always did.
 const canOffload = () =>
   typeof Worker !== 'undefined' &&
   typeof OffscreenCanvas !== 'undefined' &&
@@ -128,9 +68,6 @@ const canOffload = () =>
   typeof HTMLCanvasElement !== 'undefined' &&
   'transferControlToOffscreen' in HTMLCanvasElement.prototype
 
-// Copies a tile at roughly mask size, nearest-pixel so each cell is still one
-// of the ramp's own colours. Browsers that don't take the resize options get a
-// full-size copy, which the worker scales instead.
 let resizeOk = true
 async function tileCopy(el, w, h) {
   if (resizeOk) {
@@ -147,11 +84,6 @@ async function tileCopy(el, w, h) {
   return createImageBitmap(el)
 }
 
-// The worker behind a canvas, created once per canvas element. A canvas can
-// hand its drawing over only once, so an effect that runs twice on the same
-// element (React's dev double-run, a new map) reuses it rather than starting a
-// second; it is shut down a tick after the last effect lets go, which is when
-// the element is really gone.
 function claimWorker(canvas) {
   let rec = canvas.__rainWorker
   if (rec) {
@@ -182,24 +114,12 @@ function releaseWorker(canvas) {
   }, 0)
 }
 
-// `snow` is the fallback: the user's own location's verdict, used across the
-// whole map until the grid arrives, and wherever it can't be fetched at all.
-//
-// `paused` stops everything (the drops and the mask's read-backs) while the
-// radar's window is opening or closing on the phone. Nobody needs the rain
-// until the window is open, and stopping it leaves the opening the whole of
-// the device. Lifted, the loop starts again from a fresh mask, and the drops
-// fade in the way they do at an echo's edge.
 export function RadarRain({ map, getLayer, snow = false, paused = false }) {
   const ref = useRef(null)
   const fallback = useRef(snow)
   const pausedRef = useRef(paused)
-  // Set by the main effect: starts or stops the loop to match what is holding
-  // it, and passes a new fallback on to wherever the drawing runs.
   const syncRef = useRef(null)
   const fallbackOut = useRef(null)
-  // Synced after render: writing a ref during render is unsafe under React's
-  // concurrent rendering.
   useEffect(() => {
     fallback.current = snow
     fallbackOut.current?.(snow)
@@ -226,9 +146,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
       return { x: p.x, y: p.y }
     }
 
-    // Fetch a new conditions grid if the current one no longer fits the view.
-    // Only while something is falling on screen: with no echo there is nothing
-    // to call rain or snow, and the request would be spent for nothing.
     const ensureField = async () => {
       if (!hasEcho) return
       const b = map.getBounds()
@@ -241,8 +158,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
         if (!alive) return
         field = lastField = next
       } catch {
-        // Keep whatever we had; the fallback covers the gap. Retried on the
-        // next move or refresh, once PHASE_RETRY_MS has passed.
         failedAt = Date.now()
       } finally {
         fetching = false
@@ -254,8 +169,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
     }
     const onEcho = (echo) => {
       hasEcho = echo
-      // Precipitation has just come on screen with no grid to place it by:
-      // fetch one now rather than waiting for the next move or refresh.
       if (echo && !field) ensureField()
     }
 
@@ -277,8 +190,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
         resize: (w, h, dpr) => worker.postMessage({ type: 'resize', w, h, dpr }),
         fallback: (fb) => worker.postMessage({ type: 'fallback', fb }),
         run: (on) => { if (on) view(); worker.postMessage({ type: 'run', on }) },
-        // Copies of the tiles, then the mask is built in the worker. A round
-        // still copying when the next is due is simply skipped.
         mask: (parts, ramp, place, fb, origin) => {
           if (copying) return
           copying = true
@@ -321,9 +232,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
           const c = mctx.canvas
           if (c.width !== mw || c.height !== mh) { c.width = mw; c.height = mh }
           mctx.clearRect(0, 0, mw, mh)
-          // Nearest-pixel sampling, so each cell reads one of the ramp's own
-          // colours rather than a blend of neighbouring steps. Set every time:
-          // resizing the canvas resets it.
           mctx.imageSmoothingEnabled = false
           for (const p of parts) mctx.drawImage(p.el, p.x, p.y, p.w, p.h)
           let px
@@ -353,8 +261,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
       backend.resize(W, H, Math.min(2, window.devicePixelRatio || 1))
     }
 
-    // Where the radar frame on screen has tiles, in mask cells, and where each
-    // mask row and column is on the globe, for the rain/snow grid.
     const buildMask = () => {
       if (tainted) return
       const layer = getLayer()
@@ -365,9 +271,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
         const base = canvas.getBoundingClientRect()
         for (const key in tiles) {
           const el = tiles[key].el
-          // Image tiles count once loaded. Canvas tiles (the smoothed feeds,
-          // drawn in HrrrLayer) can be read at any point: until painted they
-          // are clear.
           if (!(el instanceof HTMLCanvasElement) && (!el?.complete || !el.naturalWidth)) continue
           const r = el.getBoundingClientRect()
           if (r.right < base.left || r.left > base.right || r.bottom < base.top || r.top > base.bottom) continue
@@ -378,8 +281,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
           })
         }
       }
-      // The map is unrotated Web Mercator, so a column shares one longitude and
-      // a row one latitude: mw + mh projections rather than one per cell.
       let place = null
       if (field) {
         const lngs = new Float64Array(mw), lats = new Float64Array(mh)
@@ -390,11 +291,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
       backend.mask(parts, ramp, place, fallback.current, panOrigin())
     }
 
-    // Only while the map is on screen and the app is in front. On the phone the
-    // radar is one card in the stack, often scrolled well out of view, and it
-    // used to go on rebuilding the mask (a read-back of every tile) every
-    // MASK_MS and animating every frame regardless. Off screen, the loop stops
-    // and the timers skip their work; coming back rebuilds the mask at once.
     let onScreen = true
     const active = () => alive && onScreen && !document.hidden && !pausedRef.current
     const sync = () => {

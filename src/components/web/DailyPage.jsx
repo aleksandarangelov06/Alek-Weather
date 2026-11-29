@@ -10,16 +10,12 @@ import { formatPrecip, formatWind } from '../../utils/units'
 import { averageAt, daylightLength, hourIndexesForDate, shortDate, weekdayLabel } from './webData'
 import { useMediaQuery } from './useMediaQuery'
 
-// The width where the This week page switches from the stacked accordion to the
-// week board. Matches the 1099px fold in WebApp.css.
 export const BOARD_MQ = '(min-width: 1100px)'
 
 const CHART_H = 190
 const PAD_TOP = 30
 const PAD_BOTTOM = 42
 
-// Board plot: no axis row (the column headers above name the days), so the
-// curve gets the whole height bar room for the labels above and below it.
 const BOARD_PLOT_H = 170
 const BOARD_PAD_TOP = 26
 const BOARD_PAD_BOTTOM = 26
@@ -31,9 +27,6 @@ function longDate(dateStr) {
   return new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 }
 
-// Builds the high/low curves and the band between them for a set of x
-// positions. Shared by the stacked chart and the board so both draw the same
-// shape.
 function weekCurves(daily, x, top, height) {
   const highs = daily.temperature_2m_max
   const lows = daily.temperature_2m_min
@@ -43,9 +36,6 @@ function weekCurves(daily, x, top, height) {
   const lowPts = lows.map((t, i) => [x(i), y(t)])
   const highLine = smoothPath(highPts)
   const lowLine = smoothPath(lowPts)
-  // Close the band by running the high curve forward, dropping to the last low
-  // point, then tracing the low curve back. The reversed curve's own "move to"
-  // would lift the pen and break the fill, so it becomes a "line to" instead.
   const lowReturn = smoothPath([...lowPts].reverse()).replace(/^M/, 'L')
   const band = highPts.length ? `${highLine} ${lowReturn} Z` : ''
   return { highs, lows, min, max, highPts, lowPts, highLine, lowLine, band }
@@ -62,9 +52,6 @@ function BandGradient({ id, min, max, colorCoding }) {
   )
 }
 
-// Both curves of the week at once. The band between them is the day's swing,
-// which is the thing a range bar per row can't show — whether the week is
-// warming, cooling, or just wobbling. Used by the stacked (narrow) layout.
 function WeekChart({ daily, timezone, unit, colorCoding }) {
   const [ref, width] = useMeasure()
   const n = daily.time.length
@@ -104,11 +91,6 @@ function WeekChart({ daily, timezone, unit, colorCoding }) {
   )
 }
 
-// Desktop: the week as one board. Each day is a column — its header (day,
-// icon, rain chance) and its slice of the temperature curve stacked in the
-// same clickable strip — so the chart and the days can't be read against the
-// wrong one, and picking a day is a single click on whatever part of it caught
-// the eye. The selected column stays lit; the panel below shows that day.
 function WeekBoard({ daily, timezone, unit, colorCoding, selected, onSelect }) {
   const [ref, width] = useMeasure()
   const tabs = useRef([])
@@ -256,17 +238,12 @@ function DayHours({ weather, date, unit, colorCoding }) {
   )
 }
 
-// Hourly chart geometry: the temperature curve on top, rain-chance bars under
-// it (only when the day has any rain to show), hour labels along the bottom.
 const HC_TEMP_TOP = 24
 const HC_TEMP_SPAN = 118
 const HC_BAR_GAP = 14
 const HC_BAR_H = 40
 const HC_LABEL_GAP = 22
 
-// The selected day's hours as one chart that fills the panel instead of a strip
-// that scrolls. Every hour is a column; icons, temperature and rain chance
-// line up in it, and hovering a column reads the hour out in full above.
 function HourChart({ weather, date, unit, colorCoding }) {
   const [ref, width] = useMeasure()
   const [hover, setHover] = useState(null)
@@ -276,15 +253,10 @@ function HourChart({ weather, date, unit, colorCoding }) {
   if (!n) return <p className="web-hc-empty">No hourly forecast for this day yet.</p>
 
   const colW = width / n
-  // Thin out labels and icons when the columns get narrow, always keeping
-  // the same hours so icon, temperature and time stay stacked together.
   const every = colW >= 46 ? 1 : colW >= 23 ? 2 : 3
   const x = (k) => (k + 0.5) * colW
 
   const temps = idxs.map((hi) => hourly.temperature_2m[hi])
-  // The day's own range, not rounded out to nice numbers: there are no
-  // gridlines to land on here, and rounding left a band of empty chart above
-  // or below the curve. A floor on the span keeps a flat day from looking wild.
   const lo = Math.min(...temps)
   const hi = Math.max(...temps)
   const mid = (lo + hi) / 2
@@ -410,11 +382,6 @@ function HourChart({ weather, date, unit, colorCoding }) {
   )
 }
 
-// The selected day in full. The header carries the at-a-glance summary (icon,
-// day, conditions, high/low) in one line; under it the hours are charted
-// across most of the width with the day's numbers listed beside them.
-// Prev/next name the day they go to, so stepping through the week doesn't
-// mean going back up to the board.
 function DayView({ weather, i, onSelect, unit, units, colorCoding }) {
   const { daily, timezone } = weather
   const date = daily.time[i]

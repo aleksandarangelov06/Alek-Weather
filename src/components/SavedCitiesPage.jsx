@@ -4,14 +4,7 @@ import { sameCity, placeRegion } from '../utils/location'
 import { armPageTransition } from '../utils/pageTransition'
 import { PlaceRow, PlaceSection } from './PlaceRows'
 
-// The phone shells' saved locations page, opened from the splash's corner
-// button. It keeps the page chrome (header, transition) of .settings-page, and
-// its lists are the search sheet's: the same grouped panels, tiles and rows,
-// in the same order — Home and saved as "Your places", then recents — so the
-// two pages that list your places look like one.
 export function SavedCitiesPage({ cities, onSelect, onRemove, onBack, currentLocation, closing, recents = [], onRemoveRecent, home, onRemoveHome }) {
-  // Home first, then saved without it, and recents without anything already
-  // listed above them, so no city shows up twice on the page.
   const saved = home ? cities.filter(c => !sameCity(c, home)) : cities
   const places = [home, ...saved].filter(Boolean)
   const recentList = recents.filter(r => !places.some(p => sameCity(p, r)))

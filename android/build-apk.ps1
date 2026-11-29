@@ -1,45 +1,24 @@
 # Builds Alek Weather as an Android APK.
 #
-# The web app is the source of truth: this runs the normal Vite build, copies
-# dist/ into the APK's assets, and lets Gradle package it. MainActivity serves
-# those assets over https://appassets.androidplatform.net/ via
-# WebViewAssetLoader, so the base path stays "/" and the bundle is byte-for-byte
-# the same one that ships to GitHub Pages.
-#
-# Prereqs (already installed under ~/android-tools): JDK 17, Gradle 8.7,
-# Android SDK platform 34 + build-tools 34.
-#
 #   powershell -ExecutionPolicy Bypass -File android\build-apk.ps1            # debug
 #   powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Release   # signed
 #
-# -Release needs android\keystore.properties (gitignored) pointing at the
-# keystore outside the repo. Anything published publicly should be -Release:
-# debug builds set android:debuggable="true".
+# -Release needs android\keystore.properties (gitignored).
 
 param([switch]$Release)
 
 $ErrorActionPreference = 'Stop'
 
 $tools   = Join-Path $env:USERPROFILE 'android-tools'
-$root    = Split-Path -Parent $PSScriptRoot          # the WeatherApp repo
+$root    = Split-Path -Parent $PSScriptRoot
 $android = $PSScriptRoot
 $assets  = Join-Path $android 'app\src\main\assets'
 
-# Resolved by glob rather than pinned to an exact build: the JDK 17 directory
-# name carries its patch version (jdk-17.0.20+8), so hardcoding one means the
-# script breaks the next time the toolchain is refreshed. Any 17.x will do:
-# AGP 8.2.2 requires 17 and does not yet run on 21+.
-#
-# Keep this file pure ASCII. Windows PowerShell 5.1 reads a .ps1 with no BOM as
-# ANSI, so a stray em-dash in a comment becomes mojibake and takes the parser
-# down with it - the error lands on an unrelated line, which is a genuinely
-# baffling ten minutes if you have not seen it before.
+# Keep this file pure ASCII: PowerShell 5.1 reads a BOM-less .ps1 as ANSI.
 $jdk = Get-ChildItem (Join-Path $tools 'jdk') -Directory -Filter 'jdk-17*' -ErrorAction SilentlyContinue |
        Sort-Object Name | Select-Object -Last 1
 if (-not $jdk) { throw "No JDK 17 under $tools\jdk - see android/README.md for the toolchain setup." }
 $env:JAVA_HOME = $jdk.FullName
-# Gradle finds the SDK through this; the alternative is a local.properties that
-# would have to be gitignored and recreated on every machine.
 $env:ANDROID_HOME = Join-Path $tools 'sdk'
 $gradle           = Join-Path $tools 'gradle-8.7\bin\gradle.bat'
 
@@ -51,8 +30,6 @@ try {
 } finally { Pop-Location }
 
 Write-Host '==> Copying dist/ into APK assets' -ForegroundColor Cyan
-# Wipe first: stale hashed bundles left behind would bloat the APK and the
-# service worker's precache manifest would not reference them anyway.
 if (Test-Path $assets) { Remove-Item -Recurse -Force $assets }
 New-Item -ItemType Directory -Force -Path $assets | Out-Null
 Copy-Item -Recurse -Force (Join-Path $root 'dist\*') $assets

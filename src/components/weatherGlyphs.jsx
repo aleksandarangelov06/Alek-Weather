@@ -1,32 +1,3 @@
-// Weather glyphs — inline SVG bodies for WeatherIcon.
-//
-// Redrawn from Microsoft's Fluent emoji set, which these icons were previously
-// loaded from over jsDelivr as <img>. An external SVG in an <img> is a sealed
-// document: it can't be animated, can't follow the theme, and can't be reached
-// into (which is why StormStrongIcon used to overlay a hand-copied bolt, and why
-// fog was always drawn inline). Inlining them removes the CDN round-trip too,
-// which matters for the offline PWA and the APK shell.
-//
-// Two deliberate reductions from the upstream art:
-//   1. Every feGaussianBlur inner-shadow filter is dropped. They read as a faint
-//      bevel at 200px and as nothing at all at the 22px the hourly strip uses,
-//      and filters are the expensive part of rendering an SVG.
-//   2. Fluent stacks up to ten gradient passes over one path (the sun does; the
-//      rain cloud does it five times). Only the base fill and the one or two
-//      passes that visibly shape the form are kept.
-// Between them the set went from ~230 KB of downloaded SVG to what's below.
-//
-// Cloud body colours are CSS variables, not hexes, so dark mode can tone down
-// the pale lavender instead of glowing against a dark ground. See --wi-cloud*
-// in App.css.
-//
-// Each glyph takes `u`, a per-instance id prefix from useId(). Gradient ids are
-// document-global, so without it two icons on the same screen would collide.
-//
-// Generated from the upstream assets rather than transcribed by hand; edit the
-// shapes here, not upstream.
-
-// ── sun ───────────────────────────────────────────────────────
 export function SunGlyph({ u }) {
   return (
     <>
@@ -46,7 +17,6 @@ export function SunGlyph({ u }) {
   )
 }
 
-// ── moon ──────────────────────────────────────────────────────
 export function MoonGlyph({ u }) {
   return (
     <>
@@ -76,7 +46,6 @@ export function MoonGlyph({ u }) {
   )
 }
 
-// ── sunSmall ──────────────────────────────────────────────────
 export function SunSmallGlyph({ u }) {
   return (
     <>
@@ -105,7 +74,6 @@ export function SunSmallGlyph({ u }) {
   )
 }
 
-// ── sunCloud ──────────────────────────────────────────────────
 export function SunCloudGlyph({ u }) {
   return (
     <>
@@ -134,7 +102,6 @@ export function SunCloudGlyph({ u }) {
   )
 }
 
-// ── cloud ─────────────────────────────────────────────────────
 export function CloudGlyph({ u }) {
   return (
     <>
@@ -155,7 +122,6 @@ export function CloudGlyph({ u }) {
   )
 }
 
-// ── sunRain ───────────────────────────────────────────────────
 export function SunRainGlyph({ u }) {
   return (
     <>
@@ -189,7 +155,6 @@ export function SunRainGlyph({ u }) {
   )
 }
 
-// ── rain ──────────────────────────────────────────────────────
 export function RainGlyph({ u }) {
   return (
     <>
@@ -214,7 +179,6 @@ export function RainGlyph({ u }) {
   )
 }
 
-// ── snow ──────────────────────────────────────────────────────
 export function SnowGlyph({ u }) {
   return (
     <>
@@ -225,10 +189,6 @@ export function SnowGlyph({ u }) {
       <g className="wi-part wi-part--puff">
       <path d="M12.792 12.4303C15.0199 12.4303 16.826 10.6242 16.826 8.39632C16.826 6.16843 15.0199 4.36237 12.792 4.36237C10.5641 4.36237 8.75806 6.16843 8.75806 8.39632C8.75806 10.6242 10.5641 12.4303 12.792 12.4303Z" fill={`url(#${u}-g0)`} />
       </g>
-      {/* Two snowflakes, drawn under the cloud so each one falls out from
-          behind it, turning, and fades away before starting over (see
-          .wi-fallflake in App.css). Nothing else falls: the small dots and
-          the circle in each flake's middle read as a second snowfall. */}
       <g className="wi-part wi-part--caps">
       <path d="M9.09027 25.077L9.26305 25.4391C9.36476 25.6522 9.30347 25.9075 9.11606 26.0512L8.95121 26.1776C8.24865 26.7164 8.60009 27.8386 9.48447 27.8804L9.57363 27.8846C9.83258 27.8969 10.0392 28.105 10.0496 28.364L10.0643 28.7307C10.0948 29.4901 10.9946 29.8722 11.5622 29.3667L11.8215 29.1358C12.0053 28.9721 12.2808 28.9665 12.4711 29.1225L12.6818 29.2953C13.2739 29.7807 14.1632 29.3522 14.1523 28.5866L14.1468 28.1971C14.1433 27.9459 14.3268 27.731 14.5755 27.6952L14.736 27.672C15.5295 27.5577 15.8118 26.557 15.195 26.0448L14.8873 25.7893C14.7103 25.6424 14.6565 25.3936 14.7568 25.1866L14.8554 24.9832C15.2206 24.2299 14.5034 23.4067 13.7071 23.6653L13.4946 23.7343C13.27 23.8072 13.025 23.7131 12.9071 23.5085L12.7097 23.1662C12.3517 22.5454 11.447 22.5717 11.1256 23.2122L10.941 23.5801C10.8454 23.7706 10.6395 23.8796 10.4282 23.8514L10.0213 23.7973C9.31295 23.703 8.78252 24.4321 9.09027 25.077Z" fill="var(--wi-D1C8FF, #D1C8FF)" className="wi-mote wi-fallflake" />
       <path d="M19.0455 22.6271L19.2409 22.7583C19.3559 22.8355 19.4012 22.9826 19.3496 23.1112L19.3041 23.2242C19.1104 23.7061 19.6231 24.1675 20.082 23.9244L20.1283 23.8999C20.2626 23.8287 20.4291 23.8721 20.5117 23.9997L20.6287 24.1804C20.871 24.5546 21.4393 24.4787 21.5748 24.054L21.6367 23.8599C21.6806 23.7224 21.818 23.6372 21.9606 23.6592L22.1186 23.6834C22.5625 23.7516 22.8833 23.2696 22.6492 22.8864L22.53 22.6914C22.4532 22.5656 22.4816 22.4024 22.5964 22.31L22.6706 22.2503C23.0369 21.9556 22.8804 21.3661 22.4161 21.2919L22.1845 21.2548C22.0512 21.2335 21.9497 21.124 21.9385 20.9895L21.9275 20.8575C21.8868 20.3681 21.2789 20.1668 20.9542 20.5352L20.8675 20.6336C20.7759 20.7375 20.6242 20.7632 20.5035 20.6951L20.3016 20.5813C19.9354 20.3749 19.4866 20.6584 19.5158 21.0778L19.5325 21.3186C19.5411 21.4434 19.4698 21.5599 19.3547 21.6088L19.1331 21.703C18.7474 21.867 18.6975 22.3935 19.0455 22.6271Z" fill="var(--wi-D1C8FF, #D1C8FF)" className="wi-mote wi-fallflake" />
@@ -241,7 +201,6 @@ export function SnowGlyph({ u }) {
   )
 }
 
-// ── snowflake ─────────────────────────────────────────────────
 export function SnowflakeGlyph({ u }) {
   return (
     <>
@@ -259,7 +218,6 @@ export function SnowflakeGlyph({ u }) {
   )
 }
 
-// ── storm ─────────────────────────────────────────────────────
 export function StormGlyph({ u }) {
   return (
     <>
@@ -292,7 +250,6 @@ export function StormGlyph({ u }) {
   )
 }
 
-// ── therm ─────────────────────────────────────────────────────
 export function ThermGlyph({ u }) {
   return (
     <>

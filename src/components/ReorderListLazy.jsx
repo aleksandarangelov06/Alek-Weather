@@ -7,9 +7,6 @@ const makeImpl = () => lazy(() => loadReorderList().then(m => ({ default: m.Reor
 let ReorderListImpl = makeImpl()
 const freshImpl = () => { ReorderListImpl = makeImpl() }
 
-// The same rows without the drag, for the moment the chunk is still loading
-// (and for good if it can't load: the minus buttons still work, only dragging
-// is missing). Same markup, so nothing moves when the real list takes over.
 function StaticRows({ blocks, removable, onRemove }) {
   return blocks.map(id => (
     <ReorderRowView key={id} id={id} onRemove={removable.includes(id) ? onRemove : null} />

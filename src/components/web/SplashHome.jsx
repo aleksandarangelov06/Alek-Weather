@@ -6,28 +6,14 @@ import { useCityConditions, conditionKey } from '../../hooks/useCityConditions'
 import { getWeatherInfo, toTemp } from '../../utils/weatherCodes'
 import { sameCity } from '../../utils/location'
 
-// One row of three: enough to get back to the places you actually use, without
-// the splash turning into a list.
 const MAX_CARDS = 3
 
-// The desktop splash: a search field and the places you've already looked at,
-// so opening the app on a monitor lands on something usable instead of a
-// tap-anywhere hint. Home shows one row of recent places; home and every saved
-// city have their own view (`showSaved`), opened from the Saved locations
-// button at the foot of the splash, which scrolls in the space the search
-// field and recents take up.
 export function SplashHome({
   recents, savedCities, home, unit, exiting, busy, active, showSaved, onCloseSaved,
   onSelect, onRemoveRecent, onRemoveSaved, onRemoveHome,
   onSearch, searchResults, onSelectResult, onUseLocation, onClearSearch,
   isSaved, isHome, here,
 }) {
-  // A printable keypress with nothing focused seeds the field and remounts it,
-  // so typing on the splash starts a search the same way it does on the empty
-  // state. Remounting (rather than focusing and hoping the browser delivers the
-  // character) is what makes the first letter land reliably. `active` is off
-  // while a panel (settings, saved cities) covers the splash, so typing there
-  // isn't stolen by a search field the user can't even see.
   const [seed, setSeed] = useState(null) // { char, n }
 
   useEffect(() => {
@@ -43,14 +29,8 @@ export function SplashHome({
     return () => document.removeEventListener('keydown', handler)
   }, [active])
 
-  // The splash covers the loading skeleton underneath it, so the card that was
-  // clicked carries the spinner — otherwise picking a city looks like nothing
-  // happened until the forecast lands. Only ever read alongside `busy`, so a
-  // value left over from a finished fetch marks nothing.
   const [pending, setPending] = useState(null)
 
-  // Home is the recent row; the saved view is home first, then every saved
-  // city. Conditions are only asked for the places on screen.
   const recentRow = recents.slice(0, MAX_CARDS)
   const saved = [
     ...(home ? [home] : []),
@@ -111,8 +91,6 @@ export function SplashHome({
         />
       </div>
 
-      {/* The place the splash's sky is showing, found from the device. Opens
-          that forecast, the same way picking a recent card does. */}
       {here && (
         <button
           className="splash-here"
@@ -151,14 +129,10 @@ export function SplashHome({
           <span className="splash-city-name">
             {atHome && <House size={14} className="splash-city-home" aria-label="Home" />}
             {city.name}
-            {/* The most recent place is the one the splash's sky,
-                icon and headline are showing (see useLocalConditions). */}
             {showing && (
               <Navigation size={14} className="splash-city-here" aria-label="Showing this weather" />
             )}
           </span>
-          {/* Cities stored from a search keep the country code on
-              `country`, not `country_code` — fall back to it. */}
           <span className="splash-city-sub">
             {[city.admin1, city.country_code ?? city.country].filter(Boolean).join(', ') || ' '}
           </span>

@@ -1,16 +1,3 @@
-// Clothing glyphs — line icons for the overview's CLOTHING line.
-//
-// lucide-react ships exactly one garment (`Shirt`), so every band below 60°F
-// used to fall back on a weather glyph: a gust for the jacket range, a
-// snowflake for the heavy-layer range. Those describe the temperature, which
-// the line already states in words, instead of the thing you're being told to
-// put on. These fill the gap.
-//
-// Drawn to lucide's grid so they sit beside `Shirt` and `Umbrella` without
-// looking imported: 24×24 viewBox, no fill, 2px currentColor stroke, round
-// caps and joins. They take the same props lucide icons do (`size`,
-// `className`, `style`, `aria-hidden`), so they're drop-in at any call site.
-
 function Glyph({ size = 24, children, ...rest }) {
   return (
     <svg
@@ -52,8 +39,6 @@ export function Shorts(props) {
   )
 }
 
-// Sleeves run to the wrist instead of the bicep: one long-sleeve step warmer
-// than lucide's `Shirt`.
 export function LongSleeve(props) {
   return (
     <Glyph {...props}>
@@ -63,8 +48,6 @@ export function LongSleeve(props) {
   )
 }
 
-// Long sleeves plus the two things only a hoodie has: a hood seam and the
-// drawstrings hanging off it.
 export function Hoodie(props) {
   return (
     <Glyph {...props}>
@@ -76,8 +59,6 @@ export function Hoodie(props) {
   )
 }
 
-// Full-length centre zip and an open V collar: the zip is what separates this
-// from every pullover above it.
 export function Jacket(props) {
   return (
     <Glyph {...props}>
@@ -88,8 +69,6 @@ export function Jacket(props) {
   )
 }
 
-// Longer body and a belt at the waist — a trench, read against the jacket's
-// bare zip.
 export function Coat(props) {
   return (
     <Glyph {...props}>
@@ -112,8 +91,6 @@ export function Parka(props) {
   )
 }
 
-// Cuffed dome with a bobble. Unmistakable at small sizes, which is why the
-// coldest bands lead with accessories rather than another coat silhouette.
 export function Beanie(props) {
   return (
     <Glyph {...props}>
@@ -124,8 +101,6 @@ export function Beanie(props) {
   )
 }
 
-// Mitten, not a glove: the single thumb keeps it legible where five fingers
-// would collapse into a smudge.
 export function Mitten(props) {
   return (
     <Glyph {...props}>
@@ -136,14 +111,6 @@ export function Mitten(props) {
   )
 }
 
-// lucide's `Umbrella` (same three paths) with rain landing on it: three short
-// streaks start above the 24px box and fall onto the canopy, where they vanish.
-// The svg overflows for that, so the drops can enter from above the icon
-// without shrinking the umbrella to make room. Each drop's --fall is how far it
-// travels to meet the canopy at its x — the dome is an arc of radius ~10.3
-// centred at (12, 14.56), so surface y = 14.56 - sqrt(10.28² - (x-12)²).
-// The fall itself is CSS (.umbrella-drop in App.css), so Animated Icons and
-// reduced motion leave it a still umbrella.
 export function RainUmbrella({ className = '', ...props }) {
   return (
     <Glyph {...props} className={`rain-umbrella ${className}`.trim()} style={{ overflow: 'visible', ...props.style }}>
@@ -157,8 +124,6 @@ export function RainUmbrella({ className = '', ...props }) {
   )
 }
 
-// Shaft, instep, heel — a rain/snow boot, replacing lucide's `Footprints`,
-// which drew where you'd walked rather than what to put on.
 export function Boot(props) {
   return (
     <Glyph {...props}>

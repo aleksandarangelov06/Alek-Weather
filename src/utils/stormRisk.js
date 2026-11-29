@@ -1,21 +1,5 @@
 import { precipTier, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 
-// Storm risk for an hour, 0–100, from everything that makes weather stormy
-// rather than from thunderstorm fuel alone. CAPE (the old measure) only says
-// whether the air *could* feed a thunderstorm, so a wet, windy day with stable
-// air read "Minimal" right beside a "Likely" rain card. The score is the worst
-// of three parts:
-//
-//   thunder  CAPE, raised to a floor when the forecast itself has thunder (and
-//            higher still under a severe thunderstorm warning)
-//   wet      the chance of rain or snow, weighted by how heavy the forecast
-//            hour's precipitation is
-//   wind     the gusts
-//
-// with a small bump when rain and strong gusts come together. The bands are a
-// fifth of the scale each, labelled as the CAPE bands were, and CAPE maps onto
-// the scale so that its old thresholds land on the same band edges.
-
 const LEVELS = [
   { label: 'Minimal',  color: 'var(--cond-green)' },
   { label: 'Low',      color: 'var(--cond-lime)' },
@@ -39,13 +23,7 @@ function scale(points, v) {
 
 // J/kg. 300 / 1,000 / 2,500 / 4,000 were the Low → Extreme edges before.
 const CAPE_SCALE = [[0, 0], [300, 20], [1000, 40], [2500, 60], [4000, 80], [6000, 100]]
-// mph (the forecast is requested in mph whatever the display unit). 40 mph is
-// gusty, ~50 is wind-advisory strength, 58 is the severe-thunderstorm gust.
 const GUST_SCALE = [[30, 0], [40, 22], [50, 42], [58, 62], [75, 85], [100, 100]]
-// By precipitation tier (weatherCodes.precipTier): [floor, per percent, cap].
-// Light rain or a bare chance of it tops out at Low however certain it is;
-// it takes a heavier forecast to reach Moderate and beyond. Rain at 50% or
-// more (the precipitation card's "Likely") always reaches Low.
 const WET_SCALE = [
   [0,  0.4,  39],  // no precipitation in the hour's code, only a chance of it
   [0,  0.45, 39],  // light
@@ -59,8 +37,6 @@ export function stormLevel(score) {
   return { index, ...LEVELS[index] }
 }
 
-// The three parts of an hour's score, each 0-100, before they are combined.
-// The Storm Center shows them side by side as its hazard tiles.
 export function stormParts({ cape, code, pop, gust, severe = false }) {
   const p = Number.isFinite(pop) ? pop : 0
   const thunderCode = THUNDER_CODES.has(code)
@@ -98,8 +74,6 @@ export function stormHour({ cape, code, pop, gust, severe = false }) {
   }
 }
 
-// Every hour from `from` on (at most `count`), each with its time. `severeNow`
-// is an active severe thunderstorm warning, which applies to the first hour.
 export function stormHours(hourly, from, count = Infinity, severeNow = false) {
   const times = hourly?.time ?? []
   const start = Math.max(0, from)
@@ -176,8 +150,6 @@ const LATER_NOTES = {
   wind: [null, 'gusty winds are likely', 'strong gusts are likely', 'damaging gusts are possible', 'dangerous winds are possible'],
 }
 
-// One line for the current hour; when that is quiet, the worst of the next
-// day (`peak`) and when it comes (`peakTime`, already formatted).
 export function stormNote(now, peak, peakTime) {
   if (now && now.level.index > 0) {
     const notes = now.kind === 'thunder' && now.thunderCode ? NOW_NOTES.thunderForecast : NOW_NOTES[now.kind]

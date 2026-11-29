@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 
-// Shared drawing helpers for the web app's charts. The mobile cards each draw
-// their own inline SVG; the web pages are wide enough that several of them need
-// the same primitives, so they live here instead of being copied per page.
-
-// Smooth cubic-bezier path through the points (Catmull-Rom → Bézier). Same
-// construction the mobile hourly graph uses, so the two look like one family.
 export function smoothPath(pts) {
   if (pts.length < 2) return ''
   let d = `M ${pts[0][0]} ${pts[0][1]}`
@@ -23,10 +17,6 @@ export function smoothPath(pts) {
   return d
 }
 
-// Width of an element, tracked live. The web charts are drawn in real pixels
-// rather than a scaled viewBox — a viewBox that stretches to the container
-// would smear the stroke widths and text along with it — so every chart needs
-// to know how wide its card actually is.
 export function useMeasure() {
   const ref = useRef(null)
   const [width, setWidth] = useState(0)
@@ -41,8 +31,6 @@ export function useMeasure() {
   return [ref, width]
 }
 
-// Nice round bounds around a series, so gridlines land on readable numbers
-// instead of the raw min/max. `pad` keeps the curve off the top and bottom edges.
 export function niceBounds(values, step = 5, pad = 1) {
   const clean = values.filter((v) => v != null && Number.isFinite(v))
   if (!clean.length) return { min: 0, max: 1 }
@@ -53,9 +41,6 @@ export function niceBounds(values, step = 5, pad = 1) {
   return { min, max: max === min ? min + step : max }
 }
 
-// Stable id for a gradient from its own content — two sparklines with identical
-// data and colour can safely share one definition, and unlike useId the value
-// survives a re-render without changing.
 export function hashString(s) {
   let h = 0
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0

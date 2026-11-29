@@ -1,23 +1,3 @@
-// Random scene order for the weather animation (the .boot-stage in index.html):
-// the boot screen's, and every in-app loading screen's copy of it.
-//
-// index.html's CSS plays the scenes in a fixed order on a 3.5s loop; that stays
-// as the fallback. This replaces it with a shuffled sequence: four rounds of
-// the five scenes, each round in a fresh random order, so every scene comes up
-// equally often, never twice running (not even where the sequence loops back
-// to its start), and the order doesn't visibly repeat for 14 seconds. Each
-// showing gets a new sequence.
-//
-// It is played with the Web Animations API rather than by swapping classes on a
-// timer, so the compositor runs it exactly as it ran the CSS: no scene change
-// waits on the main thread, which is busy for most of a launch and a refresh.
-// Each slide gets one keyframe track spanning the whole sequence, with a pop
-// at each of its turns, so the whole thing is set up once and never touched.
-//
-// Loaded as a plain script straight after the boot screen's markup, before the
-// first paint, and runs on that stage there. It also leaves the function on
-// window (alekBootCycle) for the app to run on its loading screen's copy (see
-// startBootCycle in src/utils/bootStage.js).
 (function () {
   var BEAT = 700      // ms each scene has the stage
   var POPPED = 210    // ms into its turn the pop has settled
@@ -39,9 +19,6 @@
 
   function swap(a, i, j) { var t = a[i]; a[i] = a[j]; a[j] = t }
 
-  // Rounds of distinct scenes, so no scene repeats inside one. Where two meet,
-  // and where the end wraps round to the start, a repeat is fixed by swapping
-  // within the round, which keeps every round a full set.
   function sequence(count) {
     var seq = []
     for (var r = 0; r < ROUNDS; r++) {
@@ -87,7 +64,5 @@
   }
 
   window.alekBootCycle = start
-  // In the APK the launch screen is native and #boot only a blank cover under
-  // it (data-native-boot, see boot-sky.js): nothing of its own to play.
   if (!document.documentElement.hasAttribute('data-native-boot')) start(document.querySelector('#boot .boot-stage'))
 })()

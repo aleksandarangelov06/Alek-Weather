@@ -30,28 +30,6 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * The launch screen: the page's boot animation (#boot in index.html), drawn
- * natively over the WebView from the first frame until the page is ready.
- *
- * Why native: in a WebView even a compositor-only CSS animation shares the
- * launch with the page. Its frames are pulled through the app's UI thread and
- * drawn on the render thread the WebView also rasterises on, and at a cold
- * start all of that is busy (Chromium starting, the bundle, the first render,
- * the forecast landing), so the animation stuttered however fast the phone.
- *
- * Here the moving part is a SurfaceView above the window, drawn in software
- * on a thread of its own and timed by that thread's own Choreographer, from
- * bitmaps rendered once ([BootArt]). SurfaceFlinger composites it directly, so
- * nothing the WebView, the UI thread or the render thread does can hold one of
- * its frames back. Behind it, plain views paint the background and the sky,
- * which hold still.
- *
- * The page drives it through MainActivity's AndroidBoot bridge: it reports the
- * look (the theme, and the sky its own boot screen would show) and lifts it
- * when App would lift #boot. Until then #boot stays in the page as a blank
- * cover, so the app's launch staging underneath is unchanged.
- */
 @SuppressLint("ViewConstructor")
 internal class BootOverlay(
     context: Context,
@@ -61,9 +39,6 @@ internal class BootOverlay(
 ) : FrameLayout(context), SurfaceHolder.Callback {
 
     private companion object {
-        // The scene order's timing (public/boot-cycle.js): each slide has the
-        // stage for a beat, popped in by POPPED, leaving from LEAVING, gone by
-        // GONE (overlapping the next one's pop).
         const val BEAT = 700f
         const val POPPED = 210f
         const val LEAVING = 595f
@@ -132,8 +107,6 @@ internal class BootOverlay(
     private val nameHeight = namePaint.fontMetrics.let { it.descent - it.ascent }
     private val nameWidth = namePaint.measureText(NAME)
 
-    // The stage and the name below it, a column centred on the screen as the
-    // page's is, with the margins inside the surface.
     private val surfaceWidth = ceil(max(stagePx, nameWidth + 2f * shadowPadPx) + 2f * marginPx).toInt()
     private val surfaceHeight = ceil(marginPx + stagePx + gapPx + nameHeight + marginPx).toInt()
 
@@ -203,8 +176,6 @@ internal class BootOverlay(
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
 
-    // Returns only once no frame is being drawn into the surface, so it is
-    // never touched after the system takes it back.
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         synchronized(lock) { this.holder = null }
     }
@@ -266,9 +237,6 @@ internal class BootOverlay(
 
     private fun px(dp: Float) = BootArt.px(dp, density).toFloat()
 
-    // The page's boot name is Google Sans at 500 where the font is to hand
-    // (Pixels ship it), else the system sans at that weight: Roboto Medium,
-    // the page's own fallback.
     private fun nameTypeface(): Typeface {
         val family = Typeface.create("google-sans", Typeface.NORMAL)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -278,9 +246,6 @@ internal class BootOverlay(
         }
     }
 
-    // Rounds of the slides, each in a fresh random order, so every scene comes
-    // up equally often and never twice running, not even where the loop wraps
-    // (public/boot-cycle.js's sequence).
     private fun sequence(count: Int): IntArray {
         val seq = ArrayList<Int>(count * ROUNDS)
         repeat(ROUNDS) {
@@ -384,8 +349,6 @@ internal class BootOverlay(
                 val size = if (s == 0) stagePx else glyphPx
                 val left = stageLeft + inset
                 val top = stageTop + inset
-                // Faded as one piece, as the page's slide is, so a drop
-                // doesn't show through a half-faded cloud.
                 val grouped = slideAlpha < 1f
                 if (grouped) {
                     val pad = size * 0.3f
@@ -403,9 +366,6 @@ internal class BootOverlay(
             }
         }
 
-        // Slide s's state at time t, from the shuffled order: popping in from
-        // small with a slight overshoot, holding, then shrinking away as the
-        // next one pops in. Into slideAlpha and slideScale.
         private fun slide(s: Int, t: Float) {
             val total = order.size * BEAT
             val time = t % total
@@ -415,8 +375,6 @@ internal class BootOverlay(
                 if (order[i] != s) continue
                 var local = time - i * BEAT
                 if (local < 0f) {
-                    // The last turn's exit runs into the next loop's first pop,
-                    // but there is no last turn before the first loop.
                     if (t < total) continue
                     local += total
                 }
@@ -443,9 +401,6 @@ internal class BootOverlay(
             slideScale = if (still) 1f else scale
         }
 
-        // One layer's own loop, as its keyframes in index.html run it: the
-        // rays turning, the sun breathing, a cloud drifting there and back, a
-        // drop falling, a flake wandering down, the bolt striking.
         private fun drawLayer(canvas: Canvas, i: Int, d: BootArt.Drawn, t: Float, slideLeft: Float, slideTop: Float) {
             val layer = BootArt.LAYERS[i]
             val box = layerBox[i]
@@ -593,12 +548,6 @@ internal class BootOverlay(
     }
 }
 
-/**
- * How the launch screen looks: the page's Theme setting, and the sky its own
- * boot screen would open on (both as public/boot-sky.js reads them). The page
- * reports it through AndroidBoot.look, and it is kept here so the next launch
- * shows it from its very first frame, before there is a page to ask.
- */
 internal class BootLook(val theme: String, val sky: String) {
     /** "on" is dark, "off" light; anything else follows the system. */
     fun dark(context: Context): Boolean = when (theme) {

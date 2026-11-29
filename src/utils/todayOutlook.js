@@ -1,9 +1,3 @@
-// The Today card's reading of the day: how it compares with yesterday, and
-// 1–10 ratings for being outside, driving and exercise.
-// Pure functions over the forecast arrays, so they can be tested without a
-// component. Every temperature in here is °F and every wind speed mph, the
-// units the forecast is fetched in; the card converts for display.
-
 import { RAIN_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 
 const FREEZING_CODES = new Set([56, 57, 66, 67])
@@ -11,8 +5,6 @@ const HEAVY_SNOW_CODES = new Set([75, 86])
 const HEAVY_RAIN_CODES = new Set([65, 82])
 const MODERATE_RAIN_CODES = new Set([55, 63, 81])
 const FOG_CODES = new Set([45, 48])
-
-// ── Time window ────────────────────────────────────────────────────────────
 
 function addDays(dateStr, n) {
   const d = new Date(`${dateStr}T12:00:00Z`)
@@ -23,18 +15,12 @@ const dateMinusOne = (dateStr) => addDays(dateStr, -1)
 
 // From 9pm the day is as good as over, so the card turns to tomorrow.
 const TOMORROW_FROM_HOUR = 21
-// "Tomorrow" is rated over its waking hours: the small hours would only drag
-// every score down for being dark and cold while nobody is out.
 const TOMORROW_HOURS = ['06', '22']
 
 export function showsTomorrow(hourStr) {
   return Number(hourStr) >= TOMORROW_FROM_HOUR
 }
 
-// The hours the ratings cover: from the current hour to the end of today. In
-// the evening that is only a few hours, so it stretches to the next 12 and
-// says so, rather than rating the day on one or two hours; from 9pm it is
-// tomorrow's day instead.
 export function outlookWindow(hourly, todayStr, hourStr) {
   if (showsTomorrow(hourStr)) {
     const win = tomorrowWindow(hourly, todayStr)
@@ -43,15 +29,10 @@ export function outlookWindow(hourly, todayStr, hourStr) {
   return todayWindow(hourly, todayStr, hourStr)
 }
 
-// Today from the current hour, whatever the time: what the At a Glance card's
-// first tab shows.
 export function todayWindow(hourly, todayStr, hourStr) {
   return restOfToday(hourly?.time ?? [], todayStr, hourStr)
 }
 
-// Tomorrow's waking hours, whatever the time now. `leadStart` is tomorrow's
-// midnight: rain, snow, ice or fog in the small hours still shapes the morning
-// (wet or icy roads on the way in), so dayHazards looks from there for those.
 export function tomorrowWindow(hourly, todayStr) {
   const times = hourly?.time ?? []
   const tomorrow = addDays(todayStr, 1)
@@ -71,10 +52,6 @@ function restOfToday(times, todayStr, hourStr) {
   return { start, end: Math.min(times.length, start + 12), label: 'Next 12 hours' }
 }
 
-// The hours a day in the 7-day forecast is rated over: its waking hours, the
-// same span tomorrow gets above. Today is rated from now on, exactly as the
-// Today card rates it before 9pm, so the two never show different scores for
-// the same day. A day the hourly series doesn't reach (or only clips) is null.
 export function dayWindow(hourly, dateStr, todayStr, hourStr) {
   const times = hourly?.time ?? []
   if (dateStr === todayStr) {
@@ -95,10 +72,6 @@ export function dayWindow(hourly, dateStr, todayStr, hourStr) {
   return { start, end, label: 'Daytime' }
 }
 
-// ── Yesterday ──────────────────────────────────────────────────────────────
-
-// diffF is today minus yesterday, so negative means colder. Under 2°F either way
-// reads as "about the same": that is inside the forecast's own noise.
 export function compareWithYesterday({ hourly, daily, yesterday, current, todayStr, hourStr }) {
   let now = null
   const nowF = current?.temperature_2m
@@ -113,14 +86,10 @@ export function compareWithYesterday({ hourly, daily, yesterday, current, todayS
     high = { today: todayHigh, yesterday: yesterday.max, diffF: todayHigh - yesterday.max }
   }
   if (!now && !high) return null
-  // The headline compares right now with the same hour yesterday; the day's
-  // high is the fallback (and the second line) when that hour is missing.
   const lead = now ?? high
   return { now, high, basis: now ? 'now' : 'high', diffF: lead.diffF, direction: direction(lead.diffF) }
 }
 
-// Tomorrow's day against today's: the highs lead, the lows are the second line.
-// daily[0] is today and daily[1] tomorrow.
 export function compareTomorrowWithToday(daily) {
   const hi = daily?.temperature_2m_max, lo = daily?.temperature_2m_min
   const high = hi?.[0] != null && hi?.[1] != null ? { tomorrow: hi[1], today: hi[0], diffF: hi[1] - hi[0] } : null
@@ -133,8 +102,6 @@ export function direction(diffF) {
   if (Math.abs(diffF) < 2) return 'same'
   return diffF < 0 ? 'colder' : 'warmer'
 }
-
-// ── Per-hour conditions ────────────────────────────────────────────────────
 
 function precipKind(code) {
   if (code == null) return null
@@ -153,8 +120,6 @@ const KIND_LABEL = {
   snow: 'Snow', heavyRain: 'Heavy rain', rain: 'Rain', lightRain: 'Light rain',
 }
 
-// How much each kind of precipitation costs each activity, out of 10, when it
-// is certain. Scaled by how likely it is in that hour.
 const WET_COST = {
   outside:  { thunder: 8, freezing: 7, heavySnow: 6, snow: 3.5, heavyRain: 7, rain: 5, lightRain: 3 },
   driving:  { thunder: 4, freezing: 8, heavySnow: 7, snow: 5, heavyRain: 4, rain: 2.5, lightRain: 1.5 },
@@ -179,9 +144,6 @@ function hourAt(hourly, i, aqiByHour) {
 // Everything that makes an hour worse for each activity, as [cost, reason].
 function hourCosts(h) {
   const kind = precipKind(h.code)
-  // A wet weather code means the model is putting precipitation in that hour,
-  // whatever the probability field says; without one, the probability alone
-  // counts at half weight, as rain that may or may not land.
   const likelihood = kind ? Math.max(h.pop / 100, 0.6) : (h.pop / 100) * 0.5
   const wetKind = kind ?? 'lightRain'
   const wetReason = kind ? KIND_LABEL[kind] : 'Chance of rain'
@@ -207,10 +169,6 @@ function hourCosts(h) {
   }
   if (h.gust > 35) out.driving.push([Math.min(3, (h.gust - 35) / 8), 'Strong gusts'])
 
-  // UV, on the WHO scale. Moderate (3-5) costs a little, enough to tip a
-  // borderline hour; from high (6+) it climbs steeply, since that is where
-  // unprotected skin burns inside half an hour. Exertion is hit a bit harder:
-  // more time in the sun, and sweat washes sunscreen off.
   if (h.isDay && h.uv >= 3) {
     const c = h.uv < 6 ? (h.uv - 2) * 0.25 : Math.min(3.5, 0.75 + (h.uv - 5) * 0.55)
     const why = h.uv >= 8 ? 'Very high UV' : h.uv >= 6 ? 'High UV' : 'Moderate UV'
@@ -226,10 +184,6 @@ function hourCosts(h) {
   }
   if (sight) out.driving.push([sight, FOG_CODES.has(h.code) ? 'Fog' : 'Low visibility'])
 
-  // Air quality, on the US AQI scale. Moderate air (up to 100) costs nothing;
-  // past that, exertion is hit hardest (deeper, faster breathing), time
-  // outside less so, and driving only once the air is thick enough with smoke
-  // or smog to haze the road (very unhealthy, 200+).
   if (h.aqi != null && h.aqi > 100) {
     const why = h.aqi > 200 ? 'Very unhealthy air' : h.aqi > 150 ? 'Unhealthy air' : 'Poor air quality'
     out.exercise.push([Math.min(9, 1 + (h.aqi - 100) / 20), why])
@@ -237,8 +191,6 @@ function hourCosts(h) {
     if (h.aqi > 200) out.driving.push([Math.min(3, (h.aqi - 200) / 40), 'Heavy smog'])
   }
 
-  // Below freezing with anything falling, the road surface is the problem, on
-  // top of the precipitation itself.
   if (h.temp != null && h.temp <= 32 && likelihood >= 0.3) out.driving.push([2, 'Icy roads'])
 
   if (!h.isDay) {
@@ -251,11 +203,6 @@ function hourCosts(h) {
 
 const GOOD_REASON = { outside: 'Pleasant', driving: 'Clear roads', exercise: 'Good conditions' }
 
-// An hour-by-hour score, then a blend of the average and the worst hour: a
-// mostly fine day with one storm should not rate as fine, but nor should one
-// bad hour sink an otherwise good day.
-// `aqHourly` is the air-quality forecast ({ time, us_aqi }), on its own time
-// axis; it is matched to the weather hours by "YYYY-MM-DDTHH" (both are local).
 export function rateActivities(hourly, win, aqHourly) {
   if (!win || win.end <= win.start) return null
   let aqiByHour = null
@@ -287,10 +234,6 @@ export function rateActivities(hourly, win, aqHourly) {
     const s = scores[a]
     const mean = s.reduce((x, y) => x + y, 0) / s.length
     const score = clampScore(mean * 0.6 + Math.min(...s) * 0.4)
-    // The reason given is whatever cost the most across the window, as long as
-    // it amounts to something: steady through the window, or strong in some
-    // hour (rain this evening is worth naming on an otherwise clear day).
-    // Darkness alone is never the headline reason.
     const top = [...reasons[a]].filter(([why]) => why !== 'Dark')
       .filter(([why, total]) => total / hours >= 0.4 || peaks[a].get(why) >= 1.5)
       .sort((x, y) => y[1] - x[1])[0]
@@ -305,24 +248,12 @@ function clampScore(x) {
   return Math.max(1, Math.min(10, Math.round(x)))
 }
 
-// ── What to expect ─────────────────────────────────────────────────────────
-// The At a Glance card's list of things to plan around: storms, ice, snow,
-// rain, wind, heat or cold, UV, fog and bad air, each with when it happens and
-// a line on how much. A window with no rain or snow gets a "Dry" line instead,
-// since knowing you can leave the umbrella is part of preparing too.
-//
-// Precipitation and fog are looked for from `win.leadStart` when the window has
-// one (tomorrow's midnight), so overnight snow still shows on tomorrow's list;
-// the rest only count over the waking hours the window rates.
-
 // Most pressing first. The card maps each level to a colour.
 export const HAZARD_LEVELS = ['severe', 'warning', 'caution', 'info', 'good']
 
 const STRONG_STORM_CODES = new Set([96, 99])
 const SHOWER_CODES = new Set([80, 81, 82])
 
-// Canonical units in, display text out. The card passes its own so wind and
-// snow read in the units chosen in Settings.
 const DEFAULT_FMT = {
   temp: (f) => `${Math.round(f)}°`,
   wind: (mph) => `${Math.round(mph)} mph`,
@@ -347,9 +278,6 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
 const WHOLE_WINDOW = { 'Rest of today': 'Rest of the day', 'Next 12 hours': 'Next 12 hours', Tomorrow: 'All day' }
 
-// When a set of hours (indices into the hourly arrays, in order) falls inside
-// [from, to): "All day", "Until 3 PM", "From 6 PM", "2 to 6 PM", "Around 4 PM".
-// `scattered` marks hours spread thin across their span (showers on and off).
 function whenOf(times, hits, from, to, win) {
   const first = hits[0], last = hits[hits.length - 1]
   const span = last - first + 1
@@ -370,8 +298,6 @@ const hitsWhere = (from, to, test) => {
 }
 const maxOver = (hits, arr) => hits.reduce((m, i) => Math.max(m, arr?.[i] ?? 0), 0)
 
-// One step down the levels, for a precipitation type the forecast puts in an
-// hour but gives only a low chance of.
 const softer = (level) => HAZARD_LEVELS[Math.min(HAZARD_LEVELS.indexOf(level) + 1, HAZARD_LEVELS.indexOf('info'))]
 
 export function dayHazards(hourly, win, { aqHourly, fmt: fmtIn } = {}) {
@@ -438,8 +364,6 @@ export function dayHazards(hourly, win, { aqHourly, fmt: fmtIn } = {}) {
     }, snow, lead, end)
   }
 
-  // Rain and showers: a rain code, or a good chance without one. Storm and ice
-  // hours are already covered above.
   const rainy = (i) => !THUNDER_CODES.has(code[i]) && !FREEZING_CODES.has(code[i]) &&
     (RAIN_CODES.has(code[i]) || (chancy(i) && (temp[i] == null || temp[i] > 32)))
   const rain = hitsWhere(lead, end, rainy)
@@ -555,8 +479,6 @@ export function dayHazards(hourly, win, { aqHourly, fmt: fmtIn } = {}) {
   return out.sort((a, b) => HAZARD_LEVELS.indexOf(a.level) - HAZARD_LEVELS.indexOf(b.level) || a.first - b.first)
 }
 
-// The sky over a dry window, from the clear/cloud codes (0 clear, 1 mainly
-// clear, 2 partly cloudy, 3 overcast); fog counts as cloud.
 function skyOf(code, isDay, start, end) {
   let sum = 0, n = 0, day = 0
   for (let i = start; i < end; i++) {
@@ -573,8 +495,6 @@ function skyOf(code, isDay, start, end) {
   return { id: 'cloudy', text: 'Mostly cloudy' }
 }
 
-// The same severity palette the rest of the app uses for readings, so a 3/10
-// reads as the same orange as a poor air quality.
 export function scoreColor(score) {
   if (score >= 9) return 'var(--cond-green)'
   if (score >= 7) return 'var(--cond-lime)'

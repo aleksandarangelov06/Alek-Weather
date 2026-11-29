@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { outlookWindow, tomorrowWindow, compareWithYesterday, compareTomorrowWithToday, rateActivities, dayHazards } from './todayOutlook'
 
-// Two days of hourly data (yesterday + today), every hour the same unless a
-// test overrides it.
 function makeHourly(over = {}, days = ['2026-11-07', '2026-11-08']) {
   const time = []
   for (const d of days) {

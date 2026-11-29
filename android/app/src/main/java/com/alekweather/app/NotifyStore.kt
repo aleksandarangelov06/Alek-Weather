@@ -4,23 +4,6 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The notification settings and dedup state, in SharedPreferences.
- *
- * The web app keeps its preferences in localStorage, which belongs to the
- * WebView and is unreadable from a background worker (and from a process that
- * has no WebView at all). So the page mirrors what the worker needs — the
- * toggle, the enabled types, the current location, the unit — through
- * `AndroidNotify.syncSettings`, and this class is where that lands. The
- * home-screen widgets read the same place from here, plus its name and the
- * wind and pressure units.
- *
- * The dedup state lives here too, and only here: both the foreground check and
- * the background one run through [WeatherCheckWorker], so there is a single
- * record of what has already been notified. Splitting it between localStorage
- * and prefs would let a rain notification fire twice — once from the worker
- * while closed, once from the page on next open.
- */
 class NotifyStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -58,11 +41,6 @@ class NotifyStore(context: Context) {
     /** The notification place's name, for the widgets' place line. */
     val placeName: String? get() = prefs.getString(KEY_PLACE, null)
 
-    /**
-     * Every unit the widgets display in. Wind and pressure have their own
-     * settings on the page's Units screen; until a page that sends them has
-     * synced, they follow the °F / °C switch the way UNIT_SYSTEMS does.
-     */
     class Units(val temp: String, val wind: String, val pressure: String)
 
     val units: Units
@@ -76,10 +54,6 @@ class NotifyStore(context: Context) {
             )
         }
 
-    /**
-     * Replaces the mirrored settings. Coordinates arrive as strings because
-     * SharedPreferences has no double; a float would lose the last decimals.
-     */
     fun saveSettings(
         enabled: Boolean,
         types: Set<String>,
@@ -102,8 +76,6 @@ class NotifyStore(context: Context) {
             .apply()
     }
 
-    // ── Dedup: NOAA alerts ───────────────────────────────────────────────────
-
     fun seenAlertIds(): Set<String> {
         val raw = prefs.getString(KEY_SEEN_ALERTS, null) ?: return emptySet()
         return try {
@@ -116,13 +88,9 @@ class NotifyStore(context: Context) {
 
     fun markAlertsSeen(ids: Collection<String>) {
         if (ids.isEmpty()) return
-        // Insertion order matters: the cap drops the oldest ids, and an alert
-        // old enough to be forgotten has long since expired.
         val merged = (seenAlertIds() + ids).toList().takeLast(SEEN_ALERTS_CAP)
         prefs.edit().putString(KEY_SEEN_ALERTS, JSONArray(merged).toString()).apply()
     }
-
-    // ── Dedup: once per day per type ─────────────────────────────────────────
 
     /** The local date ("YYYY-MM-DD") this type last fired on, or null. */
     fun notifiedDate(type: String): String? = notifiedDates().optString(type).ifEmpty { null }

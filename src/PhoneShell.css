@@ -1,14 +1,3 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   Phone-shell rules that used to sit in WebApp.css.
-
-   WebApp.css now loads with the web layout's own chunk (see
-   components/web/webShellChunk.js), so the phone shells never download or
-   match it. These three rules were the only ones in it that reach the phone
-   styles: the radar card's play-button row and the splash wordmark, which the
-   web layout doesn't render at all. App.jsx imports this file right after
-   App.css, where WebApp.css used to be, so they win the same ties as before.
-   ═══════════════════════════════════════════════════════════════════════════ */
-
 .radar-row-actions {
   display: flex;
   align-items: center;

@@ -8,40 +8,9 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Overlays the NWS forecast onto an Open-Meteo response, for US locations.
- *
- * A Kotlin port of the merge in `src/hooks/useWeather.js`, kept deliberately
- * narrow: only the three fields the notification rules actually read
- * (`hourly.weather_code`, `hourly.precipitation_probability`,
- * `daily.weather_code`). The web version merges a dozen more because it renders
- * them; nothing here would look at temperature or humidity.
- *
- * Why this exists: Open-Meteo's model is routinely blind to convection that the
- * NWS forecasts confidently. Verified over Bel Air MD — Open-Meteo carried
- * "partly cloudy, 2% chance" for an afternoon the NWS called at 55/99/45%
- * thunderstorms, and a storm duly arrived. Without this overlay a background
- * pass reads the same blind model and simply never notifies.
- *
- * Every step is non-fatal. A failure anywhere leaves the Open-Meteo values in
- * place, which is exactly the behaviour this file replaces, so the worst case
- * is the old one. Non-US points get a 404 from the points endpoint and fall
- * through untouched.
- */
 object NwsForecast {
 
-    /**
-     * Merges NWS hourly and daily forecasts into [data] in place.
-     *
-     * [get] performs an NWS-authenticated GET; the worker passes its own
-     * `httpGet(url, nws = true)` so timeouts and the User-Agent stay in one place.
-     *
-     * Returns true if the hourly merge succeeded, meaning the codes in [data] are
-     * now NWS-sourced.
-     */
     fun overlay(data: JSONObject, lat: Double, lon: Double, zone: ZoneId, get: (String) -> String): Boolean {
-        // Locale.US: a comma-decimal locale would format the point as "39,5359"
-        // and the request would 404. Same reason checkAlerts does it.
         val point = "%.4f,%.4f".format(Locale.US, lat, lon)
         val props = JSONObject(get("$POINTS_URL/$point")).optJSONObject("properties") ?: return false
 
@@ -66,24 +35,12 @@ object NwsForecast {
             }
         }
 
-        // Re-derive each day's code from the merged hours so the "tomorrow"
-        // summary and the 12-hour precipitation scan can never contradict each
-        // other. The NWS period-summary and hourly endpoints come from different
-        // systems and routinely disagree — a day period saying "thunderstorms"
-        // over an hourly breakdown showing only cloud.
-        //
-        // The web version also runs its minutely_15 nowcast check here. That is
-        // deliberately absent: the check now returns early for NWS-sourced codes
-        // anyway (see nowcastHourlyCode), so porting it would be dead weight —
-        // and the worker never fetches minutely_15 to begin with.
         if (mergedHourly && daily != null && hourly != null) alignDailyCodes(daily, hourly, zone)
         return mergedHourly
     }
 
     private fun periodsOf(body: String): JSONArray? =
         JSONObject(body).optJSONObject("properties")?.optJSONArray("periods")?.takeIf { it.length() > 0 }
-
-    // ── Hourly ───────────────────────────────────────────────────────────────
 
     private fun mergeHourly(hourly: JSONObject, periods: JSONArray, zone: ZoneId) {
         val times = hourly.optJSONArray("time") ?: return
@@ -108,8 +65,6 @@ object NwsForecast {
             if (probs != null) probByHour[key]?.let { probs.put(i, it) }
         }
     }
-
-    // ── Daily ────────────────────────────────────────────────────────────────
 
     private fun mergeDaily(daily: JSONObject, periods: JSONArray, zone: ZoneId) {
         val dates = daily.optJSONArray("time") ?: return
@@ -145,12 +100,6 @@ object NwsForecast {
         }
     }
 
-    /**
-     * Rewrites each day's code to the worst still-upcoming hour of that day.
-     *
-     * Past hours are skipped: a storm that already cleared must not keep
-     * "tomorrow's" summary — or today's — pinned to weather nobody will see.
-     */
     private fun alignDailyCodes(daily: JSONObject, hourly: JSONObject, zone: ZoneId) {
         val dates = daily.optJSONArray("time") ?: return
         val dailyCodes = daily.optJSONArray("weather_code") ?: return
@@ -182,14 +131,6 @@ object NwsForecast {
         }
     }
 
-    // ── Icon parsing ─────────────────────────────────────────────────────────
-
-    /**
-     * "https://api.weather.gov/icons/land/day/tsra,80?size=small" -> "tsra".
-     *
-     * A period can carry two conditions ("/icons/land/day/ovc/tsra,60"); the more
-     * severe one wins, which is why this ranks rather than taking the first.
-     */
     private fun parseIcon(iconUrl: String?): String? {
         if (iconUrl.isNullOrEmpty()) return null
         val path = try {
@@ -198,8 +139,6 @@ object NwsForecast {
             return null
         }
         val parts = path.split('/').filter { it.isNotEmpty() }
-        // Drop "icons", "land"|"marine", "day"|"night" — the rest are conditions,
-        // each optionally suffixed with ",<chance>".
         if (parts.size <= 3) return null
         val conditions = parts.drop(3).map { it.substringBefore(',') }
         return ICON_PRIORITY.firstOrNull { conditions.contains(it) } ?: conditions.firstOrNull()
@@ -215,8 +154,6 @@ object NwsForecast {
         if (ib == -1) return a
         return if (ia <= ib) a else b
     }
-
-    // ── Time keys ────────────────────────────────────────────────────────────
 
     /** NWS "2026-08-08T13:00:00-04:00" -> local "2026-08-08T13:00". */
     private fun hourKey(isoString: String, zone: ZoneId): String? = localTime(isoString, zone)?.let {
@@ -234,8 +171,6 @@ object NwsForecast {
     } catch (e: Exception) {
         null
     }
-
-    // ── Tables ───────────────────────────────────────────────────────────────
 
     private const val POINTS_URL = "https://api.weather.gov/points"
 

@@ -1,18 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { mrmsDbz, mrmsSweeps, sweepVerdict, radarVerdict, RAIN_DBZ, SNOW_DBZ, STRONG_DBZ } from './useRadarPrecip'
 
-// The colours here are real ones. Each "band median" is the median MRMS colour
-// of every pixel whose N0Q value fell in that 5 dBZ band, from the calibration
-// run against the Iowa Environmental Mesonet's composite (2026-11-27 03:00Z;
-// see MRMS_RAMP). The raw strings are values as getSamples returned them.
-// If NOAA changes its colour ramp, these are what break.
-
 const px = (r, g, b, a = 255) => `${r} ${g} ${b} ${a}`
 
 describe('mrmsDbz', () => {
   it('reads calibration band medians back into their bands', () => {
-    // [colour, band low, band high]: the pairing behind the medians blurs
-    // across band edges, so a reading is allowed a couple of dBZ either side.
     const bands = [
       [px(83, 157, 173), 15, 20],
       [px(82, 185, 169), 20, 25],

@@ -1,9 +1,3 @@
-/* ── Storm Center on the phones (StormSheet.jsx) ──────────────────────────── */
-
-/* The banner at the top of the forecast while something is happening. It is a
-   card, so it takes each phone style's own card surface (its fill, rim and
-   shadow are left alone); the tint (the colour of the alert in force, see
-   stormTint) marks its icon. */
 .card.storm-banner {
   display: flex;
   align-items: center;
@@ -83,10 +77,6 @@
   color: var(--text-tertiary);
 }
 
-/* The sheet: full screen over the app (above the header and settings, under
-   the alert sheets in #alert-portal-root and the Help page). Dark in every
-   theme, like the page. Opacity only on the way in: a transform here would
-   make the fixed backdrop inside it scroll with the page. */
 .sc-sheet {
   position: fixed;
   inset: 0;

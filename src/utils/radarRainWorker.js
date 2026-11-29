@@ -1,25 +1,3 @@
-// The radar's rain and snow overlay, drawn off the main thread.
-//
-// On the page it was two kinds of work competing with the map: a few times a
-// second, the radar tiles drawn into a small canvas and read back (a GPU round
-// trip, then a colour lookup per cell), and every frame, a field of up to a few
-// thousand streaks built into paths and stroked. Here the overlay canvas itself
-// lives in the worker (transferControlToOffscreen), so both happen beside the
-// page: it only hands over shrunken copies of the tiles and the map's position.
-//
-// Messages in:
-//   { type: 'init', canvas }                     the transferred overlay canvas
-//   { type: 'resize', w, h, dpr }
-//   { type: 'tiles', parts, mw, mh, ramp, origin, place, fb }
-//       parts: [{ bmp, x, y, w, h }] tile copies (ImageBitmap) and where they
-//       go on the mask, in mask cells. A new mask.
-//   { type: 'clear' }                            no readable radar: no mask
-//   { type: 'view', origin, zoom }               the map moved
-//   { type: 'fallback', fb }
-//   { type: 'run', on }                          start or stop the frame loop
-// Messages out:
-//   { type: 'echo', echo }  whether the last mask had anything falling in it
-//   { type: 'tainted' }     the tiles can't be read back; stop sending them
 import { createRain, classifyMask } from './radarRainCore'
 
 let rain = null
@@ -29,8 +7,6 @@ let zoom = null
 let running = false
 let handle = 0
 
-// Worker rAF where the browser has it (it follows the display, and stops with
-// the page); a 60 Hz timer elsewhere.
 const raf = self.requestAnimationFrame
   ? (cb) => self.requestAnimationFrame(cb)
   : (cb) => setTimeout(() => cb(performance.now()), 16)
@@ -49,9 +25,6 @@ function buildMask({ parts, mw, mh, ramp, origin: at, place, fb }) {
   const c = mctx.canvas
   if (c.width !== mw || c.height !== mh) { c.width = mw; c.height = mh }
   mctx.clearRect(0, 0, mw, mh)
-  // Nearest-pixel sampling, so each cell reads one of the ramp's own colours
-  // rather than a blend of neighbouring steps. Set every time: resizing the
-  // canvas resets it.
   mctx.imageSmoothingEnabled = false
   for (const { bmp, x, y, w, h } of parts) {
     mctx.drawImage(bmp, x, y, w, h)

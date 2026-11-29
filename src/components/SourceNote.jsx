@@ -1,9 +1,5 @@
 import { liveWeatherSource } from '../utils/weatherCodes'
 
-// Where the forecast on screen came from, under the last card on the phone:
-// the forecast's providers, and the one source that decided the current
-// condition (see liveWeatherSource for how that is worked out).
-
 function stationName(current) {
   const { station_name: name, station_id: id } = current
   if (name && id) return `${name} (${id})`

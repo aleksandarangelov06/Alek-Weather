@@ -1,13 +1,7 @@
-// Moon phase from the date alone — no API carries it. Counts mean synodic
-// months from a known new moon, which drifts by well under a day against the
-// true phase: plenty for a name, an illumination percentage, and a date.
-
 const SYNODIC_DAYS = 29.530588853
 const REF_NEW_MOON = Date.UTC(2000, 0, 6, 18, 14) // 2000-01-06 18:14 UTC
 const DAY_MS = 86400000
 
-// Upper bounds of each named phase as a fraction of the cycle. The quarter and
-// full names cover about two days each, the way a printed calendar uses them.
 const PHASES = [
   [0.034, 'New Moon'],
   [0.216, 'Waxing Crescent'],

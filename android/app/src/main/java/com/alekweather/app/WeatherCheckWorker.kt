@@ -22,30 +22,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/**
- * The weather check that runs whether or not the app is open.
- *
- * The rules started as a port of the web app's `src/utils/notifications.js` and
- * have since grown past it; they had to move to Kotlin because the JS versions
- * only ever ran inside a live WebView, so closing the app meant nothing fired.
- * Nothing on the page decides what to notify about any more, so this file is
- * the only place the wording and the thresholds live.
- *
- * The page no longer fires notifications itself. Opening the app enqueues a
- * one-shot run of this worker instead ([checkNow]), so foreground and background
- * take the same path and share the one dedup record in [NotifyStore].
- *
- * Data comes straight from Open-Meteo and the NWS, not from the page's blended
- * forecast: a background pass has no WebView to ask. [NwsForecast] closes most
- * of that gap by applying the same NWS overlay the page does, so a background
- * notification and an in-app one are reading the same corrected codes and
- * probabilities rather than the raw model.
- *
- * What it does not port is the page's *current condition* pipeline — station
- * observations, radar sampling, the minutely nowcast. None of it applies here:
- * every rule in this file is about the forecast (the next 12 hours, tomorrow),
- * and nothing notifies about what the sky is doing this minute.
- */
 class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
     override fun doWork(): Result {
@@ -65,9 +41,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             try {
                 checkAlerts(store, lat, lon)
             } catch (e: Exception) {
-                // Caught separately so an NWS failure doesn't cost the forecast
-                // check below. A point outside the NWS's coverage answers 4xx,
-                // which is an answer, not something a retry would fix.
                 if (e !is HttpException || e.code !in 400..499) failed = true
             }
         }
@@ -76,11 +49,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             try {
                 val data = JSONObject(httpGet(forecastUrl(lat, lon)))
                 val zone = zoneOf(data.optString("timezone"))
-                // Overlay the NWS forecast for US locations so the notification
-                // agrees with the app. Swallowed separately: the overlay is an
-                // improvement on Open-Meteo, never a prerequisite, so an NWS
-                // outage must not cost the notification entirely — and must not
-                // trigger the retry below, which exists for the forecast fetch.
                 try {
                     NwsForecast.overlay(data, lat, lon, zone) { url -> httpGet(url, nws = true) }
                 } catch (e: Exception) {
@@ -88,21 +56,19 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
                 }
                 if (types.contains("rain")) checkRain(store, data, zone)
                 if (types.contains("tomorrow")) checkTomorrow(store, data, zone)
+            } catch (e: OpenMeteoQuota.Blocked) {
+            } catch (e: HttpException) {
+                // A 429 has started the stand-down (in httpGet); don't retry into it.
+                if (e.code != 429) failed = true
             } catch (e: Exception) {
                 failed = true
             }
         }
 
-        // Retry with backoff on a network blip; the periodic run would otherwise
-        // wait a full hour to try again.
         return if (failed) Result.retry() else Result.success()
     }
 
-    // ── NOAA alerts ──────────────────────────────────────────────────────────
-
     private fun checkAlerts(store: NotifyStore, lat: Double, lon: Double) {
-        // Locale.US throughout: a comma-decimal locale would otherwise format
-        // the point as "52,5200" and break the query.
         val point = "%.4f,%.4f".format(Locale.US, lat, lon)
         val url = "$NOAA_ALERTS_URL?point=$point"
         val features = JSONObject(httpGet(url, nws = true)).optJSONArray("features") ?: return
@@ -124,20 +90,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         store.markAlertsSeen(fired)
     }
 
-    // ── Precipitation in the next 12 hours ───────────────────────────────────
-
-    /**
-     * Finds the notable spell of precipitation in the next 12 hours and reports
-     * when it starts and how long it runs.
-     *
-     * "Rain in the next 12 hours" was true of a shower at 7pm and of one already
-     * falling, which made it useless for deciding anything. So the scan now
-     * picks the worst hour in the window, walks outward to the edges of the
-     * spell around it, and phrases the result against the clock. Picking the
-     * worst hour first (rather than the earliest) is what keeps the timing
-     * attached to the part worth knowing about: an afternoon of drizzle with a
-     * thunderstorm at the end of it is a notification about the thunderstorm.
-     */
     private fun checkRain(store: NotifyStore, data: JSONObject, zone: ZoneId) {
         val today = LocalDate.now(zone).toString()
 
@@ -146,8 +98,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val codes = hourly.optJSONArray("weather_code") ?: return
         val probs = hourly.optJSONArray("precipitation_probability")
 
-        // Scan from the current hour. If it isn't in the array something is off
-        // with the response; starting at 0 would report on hours already past.
         val nowHour = LocalTime.now(zone).hour
         val nowKey = "${today}T%02d:00".format(Locale.US, nowHour)
         var start = -1
@@ -160,9 +110,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         if (span <= 0) return
         val wet = BooleanArray(span) { PRECIP.containsKey(codes.optInt(start + it, -1)) }
 
-        // The worst hour in the window, by the severity ranking rather than by
-        // when it lands: 2pm drizzle and 6pm freezing rain is a notification
-        // about the freezing rain.
         var peak = -1
         for (j in 0 until span) {
             if (!wet[j]) continue
@@ -171,25 +118,13 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         if (peak == -1) return
         val worst = PRECIP[codes.optInt(start + peak, -1)] ?: return
 
-        // The spell around that hour. A single dry hour mid-spell is a lull, not
-        // an ending: without the tolerance, showers that pause for an hour read
-        // as two separate one-hour events and the duration is always "1 hour".
         var from = peak
         while (from - 1 >= 0 && (wet[from - 1] || (from - 2 >= 0 && wet[from - 2]))) from--
         var to = peak
         while (to + 1 < span && (wet[to + 1] || (to + 2 < span && wet[to + 2]))) to++
 
-        // Overnight, when a phone buzzing about drizzle is worse than silence.
-        // Severe weather still goes through: the whole point of a warning about
-        // a thunderstorm or freezing rain is that it reaches you before you walk
-        // out into it.
         if (inQuietHours(zone) && worst.severity < QUIET_BYPASS_SEVERITY) return
 
-        // Once a day, unless it gets worse. A drizzle notice at 8am must not be
-        // what stops the afternoon's thunderstorm from being announced, so the
-        // severity that fired is remembered alongside the date and only a
-        // higher one fires again. Same tag, so the second one replaces the first
-        // in the shade rather than stacking.
         val prior = store.notifiedDate("rain")
         if (prior != null && prior.substringBefore('|') == today &&
             worst.severity <= (prior.substringAfter('|', "").toIntOrNull() ?: 0)
@@ -197,8 +132,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         val startsIn = from
         val hours = to - from + 1
-        // The spell is still going at the edge of what was scanned, so its
-        // length is unknown; say where the window ends instead of guessing.
         val openEnded = to == span - 1
 
         var peakProb = 0
@@ -226,8 +159,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
                 },
             )
             append('.')
-            // Only worth stating when the model is hedging; at 90% and up the
-            // sentence above is already the story.
             if (peakProb in 1 until CONFIDENT_PROB) append(" Chance peaks at $peakProb%.")
         }
 
@@ -253,14 +184,9 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         return "$h12 ${if (h < 12) "AM" else "PM"}"
     }
 
-    // ── Tomorrow's weather ───────────────────────────────────────────────────
-
     private fun checkTomorrow(store: NotifyStore, data: JSONObject, zone: ZoneId) {
         val today = LocalDate.now(zone).toString()
         if (store.notifiedDate("tomorrow") == today) return
-        // In-app this fired whenever the app was first opened that day. Running
-        // unattended it needs an hour of its own, and a summary of tomorrow is
-        // worth reading in the evening, not at 6am.
         if (LocalTime.now(zone).hour !in TOMORROW_HOUR_START until TOMORROW_HOUR_END) return
 
         val daily = data.optJSONObject("daily") ?: return
@@ -291,12 +217,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             }
         }
 
-        // Tomorrow in one phrase. Thunderstorms and freezing rain used to fall
-        // under the flat " with rain" (95/96/99 were in RAIN_CODES), and a dry
-        // day said nothing at all about the sky, so a clear day and an overcast
-        // one read identically.
-        // The phrase and the icon come from the same branch so they can never
-        // disagree about what tomorrow is.
         val code = daily.optJSONArray("weather_code")?.optInt(1, -1) ?: -1
         val (condition, icon) = when {
             THUNDER_CODES.contains(code) -> " with thunderstorms" to R.drawable.ic_notify_storm
@@ -349,26 +269,24 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         append(FORECAST_URL)
         append("?latitude=").append(lat)
         append("&longitude=").append(lon)
-        // Only what the two rules read; the page's full request pulls a dozen
-        // more fields that nothing here would look at.
         append("&hourly=weather_code,precipitation_probability")
         append("&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max")
-        // Wind in mph so the thresholds below can be read as written; the
-        // default is km/h, which would make BREEZY_MPH a much lower bar.
         append("&temperature_unit=fahrenheit&wind_speed_unit=mph")
         append("&timezone=auto&forecast_days=7")
     }
 
     private fun httpGet(url: String, nws: Boolean = false): String {
+        if (!nws) OpenMeteoQuota.check(applicationContext)
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
             readTimeout = 15000
-            // The NWS requires contact info in the User-Agent; same string the
-            // web app sends.
             if (nws) setRequestProperty("User-Agent", NWS_USER_AGENT)
         }
         try {
+            if (conn.responseCode == 429 && !nws) {
+                OpenMeteoQuota.note429(applicationContext, conn.errorStream?.bufferedReader()?.use { it.readText() })
+            }
             if (conn.responseCode !in 200..299) throw HttpException(conn.responseCode)
             return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
@@ -387,30 +305,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         /** What one WMO weather code means for the notification. */
         private data class Precip(val severity: Int, val label: String, val icon: Int)
 
-        /**
-         * Every precipitating WMO code, with how bad it is and what to call it.
-         *
-         * One table rather than the four buckets this replaces. The buckets had
-         * no place to say *which* kind of precipitation a code was, so snow in
-         * the light bucket was announced as "Light Rain Expected", and the
-         * freezing codes (56, 57, 66, 67) were in no bucket at all, meaning the
-         * single most hazardous thing on the scale was the one thing that never
-         * notified.
-         *
-         * Severity is a total order, not a tier, so any two hours can be
-         * compared directly. The spacing is arbitrary and only the ranking
-         * matters; gaps are left so a code can be slotted in later without
-         * renumbering. Anything absent is a dry hour, fog and cloud included.
-         */
         private val PRECIP = mapOf(
-            // WMO calls 96 and 99 "thunderstorm with slight / heavy hail", but
-            // the hail is only forecast in Central Europe (DWD ICON); every other
-            // model emits these as its strong-thunderstorm tier. Named for the
-            // intensity they actually carry, matching getWeatherInfo in
-            // weatherCodes.js. This stopped being cosmetic once NwsForecast
-            // started merging NWS codes in: `tsra_hi` maps to 96, so a routine
-            // US afternoon storm now reaches this table and would otherwise
-            // promise hail on every one of them.
             99 to Precip(100, "Severe Thunderstorms", R.drawable.ic_notify_storm),
             96 to Precip(98, "Heavy Thunderstorms", R.drawable.ic_notify_storm),
             95 to Precip(95, "Thunderstorms", R.drawable.ic_notify_storm),
@@ -447,11 +342,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         private const val WINDOW_HOURS = 12
         /** At or above this chance, the forecast speaks for itself. */
         private const val CONFIDENT_PROB = 90
-        /**
-         * Severity from which a spell is worth the overnight interruption:
-         * violent downpours and everything above them (freezing precipitation,
-         * thunderstorms). Snow and ordinary rain wait for morning.
-         */
         private const val QUIET_BYPASS_SEVERITY = 70
 
         /** Rain and tomorrow hold off overnight; alerts never do. */
@@ -467,15 +357,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         private const val PERIODIC_WORK = "weather-check"
         private const val ONE_SHOT_WORK = "weather-check-now"
 
-        /**
-         * Runs the check hourly, forever, whether or not the app is open.
-         *
-         * WorkManager persists the schedule in its own database, so it survives
-         * force-stop, reboot, and app update without a boot receiver of ours.
-         * Doze can push a run into the next maintenance window, so treat the
-         * hour as a floor rather than a promise — fine for a 12-hour rain
-         * outlook, and the reason alerts are also re-checked on every app open.
-         */
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<WeatherCheckWorker>(1, TimeUnit.HOURS)
                 .setConstraints(
@@ -484,8 +365,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 PERIODIC_WORK,
-                // UPDATE, not KEEP: a schedule already enqueued by an older
-                // install should pick up changes here without losing its place.
                 ExistingPeriodicWorkPolicy.UPDATE,
                 request,
             )
@@ -495,11 +374,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
         }
 
-        /**
-         * One extra pass now — on app open, and when the settings change — so a
-         * new alert doesn't wait for the next hourly slot. KEEP so repeatedly
-         * backgrounding and reopening the app doesn't queue a pile of them.
-         */
         fun checkNow(context: Context) {
             val request = OneTimeWorkRequestBuilder<WeatherCheckWorker>()
                 .setConstraints(

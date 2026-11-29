@@ -1,15 +1,6 @@
 import { ArrowLeft, X, ChevronRight, LifeBuoy } from 'lucide-react'
 import { openMeteoBlockedUntil } from '../utils/openMeteoQuota'
 
-// The Help page: a full-screen page over everything else, opened from
-// Settings → About and from the request-limit error card. On a wide screen the
-// articles are listed down the left and the chosen one reads on the right; on a
-// narrow one it is the list, then the article.
-//
-// Each article is { id, title, summary, Body }. Add new ones to HELP_ARTICLES.
-
-// Matches the breakpoint in App.css where the list and article stop sitting
-// side by side.
 const NARROW = '(max-width: 899px)'
 
 function QuotaStatus() {
@@ -90,7 +81,7 @@ function OutsideUs() {
 
       <h3>What you only get in the US</h3>
       <ul>
-        <li><strong>Weather alerts.</strong> Watches, warnings and advisories come from the NWS, so they don't appear anywhere else, and the Storm Center has no alerts to show.</li>
+        <li><strong>Weather alerts.</strong> Watches, warnings and advisories come from the NWS. Canada, Norway and Germany are the exceptions: there they come from Environment Canada, MET Norway and the German Weather Service (DWD). Germany's warnings keep the DWD's own text, which is in German. Everywhere else there are no alerts, and the Storm Center goes by the forecast alone.</li>
         <li><strong>Forecaster details.</strong> The NWS forecast is blended in for temperature, feels-like, wind gusts, cloud cover, visibility, dew point and rain amounts.</li>
         <li><strong>Live readings from weather stations.</strong> Current conditions are checked against the nearest NWS station.</li>
         <li><strong>Sharper radar.</strong> In the US the radar map uses NOAA&apos;s own radar, drawn smoothly even zoomed in, plus a forecast radar for the next few hours. Elsewhere it uses RainViewer: past radar only, and blockier when zoomed in.</li>
@@ -195,17 +186,12 @@ const HELP_ARTICLES = [
   },
 ]
 
-// `article` is the open article's id, or null for the list. `onSelect(id)`
-// opens one (null goes back to the list); `onClose` leaves the page.
 export function HelpPage({ article, onSelect, onClose }) {
   const open = HELP_ARTICLES.find(a => a.id === article) ?? null
   // Wide screens always have an article showing beside the list.
   const shown = open ?? HELP_ARTICLES[0]
   const Body = shown.Body
 
-  // Back steps up one level. On a narrow screen an open article sits in place
-  // of the list, so Back returns to the list; everywhere else the list is
-  // already on screen, so Back leaves Help for wherever it was opened from.
   const back = () => {
     if (open && window.matchMedia(NARROW).matches) onSelect(null)
     else onClose()

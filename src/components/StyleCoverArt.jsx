@@ -1,12 +1,3 @@
-// The art on the app-style switch cover (see .style-cover in App.css):
-// the Android robot, which waves, and an apple that gets a bite taken out of
-// it. Plain inline SVG so the moving parts are separate elements that CSS can
-// animate on the compositor; every timing lives in App.css.
-//
-// The Android robot is reproduced or modified from work created and shared by
-// Google and used according to terms described in the Creative Commons 3.0
-// Attribution License. The apple is drawn here, not Apple's logo artwork.
-
 function AndroidRobot() {
   return (
     <svg className="sca sca-android" viewBox="0 0 100 100" aria-hidden="true">
@@ -34,8 +25,6 @@ function BittenApple() {
       <defs>
         <mask id="sca-bite-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
           <rect width="100" height="100" fill="#fff" />
-          {/* The bite: a circle that grows from nothing at the apple's edge,
-              cutting the mouthful away. */}
           <circle className="sca-bite" cx="88" cy="52" r="13" fill="#000" />
         </mask>
       </defs>

@@ -1,18 +1,8 @@
-// The pixel work behind HrrrLayer, with no DOM in it, so it runs the same on
-// the page and in the tile worker (hrrrWorker.js): reading a source tile's
-// colours back to ramp indices, and turning a patch of those into a screen
-// tile's smoothed field. The why of all of it is in hrrrLayer.js.
-
 export const T = 256 // source and screen tile size, CSS px
 
-// What "no echo" counts as while blurring. Under the faintest value IEM writes
-// (-9 dBZ; anything weaker it drops), so an echo's edge fades out where it was
-// instead of being dragged towards -32 and drawn as a wide faint halo.
 export const NODATA_DBZ = -20
 export const MIN_DBZ = -9.25 // weaker than this, a pixel is left clear
 
-// IEM's N0Q ramp, index 0 to 255, as RRGGBB. Read off the palette of the HRRR
-// rasters (data/gis/images/4326/hrrr/refd_*.png); the tiles reproduce it exactly.
 export const IEM_RAMP =
   '00000085718f85728f86738d87758b87768b887789897987897a878a7b858b7d848b7e848c7f828d81808d82808e837e' +
   '8f847c8f857c90877b918879918979928b77938d759691539894579b975b9d9a60a09d64a3a068a5a36da8a671aaa976' +
@@ -33,10 +23,6 @@ export const IEM_RAMP =
 
 export const idxToDbz = (i) => (i - 1) * 0.5 - 32
 
-// RainViewer's "Universal Blue", the ramp its free tier draws with, as RRGGBBAA
-// for each whole dBZ from RV_MIN to 65 (rainviewer_api_colors_table.csv). The
-// weak end is the translucent beige it draws drizzle and haze in; anything
-// stronger than 65 stays white.
 export const RV_MIN = -10
 export const RV_RAMP =
   '6361591466635a1969665c1e6c685d246f6b5f29726e612e75706234787364397c75653e7f786744827b6949857d6a4e' +
@@ -56,8 +42,6 @@ const RGB_TO_IDX = new Map(IEM_RGB.map((c, i) => [c, i]))
 const IDX_DBZ = new Float32Array(256)
 for (let i = 0; i < 256; i++) IDX_DBZ[i] = i === 0 ? NODATA_DBZ : idxToDbz(i)
 
-// For a colour that isn't in the ramp. The tiles have never had one, but a
-// server that started resampling them would, and the closest step beats a hole.
 function nearestIdx(c) {
   let best = 0
   let bestD = Infinity
@@ -72,9 +56,6 @@ function nearestIdx(c) {
   return best
 }
 
-// A source tile's RGBA pixels (T x T) as ramp indices, one byte a pixel, or
-// null if nothing in it is falling (most of the map, most of the time; it keeps
-// the cache small).
 export function decodePixels(px) {
   const out = new Uint8Array(T * T)
   let lastRgb = -1
@@ -83,8 +64,6 @@ export function decodePixels(px) {
   for (let i = 0, j = 0; i < out.length; i++, j += 4) {
     if (px[j + 3] < 128) continue
     const rgb = (px[j] << 16) | (px[j + 1] << 8) | px[j + 2]
-    // Neighbouring pixels are usually the same colour, so the last answer is
-    // usually this one's.
     if (rgb !== lastRgb) {
       lastRgb = rgb
       lastIdx = RGB_TO_IDX.get(rgb)
@@ -108,8 +87,6 @@ export function gaussian(sigma) {
   return k
 }
 
-// Separable Gaussian blur of a w×h field, in place. The edges clamp, but the
-// caller pads the field so nothing it samples is near enough to one to care.
 function blur(f, w, h, k) {
   const r = (k.length - 1) >> 1
   const tmp = new Float32Array(f.length)
@@ -136,10 +113,6 @@ function blur(f, w, h, k) {
   }
 }
 
-// The tile's field, as ramp indices for the rows that have anything in them:
-// { y0, rows, data }, or null when nothing is falling anywhere near.
-// `sources` are the decoded source tiles the patch overlaps, as { tx, ty, data }
-// (data null for a clear or missing one).
 export function renderField({ gx, gy, span, bx, by, bw, bh, kernel }, sources, W, H) {
   const field = new Float32Array(bw * bh).fill(NODATA_DBZ)
   let hit = false
@@ -162,9 +135,6 @@ export function renderField({ gx, gy, span, bx, by, bw, bh, kernel }, sources, W
 
   blur(field, bw, bh, kernel)
 
-  // Bilinear samples of the blurred field at each screen pixel's centre, as
-  // ramp indices (0 for clear). Positions are in field-array units, where
-  // element k sits at k + 0.5.
   const out = new Uint8Array(W * H)
   let first = -1
   let last = -1
@@ -203,18 +173,9 @@ export function renderField({ gx, gy, span, bx, by, bw, bh, kernel }, sources, W
     }
   }
   if (first < 0) return null
-  // Just the rows with something in them; slice copies them out, so the
-  // full-size buffer can go.
   return { y0: first, rows: last - first + 1, data: out.slice(first * W, (last + 1) * W) }
 }
 
-// Roughly how strong an echo is, in dBZ, from the colour a radar tile paints
-// it: for the rain drawn over the map (RadarRain), which falls thinner where
-// the radar is light. `ramp` is the tile's: 'rv' for RainViewer's, anything
-// else for the NWS-style ones (IEM's here, which NOAA's MRMS rendering tracks
-// to within a step). The nearest ramp colour wins, so a pixel the browser has
-// blended between two steps still lands on one of them. Answers are cached per
-// colour, at 5 bits a channel, so a mask rebuild is mostly map lookups.
 const RAMP_DBZ = {
   nws: IEM_RGB.flatMap((c, i) => (i > 0 && idxToDbz(i) >= MIN_DBZ ? [[c, idxToDbz(i)]] : [])),
   rv: Array.from({ length: RV_RAMP.length / 8 }, (_, k) => [

@@ -13,4 +13,7 @@
     <string name="widget_desc_hourly">Right now and the next five hours, with when rain starts</string>
     <string name="widget_desc_details">Feels like, wind, humidity, UV, air quality, rain, pressure and sunset</string>
     <string name="widget_desc_combo">Alerts, right now, hourly and the next three days</string>
+    <string name="widget_name_icon">Weather icon</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_desc_icon">An app icon that shows the weather right now</string>
 </resources>

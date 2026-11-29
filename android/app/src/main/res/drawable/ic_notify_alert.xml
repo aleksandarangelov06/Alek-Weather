@@ -1,7 +1,4 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- Warning triangle. evenOdd so the bar and dot cut through the triangle
-     rather than filling over it; the counter has to be a real hole because the
-     system paints the icon as a single flat silhouette. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

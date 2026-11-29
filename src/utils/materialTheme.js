@@ -1,20 +1,5 @@
-// Material You palette generation.
-//
-// Material's own tokens come from HCT (a CAM16 hue/chroma paired with an L*
-// lightness). Shipping the real HCT solver would mean pulling in Google's
-// material-color-utilities, so this approximates it in CIELCh instead: the same
-// idea — fixed hue, fixed chroma, tone == L* — in a space the browser math can
-// reach in ~60 lines. Hues land within a few degrees of the reference tokens,
-// which is well inside what anyone can see on a settings card.
-//
-// A palette is one hue at four chroma levels (primary/secondary/neutral/neutral
-// variant); a token is one (palette, tone) pair, picked to match the M3 spec.
-
 const DEFAULT_SEED = '#6750a4'
 
-// Chroma per palette role. Primary keeps the seed's own chroma (floored, so a
-// near-grey seed still reads as a color); the rest are fixed, which is what
-// gives every seed the same muted surfaces and near-neutral text.
 const PALETTE_CHROMA = {
   primary: null, // seed chroma, floored at PRIMARY_MIN_CHROMA
   secondary: 16,
@@ -22,8 +7,6 @@ const PALETTE_CHROMA = {
   neutralVariant: 8,
 }
 const PRIMARY_MIN_CHROMA = 40
-// Below this the seed is grey/black/white and its hue is just rounding noise —
-// flooring the chroma there would pick a color at random, so go monochrome.
 const ACHROMATIC = 2
 
 // [palette, tone] per token, per scheme. Mirrors the M3 light/dark schemes.
@@ -53,8 +36,6 @@ const TOKENS = {
     'on-surface-variant':     ['neutralVariant', 80],
   },
 }
-
-// ── sRGB ⇄ CIELab (D65) ──────────────────────────────────────────────────────
 
 const WHITE = [0.3127 / 0.3290, 1, (1 - 0.3127 - 0.3290) / 0.3290] // D65 in XYZ
 
@@ -105,10 +86,6 @@ function lchToLinearRgb(l, c, h) {
 
 const inGamut = (rgb) => rgb.every(v => v >= -1e-4 && v <= 1 + 1e-4)
 
-// Tone + hue are the identity of a Material color, so when a (tone, chroma)
-// pair falls outside sRGB — saturated yellows at low tones, most hues near
-// white — chroma is what gives way. Binary search for the most colorful
-// in-gamut version rather than clipping channels, which would shift the hue.
 function lchToHex(l, c, h) {
   let rgb = lchToLinearRgb(l, c, h)
   if (!inGamut(rgb)) {
@@ -126,18 +103,10 @@ function lchToHex(l, c, h) {
     .join('')
 }
 
-// ── Public API ───────────────────────────────────────────────────────────────
-
 export { DEFAULT_SEED }
 
 export const isValidSeed = (hex) => typeof hex === 'string' && /^#?[0-9a-f]{6}$/i.test(hex.trim())
 
-/**
- * Build the --md-* token set for one scheme from a seed color.
- * @param {string} seed   hex color, e.g. '#6750a4'
- * @param {'light'|'dark'} scheme
- * @returns {Record<string, string>} CSS custom property name → hex
- */
 export function materialTokens(seed, scheme) {
   const base = hexToLch(seed) ?? hexToLch(DEFAULT_SEED)
   const grey = base.c < ACHROMATIC
@@ -151,11 +120,6 @@ export function materialTokens(seed, scheme) {
   return out
 }
 
-/**
- * Paint (or clear) the generated tokens as inline custom properties on an
- * element — inline styles outrank the stylesheet's baseline purple, so the
- * default seed is applied by clearing rather than by writing the same values.
- */
 export function applyMaterialTokens(el, seed, scheme) {
   const clear = !seed || seed.toLowerCase() === DEFAULT_SEED
   const tokens = clear ? null : materialTokens(seed, scheme)
@@ -166,17 +130,8 @@ export function applyMaterialTokens(el, seed, scheme) {
   }
 }
 
-// ── Material You (wallpaper colour) ──
-// The Android app's native shell exposes the system's dynamic seed — the
-// colour Android 12+ derives from the wallpaper — as window.AndroidTheme
-// (MainActivity.ThemeBridge). The stored theme colour can be the word
-// 'system' instead of a hex, meaning "follow the wallpaper"; it is resolved to
-// a hex here every time the palette is painted, so a wallpaper change shows up
-// the next time the app is brought back.
 export const SYSTEM_SEED = 'system'
 
-/** The wallpaper seed as '#rrggbb', or null where there is none (web, iOS,
- *  Android before 12). */
 export function systemSeed() {
   try {
     const v = window.AndroidTheme?.systemSeed?.()

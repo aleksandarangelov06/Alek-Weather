@@ -6,23 +6,13 @@ import {
 } from '../../utils/weatherCodes'
 import { smoothPath } from './chartUtils'
 
-// One hour per column, at a width that leaves the icon and both numbers room to
-// breathe. The chart is wider than the card and scrolls, rather than squeezing
-// a day and a half into whatever the window happens to be.
 export const COL_W = 92
-// Fixed so the degree scale in the left gutter, which sits outside the scroller
-// and therefore can't measure the columns, can be offset to line up with the
-// plot. Kept in sync with the height of .web-hcol in WebApp.css.
 const HEAD_H = 96
 const PLOT_H = 240
 const PAD_TOP = 18
 const BASE = 200      // temperature curve's zero line
 const SUN_Y = 226     // the sunrise/sunset markers ride below the curve
 
-// The API hands back naive local wall-clock strings ("2026-07-29T06:01") that
-// are already in the location's timezone. Reading the digits straight out is
-// both cheaper and, unlike passing them through Date, correct for a city in a
-// different timezone from the browser.
 function wallClock(iso) {
   const h = +iso.slice(11, 13)
   const m = iso.slice(14, 16)
@@ -59,9 +49,6 @@ function runsOf(items, classify) {
   return runs
 }
 
-// Falling particles for one precipitation band. Deterministic — derived from
-// the index rather than Math.random — so a re-render doesn't reshuffle the rain
-// mid-animation.
 function Particles({ count, snow }) {
   const drops = useMemo(() => Array.from({ length: count }, (_, i) => ({
     left: ((i * 37) % 100) + ((i % 3) - 1) * 0.7,
@@ -98,8 +85,6 @@ export function HourlyChart({
   const lo = Math.min(...display)
   const hi = Math.max(...display)
   const step = unit === 'C' ? 5 : 10
-  // A quarter-step of air above and below, so the curve clears the edges without
-  // the scale ballooning to twice the range the data actually covers.
   const min = Math.floor((lo - step * 0.25) / step) * step
   const max = Math.ceil((hi + step * 0.25) / step) * step
   const y = (t) => PAD_TOP + (1 - (t - min) / (max - min || 1)) * (BASE - PAD_TOP)
@@ -109,9 +94,6 @@ export function HourlyChart({
   const line = smoothPath(pts)
   const area = pts.length ? `${line} L ${x(hours.length - 1)} ${BASE} L ${x(0)} ${BASE} Z` : ''
 
-  // Where precipitation actually falls, and as what. These bands replace the
-  // old night shading: what the hour is doing matters more here than whether
-  // the sun happens to be up.
   const wetRuns = runsOf(codes, (code) => {
     if (precipTier(code) === 0) return null
     if (SNOW_CODES.has(code)) return 'snow'
@@ -130,8 +112,6 @@ export function HourlyChart({
     })
   }
 
-  // Re-check which arrows are reachable whenever the window's worth of hours
-  // changes (the 24/48/72 switch), not just on scroll.
   useEffect(syncEdges, [hours.length])
 
   const scrollBy = (dir) => {
@@ -170,10 +150,6 @@ export function HourlyChart({
             <div className="web-hchart-plot" style={{ height: PLOT_H }}>
               <svg width={trackW} height={PLOT_H} aria-label="Hourly temperature">
                 <defs>
-                  {/* Hue comes from the temperature at each hour, running left
-                      to right; the fade to transparent comes from the mask
-                      below. Kept as two passes because one gradient can't run
-                      in two directions at once. */}
                   <linearGradient id="web-hchart-fill" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={trackW} y2="0">
                     {display.map((t, i) => (
                       <stop
@@ -195,9 +171,6 @@ export function HourlyChart({
                 {ticks.map((t) => (
                   <line key={t} className="web-hchart-grid" x1="0" y1={y(t)} x2={trackW} y2={y(t)} />
                 ))}
-                {/* One tick per hour, and a full-height rule where the date
-                    rolls over — the day break is structure, the hourly marks
-                    are just a ruler, so they are drawn at different weights. */}
                 {hours.map((iso, i) => (
                   i > 0 && iso.slice(0, 10) !== hours[i - 1].slice(0, 10) ? (
                     <line key={iso} className="web-hchart-daybreak" x1={i * COL_W} y1="0" x2={i * COL_W} y2={BASE} />
@@ -207,8 +180,6 @@ export function HourlyChart({
                 ))}
 
                 <path d={area} fill="url(#web-hchart-fill)" mask="url(#web-hchart-mask)" stroke="none" />
-                {/* Same gradient as the fill, so the curve is the saturated
-                    edge of its own band rather than a grey line laid over it. */}
                 <path
                   className="web-hchart-line"
                   d={line}
@@ -251,9 +222,6 @@ export function HourlyChart({
               ))}
             </div>
 
-            {/* Chance of precipitation: a solid band across the hours where any
-                is expected, hatched where none is, with a reading every other
-                column so the numbers don't collide. */}
             <div className="web-hchart-precip">
               {chanceRuns.map((run) => (
                 <div

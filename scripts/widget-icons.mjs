@@ -1,13 +1,3 @@
-// Renders the home-screen widget icons from the app's own weather glyphs.
-//
-//   node scripts/widget-icons.mjs
-//
-// Widgets are RemoteViews, which can't show an SVG and whose VectorDrawables
-// can't express the Fluent art's transformed radial gradients. So the glyphs in
-// src/components/weatherGlyphs.jsx are turned back into plain SVG here and
-// rasterized with sharp into drawable-nodpi PNGs, which the widget ImageViews
-// scale down to their dp size. Rerun this after changing a glyph; the PNGs are
-// committed so the Android build doesn't need Node for them.
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
@@ -18,9 +8,6 @@ const OUT = 'android/app/src/main/res/drawable-nodpi'
 // 48dp at xxxhdpi. The largest widget icon is 44dp.
 const SIZE = 192
 
-// JSX glyph body -> SVG markup. Covers exactly what weatherGlyphs.jsx uses:
-// templated ids, camelCase presentation attributes, CSS-variable fills that
-// carry a hex fallback, and className.
 function jsxToSvg(body) {
   return body
     .replace(/\{`\$\{u\}-(\w+)`\}/g, '"u-$1"')
@@ -56,9 +43,6 @@ svgs.stormStrong = svgs.storm +
   '<stop offset="0.3542" stop-color="#FF9B49"/><stop offset="1" stop-color="#FF4E4B"/></linearGradient></defs>' +
   `<path d="${bolt}" fill="url(#u-bolt2)" stroke="#FFE0B0" stroke-width="0.5" stroke-linejoin="round"/></g>`
 
-// Fog is a stroke icon drawn in currentColor (FogIcon in WeatherIcon.jsx), so it
-// comes in the two inks App.css gives it: the mid-tone for light surfaces and
-// the bright mist for dark and sky ones.
 const fog = (ink) =>
   `<g stroke="${ink}" stroke-width="2.4" stroke-linecap="round" fill="none">` +
   '<line x1="11" y1="7" x2="26" y2="7" opacity="0.85"/><line x1="6" y1="13" x2="21" y2="13"/>' +

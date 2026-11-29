@@ -24,33 +24,7 @@ import {
   currentHourIndex, daylightLength, hourLabel, localNow, METERS_PER_MILE, naiveMinutes, weekdayLabel,
 } from './webData'
 
-// The web Today page.
-//
-//   ┌──────────────────────────────┐ ┌──────────────┐
-//   │ Now: place, reading, stats   │ │ At a glance  │
-//   ├──────────────────────────────┤ │ (TodayCard)  │
-//   │ Next-hour precipitation*     │ ├──────────────┤
-//   ├──────────────────────────────┤ │ Insight      │
-//   │ Next 24 hours                │ │ (Overview)   │
-//   ├──────────────────────────────┤ ├──────────────┤
-//   │ Next 7 days                  │ │ Radar → tab  │
-//   └──────────────────────────────┘ └──────────────┘
-//                                       * only when rain is near
-//
-// The sidebar holds the phone's own At a glance and Weather insight cards, so
-// the web page carries everything the phone stack does (hazards, the activity
-// reasons, the Today/Tomorrow pager, clothing) without a second copy of that
-// logic. It is about a phone's width, which is what those cards are drawn for.
-// Below 1100px the two columns fold into one, in reading order (see WebApp.css).
-//
-// The forecast's timestamps are naive local wall-clock strings ("2026-11-26T14:00"
-// at the forecast location). They're read as text here, never through new Date(),
-// which would put them in the browser's time zone and shift every label for a
-// city in another zone.
-
 const HOURS = 24
-// Shared with the phone's hourly card, so the reading picked on one is the one
-// shown on the other.
 const METRIC_KEY = 'alek-weather-hourly-metric'
 
 const METRICS = [
@@ -115,8 +89,6 @@ function useScrollEdges(ref) {
   return edges
 }
 
-// ── Now ──────────────────────────────────────────────────────────────────────
-
 function Stat({ icon: Icon, label, value, sub, color }) {
   return (
     <div className="wt-stat">
@@ -148,8 +120,6 @@ function NowCard({
     <b style={tempStyle(f, colorCoding.current, 0.3, colorCoding.glow, colorCoding.frost)}>{toTemp(f, unit)}°</b>
   )
 
-  // The readings worth knowing before you step out. Everything else lives on
-  // the Details page.
   const rain = daily.precipitation_probability_max?.[0]
   const rainSum = daily.precipitation_sum?.[0]
   const wind = current.wind_speed_10m
@@ -276,8 +246,6 @@ function NowCard({
   )
 }
 
-// ── Next 24 hours ────────────────────────────────────────────────────────────
-
 function HoursCard({ weather, unit, units, radarClear, colorCoding, nowIso, events }) {
   const { hourly, daily, current, timezone } = weather
   const minutely = weather.minutely_15
@@ -298,9 +266,6 @@ function HoursCard({ weather, unit, units, radarClear, colorCoding, nowIso, even
     || hourly[m.key]?.slice(start, start + count).some(Number.isFinite))
   const metric = available.find((m) => m.id === picked) ?? available[0]
 
-  // The hour tiles, with the sunrises and sunsets that fall among them slotted
-  // in after their hour. An event earlier in the current hour has already
-  // happened, so it's left out.
   const items = []
   for (let k = 0; k < count; k++) {
     const i = start + k
@@ -443,8 +408,6 @@ function HoursCard({ weather, unit, units, radarClear, colorCoding, nowIso, even
   )
 }
 
-// ── Next 7 days ──────────────────────────────────────────────────────────────
-
 function WeekCard({ weather, unit, colorCoding, onNavigate }) {
   const { daily, current, timezone } = weather
   const highs = daily.temperature_2m_max
@@ -510,8 +473,6 @@ function WeekCard({ weather, unit, colorCoding, onNavigate }) {
   )
 }
 
-// ── Page ─────────────────────────────────────────────────────────────────────
-
 export function TodayPage(props) {
   const {
     weather, location, alerts, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
@@ -526,8 +487,6 @@ export function TodayPage(props) {
 
   return (
     <div className="web-page wt">
-      {/* A storm ahead, or a live one the reader put away: the Storm Center
-          is a click away rather than in place of Home. */}
       {stormOfferKind && (
         <StormCenterBanner
           kind={stormOfferKind}
@@ -543,8 +502,6 @@ export function TodayPage(props) {
         <div className="wt-main">
           <NowCard {...props} nowIso={nowIso} nextSun={nextSun} />
 
-          {/* Draws nothing unless it's raining or about to be (or the setting
-              says always), so it costs no space on a dry day. */}
           <PrecipNowcast
             minutely={weather.minutely_15}
             currentTime={current.time}
@@ -578,6 +535,7 @@ export function TodayPage(props) {
             unit={unit}
             units={units}
             airQuality={airQuality}
+            colorCode={colorCoding.glance}
           />
           <WeatherOverview
             hourly={hourly}
@@ -592,8 +550,6 @@ export function TodayPage(props) {
             airQuality={airQuality}
             colorCode={colorCoding.overview}
           />
-          {/* The phone's compact radar card, playable in place; a click on the
-              map opens the Radar tab rather than growing the card full-screen. */}
           <div className="wt-radar">
             <WeatherRadar
               location={location}

@@ -1,8 +1,3 @@
-// Splits an NWS alert's text (its description or instruction) into the
-// paragraphs the alert page and sheet show (WeatherAlerts.jsx), as NWS wrote
-// them. Paragraphs are separated by blank lines; the single line breaks inside
-// one are only NWS's 69-column wrapping, so they become spaces (or nothing,
-// after a word hyphenated across the break: "one-\nthird" is "one-third").
 function unwrap(block) {
   return block
     .replace(/-\s*\n\s*/g, '-')
@@ -15,12 +10,6 @@ export function alertParagraphs(text) {
   return text.split(/\n\s*\n/).map(unwrap).filter(Boolean)
 }
 
-// The same paragraphs, with a forecast laid out as one: marine (and some fire
-// weather) alerts write theirs as ".TODAY...E winds 45 kt. Seas 9 ft.
-// .TONIGHT...E winds 40 kt." Unwrapped, that ran every period together into
-// one block. Each period becomes { label, text }, the words left as issued;
-// everything else stays a paragraph. Returns a list of
-// { kind: 'text', text } and { kind: 'periods', periods }.
 const PERIOD_RE = /\.([A-Z][A-Z ]*?)\.\.\.([\s\S]*?)(?=\s*\.[A-Z][A-Z ]*?\.\.\.|$)/g
 
 const DAY_NAMES = {
@@ -46,11 +35,6 @@ export function alertBlocks(text) {
   })
 }
 
-// The forecaster's headline ("...GALE WARNING IN EFFECT THROUGH LATE
-// TONIGHT... ...HEAVY FREEZING SPRAY WARNING IN EFFECT..."), one line per
-// statement, without the ellipses that only separate them. The words and
-// their capitals are left as issued: lowering them would also lower the
-// place names in them.
 export function headlineLines(headline) {
   if (!headline) return []
   return headline

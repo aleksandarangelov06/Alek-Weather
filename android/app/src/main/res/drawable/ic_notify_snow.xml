@@ -1,6 +1,4 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- The rain cloud with six-point flakes in place of the drops. See
-     ic_notify_rain.xml for why the cloud is built the way it is. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

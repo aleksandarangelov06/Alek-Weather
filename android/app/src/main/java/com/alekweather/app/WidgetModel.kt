@@ -10,18 +10,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/**
- * What the home-screen widgets show, read out of the cached forecast that
- * [WidgetData] fetched.
- *
- * Built at render time rather than at fetch time, so "Now" and the hour labels
- * follow the clock even when the last fetch is half an hour old. The labels,
- * icons and dry-code rule are ports of `src/utils/weatherCodes.js`, so a widget
- * calls the sky what the app calls it.
- *
- * Temperatures stay in °F and wind in mph (how the forecast is fetched) until
- * [WidgetFormat] turns them into the units the page synced.
- */
 class WidgetSnapshot(
     val place: String,
     val zone: ZoneId,
@@ -102,9 +90,6 @@ class WidgetSnapshot(
             fun popAt(i: Int): Int? = hPop?.intOrNull(i)
             fun codeAt(i: Int): Int = dry(hCode?.optInt(i, DRY_CODE) ?: DRY_CODE, popAt(i))
 
-            // Right now. NWS-merged hourly codes beat Open-Meteo's current code
-            // (the overlay exists because the model misses what the NWS calls),
-            // and a current block from a fetch long ago is replaced by the hour.
             val stale = java.time.Duration.between(fetchedAt, now).toMinutes() > STALE_CURRENT_MIN
             val tempF = if (stale) hTemp?.doubleOrNull(idx) else current.doubleOrNull("temperature_2m") ?: hTemp?.doubleOrNull(idx)
             val code = if (nwsHourly || stale) codeAt(idx) else dry(current.optInt("weather_code", codeAt(idx)), popAt(idx))
@@ -217,11 +202,6 @@ class WidgetSnapshot(
 
         fun isWet(code: Int): Boolean = code in 51..67 || code in 71..77 || code in 80..86 || code in 95..99
 
-        /**
-         * One phrase for the next 12 hours of precipitation: when it starts, or
-         * when it ends if it is already falling. A single dry hour inside a spell
-         * is a lull, as in WeatherCheckWorker's rain scan.
-         */
         private fun precipNote(codes: JSONArray?, pops: JSONArray?, times: JSONArray, idx: Int, nowCode: Int): PrecipNote? {
             codes ?: return null
             val span = minOf(NOTE_WINDOW, times.length() - idx)

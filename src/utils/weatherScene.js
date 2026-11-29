@@ -1,6 +1,3 @@
-// Which particle scene WeatherCanvas draws for a weather code (null: none).
-// Shared with the phone's sky stage, which uses it to tell whether a new code
-// actually changes the picture.
 export function sceneFor(code) {
   if (code == null) return null
   if (code === 95 || code === 96 || code === 99) return 'storm'

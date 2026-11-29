@@ -4,8 +4,6 @@ import { smoothPath, useMeasure } from './chartUtils'
 import { weekdayLabel } from './webData'
 import { POLLUTANTS, aqiDriver } from '../../utils/airQuality'
 
-// The US AQI category breakpoints, as the fraction of the 0–300 dial each one
-// spans. Everything above 300 is "Hazardous" and pins to the end of the scale.
 const BANDS = [
   { to: 50,  label: 'Good',      color: 'var(--cond-green)'  },
   { to: 100, label: 'Moderate',  color: 'var(--cond-yellow)' },
@@ -26,8 +24,6 @@ function arcPath(cx, cy, r, from, to) {
   return `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`
 }
 
-// Half-dial reading of the current AQI. The coloured track is the scale itself,
-// so the number never has to be interpreted against a separate legend.
 function AqiDial({ aqi, info }) {
   const frac = Math.min(aqi / SCALE_MAX, 1)
   const [dotX, dotY] = polar(120, 120, 92, frac)
@@ -48,8 +44,6 @@ function AqiDial({ aqi, info }) {
   )
 }
 
-// AQI over the whole air-quality forecast window, with the category bands drawn
-// behind the line so a spike's severity is readable without a legend lookup.
 function AqiForecast({ hourly, timezone, tint }) {
   const [ref, width] = useMeasure()
   const times = hourly?.time ?? []
@@ -142,10 +136,6 @@ function AqiForecast({ hourly, timezone, tint }) {
   )
 }
 
-// The whole air-quality reading as one full-width card on the Details page:
-// the dial and what it means, the individual pollutants, and the multi-day
-// outlook. It used to be a tab of its own; folding it in keeps the reading next
-// to the other conditions instead of a click away.
 export function AirQualityCard({ airQuality, timezone, tint = (c) => c }) {
   const head = (color) => (
     <div className="web-detail-head">
@@ -167,8 +157,6 @@ export function AirQualityCard({ airQuality, timezone, tint = (c) => c }) {
 
   const info = getAQIInfo(airQuality.us_aqi)
   const color = tint(info.color)
-  // The pollutant closest to its own concern level — the one actually driving
-  // the index, which the single AQI number hides.
   const driver = aqiDriver(airQuality)
 
   return (

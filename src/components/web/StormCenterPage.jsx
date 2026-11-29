@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  ArrowLeft, BatteryCharging, Bookmark, CalendarClock, BriefcaseMedical, Check, CloudRain, DoorClosed, Flashlight, Fuel,
+  ArrowLeft, BatteryCharging, Bookmark, CalendarClock, BriefcaseMedical, CloudRain, DoorClosed, Flashlight, Fuel,
   GlassWater, House, ShoppingCart, Map as MapIcon, Armchair, Backpack, Pill, Radio, RefreshCw, Sandwich, ShieldCheck, Shirt,
   Shovel, Snowflake, Sun, TriangleAlert, Waves, Wind, Zap,
 } from 'lucide-react'
@@ -12,6 +12,7 @@ import { WeatherIcon } from '../WeatherIcon'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { HouseFilled, UpdatedText } from '../CurrentWeather'
 import { SourceNote } from '../SourceNote'
+import { GaugeList } from '../PrecipGauges'
 import { resolveStyle } from '../../utils/alertStyle'
 import { isSnowing } from '../../utils/conditions'
 import {
@@ -20,35 +21,12 @@ import {
 } from '../../utils/stormCenter'
 import { stormLevel, stormNote, STORM_KIND_NAME } from '../../utils/stormRisk'
 import { preparedness } from '../../utils/preparedness'
-import { getWeatherInfo, getWindDirection, liveWeatherCode, precipTier, SNOW_CODES, toTemp } from '../../utils/weatherCodes'
-import { formatPrecip, formatWind, unitSuffix, unitText } from '../../utils/units'
+import { alertAgency } from '../../utils/worldAlerts'
+import { getWeatherInfo, getWindDirection, liveWeatherCode, SNOW_CODES, toTemp } from '../../utils/weatherCodes'
+import { formatPrecip, formatWind, snowText, unitSuffix, unitText } from '../../utils/units'
 import { currentHourIndex, hourLabel, localNow, naiveMinutes } from './webData'
-// The page's own styles come with it, so the phones get them when they open
-// it (see stormCenterChunk.js) without loading the rest of the web layout.
 import './StormCenter.css'
 
-// The web Home tab while something is happening: the Storm Center. WebLayout
-// shows it in place of TodayPage whenever something is happening (brandEvent
-// in App.jsx), and the phones open it as a sheet (StormSheet). It carries what
-// Home does (the place, save and home, the radar, the next hour) alongside the
-// storm itself.
-//
-// A flat dark page, plain sentences first and numbers second, colour only
-// where it means something (the alert in force, the risk levels):
-//
-//   ticker ─────── alerts and conditions, crawling (desktop only)
-//   alert banner ─ the most urgent alert in force, if any
-//   hero ───────── live tag and place, what is happening, the threat dial
-//   facts ──────── now, wind, rain, and the alert's countdown
-//   ┌─────────────────────────────┐ ┌───────────────┐
-//   │ radar                       │ │ be prepared   │
-//   │ 24-hour threat timeline     │ │ next 6 hours  │
-//   │ what to expect (hazards)    │ │ next hour     │
-//   │ alerts in effect            │ │               │
-//   └─────────────────────────────┘ └───────────────┘
-
-// Risk levels, Minimal to Extreme. Minimal is grey rather than green: nothing
-// is happening, which isn't the same as good news worth colouring.
 const LEVEL_COLORS = ['#8a8f98', '#9cc97a', '#e7c449', '#ec9346', '#ec5f56']
 
 const HAZARD_META = {
@@ -86,8 +64,6 @@ function spanText(ms) {
   return `${d} ${d === 1 ? 'day' : 'days'} ${h % 24}h`
 }
 
-// An alert's timestamp (a real ISO instant, unlike the forecast's) at the
-// forecast location: "4:45 PM", or "Fri 4:45 PM" when it isn't today there.
 function alertTime(iso, timezone) {
   if (!iso) return null
   const d = new Date(iso)
@@ -98,12 +74,6 @@ function alertTime(iso, timezone) {
   return day(d) === day(new Date()) ? time : `${d.toLocaleDateString('en-US', { weekday: 'short', ...tz })} ${time}`
 }
 
-function snowText(inches, units) {
-  return units?.precip === 'mm' ? `${(inches * 2.54).toFixed(1)} cm` : `${inches.toFixed(1)} in`
-}
-
-// A ticking HH:MM:SS to `to` (ms since the epoch). Its own clock, so only this
-// re-renders each second rather than the whole page.
 function Countdown({ to }) {
   const now = useClock(1000)
   const ms = Math.max(0, to - now)
@@ -127,13 +97,6 @@ function RiskMeter({ index }) {
   )
 }
 
-// ── Backdrop ─────────────────────────────────────────────────────────────────
-
-// The page's flat background across the whole window: drawn into <body> so it
-// covers the app's sky (and its weather canvas) and sits under the app itself.
-// [data-storm] on <html> also repaints the tab bar's strip (StormCenter.css).
-// On the phones (`inline`) the page is a sheet over the app (StormSheet), so
-// the backdrop is drawn inside it rather than under the app.
 function Backdrop({ tint, inline = false }) {
   useLayoutEffect(() => {
     const root = document.documentElement
@@ -149,11 +112,6 @@ function Backdrop({ tint, inline = false }) {
   return inline ? backdrop : createPortal(backdrop, document.body)
 }
 
-// ── Ticker ───────────────────────────────────────────────────────────────────
-
-// The headlines, crawling right to left: each alert with its end time, then the
-// conditions. Desktop only; a phone has no width for it to read at. It stops
-// under the pointer.
 function Ticker({ storm, timezone, lines }) {
   const top = storm.leadAlert
   const tag = top && alertTier(top.properties) === 0 ? 'Warning' : storm.alerts.length ? 'Alerts' : 'Latest'
@@ -194,8 +152,6 @@ function Ticker({ storm, timezone, lines }) {
   )
 }
 
-// ── Alert banner ─────────────────────────────────────────────────────────────
-
 function AlertBanner({ alert, others, timezone, clock, onRead }) {
   const p = alert.properties
   const color = resolveStyle(p).color
@@ -224,8 +180,6 @@ function AlertBanner({ alert, others, timezone, clock, onRead }) {
     </section>
   )
 }
-
-// ── Hero ─────────────────────────────────────────────────────────────────────
 
 // 270 degrees of tick marks, lit up to the score in each band's colour.
 function ThreatDial({ score, level, caption = 'Threat level' }) {
@@ -264,13 +218,9 @@ function ThreatDial({ score, level, caption = 'Threat level' }) {
   )
 }
 
-// The place's own actions, which Home carries: home, save, and a refresh with
-// the age of the reading beside it.
 function PlaceActions({ saved, onSave, onRemove, isHome, onSetHome, onUnsetHome, lastUpdated, loading, onRefresh, onClose }) {
   return (
     <div className="sc-actions">
-      {/* The web Home's way back to the forecast while the Storm Center is
-          up. It comes back by itself if the storm gets worse. */}
       {onClose && (
         <button type="button" className="sc-action" onClick={onClose} title="Show the regular forecast on Home">
           <ArrowLeft size={15} aria-hidden="true" />
@@ -364,8 +314,6 @@ function Facts({ storm, weather, info, unit, units, clock, arrival }) {
         </dd>
       </div>
       <div>
-        {/* The chance is of any precipitation, so in snow it is named as snow
-            and followed by the snow total rather than the rain one. */}
         <dt>{wintry ? 'Snow chance' : 'Rain chance'}</dt>
         <dd>{storm.now?.pop != null ? `${Math.round(storm.now.pop)}%` : '-'}</dd>
         <dd className="sc-fact-sub">
@@ -399,27 +347,6 @@ function Facts({ storm, weather, info, unit, units, clock, arrival }) {
   )
 }
 
-// ── Storm progress ───────────────────────────────────────────────────────────
-
-// "Today 4 PM", "Tomorrow 2 AM", "Sat 9 PM": a naive local hour from the
-// forecast's own today.
-function dayHour(iso, nowIso) {
-  const day = (s) => Math.floor(naiveMinutes(`${s.slice(0, 10)}T00:00`) / 1440)
-  const d = day(iso) - day(nowIso)
-  const name = d <= 0 ? 'Today' : d === 1 ? 'Tomorrow'
-    : new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })
-  return `${name} ${hourLabel(iso)}`
-}
-
-// The storm from its first hour to its last, as one bar: filled up to now,
-// with its worst hour marked.
-//
-// A storm warning in effect sets the window: from when it took effect (or
-// its onset, if later) to when it ends, which is the forecaster's own call on
-// when the storm is on. The forecast's worst hour is marked if it falls inside.
-// Without one, the outlook's storm (stormOutlook) sets it, from the hour it
-// really began (beganTime, looked back for) rather than this one. Null when
-// neither gives a window.
 function stormWindow({ outlook, alerts, clock, timezone }) {
   const nowIso = localNow(timezone)
   const at = (iso) => clock + (naiveMinutes(iso) - naiveMinutes(nowIso)) * 60000
@@ -434,39 +361,26 @@ function stormWindow({ outlook, alerts, clock, timezone }) {
   // No end on the alert: the forecast's end of the storm stands in.
   const end = Number.isFinite(alertEnd) ? alertEnd : outlookEnd ? at(outlookEnd) : NaN
   if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
-    const peak = outlook ? at(outlook.peakTime) : null
-    const peakIn = peak != null && peak >= start && peak <= end
     return {
       name: p.event,
-      // The alert that set the window, so its own lane isn't drawn again under it.
+      // The alert that set the window, so it isn't listed again under it.
       alert: warning,
       start,
       end,
-      peak: peakIn ? peak : null,
-      startText: alertTime(startIso, timezone),
-      peakText: peakIn ? `Worst ${dayHour(outlook.peakTime, nowIso)}` : null,
-      endText: Number.isFinite(alertEnd) ? alertTime(endIso, timezone) : dayHour(outlookEnd, nowIso),
       openEnded: !Number.isFinite(alertEnd) && !outlook?.endTime,
     }
   }
 
   if (!outlook) return null
-  const firstIso = outlook.beganTime ?? outlook.startTime
   return {
     name: outlookName(outlook),
     alert: null,
-    start: at(firstIso),
+    start: at(outlook.beganTime ?? outlook.startTime),
     end: at(outlookEnd),
-    peak: at(outlook.peakTime),
-    startText: outlook.startIdx === 0 && !outlook.beganTime ? 'Under way' : dayHour(firstIso, nowIso),
-    peakText: `Worst ${dayHour(outlook.peakTime, nowIso)}`,
-    endText: outlook.endTime ? dayHour(outlook.endTime, nowIso) : 'Past 3 days',
     openEnded: !outlook.endTime,
   }
 }
 
-// The rows under the progress bar: one per kind of weather in the storm and
-// one per storm alert (stormPhases), drawn on the bar's own scale.
 const PHASE_META = {
   thunder: { name: 'Thunderstorms', Icon: Zap, color: '#ffc533' },
   snow: { name: 'Snow', Icon: Snowflake, color: '#cfe6fb' },
@@ -474,23 +388,42 @@ const PHASE_META = {
   rain: { name: 'Rain', Icon: CloudRain, color: '#5fb2ff' },
   wind: { name: 'Strong winds', Icon: Wind, color: '#8fd6c4' },
 }
-// Light weather is drawn fainter than heavy, so the worst stretch stands out.
-const PHASE_OPACITY = [0.45, 0.45, 0.7, 1, 1]
 
-// "3 AM", "3:40 AM", or "Sat 3 AM" off today, in the place's time.
-function clockAt(ms, timezone) {
+function clockParts(ms, timezone) {
   const d = new Date(ms)
   const tz = timezone ? { timeZone: timezone } : {}
   const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...tz }).replace(':00 ', ' ')
-  const day = (x) => x.toLocaleDateString('en-CA', tz)
-  return day(d) === day(new Date()) ? time : `${d.toLocaleDateString('en-US', { weekday: 'short', ...tz })} ${time}`
+  const dayNo = (x) => Math.round(Date.parse(`${x.toLocaleDateString('en-CA', tz)}T00:00:00Z`) / 86400000)
+  const diff = dayNo(d) - dayNo(new Date())
+  const day = diff === 0 ? '' : diff === -1 ? 'Yesterday' : diff === 1 ? 'Tomorrow'
+    : d.toLocaleDateString('en-US', { weekday: 'short', ...tz })
+  return { day, time }
+}
+
+// "3 AM", "Yesterday 3:40 AM", "Sat 3 AM".
+function clockAt(ms, timezone) {
+  const { day, time } = clockParts(ms, timezone)
+  return day ? `${day} ${time}` : time
+}
+
+// The same, inside a sentence: "today 1 PM", "yesterday 5 AM", "Sat 3 AM".
+function clockIn(ms, timezone) {
+  const { day, time } = clockParts(ms, timezone)
+  return `${day ? day.replace(/^(Yesterday|Tomorrow)$/, (m) => m.toLowerCase()) : 'today'} ${time}`
 }
 
 function phaseWhen(spans, w, clock, timezone) {
   const one = (s) => {
     const end = clockAt(s.to, timezone)
-    if (s.from <= clock && clock < s.to) return `Now to ${end}`
+    if (s.from <= clock && clock < s.to) return `Now until ${end}`
     if (s.to >= w.end && w.openEnded) return `From ${clockAt(s.from, timezone)}`
+    const a = clockParts(s.from, timezone)
+    const b = clockParts(s.to, timezone)
+    if (a.day === b.day) {
+      const sameHalf = a.time.slice(-2) === b.time.slice(-2)
+      const from = sameHalf ? a.time.slice(0, -3) : a.time
+      return `${a.day ? `${a.day} ` : ''}${from} to ${b.time}`
+    }
     return `${clockAt(s.from, timezone)} to ${end}`
   }
   const shown = spans.slice(0, 2).map(one).join(', ')
@@ -499,35 +432,18 @@ function phaseWhen(spans, w, clock, timezone) {
 
 function StormPhases({ phases, window: w, clock, timezone }) {
   if (!phases.length) return null
-  const span = w.end - w.start
-  const pos = (ms) => Math.min(100, Math.max(0, ((ms - w.start) / span) * 100))
-  const nowPct = clock > w.start && clock < w.end ? pos(clock) : null
   return (
     <ul className="sc-phases" aria-label="What happens when">
       {phases.map((lane) => {
         const meta = lane.kind === 'alert'
           ? { name: lane.alert.properties.event, Icon: TriangleAlert, color: resolveStyle(lane.alert.properties).color }
           : PHASE_META[lane.id]
-        const when = phaseWhen(lane.spans, w, clock, timezone)
+        const now = lane.spans.some((s) => s.from <= clock && clock < s.to)
         const { Icon } = meta
         return (
-          <li key={lane.id} className="sc-phase" style={{ '--phase': meta.color }}>
+          <li key={lane.id} className={`sc-phase${now ? ' is-now' : ''}`} style={{ '--phase': meta.color }}>
             <span className="sc-phase-name"><Icon size={14} aria-hidden="true" />{meta.name}</span>
-            <span className="sc-phase-track" aria-hidden="true">
-              {lane.spans.map((s) => (
-                <span
-                  key={s.from}
-                  className="sc-phase-seg"
-                  style={{
-                    left: `${pos(s.from)}%`,
-                    width: `${Math.max(0.8, pos(s.to) - pos(s.from))}%`,
-                    opacity: PHASE_OPACITY[s.level] ?? 1,
-                  }}
-                />
-              ))}
-              {nowPct != null && <span className="sc-phase-now" style={{ left: `${nowPct}%` }} />}
-            </span>
-            <span className="sc-phase-when">{when}</span>
+            <span className="sc-phase-when">{phaseWhen(lane.spans, w, clock, timezone)}</span>
           </li>
         )
       })}
@@ -536,15 +452,13 @@ function StormPhases({ phases, window: w, clock, timezone }) {
 }
 
 function StormProgress({ storm: w, clock, phases = [], timezone }) {
-  const span = w.end - w.start
-  const frac = Math.min(1, Math.max(0, (clock - w.start) / span))
+  const frac = Math.min(1, Math.max(0, (clock - w.start) / (w.end - w.start)))
   const pct = Math.round(frac * 100)
-  const peakPct = w.peak != null ? Math.min(100, Math.max(0, ((w.peak - w.start) / span) * 100)) : null
-  const status = clock < w.start ? `Starts in ${spanText(w.start - clock)}`
+  const before = clock < w.start
+  const status = before ? `Starts in ${spanText(w.start - clock)}`
     : clock >= w.end ? (w.openEnded ? 'Still going' : 'Wrapping up')
-    : w.peak != null && clock < w.peak ? `Building, worst in ${spanText(w.peak - clock)}`
-    : w.openEnded ? `${pct}% through the next 3 days`
-    : `Easing, ends in ${spanText(w.end - clock)}`
+    : w.openEnded ? 'Under way'
+    : `Ends in ${spanText(w.end - clock)}`
 
   return (
     <section className="sc-progress" aria-label="Storm progress">
@@ -561,97 +475,26 @@ function StormProgress({ storm: w, clock, phases = [], timezone }) {
         aria-valuetext={status}
       >
         <span className="sc-progress-fill" style={{ width: `${frac * 100}%` }} />
-        {peakPct != null && <span className="sc-progress-peak" style={{ left: `${peakPct}%` }} aria-hidden="true" />}
         {frac > 0 && frac < 1 && <span className="sc-progress-now" style={{ left: `${frac * 100}%` }} aria-hidden="true" />}
       </div>
       <div className="sc-progress-ends">
-        <span>{w.startText}</span>
-        {w.peakText && <span className="sc-progress-worst">{w.peakText}</span>}
-        <span>{w.endText}</span>
+        <span>{before ? 'Starts' : 'Began'} {clockIn(w.start, timezone)}</span>
+        <span>{w.openEnded ? 'Lasts past the next 3 days' : `Ends ${clockIn(w.end, timezone)}`}</span>
       </div>
       <StormPhases phases={phases} window={w} clock={clock} timezone={timezone} />
     </section>
   )
 }
 
-// ── Rain and snow so far ─────────────────────────────────────────────────────
-
-// How much of the storm's rain and snow has come down (stormPrecip), as a
-// gauge that fills: the storm's whole expected amount is a full gauge. Rain
-// and snow each get one when the storm brings enough of it.
 function PrecipGauges({ precip, window: w, clock, units, liveCode }) {
-  const gauges = [
-    precip.rain && { id: 'rain', name: 'Rain', Icon: CloudRain, fmt: (x) => formatPrecip(x, units), ...precip.rain },
-    precip.snow && { id: 'snow', name: 'Snow', Icon: Snowflake, fmt: (x) => snowText(x, units), ...precip.snow },
-  ].filter(Boolean)
-  if (!gauges.length) return null
+  if (!precip.rain && !precip.snow) return null
   return (
     <section className="sc-accum" aria-label="Rain and snow so far">
-      <div className="sc-accum-gauges">
-        {gauges.map((g) => <PrecipGauge key={g.id} gauge={g} window={w} clock={clock} liveCode={liveCode} />)}
-      </div>
+      <GaugeList precip={precip} window={w} clock={clock} units={units} liveCode={liveCode} />
       <p className="sc-accum-note">Estimated from the forecast model&apos;s hourly amounts, not a rain gauge.</p>
     </section>
   )
 }
-
-function PrecipGauge({ gauge: g, window: w, clock, liveCode }) {
-  const pct = Math.round(g.frac * 100)
-  const left = Math.max(0, g.total - g.fallen)
-  // "of at least": a storm still going past the forecast has more to come
-  // than the forecast can count.
-  const total = `${w.openEnded ? 'at least ' : ''}${g.fmt(g.total)}`
-  // The live reading (radar, stations, warnings) says it is coming down now.
-  // The amounts are the model's, which can lag a snowfall that has just
-  // begun: "None yet" under a "Slight Snow" headline read as a contradiction.
-  // An amount is never invented for it; the gauge says it is too light to
-  // measure until the model's own amounts catch up.
-  const snowNow = SNOW_CODES.has(liveCode)
-  const fallingNow = g.id === 'snow' ? snowNow : precipTier(liveCode) > 0 && !snowNow
-  const nothingShown = g.fmt(g.fallen) === g.fmt(0)
-  const amount = nothingShown && fallingNow ? `Under ${g.fmt(g.id === 'snow' ? 0.1 : 0.01)}` : g.fmt(g.fallen)
-  const verb = g.id === 'snow' ? 'Snowing' : 'Raining'
-  const status = fallingNow && nothingShown ? `${verb} now, too light to measure yet`
-    : clock < w.start ? 'Expected once it starts'
-    : clock >= w.end || pct >= 100 ? (w.openEnded ? 'Still coming down' : 'All of it is down')
-    : nothingShown ? 'None yet'
-    : `${pct}% down, about ${g.fmt(left)} to go`
-  const { Icon } = g
-
-  return (
-    <div
-      className={`sc-gauge sc-gauge--${g.id}`}
-      role="meter"
-      aria-label={`${g.name} so far`}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={pct}
-      aria-valuetext={`${amount} of ${total}. ${status}.`}
-    >
-      <div className="sc-gauge-tube" aria-hidden="true">
-        {/* Flakes or drops falling into the tube while it is coming down now. */}
-        {fallingNow && (
-          <span className="sc-gauge-falling">
-            <i /><i /><i /><i />
-          </span>
-        )}
-        {/* Not drawn at all when empty: the rain's ripple would sit on the bottom. */}
-        {g.frac > 0 && <span className="sc-gauge-fill" style={{ height: `${g.frac * 100}%` }} />}
-        <span className="sc-gauge-ticks" />
-      </div>
-      <div className="sc-gauge-text">
-        <span className="sc-gauge-kind"><Icon size={15} aria-hidden="true" />{g.name} so far</span>
-        <span className="sc-gauge-amount">
-          <strong>{amount}</strong>
-          <span className="sc-gauge-of"> of {total}</span>
-        </span>
-        <span className="sc-gauge-status">{status}</span>
-      </div>
-    </div>
-  )
-}
-
-// ── Sections ─────────────────────────────────────────────────────────────────
 
 function Section({ id, title, aside, className = '', children }) {
   return (
@@ -666,9 +509,6 @@ function Section({ id, title, aside, className = '', children }) {
 }
 
 function RadarSection({ location, weather, radarMode, radarSource, weatherAnimations, onOpenRadar, mobile }) {
-  // No separate "Full radar" link: the map itself is the way in. On the web
-  // it opens the Radar tab; on the phones it grows to full screen, as it does
-  // on the forecast, and Back closes it.
   return (
     <Section id="sc-radar-title" title="Radar" className="sc-radar">
       <div className="sc-radar-frame">
@@ -699,8 +539,6 @@ function smoothPath(pts) {
   return d
 }
 
-// The next 24 hours of storm risk: a curve with the peak marked, a strip of
-// each hour's level under it, and right now, the peak and when it calms down.
 function Timeline({ storm }) {
   const { hours, peak, peakIdx, calmIdx, now } = storm
   if (hours.length < 2) return null
@@ -738,8 +576,6 @@ function Timeline({ storm }) {
           <span className="sc-chart-now" aria-hidden="true">Now</span>
           {!quiet && (
             <span
-              // Near either end, the tag hangs inward from the dot instead of
-              // centred on it, so it stays on the page.
               className={`sc-chart-peak${peakIdx <= 3 ? ' is-start' : peakIdx >= hours.length - 4 ? ' is-end' : ''}`}
               style={{ left: `${(x(peakIdx) / W) * 100}%`, top: `${(y(peak.score) / H) * 100}%`, '--lvl': LEVEL_COLORS[peak.level.index] }}
               aria-hidden="true"
@@ -788,8 +624,6 @@ function Timeline({ storm }) {
   )
 }
 
-// What the day's snow amounts to here, by its level against what this place
-// is used to (snowTolerance in stormCenter.js).
 const SNOW_IMPACT = [
   'barely enough to notice here',
   'light for this area',
@@ -838,8 +672,6 @@ function Hazards({ storm, units }) {
                 {h.alert && (
                   <span className="sc-hazard-alert">
                     <span style={{ color: resolveStyle(h.alert.properties).color }}>{h.alert.properties.event}</span>
-                    {/* A zone alert covers a county or more; the level above
-                        is this spot's own (see alertFloor). */}
                     {h.alertZone && <span className="sc-hazard-scope"> for the wider area</span>}
                   </span>
                 )}
@@ -856,11 +688,6 @@ function Hazards({ storm, units }) {
   )
 }
 
-// ── Storm outlook ────────────────────────────────────────────────────────────
-
-// The storm coming in the next three days (stormOutlook): when it starts, is
-// at its worst and ends, and what it brings. The 24-hour timeline can't see a
-// storm two days out; this is what lets people get ready in time.
 function Outlook({ outlook, units }) {
   const o = outlook
   const at = (iso) => {
@@ -868,7 +695,10 @@ function Outlook({ outlook, units }) {
     return w.charAt(0).toUpperCase() + w.slice(1)
   }
   const brings = []
-  if (o.snowTotal >= 0.1) brings.push(`${snowText(o.snowTotal, units)} of snow, ${SNOW_IMPACT[o.snowLevel.index]}`)
+  if (o.snowTotal >= 0.1) {
+    const impact = o.settling && o.snowLevel.index === 0 ? 'enough to settle on the ground' : SNOW_IMPACT[o.snowLevel.index]
+    brings.push(`${snowText(o.snowTotal, units)} of snow, ${impact}`)
+  }
   if (o.freezing) brings.push('freezing rain and icy roads')
   if (o.thunder) brings.push('thunder and lightning')
   if (o.gustMax >= 30) brings.push(`gusts up to ${formatWind(o.gustMax, units)}`)
@@ -902,62 +732,25 @@ function Outlook({ outlook, units }) {
   )
 }
 
-// ── Be prepared ──────────────────────────────────────────────────────────────
-
-// Ticked items are kept on the device, so the list remembers what you already
-// have. Shared across places: a flashlight is a flashlight.
-const PREP_KEY = 'alek-weather-prep-done'
-
-function usePrepDone() {
-  const [done, setDone] = useState(() => {
-    try { return new Set(JSON.parse(localStorage.getItem(PREP_KEY) ?? '[]')) } catch { return new Set() }
-  })
-  const toggle = (id) => {
-    setDone((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      try { localStorage.setItem(PREP_KEY, JSON.stringify([...next])) } catch { /* storage off */ }
-      return next
-    })
-  }
-  return [done, toggle]
-}
-
-function Prepare({ storm, current, outlook }) {
+function Tips({ storm, current, outlook }) {
   const { level, items } = preparedness(storm, current.temperature_2m, outlook)
-  const [done, toggle] = usePrepDone()
-  const ready = items.filter((i) => done.has(i.id)).length
-  const pct = items.length ? Math.round((ready / items.length) * 100) : 0
+  if (!items.length) return null
   return (
-    <Section id="sc-prep" title="Be prepared" aside={`${ready} of ${items.length} ready`}>
-      <div className={`sc-prep-status sc-prep-status--${level.id}`}>
-        <div className="sc-prep-status-top">
-          <span className="sc-prep-level">{level.label}</span>
-          <span className="sc-prep-pct">{pct}%</span>
-        </div>
-        <div className="sc-prep-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
-        <p className="sc-prep-text">{level.text}</p>
-      </div>
-      <ul className="sc-prep-list">
+    <Section
+      id="sc-tips"
+      title="Tips"
+      aside={<span className={`sc-tips-level sc-tips-level--${level.id}`}>{level.label}</span>}
+    >
+      <ul className="sc-tips">
         {items.map((item) => {
           const Icon = PREP_ICONS[item.id]
-          const on = done.has(item.id)
           return (
-            <li key={item.id}>
-              <button
-                type="button"
-                className={`sc-prep-item${on ? ' is-done' : ''}`}
-                onClick={() => toggle(item.id)}
-                aria-pressed={on}
-              >
-                <span className="sc-prep-icon" aria-hidden="true"><Icon size={20} /></span>
-                <span className="sc-prep-words">
-                  <span className="sc-prep-label">{item.label}</span>
-                  <span className="sc-prep-why">{item.why}</span>
-                </span>
-                <span className="sc-prep-check" aria-hidden="true">{on && <Check size={14} strokeWidth={3} />}</span>
-              </button>
+            <li key={item.id} className="sc-tip">
+              <span className="sc-tip-icon" aria-hidden="true"><Icon size={20} /></span>
+              <span className="sc-tip-words">
+                <span className="sc-tip-label">{item.label}</span>
+                <span className="sc-tip-why">{item.why}</span>
+              </span>
             </li>
           )
         })}
@@ -966,10 +759,10 @@ function Prepare({ storm, current, outlook }) {
   )
 }
 
-function Alerts({ storm, timezone, clock, onRead, onMap }) {
+function Alerts({ storm, timezone, clock, agency, onRead, onMap }) {
   const { alerts } = storm
   return (
-    <Section id="sc-alerts" title="Alerts in effect" aside="National Weather Service">
+    <Section id="sc-alerts" title="Alerts in effect" aside={agency.name}>
       {alerts.length === 0 ? (
         <p className="sc-empty">
           <ShieldCheck size={18} aria-hidden="true" />
@@ -1033,8 +826,6 @@ function Alerts({ storm, timezone, clock, onRead, onMap }) {
   )
 }
 
-// The next six hours as rows of numbers: when it's worst, and whether a given
-// hour is one to be out in.
 const HOUR_ROWS = 6
 
 function HourByHour({ storm, weather, start, unit, units }) {
@@ -1088,8 +879,6 @@ function HourByHour({ storm, weather, start, unit, units }) {
   )
 }
 
-// ── Page ─────────────────────────────────────────────────────────────────────
-
 export function StormCenterPage({
   stormKind, stormLabel, stormPhase = null, stormScore = null, onStormClose = null,
   active = true, weather, location, alerts: allAlerts, unit, units, radarClear, radarTrend,
@@ -1105,11 +894,10 @@ export function StormCenterPage({
   const start = currentHourIndex(hourly, timezone)
   // Only alerts still in effect: a cached feed can hold on to ended ones.
   const alerts = activeAlerts(allAlerts, clock)
+  const agency = alertAgency(location, alerts)
   const storm = analyzeStorm({ weather, alerts, liveCode, start })
   const outlook = stormOutlook({ weather, alerts, liveCode, start })
   const ahead = stormPhase === 'ahead'
-  // The dial reads what switched the Storm Center on (stormCenterState), so
-  // it never reads lower than the banner that brought you here.
   const dialScore = Math.max(storm.threat.score, stormScore ?? 0)
   const dialLevel = dialScore > storm.threat.score && ahead && outlook ? outlook.level : stormLevel(dialScore)
   const tint = stormTint(storm.alerts.find(isStormAlert), event?.kind)
@@ -1129,6 +917,7 @@ export function StormCenterPage({
       : 'Nothing stormy is happening here right now.'
   // How far through the storm we are (see StormProgress).
   const progress = stormWindow({ outlook, alerts: storm.alerts, clock, timezone })
+  const showOutlook = !!outlook && !(outlook.startIdx === 0 && progress)
   // How much of its rain and snow has fallen, over that same window.
   const nowIso = localNow(timezone)
   const toMs = (iso) => clock + (naiveMinutes(iso) - naiveMinutes(nowIso)) * 60000
@@ -1192,7 +981,7 @@ export function StormCenterPage({
         <div className="sc-layout">
           <div className="sc-col">
             {/* Ahead of a storm the outlook leads; once it is here, the radar. */}
-            {ahead && outlook && <Outlook outlook={outlook} units={units} />}
+            {ahead && showOutlook && <Outlook outlook={outlook} units={units} />}
             <RadarSection
               location={location}
               weather={weather}
@@ -1202,13 +991,13 @@ export function StormCenterPage({
               onOpenRadar={onOpenRadar}
               mobile={mobile}
             />
-            {!ahead && outlook && <Outlook outlook={outlook} units={units} />}
+            {!ahead && showOutlook && <Outlook outlook={outlook} units={units} />}
             <Timeline storm={storm} />
             <Hazards storm={storm} units={units} />
-            <Alerts storm={storm} timezone={timezone} clock={clock} onRead={setReading} onMap={setMapped} />
+            {agency && <Alerts storm={storm} timezone={timezone} clock={clock} agency={agency} onRead={setReading} onMap={setMapped} />}
           </div>
           <div className="sc-col">
-            <Prepare storm={storm} current={current} outlook={outlook} />
+            <Tips storm={storm} current={current} outlook={outlook} />
             <HourByHour storm={storm} weather={weather} start={start} unit={unit} units={units} />
             {nowcastMode !== 'off' && (
               <div className="sc-section sc-nowcast">
@@ -1228,8 +1017,10 @@ export function StormCenterPage({
 
         <footer className="sc-foot">
           <p>
-            Alerts come from the National Weather Service. Threat levels are Alek Weather&apos;s own reading of the
-            forecast and the alerts in effect. Always follow official guidance.
+            {agency
+              ? <>Alerts come from {agency.the ? `the ${agency.name}` : agency.name}. Threat levels are Alek Weather&apos;s own reading of the forecast and the alerts in effect.</>
+              : <>Official weather alerts aren&apos;t available for this area, so threat levels are Alek Weather&apos;s own reading of the forecast.</>}
+            {' '}Always follow official guidance.
           </p>
           <SourceNote current={current} minutely={weather.minutely_15} radarClear={radarClear} />
         </footer>

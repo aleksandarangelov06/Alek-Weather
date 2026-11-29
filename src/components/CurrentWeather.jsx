@@ -7,9 +7,6 @@ import { haptic } from '../utils/haptics'
 // Hold time to set the current location as home (matched by the CSS fill).
 const HOME_HOLD_MS = 700
 
-// Filled version of lucide's House: a solid house silhouette with the door cut
-// out as a hole (fill-rule: evenodd) so only the inside is marked. No stroke —
-// stroking the narrow door left an odd thin slit; fill-only reads cleanly.
 export function HouseFilled({ size = 17 }) {
   return (
     <svg
@@ -30,9 +27,6 @@ function formatUpdated(date) {
   return `Updated at ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
 }
 
-// The age line keeps itself current. The card is memoised, so it no longer
-// re-renders along with every unrelated change in App, which is what used to
-// move "Updated 2 min ago" along.
 export function UpdatedText({ date }) {
   const [, tick] = useReducer((n) => n + 1, 0)
   useEffect(() => {
@@ -43,14 +37,7 @@ export function UpdatedText({ date }) {
   return <span className="updated-text">{formatUpdated(date)}</span>
 }
 
-// Memoised: App re-renders for every overlay, toggle and keystroke. The
-// callbacks App passes are stable (useCallback there), so those renders stop here.
-export const CurrentWeather = memo(function CurrentWeather({ hideHeader = false, current, minutely, radarClear = null, location, timezone, unit, saved, onSave, onRemove, isHome, hasHome, onGoHome, onSetHome, onUnsetHome, lastUpdated, onRefresh, loading, colorCoding = true, glow = true, frost = true, children }) {
-  // Home button: tapping toggles this location as home (set if it isn't, unset
-  // if it is); holding navigates to the saved home — or, when no home exists
-  // yet, sets this one (there's nowhere to go). A timer started on pointer-down
-  // fires the hold action; if it fires, the subsequent click is suppressed so a
-  // hold doesn't also tap.
+export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hideHeader = false, current, minutely, radarClear = null, location, timezone, unit, saved, onSave, onRemove, isHome, hasHome, onGoHome, onSetHome, onUnsetHome, lastUpdated, onRefresh, loading, colorCoding = true, glow = true, frost = true, children }) {
   const holdTimer = useRef(null)
   const didHold   = useRef(false)
   const [holding, setHolding] = useState(false)
@@ -93,8 +80,6 @@ export const CurrentWeather = memo(function CurrentWeather({ hideHeader = false,
 
   return (
     <div className="card current-card">
-      {/* hideHeader: the phone shells, where the place and date are in the
-          app header and home and save are on the search page. */}
       {!hideHeader && (
       <div className="current-header">
         <div className="current-fav-group">
@@ -129,7 +114,7 @@ export const CurrentWeather = memo(function CurrentWeather({ hideHeader = false,
       </div>
       )}
       <div className="current-icon"><WeatherIcon id={info.icon} alt={info.label} /></div>
-      <div className="current-temp" style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
+      <div className="current-temp" ref={tempRef} style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
       <div className="current-condition">{info.label}</div>
       <div className="current-feels">Feels like {feelsLike}°{unit}</div>
       <div className="current-updated">
@@ -143,8 +128,6 @@ export const CurrentWeather = memo(function CurrentWeather({ hideHeader = false,
           <RefreshCw size={13} />
         </button>
       </div>
-      {/* Extra content folded into the card (the web Today page puts the
-          Today summary here). */}
       {children}
     </div>
   )

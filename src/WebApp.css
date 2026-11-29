@@ -1,16 +1,3 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   Web app — the tabbed desktop layout.
-
-   Only mounted when App Style is "Web" on a desktop-width window, so nothing
-   here is scoped to a media query: if the markup exists, the layout applies.
-   Everything hangs off .web-shell.
-
-   Surfaces: any container that should read as a card carries the shared .card
-   class, which already tracks the theme and the sky tint. Nested surfaces
-   inside those cards use --web-sunken instead of a fixed colour, because the
-   card underneath them can be white, near-black, or a mid-tone sky blue.
-   ═══════════════════════════════════════════════════════════════════════════ */
-
 .web-shell {
   --web-sunken: rgba(0, 0, 0, 0.045);
   --web-line: rgba(0, 0, 0, 0.07);
@@ -36,8 +23,6 @@
   }
 }
 
-/* Sky-tinted cards are mid-tone colour in either theme, so a black wash
-   disappears into them — nested surfaces lift instead. */
 .sky-lvl-slight .web-shell,
 .sky-lvl-medium .web-shell,
 .sky-lvl-dark .web-shell,
@@ -48,28 +33,10 @@
   --web-scroll-thumb-hover: rgba(255, 255, 255, 0.45);
 }
 
-/* The two-column desktop split (sticky current weather + scrolling blocks) is
-   the mobile-derived layout; the web app owns the full width itself. */
 .weather-content--web {
   display: block;
 }
 
-/* ── Page container ──────────────────────────────────────────────────────── */
-
-/* The header and grid that wrap every page are App.css's, and there they are a
-   phone column: max-width 480px, 600px from 768px up, going full-bleed only
-   inside a (min-width: 1100px) block. That was fine when the web app existed
-   only above 1100px. Now that the style is honoured at any width, the shell has
-   to claim the container itself — keyed off the shell attribute rather than a
-   width, so it holds wherever the web app is rendered. This file loads after
-   App.css, so these win without !important.
-
-   Horizontal padding is fluid: 48px of gutter on each side is right on a
-   monitor and absurd on a 380px phone, where it would eat a quarter of the
-   screen. Only the gutters scale: the header's vertical rhythm is shared with
-   the phone shells, and there is nothing to gain by shrinking it. Whatever
-   height it lands on, App.jsx measures it into --web-header-h, so the sticky
-   column heads that hang off the header follow it. */
 :root[data-shell="desktop"] .app-header,
 :root[data-shell="desktop"] .app-grid {
   max-width: none;
@@ -86,27 +53,8 @@
            max(clamp(14px, 3.4vw, 48px), var(--sa-left));
 }
 
-/* ── Tab bar ─────────────────────────────────────────────────────────────── */
-
-/* The tab bar sits in the header, in the slot the wordmark used to hold, and
-   the wordmark moves to a footer at the foot of the page. The header is the
-   app's own chrome, so these rules are keyed off .app-header rather than
-   .web-shell — the bar is drawn outside the shell. */
-
-/* .app carries overflow-x: hidden, which CSS resolves to a scroll container on
-   both axes — that traps position: sticky, pinning the header to .app's own
-   (never-scrolling) box instead of the viewport. `clip` clips the same overflow
-   without creating a scrollport, so the header can stick. Scoped to the web app
-   so the phone layouts keep the behaviour they were tuned against. */
 .app--web-tabs {
   overflow-x: clip;
-  /* Height of the sticky header — anything that has to sit clear of it reads
-     this. App.jsx measures the header and overwrites this property on the same
-     element; the value here is only what the first paint uses, before the
-     ResizeObserver has reported. It is the tallest the header gets (24px top
-     padding + a 56px tab-bar slot + 12px bottom), because guessing high hides
-     content under the header for one frame, while guessing low flashes a band
-     of rows scrolling through above the column head. */
   --web-header-h: 92px;
 }
 
@@ -116,15 +64,6 @@
   padding-bottom: 12px;
 }
 
-/* Page content scrolls underneath, so the header needs a backdrop of its own —
-   without one, page content reads straight through the tab bar. It is fully
-   opaque with a hard bottom edge rather than a fade, so that anything parking
-   itself directly below can meet that edge without a band between the two: the
-   retired Hourly page's sticky column head was the case that set this, and the
-   This week page's rows are the one it still holds for. A soft drop shadow keeps
-   the edge from reading as a drawn border. With weather effects off this flat
-   panel is the page background, so it is invisible; .header-sky below covers
-   the sky case. */
 .app-header--tabs::before {
   content: '';
   position: absolute;
@@ -135,23 +74,6 @@
   box-shadow: 0 10px 22px -18px rgba(0, 0, 0, 0.7);
 }
 
-/* Over a sky, a flat --bg panel would cut a rectangle out of the gradient. This
-   element repaints the sky instead: background-attachment fixed sizes the
-   gradient to the viewport rather than to this 92px strip, and the header is
-   pinned to the top of that viewport, so the strip shows exactly the slice of
-   sky it is covering — opaque to the page scrolling beneath, invisible against
-   the backdrop. It matches because .sky-bg is itself position: fixed, so the
-   sky never moves with the page either.
-
-   The sky classes set the `background` shorthand, which silently resets
-   background-attachment to scroll. Against the base .sky-* rules load order is
-   enough, but the dark-mode overrides are [data-theme="dark"] .sky-clear-day
-   and :root:not([data-theme="light"]) .sky-clear-day — two and three points of
-   specificity against this rule's one, so they won and the strip drew the whole
-   gradient squeezed into 92px: a bright band across the header with a hard seam
-   under it. !important because the fight is with a shorthand's side effect
-   rather than with anyone's intent, and out-specifying it would mean copying
-   both theme selectors here and re-copying them at the next one. */
 .header-sky {
   position: absolute;
   inset: 0;
@@ -160,9 +82,6 @@
   background-attachment: fixed !important;
 }
 
-/* The weather effects the sky strip above covers up, copied back in on top of it
-   by WeatherCanvas (see mirrorToHeader). Same box and layer as .header-sky, and
-   later in the DOM, so it paints over the sky and under the tab bar. */
 .header-fx {
   position: absolute;
   inset: 0;
@@ -172,9 +91,6 @@
   pointer-events: none;
 }
 
-/* The page's sky carries a slight tint (.sky-tint, App.css); the strip's copy
-   of it takes the same, or it would read as a brighter band. 0.6 is the 40%
-   wash as a filter, near enough to meet it without a seam. */
 .header-sky,
 .header-fx {
   filter: brightness(0.6);
@@ -186,8 +102,6 @@
 }
 
 
-/* The wordmark stays in the flow so the splash logo has something to land on;
-   it hands over to the tab bar once that landing is done. */
 .app-title--handed-off {
   position: absolute;
   opacity: 0;
@@ -195,16 +109,6 @@
   transition: opacity 0.22s ease;
 }
 
-/* The header is a flex row of three: location button, this wrapper, settings
-   button. A flex item's automatic minimum size is its content's, so the
-   wrapper refused to shrink below the full width of the tab bar inside it —
-   at any width that couldn't fit all six tabs the header overflowed, taking
-   the settings button off the right edge of the screen with it (and with
-   settings unreachable, the app style couldn't be changed back). min-width: 0
-   lets the wrapper shrink; .web-tabs-scroll scrolls its own overflow, so the
-   tabs slide under a scroll instead of pushing the chrome away. The chain has
-   to hold the whole way down — every link between here and the scroll
-   container is itself a flex item with the same automatic minimum. */
 .app-header--tabs .app-title-wrapper {
   min-width: 0;
 }
@@ -227,10 +131,6 @@
   .web-tabs-wrap { animation: none; }
 }
 
-/* The bar itself: the glass card. It doesn't scroll; .web-tabs-scroll inside
-   it does. min-width: 0 because, no longer being the scroll container, its
-   automatic minimum would be the full width of every tab, and the bar would
-   refuse to shrink into a narrow header. */
 .web-tabs {
   position: relative;
   display: flex;
@@ -242,15 +142,6 @@
   max-width: 100%;
 }
 
-/* The row of tabs, which scrolls sideways once the window is too narrow for
-   all of them: by touch or trackpad natively, by mouse wheel through WebTabs,
-   and by the arrow keys, which centre the tab they land on. The scrollbar is
-   hidden; instead an end that has tabs past it fades out, so it reads as
-   "more this way" rather than a tab sliced off by the rim. WebTabs sets
-   data-more-start / data-more-end as the row scrolls. The fade widths are
-   registered so they can ease in and out; where @property isn't supported
-   they just snap. overscroll-behavior keeps a sideways swipe that runs past
-   the end from turning into the browser's back/forward gesture. */
 @property --tabs-fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --tabs-fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 
@@ -276,11 +167,6 @@
 .web-tabs-scroll[data-more-start] { --tabs-fade-start: 36px; }
 .web-tabs-scroll[data-more-end] { --tabs-fade-end: 36px; }
 
-/* The raised glass look the bar wears over the splash sky (see "Splash glass"),
-   kept on every page so it doesn't flatten back into a plain card when the
-   splash goes: a lit rim and top edge, a sheen over its own card colour, and
-   stacked drop shadows so it floats. The splash's glass rules are more specific
-   and still win while it is up. `.web-tabs.card` to outrank .card's shadow. */
 .web-tabs.card {
   --tabs-rim: rgba(255, 255, 255, 0.7);
   --tabs-sheen: rgba(255, 255, 255, 0.35);
@@ -331,13 +217,6 @@
   }
 }
 
-/* Tactile, the same feel as the splash's search bar: it lifts a touch under the
-   pointer, and a press anywhere on it (a tab's :active reaches the bar) pushes
-   it in — a slight squash, the drop shadow collapsing into a dark inner top
-   edge — before it springs back with a small overshoot. The bar is narrower
-   than the search field, so its scale steps are a little larger to travel
-   about the same few pixels at the ends. `scale`, not transform, so the
-   wrapper's entrance animation and anything else positioning it is untouched. */
 .web-tabs.card {
   transition:
     scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1),
@@ -358,9 +237,6 @@
     box-shadow 0.06s ease;
 }
 
-/* Each tab answers on its own too: an unselected one gets a faint key-shaped
-   wash under the pointer, and pressing any tab dips its label down and in,
-   springing back on release. */
 .web-tab {
   transition:
     color 0.2s ease,
@@ -396,16 +272,7 @@
   }
 }
 
-/* ── Severe alert pill ───────────────────────────────────────────────────── */
-
-/* Holds the tab bar and the alert pill side by side in the header slot. The bar
-   keeps the middle: it is centred by its own wrapper, and the pill sits to its
-   right without shifting it, so switching tabs doesn't make the navigation
-   jump as the pill appears and disappears. */
 .web-tabs-row {
-  /* Centred on the window, not the page: --scrollbar-half (set by App) undoes
-     the half-scrollbar the page's centre is offset by whenever it scrolls, so
-     the bar holds still between the splash, which doesn't, and the forecast. */
   translate: var(--scrollbar-half, 0px) 0;
   display: flex;
   align-items: center;
@@ -415,12 +282,6 @@
   max-width: 100%;
 }
 
-/* Coloured by the same rules as the banner it points at — --alert-color and
-   --alert-bg are set inline from resolveStyle, so a warning is red here and red
-   there without the two ever being written down twice. */
-/* Hung off the bar's right end, out of flow: in flow it widened the centred
-   row whenever it appeared (every tab but Today), and the bar slid half its
-   width left on each switch. */
 .web-tabs-row {
   position: relative;
 }
@@ -434,8 +295,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* Round rather than a capsule now it holds only the glyph, and sized to the
-     tab bar's own height so the two read as one row of controls. */
   width: 38px;
   height: 38px;
   padding: 0;
@@ -448,9 +307,6 @@
   transition: background 0.14s, transform 0.14s;
 }
 
-/* A live warning should read as one at a glance, so unlike the tab bar the
-   pill keeps a solid outline and its own colour rather than sitting quiet
-   until selected. */
 .web-alert-pill:hover {
   background: color-mix(in srgb, var(--alert-color) 22%, transparent);
 }
@@ -464,8 +320,6 @@
   outline-offset: 2px;
 }
 
-/* Warnings pulse — the hazard is happening or imminent. Same treatment the
-   banner's row icon gets, so the two agree about which alerts are urgent. */
 .web-alert-pill--critical {
   animation: web-alert-pulse 1.8s ease-in-out infinite;
 }
@@ -475,8 +329,6 @@
   70%      { box-shadow: 0 0 0 7px color-mix(in srgb, var(--alert-color) 0%, transparent); }
 }
 
-/* Over a sky the header is dark in every theme, and the tinted fill the banner
-   uses on a card is too faint to read against it. */
 .sky-active .web-alert-pill {
   background: color-mix(in srgb, var(--alert-color) 26%, transparent);
   border-color: color-mix(in srgb, var(--alert-color) 70%, transparent);
@@ -504,8 +356,6 @@
   font-size: clamp(13.5px, 1.5vw, 15px);
   font-weight: 600;
   color: var(--text-primary);
-  /* Tightening the gutters fits more tabs before the bar has to scroll. The
-     bar shrinking the header is fine: --web-header-h is measured, not assumed. */
   padding: 10px clamp(11px, 2.2vw, 22px);
   border-radius: 999px;
   white-space: nowrap;
@@ -516,8 +366,6 @@
   opacity: 0.72;
 }
 
-/* A reading the location has no data for. Offered rather than hidden, so the
-   menu keeps the same shape everywhere and stays learnable. */
 .web-tab:disabled {
   cursor: default;
   opacity: 0.34;
@@ -536,11 +384,6 @@
   outline-offset: 2px;
 }
 
-/* The moving highlight. One element rather than a background per button, so
-   switching tabs slides instead of blinking. */
-/* Drawn as a raised key rather than a flat wash: a lit top edge, a shaded
-   bottom edge, a soft gradient between them and a drop shadow under it. The
-   tokens are per-theme (dark below) and per-sky (further down). */
 .web-tabs {
   --pill-top: rgba(255, 255, 255, 0.85);
   --pill-bottom: rgba(255, 255, 255, 0.15);
@@ -594,8 +437,6 @@
     scale 0.12s ease, box-shadow 0.12s ease;
 }
 
-/* Pressing the selected tab pushes the key in: it squashes slightly, the drop
-   shadow collapses and the top edge goes dark, like a button being held. */
 .web-tabs:has(.web-tab--active:active) .web-tab-pill {
   scale: 0.97;
   box-shadow:
@@ -608,11 +449,6 @@
   text-shadow: 0 1px 0 var(--pill-rim-hi);
 }
 
-/* On a tinted sky the accent blue washes out against the blue card, so the
-   active pill and its label go white-on-white-wash instead. */
-/* Not the splash's own sky (data-splash-sky): there the bar is still an
-   untinted card, so a white label on it is white-on-white and the selected
-   Home tab vanishes. The splash keeps the normal accent pill. */
 .sky-lvl-slight .web-tab--active,
 .sky-lvl-medium .web-tab--active,
 .sky-lvl-dark .web-tab--active,
@@ -650,14 +486,6 @@
   .web-tabs:has(.web-tab--active:active) .web-tab-pill { scale: none; }
 }
 
-/* ── Header brand ────────────────────────────────────────────────────────── */
-
-/* The logo and wordmark at the nav bar's left end, inside the glass (see the
-   `brand` slot in WebTabs). It sits outside the scrolling row, so it holds its
-   place while the tabs scroll, and is lettered and lit like a tab: no bubble
-   of its own, the bar's material behind it, and the same faint wash under the
-   pointer. Its margin matches the row's 6px inner padding, so it is inset from
-   the rim the way the first tab would be. The version lives in Settings > About. */
 .web-brand {
   position: relative;
   z-index: 1;
@@ -676,8 +504,6 @@
   transition: background-color 0.2s ease, scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1);
 }
 
-/* The divider after it: a hair closer than the ones inside the row, which
-   have the row's padding on their far side as well. */
 .web-tabs-divider--brand {
   margin: 0 0 0 4px;
 }
@@ -702,9 +528,6 @@
 
 .web-brand-img--dark { display: none; }
 
-/* The wordmark and the word "Search" sit side by side, and whichever is not
-   showing is squeezed to nothing (see "Search" below). No gap here: the
-   wordmark carries its own. */
 .web-brand-name {
   display: inline-flex;
   align-items: baseline;
@@ -716,9 +539,6 @@
   white-space: nowrap;
 }
 
-/* Lettered like the tabs beside it: their text colour at the 0.72 the
-   unselected tabs sit at. It inherits --text-primary from the bar, so it goes
-   white wherever the tabs do. */
 .web-brand {
   --brand-ink: color-mix(in srgb, var(--text-primary) 72%, transparent);
 }
@@ -748,10 +568,6 @@
   transition-duration: 0.06s;
 }
 
-/* Selected (the splash): the tabs' raised key behind it, and its lettering in
-   the selected tab's colour (it carries .web-tab--active for that, so the sky
-   and splash overrides apply too). The key fades and springs in rather than
-   sliding, since it lives outside the tab row the tabs' pill moves along. */
 .web-brand-pill {
   inset: 0;
   z-index: -2;
@@ -780,11 +596,6 @@
   outline-offset: 2px;
 }
 
-/* ── Search ──
-   Off the splash the brand is the way to search: the logo spins away as a
-   magnifier spins in, and the wordmark slides up and out as "Search" slides up
-   in. Both words animate max-width, so the button narrows to fit rather than
-   keeping the wordmark's width. On the splash it is the wordmark again. */
 .web-brand-glyph {
   grid-area: 1 / 1;
   color: var(--brand-ink);
@@ -852,13 +663,6 @@
   translate: none;
 }
 
-/* ── Storm Center glow ──
-   While something is happening where you're looking, the Home tab becomes the
-   Storm Center (see navTabs in App.jsx) and lights up: a coloured aura behind
-   its label that breathes for rain and snow, flickers for a storm, and pulses
-   red with a ring for a warning or an Extreme alert. --event is the colour;
-   each kind sets its own. Inside the tab's own box (it is a stacking context,
-   z-index 1), so the aura sits over the selection pill and under the label. */
 .web-tab--rain    { --event: #3b9cff; }
 .web-tab--snow    { --event: #bfe6ff; }
 .web-tab--storm   { --event: #ffc533; }
@@ -941,8 +745,6 @@
   display: none;
 }
 
-/* Narrower windows: the wordmark folds down to its logo so the tabs keep
-   their room. */
 @media (max-width: 1240px) {
   .web-brand-name { display: none; }
   .web-brand { padding: 0; }
@@ -962,18 +764,6 @@
   .web-tab--extreme::after { display: none; }
 }
 
-/* ── Page frame ──────────────────────────────────────────────────────────── */
-
-/* A page comes in as its cards rather than as one slab: the page fades up
-   quickly, and each card rises into place a beat after the one before it, so
-   the eye follows the layout filling in instead of watching a block jump.
-
-   The page's own animation runs the full length of the card cascade (it is
-   flat after 40%), because its animationend is what WebLayout waits on to let
-   the weather icons move again — ending it with the first cards would restart
-   twenty-odd SVG animations under cards that are still fading, which is the
-   repaint stutter that hold exists to avoid. Opacity and transform only, so
-   every card is composited and none of it costs layout or paint. */
 .web-page {
   display: flex;
   flex-direction: column;
@@ -986,14 +776,6 @@
   40%, 100% { opacity: 1; transform: none; }
 }
 
-/* Keep the scrollbar's lane reserved whether or not the page scrolls. The
-   splash doesn't scroll and the forecast does, so without this the page lost a
-   scrollbar's width the moment the splash left — after the forecast had been
-   laid out and revealed at the wider size — and everything reflowed in view:
-   "College Park, Maryland" sat on one line through the reveal, then wrapped. A
-   reserved gutter makes both the same width. The tab bar's centring
-   (--scrollbar-half, set in App) still holds: it measures the gutter, which is
-   now just constant. */
 :root[data-shell="desktop"] {
   scrollbar-gutter: stable;
 }
@@ -1009,22 +791,11 @@
   to   { opacity: 1; transform: none; }
 }
 
-/* Positional by layout slot — the page's rows and the cells of its grids and
-   columns — which reads as the layout filling in left to right and top to
-   bottom. Set on the slot and inherited, because a card is often not the slot
-   itself. Capped so a long page's last cards aren't left waiting: past the
-   fifth they share the last step. */
 :is(.web-page, .wt-main, .wt-side, .web-detail-grid) > :nth-child(2) { --web-card-delay: 35ms; }
 :is(.web-page, .wt-main, .wt-side, .web-detail-grid) > :nth-child(3) { --web-card-delay: 70ms; }
 :is(.web-page, .wt-main, .wt-side, .web-detail-grid) > :nth-child(4) { --web-card-delay: 105ms; }
 :is(.web-page, .wt-main, .wt-side, .web-detail-grid) > :nth-child(n + 5) { --web-card-delay: 140ms; }
 
-/* Coming in from the splash. The forecast has already been built (and its
-   entrance played) under the splash by the time the splash leaves, so the
-   cascade is replayed for the reveal: a different animation name is what makes
-   the browser start it over. It keeps that name while the forecast is up, so
-   it doesn't replay a third time when the splash unmounts; a tab switch still
-   replays it, since a panel coming back from display: none starts over. */
 .app--revealed .web-page { animation-name: web-page-reveal; }
 .app--revealed .web-page .card:not(.card .card) { animation-name: web-card-reveal; }
 
@@ -1057,9 +828,6 @@
   flex-wrap: wrap;
 }
 
-/* A page heading that sits on the page rather than inside a card reads against
-   the sky itself, and the sky is dark in every theme — the card-level text
-   overrides never reach it, so it carries its own. */
 .sky-lvl-slight .web-page > .web-page-head,
 .sky-lvl-medium .web-page > .web-page-head,
 .sky-lvl-dark .web-page > .web-page-head,
@@ -1081,8 +849,6 @@
 .web-chart-card .web-page-head {
   margin-bottom: 14px;
 }
-
-/* ── Small shared controls ───────────────────────────────────────────────── */
 
 .web-seg {
   display: flex;
@@ -1174,18 +940,6 @@
   text-align: center;
 }
 
-/* ── Today ───────────────────────────────────────────────────────────────── */
-
-/* Two columns: the day in the main one (the reading, the hours, the week), and
-   beside it a sidebar about a phone's width holding the phone's own At a
-   glance and Weather insight cards, which are drawn for that width. Below
-   1100px the two fold into one column, interleaved in reading order (see the
-   max-width block at the end of this section).
-
-   Every surface here is a plain .card, so the theme, the sky tint and the card
-   transparency setting all reach it the same way at every width. (The old page
-   borrowed .current-card, whose phone styling switched to a transparent,
-   dark-ink card below 1100px and left its text unreadable over the sky.) */
 .wt-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 420px);
@@ -1221,8 +975,6 @@
   line-height: 1.3;
 }
 
-/* The hourly reading switch: on a phone-width window its six options can be
-   wider than the card, so it scrolls rather than spilling out. */
 .wt-seg {
   max-width: 100%;
   overflow-x: auto;
@@ -1427,10 +1179,6 @@
   color: var(--text-tertiary);
 }
 
-/* The readings worth knowing before you go out: six wells, one row on a wide
-   card, two rows of three on a medium one, three of two on a narrow one. Sized
-   off the card rather than the window, since the card's width depends on
-   whether the sidebar is beside it. */
 .wt-stats {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1488,8 +1236,6 @@
 }
 
 @container (max-width: 540px) {
-  /* The pills keep their icons and lose their words. The labels are still the
-     buttons' accessible names, and their tooltips. */
   .wt-action {
     justify-content: center;
     width: 34px;
@@ -1519,8 +1265,6 @@
 
 /* ── Radar preview ── */
 
-/* The phone's compact radar card at the foot of the sidebar. Its map opens the
-   Radar tab, so on hover it says so. */
 .wt-radar > .radar-card {
   margin-bottom: 0;
 }
@@ -1559,10 +1303,6 @@
 
 /* ── Next 24 hours ── */
 
-/* One row of hours that scrolls sideways, with the sunrise and sunset slotted
-   in where they fall. On a wide card the tiles stretch to fill it; on a narrow
-   one they keep their size and the row scrolls, fading at whichever edge has
-   more, with arrow buttons on hover for a mouse. */
 .wt-strip {
   position: relative;
   margin: 0 -6px;
@@ -1729,9 +1469,6 @@
 
 /* ── Next 7 days ── */
 
-/* One row a day: name, sky, chance of rain, and the low-to-high span as a bar
-   on a scale shared by the whole week, so warmer and cooler days read at a
-   glance. Today's bar carries a dot at the temperature right now. */
 .wt-week {
   container-type: inline-size;
 }
@@ -1858,16 +1595,7 @@
   .wt-strip-nav { transition: none; }
 }
 
-/* ── Today, one column ──
-   The two columns become one list, in reading order: the reading, rain in the
-   next hour, the day's outlook, the hours, the insight, the week, then the
-   radar. The
-   column wrappers step out of the layout (display: contents) so their cards
-   can be ordered as siblings. */
 @media (max-width: 1099px) {
-  /* Stretch, not the grid's start: a column flex item at start shrinks to its
-     content, and the size-contained cards (.wt-now, .wt-week) have none, so
-     they collapsed to a sliver. */
   .wt-grid {
     display: flex;
     flex-direction: column;
@@ -1889,8 +1617,6 @@
   .wt-grid .wt-week               { order: 6; }
   .wt-grid .wt-radar              { order: 7; }
 }
-
-/* ── Charts ──────────────────────────────────────────────────────────────── */
 
 .web-chart {
   width: 100%;
@@ -1985,8 +1711,6 @@
   overflow: visible;
 }
 
-/* ── Hourly overview chart ───────────────────────────────────────────────── */
-
 .web-hchart-frame {
   position: relative;
   display: flex;
@@ -1996,9 +1720,6 @@
 }
 
 /* The degree scale is outside the scroller so it stays readable at any offset. */
-/* marginTop is set inline to HEAD_H — the gutter is outside the scroller, so it
-   can't line itself up with the plot any other way. No divider rule: the
-   gridlines already read as the scale, and a border here only boxed it in. */
 .web-hchart-yaxis {
   position: relative;
   flex: 0 0 44px;
@@ -2025,15 +1746,6 @@
   scrollbar-color: var(--web-scroll-thumb) transparent;
 }
 
-/* A hairline that sits in the card rather than on top of it: transparent track,
-   and the thumb padded away from the edges with a transparent border so it
-   floats clear of the frame instead of butting against the rounded corner.
-
-   Shared with the hour strip inside an open day on the This week page, which is
-   same thing — a row of hours scrolling sideways inside a card — and had been
-   left with the platform's default bar, a grey trough with square end caps
-   drawn hard against the card's bottom edge. The declarations live here rather
-   than beside .web-day-hours so the two cannot drift. */
 .web-hchart-scroll::-webkit-scrollbar,
 .web-day-hours::-webkit-scrollbar {
   height: 10px;
@@ -2063,9 +1775,6 @@
   border-bottom: 1px solid var(--web-line);
 }
 
-/* Fixed height so a column keeps its shape whichever reading is selected —
-   "5 mph SE" is two lines' worth of text where "84°" is one, and the strip
-   must not resize as you move through the menu. */
 .web-hcol {
   display: flex;
   flex-direction: column;
@@ -2123,8 +1832,6 @@
   stroke-dasharray: 2 5;
 }
 
-/* Just a ruler notch on the baseline, not a full-height line — a grid of 48
-   verticals fought the temperature band for attention. */
 .web-hchart-vgrid {
   stroke: var(--web-line);
   stroke-width: 1;
@@ -2149,8 +1856,6 @@
   opacity: 0.45;
 }
 
-/* On a pill of its own: the label lands on top of the temperature band, and
-   plain text on a saturated gradient is a coin toss for legibility. */
 .web-hchart-sun {
   position: absolute;
   transform: translateX(-50%);
@@ -2179,12 +1884,6 @@
   color: var(--cond-orange);
 }
 
-/* ── Precipitation animation ─────────────────────────────────────────────── */
-
-/* Sits over the hours that are actually precipitating. This is what replaced
-   the old night shading: whether it is raining reads as more useful over a
-   forecast than whether the sun is up, and the tint doubles as the "wet window"
-   marker the old chart had no equivalent for. */
 .web-hchart-fx {
   position: absolute;
   inset: 0;
@@ -2238,8 +1937,6 @@
   animation-iteration-count: infinite;
 }
 
-/* 200px is the plot's baseline (BASE in HourlyChart.jsx) — the distance a drop
-   travels before it lands on the temperature curve's floor. */
 @keyframes web-fx-fall {
   0%   { transform: translateY(-18px); opacity: 0; }
   12%  { opacity: 0.9; }
@@ -2260,16 +1957,12 @@
   .web-fx-flake { display: none; }
 }
 
-/* ── Chance-of-precipitation strip ───────────────────────────────────────── */
-
 .web-hchart-precip {
   position: relative;
   height: 30px;
   margin: 6px 0 10px;
 }
 
-/* Hatched by default — "nothing expected here" — with a solid band laid over
-   the stretches that do expect something. */
 .web-pband {
   position: absolute;
   top: 4px;
@@ -2305,8 +1998,6 @@
   color: var(--web-precip);
 }
 
-/* Round, and sitting over the plot rather than notched into the frame — the
-   square buttons read as part of the chart's structure, which they aren't. */
 .web-hchart-nav {
   position: absolute;
   top: 50%;
@@ -2376,8 +2067,6 @@
   background: rgba(96, 165, 250, 0.45);
 }
 
-/* ── Header controls ─────────────────────────────────────────────────────── */
-
 .web-head-controls {
   display: flex;
   align-items: center;
@@ -2442,13 +2131,6 @@
   .web-switch-knob { transition: none; }
 }
 
-/* ── This week ─────────────────────────────────────────────────────────── */
-
-/* Desktop (≥1100px): the week board. One column per day, header on top and
-   that day's slice of the temperature curve under it, all inside a single
-   button, so the column's highlight runs through the chart too. The curve
-   itself is one SVG laid across the bottom of every column with
-   pointer-events off, so clicks land on the buttons beneath it. */
 .web-board-card .web-page-head {
   align-items: center;
 }
@@ -2584,13 +2266,6 @@
   border-top: 1px solid var(--web-line);
 }
 
-/* An open day gets no panel of its own: the chevron flipping and the detail
-   appearing under the row already say which one is expanded, and tinting the
-   whole block on top of that reads as a selection the row does not have. The
-   dividers above and below it stay drawn for the same reason — with no panel
-   edge to separate the open day from its neighbours, the lines are what does
-   it. */
-
 .web-day-row {
   display: grid;
   grid-template-columns: 96px 66px minmax(120px, 1fr) 56px minmax(220px, 2fr) 24px;
@@ -2670,8 +2345,6 @@
   font-weight: 600;
 }
 
-/* The week's full span; each bar covers only that day's slice of it, so a run
-   of similar days reads as a stack of aligned segments. */
 .web-day-track {
   position: relative;
   height: 7px;
@@ -2761,12 +2434,6 @@
   white-space: nowrap;
 }
 
-/* Firefox gets the thin bar through the standard properties; the ::-webkit-
-   rules that shape it in Chromium sit with the hourly chart's, up beside
-   .web-hchart-scroll. overflow-y hidden keeps the tallest hour column from
-   arming a second, vertical bar. No bottom padding under the strip: the 10px
-   bar is its own gap from the card's edge, and the row of hours reads better
-   sitting directly on it than floating four pixels above. */
 .web-day-hours {
   display: grid;
   grid-auto-flow: column;
@@ -2820,16 +2487,10 @@
 .web-day-hour-precip--high { font-weight: 700; }
 .web-day-hour-precip--zero { color: var(--text-tertiary); opacity: 0.45; }
 
-/* ── This week: selected-day panel (desktop) ─────────────────────────────── */
-
-/* Sits after the shared .web-day-stat rules so the list variant below wins
-   over their sky-tinted fills on equal specificity. */
 .web-dayview.card {
   padding: 20px 24px 18px;
 }
 
-/* One line carries the whole summary: icon, day and conditions, high/low,
-   then the day steppers pushed to the far end. */
 .web-dayview-head {
   display: flex;
   align-items: center;
@@ -2945,8 +2606,6 @@
   align-items: start;
 }
 
-/* The day's numbers as a compact spec list beside the chart: label left,
-   value right, hairlines between. */
 .web-dayview .web-dayview-summary .web-day-stats--list {
   display: flex;
   flex-direction: column;
@@ -3084,8 +2743,6 @@
   color: var(--text-tertiary);
 }
 
-/* The narrowest desktop widths: the numbers move under the chart, four
-   across, rather than squeeze the chart under ~600px. */
 @media (max-width: 1279px) {
   .web-dayview-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -3111,26 +2768,16 @@
   .web-board-day { transition: none; }
 }
 
-/* ── Details ─────────────────────────────────────────────────────────────── */
-
 .web-detail-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 16px;
 }
 
-/* The page is a run of topic sections (DetailsPage SECTIONS), each a heading
-   over its own grid, with a jump bar on top. */
 .web-details {
   gap: 28px;
 }
 
-/* Jump bar: one chip per section. Drawn as a card so it takes the same
-   surface (and sky tint) as everything else on the page; the chip for the
-   section in view is lit. Scrolls sideways rather than wrapping when narrow.
-   It sticks just under the header, like the Settings sidebar, so the jump to
-   another topic is always to hand; the cards are opaque, so they scroll under
-   it cleanly, and it sits under the header (z 6) where the two could meet. */
 .web-details-nav.card,
 .web-details-nav {
   position: sticky;
@@ -3179,9 +2826,6 @@
   outline-offset: 2px;
 }
 
-/* Lands below the header and the jump bar stuck under it when jumped to, not
-   underneath them: the bar's 12px offset, its 48px height (6px padding around
-   a 36px chip), and 16px of air. */
 .web-details-section {
   scroll-margin-top: calc(var(--web-header-h, 92px) + 76px);
 }
@@ -3200,8 +2844,6 @@
   color: var(--accent);
 }
 
-/* Over a weather sky the headings sit on the sky itself, not on a card, so
-   they go white with a soft lift, like the other text drawn on the sky. */
 .sky-active .web-details-heading {
   color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -3224,9 +2866,6 @@
   grid-column: 1 / -1;
 }
 
-/* Wind & atmosphere has four cards. The auto-fit grid put three on a row and
-   left Visibility alone under them with two empty cells beside it; four across
-   on a wide window, two by two below that, keeps every row full. */
 .web-detail-grid--atmosphere {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -3280,9 +2919,6 @@
   opacity: 0.75;
 }
 
-/* Cards that don't colour-code their status (Moon, Sun) fall back to the
-   secondary text colour, so it follows the theme and the sky tint instead of
-   the document's default black. */
 .web-detail-status {
   font-size: 14px;
   font-weight: 600;
@@ -3346,8 +2982,6 @@
   gap: 5px;
 }
 
-/* Fills the room the other cards give their chart, so the stat row below
-   lines up with theirs across a grid row. */
 .web-moon {
   flex: 1;
   display: flex;
@@ -3368,8 +3002,6 @@
   fill: #f1ebd9;
 }
 
-/* Tonight's moon beside its name and brightness. The large disc gets a faint
-   glow, so it reads as a lit body rather than a flat icon. */
 .web-moon-main {
   display: flex;
   align-items: center;
@@ -3410,9 +3042,6 @@
   color: var(--text-secondary);
 }
 
-/* The cycle track: phase glyphs above, labels below, tonight as a marker. The
-   stops and labels sit on the same percentages as the track, inset by half a
-   glyph at each end so the first and last don't overhang the card. */
 .web-moon-cycle {
   margin: 18px 9px 4px;
 }
@@ -3473,13 +3102,8 @@
   margin-top: 14px;
 }
 
-/* The dial's arc and horizon are drawn in currentColor; nothing between here
-   and the card sets one, so without this they inherit the document default and
-   vanish on a dark or sky-tinted surface. */
 .web-sun-arc {
   color: var(--text-primary);
-  /* The sun card carries a dial where the others carry a value and a chart;
-     centring it keeps its height in the same band as its neighbours. */
   margin: auto 0;
 }
 
@@ -3511,9 +3135,6 @@
   color: var(--text-tertiary);
 }
 
-/* UV card: the five exposure bands as a segmented bar, the current reading
-   marked on it, and the band boundaries under it. The top margin leaves room
-   for the marker, which stands taller than the bar. */
 .web-uv-scale {
   margin: 16px 0 2px;
 }
@@ -3561,37 +3182,11 @@
 /* The 0 hugs the bar's start instead of centring past it. */
 .web-uv-scale-ticks span:first-child { translate: 0 0; }
 
-/* The shared AQI scale bar is built for the mobile detail cover, which puts its
-   own spacing above it; here it follows a paragraph directly. */
 .web-detail .aqi-scale {
   margin: 16px 0 4px;
   padding-bottom: 0;
 }
 
-/* ── Radar ───────────────────────────────────────────────────────────────── */
-
-/* The radar tab is one screen, no scrolling: the page box is the viewport less
-   the sticky header, and the card grows into whatever the footer leaves. That
-   means stretching every wrapper between .app-grid and the map, since a flex
-   child only fills its parent if the parent was told to fill too. min-height: 0
-   throughout — without it a flex item refuses to shrink below its content, and
-   the map's tiles would push the card past the bottom of the screen. */
-/* Full bleed: the radar is the page, so it drops the grid's gutters entirely
-   and runs edge to edge, from the very top of the window to the bottom of it.
-   The footer wordmark is left off this one tab — it would be the only thing
-   keeping the map from actually being the whole page.
-
-   The header still takes its height in the flow above this box, so a negative
-   top margin of exactly that height slides the grid back up underneath it, and
-   the min-height becomes the full viewport rather than the viewport less the
-   header. The two cancel, so the document is still one screen tall and nothing
-   scrolls. The header is sticky at top: 0 with z-index 6, well above the map's
-   own stacking context, so it keeps floating over the tiles it now overlaps.
-
-   Carries the shell attribute purely for specificity: the fluid gutters up top
-   are written as :root[data-shell="desktop"] .app-grid, and :root counts as a
-   pseudo-class, so a plain .app--web-radar .app-grid loses to it no matter how
-   far down the file it sits. Matching the prefix puts this one class ahead. */
 :root[data-shell="desktop"] .app--web-radar .app-grid {
   min-height: 100vh;
   margin-top: calc(-1 * var(--web-header-h));
@@ -3599,13 +3194,6 @@
   max-width: none;
 }
 
-/* With the map running up behind it, the header drops both of its backdrops:
-   the flat --bg panel that hides scrolling rows on the other tabs, and the
-   .header-sky strip that repaints the gradient over it. Neither has anything
-   left to hide here, and either one would be the one opaque band between the
-   map and the top of the window. */
-/* Faded rather than switched off, so the header doesn't drop its backing in
-   one frame as the tab changes. */
 .app-header--tabs::before,
 .header-sky {
   transition: opacity 0.3s ease;
@@ -3615,24 +3203,10 @@
 .app--web-radar .header-fx {
   opacity: 0;
 }
-/* .header-fx too: it mirrors the page's background rain, which on the map fell
-   out of the tab bar everywhere regardless of the radar. The map draws its own
-   now, only where there are echoes (see RadarRain). */
 .header-fx {
   transition: opacity 0.3s ease;
 }
 
-/* The scrollbar's lane goes to the map. The page is exactly one screen here,
-   so the reserved gutter (scrollbar-gutter: stable, up top) had nothing left
-   to hold: the scrollbar vanished on the switch and left an empty strip down
-   the right edge beside the map. Releasing the gutter lets the map run to the
-   window's edge.
-   The header is the one thing that persists across the switch, and releasing
-   the gutter widens it, so it pads its right side by the lane it lost
-   (--scrollbar-w, measured in App) and the settings button stays put. That
-   one-sided padding pulls the header's centre left by half a lane, so the tab
-   bar is pushed back by the same half — --scrollbar-half, its usual offset, is
-   0 here with the gutter gone. */
 :root[data-shell="desktop"]:has(.app--web-radar) {
   scrollbar-gutter: auto;
   overflow: hidden;
@@ -3640,24 +3214,10 @@
 :root[data-shell="desktop"] .app--web-radar .app-header {
   padding-inline-end: calc(max(clamp(14px, 3.4vw, 48px), var(--sa-right)) + var(--scrollbar-w, 0px));
 }
-/* Every desktop page holds the lane one way or the other — the reserved gutter
-   everywhere, this padding on Radar — so the bar's offset is always the same
-   half lane. A constant, not --scrollbar-half: that one is measured after
-   layout, and leaving Radar drew one frame with the old value, a visible tick. */
 :root[data-shell="desktop"] .web-tabs-row {
   translate: calc(var(--scrollbar-w, 0px) / 2) 0;
 }
 
-/* The two header icons lose that backdrop with everything else, and they are
-   bare glyphs — over a pale basemap a white pin is not a pin. Give them the
-   surface the map's own zoom and locate controls wear (see the .sky-lvl-*
-   rules in App.css), which is also what the tab bar between them resolves to,
-   so the three read as one row of controls floating over the map.
-
-   Surface only, no colour: the glyphs already resolve to the right ink for
-   whichever fill --sky-card lands on — white over a sky, --text-secondary over
-   the white card when effects are off — and restating it here would win over
-   the .sky-active rule that does that and leave dark ink on a blue pill. */
 .app--web-radar .app-header--tabs .header-icon-btn,
 .app--web-radar .app-header--tabs .settings-btn {
   background: var(--sky-card, var(--card-bg));
@@ -3665,18 +3225,6 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
-/* ── Radar tab: controls float over the map ──
-   The map is the whole window and everything you work it with floats on it, as
-   two glass panels: a dock along the bottom (play, time, legend, toggle,
-   timeline) and a slim tool pill on the right edge (zoom, locate). They used to
-   be one opaque strip under the map, a third of the window tall and edge to
-   edge, which cut the radar off in a hard line and left the map shorter than
-   the page it was meant to be.
-
-   One surface for both, and the same one the tab bar above wears
-   (--sky-card over the map, falling back to the card fill with effects off),
-   so the header, dock and pill read as one set of controls laid over the map.
-   Thinned and blurred, so the echoes under the panels stay visible as colour. */
 .radar-fill {
   --radar-gutter: clamp(14px, 3.4vw, 48px);
   --radar-glass: color-mix(in srgb, var(--sky-card, var(--card-bg)) 86%, transparent);
@@ -3695,8 +3243,6 @@
   backdrop-filter: blur(18px) saturate(1.4);
 }
 
-/* The tool pill: vertically centred on the right edge, clear of the tab bar
-   above and the dock below at any window height the page allows. */
 .radar-fill .radar-map-tools {
   right: var(--radar-gutter);
   top: 50%;
@@ -3708,9 +3254,6 @@
   border-radius: 16px;
 }
 
-/* Bare glyphs on the pill rather than a button-shaped fill each: the pill is
-   the surface. :root is there for weight — the per-sky and dark-theme rules in
-   App.css paint these buttons' fill at up to three classes. */
 :root .radar-fill .radar-map-tools :is(.radar-zoom-btn, .radar-locate-btn) {
   position: static;
   width: 40px;
@@ -3734,11 +3277,6 @@
   background: color-mix(in srgb, var(--text-primary) 16%, transparent);
 }
 
-/* The dock. A grid so the Observed/Forecast toggle can sit at the end of the
-   top row although it comes after that row in the markup (it is shared with
-   the phone's full-screen radar, where it stacks): the row takes the first
-   column, the toggle the second, and the timeline runs under both. Outside the
-   US there is no toggle, and the empty column collapses to nothing. */
 .radar-fill .radar-controls {
   left: 50%;
   bottom: 20px;
@@ -3840,8 +3378,6 @@
   margin-top: 8px;
 }
 
-/* A narrow window: the legend drops to its own line under the time rather
-   than squeezing the time's caption to an ellipsis. */
 @media (max-width: 760px) {
   .radar-main-row--dock {
     flex-wrap: wrap;
@@ -3870,9 +3406,6 @@
   min-height: 0;
 }
 
-/* The pages you have already visited stay mounted behind the active one (see
-   WebLayout). The rule above would otherwise un-hide every one of them under
-   the radar. */
 .web-shell > .web-panel[hidden] {
   display: none;
 }
@@ -3891,8 +3424,6 @@
   padding: 0;
 }
 
-/* Strip the card: no inset, no rounding, no shadow. The surface colour stays,
-   because the controls strip under the map still needs one to read against. */
 .app--web-radar .radar-fill {
   border-radius: 0;
   box-shadow: none;
@@ -3908,16 +3439,11 @@
   min-height: 0;
 }
 
-/* The map takes the whole card — the controls float over it rather than below
-   it. The floor keeps a very short window usable; past it the page scrolls
-   rather than the map disappearing. */
 .radar-fill .radar-map {
   flex: 1;
   height: auto;
   min-height: 260px;
 }
-
-/* ── Air quality ─────────────────────────────────────────────────────────── */
 
 .web-aqi-hero {
   display: grid;
@@ -3930,9 +3456,6 @@
   .web-aqi-hero { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* On the Details page the hero, pollutants and outlook share one card, split
-   by hairlines instead of being three cards. The dial is capped so it doesn't
-   balloon once the hero stacks to a single column. */
 .web-aqi-card .web-aqi-hero {
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 32px;
@@ -4039,8 +3562,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Six pollutants: one row of six when there's room, otherwise three by two —
-   never an auto-fit count like five, which left CO alone on a second row. */
 .web-poll-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4155,8 +3676,6 @@
   color: var(--text-tertiary);
 }
 
-/* ── Narrower desktops ───────────────────────────────────────────────────── */
-
 @media (max-width: 1279px) {
   .web-day-row {
     grid-template-columns: 84px 60px minmax(90px, 1fr) 48px minmax(170px, 1.6fr) 20px;
@@ -4166,18 +3685,7 @@
   .web-day-icon { font-size: 54px; }
 }
 
-/* ── Narrow windows ──────────────────────────────────────────────────────── */
-
-/* Below 1100px the Web style used to hand off to the phone layout entirely.
-   It no longer does — the setting is honoured at every width — so the wide
-   pieces have to fold down instead. Two tiers: a tablet-ish one that drops the
-   remaining two-column rows, and a phone-width one that sheds table columns
-   the row cannot fit. The tab bar needs nothing here; it is already a
-   horizontally scrollable flex row (.web-tabs-scroll), so it just gets shorter. */
-
 @media (max-width: 1099px) {
-  /* Anything still auto-fitting at a 300px track would leave one orphaned
-     column with a wide gutter; a single explicit column is tidier. */
   .web-detail-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4192,9 +3700,6 @@
 }
 
 @media (max-width: 767px) {
-  /* Same trade on the daily rows: the written condition goes, since the icon
-     beside it already carries that meaning. The high/low bar stays — it is the
-     row's whole point. */
   .web-day-row > .web-day-cond {
     display: none;
   }
@@ -4219,59 +3724,21 @@
   }
 }
 
-/* ── Splash home ─────────────────────────────────────────────────────────── */
-
-/* On the phone styles the splash is a poster you tap anywhere on. Here it is
-   the app's home screen: a search field and the places you've already looked
-   at, so a desktop launch lands on something usable. The scenery (clouds,
-   stars, wordmark) is the shared splash — only the content below is new. */
-
-/* Both moves are withheld from .splash-logo--exit so the fly-to-header
-   animation still starts from wherever the logo actually sits. */
-/* The logo, its icon and the search field are placed high to leave the lower
-   half for the recents grid. With no cities to list that half is empty and the
-   group reads as stuck to the top, so --splash-shift moves all three down
-   together until the group (icon top to hint) is centred on the screen. */
-/* Everything hangs off --splash-logo-y, the wordmark's centre. As a bare
-   percentage of the screen it collided on short windows (a laptop at 125–150%
-   zoom is only ~650px tall in CSS pixels): the icon above the wordmark ran off
-   the top edge, and the search field slid up over the location pill below it.
-   So the wordmark has a floor — low enough that the whole icon fits above it
-   with a margin — and the search field keeps clear of the pill whatever the
-   wordmark does. On a tall window neither floor engages and the percentages
-   rule as before. */
 .splash-bg--web {
   --splash-shift: 0%;
   --splash-icon: clamp(72px, 8vw, 104px);
-  /* Clears the header, which keeps its tab bar up over the splash (see
-     .app--web-splash): its 24px top padding and 56px bar, plus a margin. */
   --splash-logo-y: max(
     calc(23% + var(--splash-shift)),
     calc(var(--sa-top) + 96px + var(--splash-icon) + 1.9rem)
   );
 }
 
-/* The tab bar stays up on the web splash so the trip between the splash and
-   the forecast is one bar with a pill moving along it. The bar lives in the
-   header, inside .app, and .app (z 2) sits under the splash (z 3) — so for the
-   splash's lifetime .app is lifted over it. Only the header is meant to show
-   and take clicks up there: .app itself lets clicks through to the splash's
-   search field and cards, and the page area under the header stays hidden,
-   which is where it already was (under an opaque splash) until the splash
-   goes. The header's own sticky backdrop (.app-header--tabs) is not applied
-   here, so the splash sky runs straight up behind the bar. */
 .app--web-splash {
   z-index: 4;
   pointer-events: none;
-  /* As .app--web-tabs: .app's base overflow-x: hidden makes it a scroll box,
-     and while the splash fades into Radar it grew its own scrollbar and pulled
-     the header (and the tab bar) 15px narrower for the length of the fade. */
   overflow-x: clip;
 }
 
-/* Not .splash-bg, which is a child of .app too: it is inert by design (its
-   search field and cards opt back in), and re-enabling it let its scenery —
-   the stars drawn over the cards — swallow clicks meant for the cards. */
 .app--web-splash > :not(.splash-bg) {
   pointer-events: auto;
 }
@@ -4280,11 +3747,6 @@
   visibility: hidden;
 }
 
-/* Leaving the splash: it fades out over the forecast rather than vanishing
-   when it unmounts, and the forecast's cards rise in underneath it (see
-   .app--revealed). The splash layer sits above the page area inside .app, so
-   showing the page area here is enough to have it ready behind the fade. Its
-   icons hold still for the fade, as they do for any page entrance. */
 .app--web-splash-exit .splash-bg {
   animation: web-splash-out 0.42s ease 0.12s both;
 }
@@ -4301,15 +3763,10 @@
   .app--web-splash-exit .splash-bg { animation: none; }
 }
 
-/* The header keeps its tab-bar layout on the splash, so the bar sits exactly
-   where the forecast will have it — but not its opaque backdrop. */
 .app--web-splash .app-header--tabs::before {
   display: none;
 }
 
-/* The page under the splash is hidden but still laid out, and a loading
-   forecast is tall enough to put a scrollbar on the window mid-splash, shifting
-   everything on it. Nothing on the splash scrolls the page, so don't. */
 :root:has(.app--web-splash) {
   overflow: hidden;
 }
@@ -4322,9 +3779,6 @@
   top: var(--splash-logo-y);
 }
 
-/* On the web splash this line is the weather headline, not the wordmark (which
-   sits at the foot of the screen, .splash-wordmark), so it reads as a caption
-   to the icon rather than a title. */
 .splash-bg--web .splash-logo:not(.splash-logo--exit) .splash-logo-text {
   font-size: clamp(1.5rem, 2.6vw, 2.1rem);
   font-weight: 600;
@@ -4341,8 +3795,6 @@
   bottom: calc(100% - var(--splash-logo-y) + 1.9rem);
 }
 
-/* Tighter here: the search field sits only ~9% of the screen below the
-   wordmark's centre, not the phone's half-screen. */
 .splash-bg--web .splash-place {
   margin-top: 8px;
 }
@@ -4358,12 +3810,7 @@
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  /* Below the location pill at least: half the wordmark (1.5rem at its
-     largest), then the pill and its 8px margin (~37px), then a gap. */
   top: max(calc(32% + var(--splash-shift)), calc(var(--splash-logo-y) + 1.5rem + 48px));
-  /* Bottom-anchored rather than auto-height: the recents list scrolls inside
-     the leftover space instead of running off the screen, and clears the
-     version line at the foot of the splash. */
   bottom: calc(var(--sa-bottom) + 88px); /* clears the wordmark and version line */
   width: min(840px, 88vw);
   display: flex;
@@ -4393,8 +3840,6 @@
   transition: opacity 0.2s ease;
 }
 
-/* A city is being fetched: the splash still covers the loading skeleton, so it
-   goes inert and the card that was clicked keeps its spinner lit. */
 .splash-home--busy {
   pointer-events: none;
 }
@@ -4405,17 +3850,11 @@
   transition: opacity 0.2s ease;
 }
 
-/* Not clipped by the scroll container below it, so the results dropdown can
-   hang over the cards instead of being cut off by them. */
 .splash-search {
   position: relative;
   z-index: 2;
 }
 
-/* That z-index only counts inside .splash-home, which is a stacking context of
-   its own (its transform). The Saved locations button comes after it in the
-   splash and so drew over a long dropdown hanging down to the foot of the
-   screen. While the dropdown is open the whole block is lifted above it. */
 .splash-home:has(.search-dropdown) {
   z-index: 1;
 }
@@ -4424,8 +3863,6 @@
   margin-bottom: 22px;
 }
 
-/* Same surface as the nav bar above it: a solid card with no sky behind the
-   splash, frosted glass over one (the --glass-* tokens, see "Splash glass"). */
 .splash-search .search-bar {
   height: 56px;
   padding: 0 22px;
@@ -4440,16 +3877,6 @@
   font-size: 16px;
 }
 
-/* Tactile, like the tab bar's pill and the "here" pill: it lifts a touch under
-   the pointer, and a click pushes it in — a slight squash, the drop shadow
-   collapsing into a dark inner top edge — before it springs back. The bar is
-   far wider than those pills, so its squash is smaller (0.99, not 0.97) to
-   travel about the same few pixels at the ends.
-
-   Going down is near-instant and coming back overshoots a little, the same
-   asymmetric timing the phone's icon buttons use. :active reaches the bar
-   while the input inside it is the thing being pressed. `scale` rather than
-   transform, so nothing else that positions the bar is overridden. */
 .splash-search .search-bar {
   transition:
     scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1),
@@ -4482,12 +3909,6 @@
   border-radius: 20px;
 }
 
-/* The padding (cancelled by the negative margin) gives the cards' drop shadows
-   and hover lift room inside the scroll box, which would otherwise clip them
-   into a hard-edged band along its sides and bottom. */
-/* The recent row and the saved list share one scroll box that fills the space
-   .splash-home leaves under the search field, so a long saved list scrolls
-   rather than running off the screen. */
 .splash-places {
   flex: 1 1 auto;
   min-height: 0;
@@ -4499,9 +3920,6 @@
   scrollbar-color: color-mix(in srgb, var(--text-primary) 25%, transparent) transparent;
 }
 
-/* Three cards or fewer is a single row: nothing to scroll to, so no scroll
-   box at all. Visible rather than hidden: clipping cut the cards' soft drop
-   shadow off in a hard horizontal line along the bottom of the box. */
 .splash-places--few {
   overflow: visible;
 }
@@ -4529,8 +3947,6 @@
   padding-bottom: 6px;
 }
 
-/* Same surface as the search bar and nav bar, so the splash's controls read
-   as one set. */
 .splash-city {
   position: relative;
   border-radius: 18px;
@@ -4593,8 +4009,6 @@
   color: var(--text-secondary);
 }
 
-/* Reserved height: the conditions arrive a moment after the names, and the
-   grid shouldn't jump when they land. */
 .splash-city-now {
   display: flex;
   align-items: center;
@@ -4632,8 +4046,6 @@
   height: 22px;
 }
 
-/* Kept off the card until it's hovered (or tabbed to) so six cards don't read
-   as six close buttons. */
 .splash-city-remove {
   position: absolute;
   top: 6px;
@@ -4659,8 +4071,6 @@
   color: var(--text-primary);
 }
 
-/* The detected location, under the search field: a pill you can click to open
-   its forecast. */
 .splash-here {
   align-self: center;
   display: inline-flex;
@@ -4692,9 +4102,6 @@
 .splash-bg--sky .splash-here:hover { background: rgba(255, 255, 255, 0.26); }
 .splash-here-spinner { width: 13px; height: 13px; }
 
-/* The foot of the web splash, where the wordmark used to sit (the header
-   carries the brand now): the way into the saved locations. The same frosted
-   pill as .splash-here, a size up, since it is the only thing down there. */
 .splash-saved-btn {
   position: absolute;
   bottom: calc(var(--sa-bottom) + 38px);
@@ -4739,8 +4146,6 @@
 .splash-saved-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .splash-saved-btn:disabled { pointer-events: none; }
 
-/* The saved view takes the search field's place, so it can run down to just
-   above the foot of the splash: the button that opened it steps aside. */
 .splash-home--saved {
   bottom: calc(var(--sa-bottom) + 40px);
   animation: splashSavedIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -4759,8 +4164,6 @@
   margin-bottom: 18px;
 }
 
-/* Round, in the cards' glass, the size of the search field's height scaled
-   down — the one control on the row. */
 .splash-saved-back {
   display: grid;
   place-items: center;
@@ -4825,16 +4228,6 @@
   }
 }
 
-/* ── Splash glass ────────────────────────────────────────────────────────────
-   With a weather sky behind the splash (data-splash-sky, set from App), the
-   nav bar, search bar and city cards turn to frosted glass: a see-through
-   fill over a blurred sky, a lit rim and top edge, and stacked drop shadows so
-   they float off it. Three looks, by what has to stay readable:
-     light theme, light sky → milky white glass, normal dark text
-     light theme, dark sky  → clear white-tinted glass, white text
-     dark theme, any sky    → smoky dark glass, white text
-   Each surface reads the tokens with a solid-card fallback, so without a sky
-   nothing changes. */
 :root[data-splash-sky] {
   --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.48));
   --glass-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.6));
@@ -4935,10 +4328,6 @@
     box-shadow 0.06s ease;
 }
 
-/* The search results dropdown, in the same glass family as the bar above it.
-   It hangs over the city cards rather than open sky, so its frost is denser —
-   a heavier blur and a more opaque tint — or the cards' text would show
-   through behind the results. One tint per look, like the other surfaces. */
 :root[data-splash-sky] {
   --glass-pop: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.76));
 }
@@ -4963,9 +4352,6 @@
   overflow: hidden;
 }
 
-/* Light text on the clear and smoky glass: the nav bar, the search field and
-   its results, and the city cards. Forcing white in dark theme is harmless:
-   its text is near-white already. */
 :root[data-splash-sky="dark"] :is(
   .app--web-splash .web-tabs,
   .splash-recents .section-label,
@@ -5015,8 +4401,6 @@
   }
 }
 
-/* On the light-text glass the selected tab is a raised white-glass key with a
-   white label, the way the forecast's tinted bar draws it. */
 :root[data-splash-sky="dark"] .app--web-splash .web-tabs,
 :root[data-splash-sky][data-theme="dark"] .app--web-splash .web-tabs {
   --pill-rim-hi: rgba(255, 255, 255, 0.5);
@@ -5049,37 +4433,9 @@
   }
 }
 
-/* ── Settings ────────────────────────────────────────────────────────────────
-   The settings surfaces are shared markup: App.css draws a neutral grouped
-   list, then each platform style re-skins it. The web app publishes
-   data-platform="android" (that is what gives it Google Sans), so without this
-   block it also inherited the Material You skin — purple group labels, 24px
-   tinted cards, connected outline buttons, fat Material switches — dropped on
-   top of a desktop app that shares none of that language.
-
-   So this is the web app's own skin for the same markup, written in the
-   vocabulary the rest of this file already uses: .card surfaces, the .web-seg
-   pill for segmented controls, the .web-switch toggle, and the page head from
-   .web-page-title. Keyed off data-shell rather than the style name, because
-   that attribute tracks the shell that actually rendered (App.jsx sets it from
-   webLayout), which is the same thing these rules are dressing.
-
-   Every selector here outranks the [data-platform="android"] block it is
-   undoing — one attribute plus the :is() list beats an attribute plus the
-   :is() list alone — so this holds regardless of source order.
-
-   The saved-cities page borrows .settings-page for its own full-width list and
-   is not a settings surface, so it sits the layout rules out. */
-
 :root[data-shell="desktop"] {
-  /* The app's accent, stashed before the settings surfaces below reassign
-     --accent to the Material primary. Read at the root, where that reassignment
-     has not happened yet, so this resolves to whichever accent the active theme
-     set — no need to restate the light and dark values here. */
   --app-accent: var(--accent);
   --app-accent-light: var(--accent-light);
-  /* Wide enough for a desktop window to feel used, narrow enough that a row
-     label and its control aren't a screen apart. */
   --web-settings-w: 860px;
   --web-settings-gutter: max(clamp(16px, 3vw, 40px), var(--sa-left));
 }
@@ -5087,11 +4443,6 @@
 :root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) {
   --accent: var(--app-accent);
   --accent-light: var(--app-accent-light);
-  /* The sunken tone the web app's nested surfaces use. .web-shell defines this
-     for the pages; the settings page is drawn outside that shell, so it carries
-     its own copy. It only ever sits on the flat --bg page (settings cards are
-     excluded from the sky tint in App.css), so light and dark are the only two
-     cases — none of .web-shell's sky-tinted tier is needed. */
   --web-sunken: rgba(0, 0, 0, 0.045);
 }
 
@@ -5105,15 +4456,11 @@
   }
 }
 
-/* A page sliding in from the right edge is the phone gesture; the web app's
-   pages arrive with the same short rise the tabs use. */
 :root[data-shell="desktop"] .settings-page:not(.saved-cities-page) {
   background: var(--bg);
   animation: web-page-in 0.24s ease both;
 }
 
-/* Shorter than the 260ms App.jsx waits before unmounting, so the page is gone
-   before the element is. */
 :root[data-shell="desktop"] .settings-page:not(.saved-cities-page).closing {
   animation: web-settings-out 0.2s ease forwards;
 }
@@ -5131,9 +4478,6 @@
 
 /* ── Page head ── */
 
-/* The phone header centres the title over a back button. Stacked and
-   left-aligned instead, it is the same head every web page carries: a title on
-   the page with its controls beside it. */
 :root[data-shell="desktop"] .settings-page:not(.saved-cities-page) .settings-page-header {
   flex-direction: column;
   align-items: flex-start;
@@ -5158,8 +4502,6 @@
   font-size: 13px;
   font-weight: 600;
   padding: 5px 10px;
-  /* Pulled back out to the gutter so the label, not the button's padding,
-     lines up with the title under it. */
   margin-left: -10px;
   border-radius: 8px;
   transition: background 0.15s;
@@ -5199,8 +4541,6 @@
   padding: 14px 18px;
 }
 
-/* Material lists run rows together; the web app's stacked rows read as a list
-   only with the divider between them. */
 :root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .settings-row + .settings-row {
   border-top: 1px solid var(--border);
 }
@@ -5211,16 +4551,12 @@
 
 /* ── Controls ── */
 
-/* Segmented control → the .web-seg pill: a sunken track with the active option
-   riding on a raised card-coloured pill. */
 :root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .settings-options {
   background: var(--web-sunken);
   border: none;
   border-radius: 999px;
   padding: 3px;
   gap: 2px;
-  /* The Material group clips its connected buttons to the track; here the
-     active pill carries a drop shadow that the same clip would shave off. */
   overflow: visible;
 }
 
@@ -5242,8 +4578,6 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
-/* The pill is what marks the selection, so an unselected option only warms its
-   label — a hover fill here would read as a second selection. */
 :root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .setting-opt:not(.active):hover {
   background: none;
   color: var(--text-primary);
@@ -5260,9 +4594,6 @@
   box-shadow: none;
 }
 
-/* Every box property is restated in both states: the Material switch this is
-   replacing grows its thumb on the way on, and leaving any of them to that
-   rule would animate the knob's size along with its travel. */
 :root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .toggle-track::after,
 :root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .toggle-switch input:checked + .toggle-track::after {
   top: 3px;
@@ -5295,21 +4626,6 @@
   color: #fff;
 }
 
-/* ── Settings as a modal ─────────────────────────────────────────────────────
-   On a phone, settings is a screen that replaces the one you were on: it takes
-   the whole display, and Back is how you leave. On a desktop window there is
-   nothing to replace — the app is still right there around it — so the web
-   shell opens the same markup as a dialog over the page instead. App.jsx adds
-   the modal class (and the backdrop) only when the web layout is what
-   rendered, so nothing here needs to guard against the phone shells.
-
-   These rules restate a few of the ones above (the page's own animation, the
-   head, the body's gutters) for the dialog's smaller box. They match those on
-   specificity — hence .settings-page.settings-page--modal rather than the
-   class alone — and win on order. */
-
-/* Dims the app and takes the click that dismisses. Sits one below the page's
-   own z-index: 500. */
 .settings-backdrop {
   position: fixed;
   inset: 0;
@@ -5324,10 +4640,6 @@
   animation: fadeOutBackdrop 0.2s ease forwards;
 }
 
-/* Centred on a transform rather than inset: 0 + margin: auto, because a fixed
-   box only centres vertically that way when its height is definite, and this
-   one's is its content capped by max-height. That spends the transform, so the
-   keyframes below carry the centring offset in every step of the animation. */
 :root[data-shell="desktop"] .settings-page.settings-page--modal {
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
@@ -5336,12 +4648,7 @@
   border-radius: 20px;
   border: 1px solid var(--border);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3), 0 2px 10px rgba(0, 0, 0, 0.14);
-  /* Reaching the end of the settings list shouldn't hand the scroll to the
-     page behind the dialog. */
   overscroll-behavior: contain;
-  /* The panel takes focus when it opens (see SettingsPage) so the keyboard
-     lands inside the dialog; it is a container, not a control, and has no ring
-     to draw. */
   outline: none;
   animation: web-settings-modal-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
@@ -5373,9 +4680,6 @@
   }
 }
 
-/* A dialog head: title on the left, close on the right, pinned so the way out
-   stays put while the list scrolls under it. Back joins it only on a sub-page,
-   where it means going up a level rather than leaving. */
 :root[data-shell="desktop"] .settings-page.settings-page--modal .settings-page-header {
   position: sticky;
   top: 0;
@@ -5387,8 +4691,6 @@
   padding: 16px 20px 12px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
-  /* Clears the panel's rounded top corners, which the header would otherwise
-     square off as it scrolls under them. */
   border-radius: 19px 19px 0 0;
 }
 
@@ -5411,31 +4713,16 @@
   margin-top: 8px;
 }
 
-/* ── Web loading skeleton ────────────────────────────────────────────────── */
-
-/* The structure comes from the real layout classes the skeleton reuses (see
-   WebLoadingScreen.jsx); what is left to size here are the leaves that stand in
-   for text, and the panels that stand in for charts and the map.
-
-   .loading-screen already fades its cards in and the shared .skeleton-line /
-   .skeleton-circle / .skeleton-tile rules in App.css supply the shimmer, so
-   nothing below repeats either. */
-
 .web-shell.loading-screen {
   animation: web-page-in 0.28s ease both;
 }
 
-/* Text stand-ins, in the sizes the tiles actually use: a caption, a label, a
-   reading, a heading. Centred because every tile that holds them is. */
 .skeleton-web-xs { width: 60%; height: 10px; }
 .skeleton-web-sm { width: 72%; height: 12px; }
 .skeleton-web-md { width: 54%; height: 16px; }
 .skeleton-web-lg { width: 84%; height: 18px; }
 .skeleton-web-icon { width: 30px; height: 30px; }
 
-/* Today: the reading card's place line, date line, icon and temperature; the
-   stat wells and hour tiles come from the real classes. The sidebar cards are
-   plain blocks at about the height the real ones land at. */
 .skeleton-web-place { width: min(240px, 60%); height: 24px; border-radius: 8px; }
 .skeleton-web-meta { width: min(280px, 75%); height: 13px; margin-top: 10px; }
 .skeleton-web-now-icon { width: 76px; height: 76px; }
@@ -5446,12 +4733,8 @@
 .skeleton-web-side { min-height: 260px; }
 .skeleton-web-side--tall { min-height: 400px; }
 
-/* Page heading (This week, Conditions in detail, Air quality) — sized to the
-   h2 it replaces rather than to the longest of those words. */
 .skeleton-web-title { width: 210px; height: 26px; border-radius: 9px; }
 
-/* Charts and the dial have no internal structure worth faking; one panel at the
-   height the real one occupies is what keeps the page from jumping. */
 .skeleton-web-chart { height: 190px; border-radius: 14px; }
 .skeleton-web-panel-chart { height: 120px; border-radius: 12px; margin-top: 14px; }
 .skeleton-web-dial { height: 148px; border-radius: 14px; }
@@ -5468,9 +4751,6 @@
 .skeleton-web-para { width: 100%; height: 13px; }
 .skeleton-web-para--short { width: 62%; }
 
-/* Daily rows: the grid comes from .web-day-row, so these only set how much of
-   each track is inked. The row is a div here, so the button's pointer cursor
-   has to come back off. */
 .skeleton-web-day-row {
   cursor: default;
 }
@@ -5481,17 +4761,11 @@
 .web-poll > .skeleton-line + .skeleton-line { margin-top: 10px; }
 .skeleton-web-track { width: 100%; height: 6px; border-radius: 999px; }
 
-/* Radar is a single full-bleed panel: the map fills the window, so the
-   placeholder has to as well or the page collapses to nothing while it loads.
-   No rounding, for the same reason .app--web-radar strips it off .radar-fill —
-   the panel runs to the edge of the window and up under the header. */
 .skeleton-web-radar {
   flex: 1;
   min-height: 320px;
   border-radius: 0;
 }
-
-/* ── Home & Settings tabs ────────────────────────────────────────────────── */
 
 /* Sets Home and Settings apart from the forecast pages between them. */
 .web-tabs-divider {
@@ -5514,25 +4788,11 @@
 
 
 
-/* A header corner button whose job the tab bar has taken over (see
-   navOwnsCorners in App.jsx). Hidden rather than removed: it keeps its space,
-   so the bar stays centred against the search button still on the other side.
-   visibility: hidden also takes it out of the tab order and the a11y tree. */
 .header-btn--gone {
   visibility: hidden;
   pointer-events: none;
 }
 
-/* ── Settings page ───────────────────────────────────────────────────────── */
-
-/* Section list on the left, the chosen section on the right. The cards are
-   .settings-card, which keeps them on the plain card surface over a sky (as the
-   old settings dialog was) — the segmented controls are drawn for that surface
-   and lose their selected state on a sky-tinted one. */
-/* The content column takes whatever the window gives it (up to a cap, with
-   the whole layout centred past that) and its groups flow into two columns
-   once each would be at least 420px wide — so a wide screen fills with
-   settings rather than leaving a blank half beside one narrow column. */
 .ws-layout {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
@@ -5615,11 +4875,6 @@
   padding: 2px 4px 0;
 }
 
-/* Masonry-style columns: groups of different heights pack top to bottom
-   instead of leaving grid holes. The negative margin takes back the last
-   item's spacing. A section with a single group (Units, Forecast, Radar…)
-   spans the full width instead of leaving the second column empty, and the
-   About footer stays centred under everything. */
 .ws-groups {
   columns: 420px 2;
   column-gap: 16px;
@@ -5651,8 +4906,6 @@
   color: var(--text-secondary);
 }
 
-/* The section heading sits on the page, so over a sky it reads against the sky
-   (the same treatment as .web-page-head). */
 .sky-lvl-slight .ws-content-head,
 .sky-lvl-medium .ws-content-head,
 .sky-lvl-dark .ws-content-head,
@@ -5666,24 +4919,14 @@
   margin-bottom: 0;
 }
 
-/* No footer under Settings (see App.jsx), so the page's bottom padding — sized
-   to clear it — only bought a few px of pointless scroll. */
 :root[data-shell="desktop"] .app-grid:has(.web-settings-page) {
   padding-bottom: calc(20px + var(--sa-bottom));
 }
 
-/* Over a sky, the settings cards take the same tinted surface as every other
-   card in the app (the .sky-lvl-* .card rules in App.css, which skip
-   .settings-card) instead of staying white. The controls are restated for that
-   surface: a sunken track that reads on slate, a translucent off-switch, and a
-   white-wash selection in the section list. Dark theme keeps --card-bg, as the
-   other cards do there. */
 :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .settings-card {
   background: var(--sky-card, #4d6078);
   --text-primary: #fff; --temp-light: 0;
   --text-secondary: rgba(255, 255, 255, 0.85);
-  /* 0.74, as on the app's other sky cards (see App.css): at 0.58 the group
-     titles and small captions were hard to make out on the lighter skies. */
   --text-tertiary: rgba(255, 255, 255, 0.74);
   --border: rgba(255, 255, 255, 0.14);
   --hover-medium: rgba(255, 255, 255, 0.12);
@@ -5715,10 +4958,6 @@
   color: #fff;
 }
 
-/* Colours that stay mid-tone whatever the theme, and so sink into a mid-tone
-   sky card: the delete button's red, and the accent-blue help button. Each
-   takes a light version of itself there, which reads just as well on the dark
-   card the dark theme uses over a sky. */
 :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .ws-btn--danger:not(:hover):not(.confirming) {
   color: #fecaca;
   border-color: rgba(254, 202, 202, 0.5);
@@ -5732,9 +4971,6 @@
   background: rgba(255, 255, 255, 0.18);
 }
 
-/* The phone views reused here (notifications, app updates) put their captions
-   between cards, straight on the page. Over a sky that is the sky itself, dark
-   in every theme, where the light theme's grey caption all but vanished. */
 :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .ws-legacy > :is(.color-coding-desc, .settings-group-label),
 :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .ws-legacy > * > :is(.color-coding-desc, .settings-group-label) {
   color: rgba(255, 255, 255, 0.8);
@@ -5793,11 +5029,6 @@
   padding: 7px 14px;
 }
 
-/* Mixed out of the text colour rather than painted with the page's --bg: the
-   cards swap --text-primary to white over a sky, and a --bg fill stayed light
-   there, which left these buttons as white text on a near-white pill. A wash
-   of the text colour is a light grey on a white card, a lift on a dark one and
-   a translucent white on a sky-tinted one, readable on each. */
 .ws-btn {
   display: inline-flex;
   align-items: center;
@@ -5878,8 +5109,6 @@
   color: rgba(255, 255, 255, 0.7);
 }
 
-/* Notifications and app updates reuse the phone views, which bring their own
-   cards and captions; this just spaces them like the rest of the column. */
 .ws-legacy {
   display: flex;
   flex-direction: column;
@@ -5890,8 +5119,6 @@
   margin-bottom: 0;
 }
 
-/* Narrow windows: the section list becomes a scrolling row over the content,
-   and each row stacks its control under the explanation. */
 @media (max-width: 860px) {
   .ws-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -5931,23 +5158,12 @@
   .ws-content { animation: none; }
 }
 
-/* Error cards under the tab bar (a failed forecast, a location problem): a
-   centred card with room above it, not a banner stretched the width of the
-   window. */
 .app--web-tabs .location-error-card {
   max-width: 560px;
   margin: 48px auto 12px;
   padding: 36px 32px;
 }
 
-/* ── Splash lettering ──
-   Every piece of text on the web splash is set in the nav bar's ink: its text
-   colour at the 0.72 the unselected tabs sit at, resolved on each element so
-   it goes white wherever the light-text glass above makes the bar's white.
-   Size and weight carry the hierarchy (name over region, temperature over
-   "feels like") instead of a different grey per line. `.splash-bg.splash-bg--web`
-   to outrank the white-over-sky rule in App.css, whose drop shadow was a lift
-   for white text and only smudges ink. */
 .splash-bg.splash-bg--web :is(
   .splash-city-name,
   .splash-city-sub,

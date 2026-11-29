@@ -2,12 +2,6 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { applyWebUpdate, useWebUpdateReady } from '../utils/webUpdate'
 
-/**
- * The web app's "new version" bar: a deploy has landed and is waiting (see
- * utils/webUpdate). Reload switches to it; closing the bar leaves this tab on
- * the version it has, and the new one takes over the next time the app opens.
- * Same look as the APK's UpdateToast.
- */
 export function WebUpdateToast() {
   const ready = useWebUpdateReady()
   const [dismissed, setDismissed] = useState(false)

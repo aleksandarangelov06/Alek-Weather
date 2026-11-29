@@ -1,9 +1,5 @@
 import { X } from 'lucide-react'
 
-// The rows and grouped panels the phone search sheet is built from, shared
-// with the Saved Cities page so the two read as one design. Styles are the
-// .ss-* rules in App.css.
-
 export function PlaceRow({ icon: Icon, tone, name, sub, badge, onSelect, onRemove, removeLabel }) {
   return (
     <div className="ss-row">

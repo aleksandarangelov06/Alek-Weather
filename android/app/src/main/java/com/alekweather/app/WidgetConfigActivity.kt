@@ -12,15 +12,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import kotlin.math.min
 
-/**
- * The widget setup screen: pick Sky, Material You (and its theme) or Frosted
- * glass, with a live preview that is the widget itself, built by the same
- * [WidgetRenderer] call and applied locally rather than on the home screen.
- *
- * Android opens it when a widget is placed, and on 12+ again from a long-press
- * on the widget. Backing out of a new widget cancels it (the launcher removes
- * it); backing out of a reconfigure leaves the widget as it was.
- */
 class WidgetConfigActivity : AppCompatActivity() {
 
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -105,10 +96,6 @@ class WidgetConfigActivity : AppCompatActivity() {
         showPreview()
     }
 
-    /**
-     * Applies the real RemoteViews at the widget's designed size, scaled down
-     * when the screen is narrower than that.
-     */
     private fun showPreview() {
         val host = findViewById<FrameLayout>(R.id.preview)
         host.removeAllViews()

@@ -8,12 +8,6 @@ import { formatWind } from '../utils/units'
 import { alertPlace, CATEGORIES, ExploreLimitError, fetchLiveConditions, fetchNotableAlerts, PLACES } from '../utils/explore'
 import './ExplorePage.css'
 
-// Explore the weather: the easter egg behind three taps on "Alek Studios" in
-// Settings. Full screen over everything but Help. It sweeps a list of places
-// around the world for anything happening right now (utils/explore.js), and
-// lists the notable NWS alerts in force across the US. Any place on it opens
-// that place's forecast (onGo).
-
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]))
 const ALERTS_SHOWN = 5
 
@@ -44,9 +38,6 @@ function areaText(areas) {
   return areas.length > 2 ? `${shown} +${areas.length - 2} more` : shown
 }
 
-// One request's state: { status: 'loading' | 'ok' | 'error', data }.
-// Starts loading on mount; `reload` marks it loading again (keeping what it
-// had on screen) and fetches afresh.
 function useLoad(load) {
   const [state, setState] = useState({ status: 'loading', data: null })
   const [tick, setTick] = useState(0)

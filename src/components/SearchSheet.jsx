@@ -3,20 +3,8 @@ import { ArrowLeft, Bookmark, Clock, House, LocateFixed, MapPin, Search, SearchX
 import { sameCity, placeRegion } from '../utils/location'
 import { PlaceRow, PlaceSection } from './PlaceRows'
 
-// The phone shells' search page. One full-screen sheet rather than a field with
-// a dropdown under it: the dropdown closed whenever the field lost focus, so
-// tapping anywhere else emptied the screen, and its one-line rows squeezed the
-// region in beside the name until long names wrapped mid-word.
-//
-// Before you type it is a launcher — your location, your places, your recent
-// searches — and once you type it is the results list, in the same rows.
-// The desktop layout keeps SearchBar, which is built for its splash.
-
 const region = placeRegion
 
-// The part of the name you've typed, drawn in bold, so a result shows why it
-// matched. Prefix only: that is how the geocoder matches, and highlighting a
-// stray inner substring would suggest a match that isn't the reason.
 function Highlight({ text, query }) {
   const q = query.trim()
   if (!q || !text.toLowerCase().startsWith(q.toLowerCase())) return text
@@ -39,8 +27,6 @@ export function SearchSheet({
   onSaveCurrent, onUnsaveCurrent, onSetHomeCurrent, onUnsetHomeCurrent,
 }) {
   const [query, setQuery] = useState(initialQuery ?? '')
-  // From the keystroke until the results for it land: covers the debounce and
-  // the request, so "No matches" never flashes up while a search is in flight.
   const [searching, setSearching] = useState(!!initialQuery)
   const timerRef = useRef(null)
   const inputRef = useRef(null)
@@ -51,8 +37,6 @@ export function SearchSheet({
     return () => clearTimeout(timerRef.current)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // useWeather hands back a new array for every finished search, empty or not,
-  // so a change of identity is the signal that the search has come back.
   const [seenResults, setSeenResults] = useState(results)
   if (results !== seenResults) {
     setSeenResults(results)
@@ -78,8 +62,6 @@ export function SearchSheet({
 
   const hasQuery = query.trim().length > 0
 
-  // The geocoder often returns one city several times over (administrative
-  // variants at near-identical coordinates); keep the first of each.
   const matches = hasQuery
     ? results.reduce((acc, c) => (acc.some(a => sameCity(a, c)) ? acc : [...acc, c]), [])
     : []
@@ -89,8 +71,6 @@ export function SearchSheet({
     else if (e.key === 'Escape') { e.preventDefault(); query ? clear() : onBack() }
   }
 
-  // Places first (Home, then saved), and recents without anything already
-  // listed above them, so no city shows up twice on the page.
   const saved = home ? cities.filter(c => !sameCity(c, home)) : cities
   const places = [home, ...saved].filter(Boolean)
   const recentList = recents.filter(r => !places.some(p => sameCity(p, r)))
@@ -130,10 +110,6 @@ export function SearchSheet({
       <div className="ss-body">
         {!hasQuery && (
           <>
-            {/* The place on screen, with what the home and save buttons on the
-                forecast used to do. They lived beside the city name; the name
-                is in the header now, and these are choices you make about a
-                place, which is what this page is for. */}
             {currentLocation && (
               <Section title="Showing now">
                 <div className="ss-here">

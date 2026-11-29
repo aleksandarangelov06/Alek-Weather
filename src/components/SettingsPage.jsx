@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import {
-  ArrowLeft, ChevronRight, ChevronDown, X, Info, LifeBuoy,
+  ArrowLeft, ChevronRight, ChevronDown, X, Info, LifeBuoy, AlertTriangle,
   Palette, Flame, Thermometer, CloudRain, Radar as RadarIcon, Bell, Database, RefreshCw, Trash2,
 } from 'lucide-react'
 import { APP_VERSION_LABEL, ANDROID_VERSION_LABEL, IS_ANDROID_APP } from '../utils/version'
@@ -9,13 +9,11 @@ import { IS_PHONE, IS_DESKTOP } from '../utils/device'
 import { UNIT_GROUPS, UNIT_GROUP_KEYS, UNIT_SYSTEMS } from '../utils/units'
 import { MAX_CARD_TRANSPARENCY } from '../utils/appearance'
 import { systemSeed, SYSTEM_SEED } from '../utils/materialTheme'
+import { APP_ICONS, canChooseAppIcon, currentAppIcon, setAppIcon } from '../utils/appIcons'
 import { WeatherIcon } from './WeatherIcon'
 import { armPageTransition } from '../utils/pageTransition'
 import { haptic } from '../utils/haptics'
 
-// The easter egg: three taps on "Alek Studios" within a second and a half
-// opens the Explore page. Each tap nudges the mark, so the second one hints
-// that something is listening.
 const STUDIO_TAPS = 3
 const STUDIO_WINDOW_MS = 1500
 
@@ -116,8 +114,6 @@ const isMobileDevice = () =>
 
 const isIOS = () => /iPad|iPhone|iPod/i.test(navigator.userAgent)
 
-// The web version on an Android phone: a standing link to the APK, for anyone
-// who closed the one-time bar (ApkPrompt) and wants the app later.
 function ApkSection() {
   if (!isAndroidWeb()) return null
   return (
@@ -177,16 +173,12 @@ function ClearStorageSection() {
   )
 }
 
-// Refresh (drop the cached app shell) and delete (factory reset), shared by the
-// phone settings list and the web Settings page, which lay them out differently.
 function useClearStorage() {
   const [cleared, setCleared] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   async function handleClear() {
-    // Only clear the service-worker app-shell cache, not localStorage —
-    // saved cities and settings live in localStorage and should survive a refresh.
     if ('caches' in window) {
       const keys = await caches.keys()
       await Promise.all(keys.map(k => caches.delete(k)))
@@ -199,8 +191,6 @@ function useClearStorage() {
     setTimeout(() => window.location.reload(), 600)
   }
 
-  // Destructive: wipes every stored preference and saved place. First tap arms
-  // the confirm (auto-disarms after a few seconds); the second tap deletes.
   async function handleDelete() {
     if (!confirmDelete) {
       setConfirmDelete(true)
@@ -208,8 +198,6 @@ function useClearStorage() {
       return
     }
     setDeleting(true)
-    // Full factory reset: saved cities, home, recent searches, unit, theme,
-    // color coding, tile order, nowcast/radar prefs — all live in localStorage.
     localStorage.clear()
     if ('caches' in window) {
       const keys = await caches.keys()
@@ -226,7 +214,10 @@ const ABOUT_DESC = 'Alek Weather uses free, open-source weather APIs. Open-Meteo
 const ABOUT_APIS = [
   ['Weather & Forecast', 'api.open-meteo.com'],
   ['US Current & Hourly', 'api.weather.gov'],
-  ['Weather Alerts', 'api.weather.gov'],
+  ['US Weather Alerts', 'api.weather.gov'],
+  ['Canada Weather Alerts', 'api.weather.gc.ca'],
+  ['Norway Weather Alerts', 'api.met.no'],
+  ['Germany Weather Alerts', 'maps.dwd.de'],
   ['Air Quality', 'air-quality-api.open-meteo.com'],
   ['Geocoding', 'geocoding-api.open-meteo.com'],
 ]
@@ -263,10 +254,6 @@ function AboutSection({ onHelpOpen }) {
   )
 }
 
-// APK-only self-updater. The web build gates it on IS_ANDROID_APP, and all the
-// networking/install happens natively (window.AndroidUpdate, defined in
-// MainActivity); this is only the UI. Manual: nothing runs until "Check" is
-// tapped. Native reports back via `alekupdate` / `alekupdateprogress` events.
 function UpdateSection() {
   // idle | checking | current | available | downloading | permission | error
   const [phase, setPhase] = useState('idle')
@@ -324,11 +311,6 @@ const NOTIFY_TYPE_LABELS = {
   tomorrow: 'Weather Tomorrow',
 }
 
-// APK-only (gated by IS_ANDROID_APP where the row into it is rendered): the
-// master toggle drives the native POST_NOTIFICATIONS grant. 'default' shows an
-// off toggle that prompts on tap; 'denied' points the user to the system
-// settings; with the grant in hand the per-type toggles come alive, dimmed and
-// inert until then in the same way Gyroscope Tilt is with the effects off.
 function NotificationsView({ notifyEnabled, notifyTypes, permission, onEnabledChange, onTypeToggle, onBack }) {
   const unsupported = permission === 'unsupported'
   const denied = permission === 'denied'
@@ -378,6 +360,7 @@ const COLOR_CODING_TILES = [
   { key: 'daily',    label: '7-Day Forecast'   },
   { key: 'overview', label: 'Weather Overview' },
   { key: 'details',  label: 'Weather Details'  },
+  { key: 'glance',   label: 'At a Glance'      },
 ]
 
 // Whether any colour coding is on: what the one switch for all of it shows.
@@ -394,8 +377,6 @@ function ColorCodingView({ colorCoding, onToggle, onSetAll, onBack }) {
           <span>Back</span>
         </button>
       )}
-      {/* Everything below at once: off turns every tile and both effects off,
-          on turns them all back on. */}
       <div className="card settings-card">
         <SettingRow label="Color Coding">
           <Toggle id="toggle-cc-all" checked={on} onChange={() => onSetAll(!on)} />
@@ -437,8 +418,6 @@ function WeatherEffectsView({ weatherAnimations, onWeatherAnimationsChange, gyro
           <Toggle id="toggle-weather-anim" checked={weatherAnimations} onChange={onWeatherAnimationsChange} />
         </SettingRow>
       </div>
-      {/* Gyroscope tilt only matters where there's a motion sensor and the
-          effects are actually drawn, so it's mobile-only. */}
       {isMobileDevice() && (
         <>
           <p className="color-coding-desc">Tilt the effects with your device's motion for a sense of depth.</p>
@@ -458,9 +437,6 @@ const ICON_SET_OPTIONS = [
   { value: 'line',  label: 'Line'  },
 ]
 
-// A row of the live icons under the picker, so the choice is made by looking
-// rather than by name. Drawn through WeatherIcon itself, so it is always
-// exactly what the forecast will show.
 const ICON_PREVIEW_IDS = [
   ['sun', 'Clear'], ['sunCloud', 'Partly cloudy'], ['rain', 'Rain'],
   ['snow', 'Snow'], ['storm', 'Thunderstorm'], ['moon', 'Clear night'],
@@ -478,10 +454,6 @@ function IconSetPreview() {
   )
 }
 
-// The icon style and Animated Icons, on the Theme page, in one card: the
-// preview between them animates with the switch, so the two read as one
-// setting. The Animated Icons switch applies to both sets: the line icons
-// animate too, part by part (see "Line icon motion" in App.css).
 function IconsSection({ iconSet, onIconSetChange, iconMotion, onIconMotionChange }) {
   return (
     <>
@@ -499,11 +471,42 @@ function IconsSection({ iconSet, onIconSetChange, iconMotion, onIconMotionChange
   )
 }
 
-// Seed colors for the Material You palette. Each is a source color, not a token
-// the app paints directly — the palette generator derives the whole light/dark
-// token set from it, so these read as the swatch colors and roughly as the
-// light-mode primary. Anything outside the presets goes through the browser's
-// own color picker on the last swatch.
+function AppIconSection() {
+  const [icon, setIcon] = useState(currentAppIcon)
+  const choose = (id) => {
+    if (id === icon) return
+    if (setAppIcon(id)) {
+      setIcon(id)
+      haptic('tap')
+    }
+  }
+  return (
+    <>
+      <p className="color-coding-desc">Choose the color of the app's home-screen icon. For an icon that shows the live weather, add the Weather icon widget; it uses this color too.</p>
+      <div className="card settings-card">
+        <div className="settings-row app-icon-row">
+          <div className="settings-row-label">App Icon</div>
+          <div className="app-icon-options" role="radiogroup" aria-label="App icon">
+            {APP_ICONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className={`app-icon-option${icon === option.id ? ' active' : ''}`}
+                role="radio"
+                aria-checked={icon === option.id}
+                onClick={() => choose(option.id)}
+              >
+                <img src={option.src} alt="" width="48" height="48" draggable="false" />
+                <span>{option.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
 const MATERIAL_SEEDS = [
   { value: '#6750a4', label: 'Purple'  },
   { value: '#0b57d0', label: 'Blue'    },
@@ -514,26 +517,11 @@ const MATERIAL_SEEDS = [
   { value: '#8c4a60', label: 'Rose'    },
 ]
 
-// The transparency control itself, shared by the two phone styles. Both thin
-// their card stack over the same sky, so the row, its peek behaviour and the
-// stored value are identical — only what each style does with the number
-// differs (see the effect in App.jsx).
-//
-// It goes dead when weather effects are off, because what the slider does is
-// let the sky through and there is no sky then — App.jsx stops applying the
-// value at the same point, so a control that still moved would be one that did
-// nothing. The stored value survives, so the look comes back with the effects.
 function CardTransparencyRow({ transparency, onTransparencyChange, onPeekChange, disabled }) {
   return (
     <div className={`settings-row md-slider-row${disabled ? ' settings-row--disabled' : ''}`}>
       <div className="settings-row-label">Card Transparency</div>
       <div className="md-slider-wrap">
-        {/* Holding the thumb clears the settings page away so the change
-            lands on the real cards while it's being made. The page is only
-            faded, never unmounted, and nothing moves: this input owns the
-            pointer for the length of the gesture, and taking it out of the
-            document — or letting the row reflow under the thumb — would
-            strand the drag. */}
         <input
           className="md-slider"
           type="range"
@@ -541,8 +529,6 @@ function CardTransparencyRow({ transparency, onTransparencyChange, onPeekChange,
           max={MAX_CARD_TRANSPARENCY}
           step="5"
           value={transparency}
-          /* WebKit can't paint the filled half of the track on its own —
-             --fill is the gradient stop that stands in for it. */
           style={{ '--fill': `${(transparency / MAX_CARD_TRANSPARENCY) * 100}%` }}
           disabled={disabled}
           onChange={e => onTransparencyChange(Number(e.target.value))}
@@ -556,8 +542,6 @@ function CardTransparencyRow({ transparency, onTransparencyChange, onPeekChange,
   )
 }
 
-// Explains a slider that has gone grey, so it doesn't read as broken. Only
-// shown in the one case that greys it.
 function NoSkyNote() {
   return (
     <p className="color-coding-desc">
@@ -584,9 +568,6 @@ function GlassSection({ transparency, onTransparencyChange, onPeekChange, weathe
 }
 
 function MaterialYouSection({ color, onColorChange, transparency, onTransparencyChange, onPeekChange, weatherAnimations }) {
-  // Material You: offered first, where the system has a wallpaper colour to
-  // give (the Android 12+ app). The stored value is SYSTEM_SEED, not the hex,
-  // so the theme keeps following the wallpaper when it changes.
   const wallpaper = systemSeed()
   const following = color === SYSTEM_SEED
   const custom = !following && !MATERIAL_SEEDS.some(seed => seed.value === color)
@@ -618,9 +599,6 @@ function MaterialYouSection({ color, onColorChange, transparency, onTransparency
                 title={seed.label}
               />
             ))}
-            {/* The custom slot shows a spectrum until it holds the live color.
-                The <input> is the whole hit area — clicking it opens the OS
-                color picker, so no separate button is needed. */}
             <label
               className={`md-swatch md-swatch--custom${custom ? ' active' : ''}`}
               style={custom ? { '--swatch': color } : undefined}
@@ -647,8 +625,6 @@ function MaterialYouSection({ color, onColorChange, transparency, onTransparency
   )
 }
 
-// The look of the app in one place: light or dark, the style, its colours and
-// glass, how the cards sit (Layout), and the icons.
 function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatformThemeChange, materialColor, onMaterialColorChange, cardTransparency, onCardTransparencyChange, onPeekChange, weatherAnimations, cardLayout, onCardLayoutChange, iconSet, onIconSetChange, iconMotion, onIconMotionChange, onBack }) {
   return (
     <>
@@ -679,9 +655,6 @@ function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatformThemeC
       </p>
       <div className="card settings-card">
         <SettingRow label="App Style">
-          {/* No Web on a phone: the desktop app's header controls, settings
-              among them, don't fit that width, and a screen you can't reach
-              settings from is a screen you can't leave. */}
           <SegmentedControl
             value={platformTheme}
             onChange={onPlatformThemeChange}
@@ -693,10 +666,6 @@ function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatformThemeC
           />
         </SettingRow>
       </div>
-      {/* Only Android draws itself from the Material You tokens, so the seed
-          picker is its alone. Transparency rides along there and stands on its
-          own under iOS, whose glass thins the same way. Web has neither: its
-          cards are a desktop surface, not a layer over the sky. */}
       {platformTheme === 'android' && (
         <MaterialYouSection
           color={materialColor}
@@ -715,8 +684,6 @@ function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatformThemeC
           weatherAnimations={weatherAnimations}
         />
       )}
-      {/* The forecast as one connected sheet or as separate cards. Phone
-          styles only: the web layout has its own page grid. */}
       {platformTheme !== 'web' && onCardLayoutChange && (
         <>
           <p className="color-coding-desc">Show the forecast as separate cards, or joined into one sheet.</p>
@@ -742,14 +709,11 @@ function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatformThemeC
           onIconMotionChange={onIconMotionChange}
         />
       )}
+      {canChooseAppIcon() && <AppIconSection />}
     </>
   )
 }
 
-// Every unit, one measure a row. The °F / °C switch on the main list sets them
-// all at once (UNIT_SYSTEMS); this is where one can be set apart from the rest.
-// Every one is display-only: the app fetches and reasons in one fixed set of
-// units and converts at the last step, so switching is instant.
 function UnitsView({ unit, onUnitChange, units, onUnitGroupChange, onBack }) {
   return (
     <>
@@ -814,8 +778,24 @@ function unitsViewProps(bodyProps) {
   }
 }
 
-// The radar settings, on their own page off the Tiles card.
-function RadarSettingsView({ radarMode, onRadarModeChange, radarSource, onRadarSourceChange, radarEnhanced, onRadarEnhancedChange, onBack }) {
+function RadarCoverageNote({ onHelpOpen }) {
+  return (
+    <div className="radar-coverage-note" role="note">
+      <AlertTriangle size={16} aria-hidden="true" />
+      <p>
+        MRMS, NEXRAD and the radar forecast only cover the US, so this location uses RainViewer.
+        {onHelpOpen && (
+          <>
+            {' '}
+            <button type="button" className="radar-coverage-link" onClick={onHelpOpen}>Learn why</button>
+          </>
+        )}
+      </p>
+    </div>
+  )
+}
+
+function RadarSettingsView({ radarMode, onRadarModeChange, radarSource, onRadarSourceChange, radarEnhanced, onRadarEnhancedChange, radarOutsideUs, onRadarHelpOpen, onBack }) {
   return (
     <>
       {onBack && (
@@ -826,10 +806,6 @@ function RadarSettingsView({ radarMode, onRadarModeChange, radarSource, onRadarS
       )}
       <p className="color-coding-desc">Choose how the radar map plays back and where its data comes from.</p>
       <div className="card settings-card">
-        {/* Whether the observed and forecast halves share one scrubber or sit
-            behind a toggle on the map. Only US locations have forecast frames;
-            elsewhere there is no second half to arrange and the radar is an
-            observed timeline whatever this says. */}
         <SettingRow label="Timeline">
           <SegmentedControl
             value={radarMode}
@@ -842,13 +818,6 @@ function RadarSettingsView({ radarMode, onRadarModeChange, radarSource, onRadarS
         </SettingRow>
         <RadarEnhancedRow checked={radarEnhanced} onChange={onRadarEnhancedChange} />
       </div>
-      {/* Which observed feed the map draws, in the US (elsewhere RainViewer
-          is the only one there is). MRMS is NOAA's seamless national mosaic
-          at ~1 km; NEXRAD is the nearest single radar at 0.25 km — sharper,
-          but it ends ~230 km out. Default ('auto') draws MRMS zoomed out and
-          NEXRAD zoomed in, which is each one where it is best, and keeps the
-          whole timeline on NOAA with the HRRR forecast. Four options don't fit beside a label at phone width, so
-          the control gets a card of its own with the label above it. */}
       <p className="color-coding-desc">Radar source. Outside the US, RainViewer is always used.</p>
       <div className="card settings-card">
         <div className="settings-row radar-source-row">
@@ -864,6 +833,7 @@ function RadarSettingsView({ radarMode, onRadarModeChange, radarSource, onRadarS
           />
         </div>
       </div>
+      {radarOutsideUs && <RadarCoverageNote onHelpOpen={onRadarHelpOpen} />}
       <p className="color-coding-desc">{RADAR_SOURCE_DESC[radarSource]}</p>
     </>
   )
@@ -885,12 +855,12 @@ function radarViewProps(bodyProps) {
     onRadarSourceChange: bodyProps.onRadarSourceChange,
     radarEnhanced: bodyProps.radarEnhanced,
     onRadarEnhancedChange: bodyProps.onRadarEnhancedChange,
+    radarOutsideUs: bodyProps.radarOutsideUs,
+    onRadarHelpOpen: bodyProps.onRadarHelpOpen,
   }
 }
 
 function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, unit, onUnitChange, onUnitGroupChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, weatherAnimations, onWeatherAnimationsChange, haptics, onHapticsChange, installPrompt, onInstall }) {
-  // One switch for the whole set of units: °F with the US measures, °C with
-  // metric (UNIT_SYSTEMS). The Units page sets any one apart.
   const changeUnitSystem = (value) => {
     onUnitChange(value)
     for (const group of UNIT_GROUP_KEYS) onUnitGroupChange(group, UNIT_SYSTEMS[value][group])
@@ -899,8 +869,6 @@ function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, u
     <>
       <div className="settings-group-label">Appearance</div>
       <div className="card settings-card">
-        {/* The whole row opens the Theme page; the inline segmented control still
-            switches Light/Dark/System without bubbling up to open the page. */}
         <div className="settings-row settings-row--link" onClick={onThemeOpen}>
           <div className="settings-row-label">Theme</div>
           <div className="settings-row-controls">
@@ -926,10 +894,6 @@ function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, u
           <div className="settings-row-label">Color Coding</div>
           <ChevronRight size={16} className="about-chevron" />
         </button>
-        {/* Gyroscope tilt lives on its own page and only exists on mobile, so on
-            mobile this is a plain link into that page (the on/off toggle lives
-            there, next to gyroscope — like Color Coding). Desktop has no page, so
-            it keeps the inline toggle. */}
         {isMobileDevice() ? (
           <button className="settings-row about-row" onClick={onWeatherEffectsOpen}>
             <div className="settings-row-label">Weather Effects</div>
@@ -977,17 +941,12 @@ function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, u
             ]}
           />
         </SettingRow>
-        {/* The radar settings live on their own page (RadarSettingsView), the
-            way Color Coding's do. */}
         <button className="settings-row about-row" onClick={onRadarOpen}>
           <div className="settings-row-label">Radar</div>
           <ChevronRight size={16} className="about-chevron" />
         </button>
       </div>
 
-      {/* Notifications ride on a native bridge that only exists in the APK.
-          The master toggle and the per-type ones live on their own page, the
-          way Radar's do. */}
       {IS_ANDROID_APP && (
         <>
           <div className="settings-group-label">Notifications</div>
@@ -1001,8 +960,6 @@ function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, u
       )}
 
       <div className="settings-group-label">Other</div>
-      {/* The tick under each press. Like notifications it rides on a native
-          bridge (utils/haptics.js), so it only exists in the APK. */}
       {IS_ANDROID_APP && (
         <div className="card settings-card">
           <SettingRow label="Haptics">
@@ -1026,17 +983,6 @@ function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, u
 }
 
 const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', effects: 'Weather Effects', units: 'Units', theme: 'Theme', notifications: 'Notifications' }
-
-// ── Web Settings page ─────────────────────────────────────────────────────
-//
-// The web app's Settings tab, laid out for a desktop window rather than a
-// phone column: a list of sections down the left, and the one that's chosen
-// on the right. Every row says what the setting does under its name, with the
-// control on the right — at this width there is room to explain, and a bare
-// "Timeline: Combined / Split" asks you to already know.
-//
-// The phone shells' sub-pages (Theme, Color Coding, …) are sections here, so
-// nothing is more than one click deep.
 
 const WEB_SECTION_KEY = 'alek-weather-web-settings-section'
 
@@ -1091,6 +1037,7 @@ function WebSettings({
   unit, onUnitChange, units, onUnitGroupChange,
   nowcastMode, onNowcastModeChange,
   radarMode, onRadarModeChange, radarSource, onRadarSourceChange, radarEnhanced, onRadarEnhancedChange,
+  radarOutsideUs, onRadarHelpOpen,
   weatherAnimations, onWeatherAnimationsChange, iconMotion, onIconMotionChange, iconSet, onIconSetChange,
   colorCoding, onColorCodingToggle, onHelpOpen, onExploreOpen,
   notifyEnabled, notifyTypes, notifyPermission, onNotifyEnabledChange, onNotifyTypeToggle,
@@ -1138,8 +1085,6 @@ function WebSettings({
                 ]}
               />
             </WebRow>
-            {/* A desktop is always Web, so there is nothing to pick there.
-                Tablets still get the choice. */}
             {!IS_DESKTOP && (
               <WebRow label="App style" desc="Web is this desktop layout. iOS and Android switch to the phone designs.">
                 <SegmentedControl
@@ -1256,6 +1201,7 @@ function WebSettings({
               ]}
             />
           </WebRow>
+          {radarOutsideUs && <RadarCoverageNote onHelpOpen={onRadarHelpOpen} />}
           <WebRow label="Enhanced accuracy" desc="Use the radar to more accurately show the current conditions for your area.">
             <Toggle id="ws-radar-enhanced" checked={radarEnhanced} onChange={onRadarEnhancedChange} />
           </WebRow>
@@ -1290,10 +1236,6 @@ function WebSettings({
           <WebGroup>
             <p className="ws-about-desc">{ABOUT_DESC}</p>
           </WebGroup>
-          {/* Version and Help before the source list so that, in two columns,
-              the short description and this group stack on the left beside
-              the tall list on the right, and the footer lands under two even
-              columns. */}
           <WebGroup>
             <WebRow label="Version">
               <span className="ws-version">{APP_VERSION_LABEL}</span>
@@ -1359,11 +1301,6 @@ function WebSettings({
 }
 
 export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onSubViewBack, colorCoding, onColorCodingToggle, ...bodyProps }) {
-  // Set while the transparency thumb is held, which fades the page down to just
-  // that slider (see .settings-page.peeking). A pointer released off the input
-  // — dragged past the end of the track, or lifted after the browser handed the
-  // capture back — would never send pointerup here, so the window is what
-  // guarantees the page comes back.
   const [peeking, setPeeking] = useState(false)
   useEffect(() => {
     if (!peeking) return
@@ -1376,18 +1313,7 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
     }
   }, [peeking])
 
-  // Whether the open slide has landed. Only the iOS theme reads it, to hold its
-  // backdrop-filter glass back until the page has stopped moving — see the
-  // :not(.settled) rules in App.css for why that is what the slide costs.
-  //
-  // animationend is the real signal. The timer behind it covers the cases where
-  // there is no animation to end — reduced motion, or a shell that doesn't
-  // slide — since waiting on an event that never fires would mean a page that
-  // never frosts at all. Whichever lands first wins; the other is a no-op.
   const [settled, setSettled] = useState(false)
-  // Going out is a slide too, so the glass comes off again for it. Reset while
-  // rendering (React's pattern for state that follows a prop) rather than in
-  // the effect, which would paint one frame of frosted glass on the way out.
   const [prevClosing, setPrevClosing] = useState(closing)
   if (closing !== prevClosing) {
     setPrevClosing(closing)
@@ -1395,17 +1321,10 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   }
   useEffect(() => {
     if (closing) return
-    // Past the iOS push (0.44s), and past the last card of the phone cascade
-    // (70ms wait + 140ms stagger + 0.3s rise), plus the arming frames below,
-    // so the fallback never frosts the page while it is still moving.
     const t = setTimeout(() => setSettled(true), 640)
     return () => clearTimeout(t)
   }, [closing])
 
-  // Which way the last move between the list and a sub-page went: "push" going
-  // into one, "pop" coming back. Null until the first move, so the open plays
-  // its own entrance. App.css reads it off .settings-body (data-nav) to bring
-  // the new page's cards in from that side.
   const [prevSubView, setPrevSubView] = useState(subView)
   const [navDir, setNavDir] = useState(null)
   if (subView !== prevSubView) {
@@ -1415,30 +1334,12 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
 
   const panelRef = useRef(null)
 
-  // Hold the open animation on its first keyframe for the mount frame, which
-  // lays out and paints the whole page (see utils/pageTransition.js).
   useLayoutEffect(() => armPageTransition(panelRef.current), [])
 
-  // Opening a dialog should hand it the keyboard, or the next Tab carries on
-  // through the page behind the backdrop as if nothing had opened. Programmatic
-  // focus on a tabindex="-1" container draws no ring (:focus-visible doesn't
-  // match it), so this is only felt by whoever is using the keyboard.
   useEffect(() => {
     if (modal) panelRef.current?.focus()
   }, [modal])
 
-  // Scrolling the list costs what the open slide costs, and for the same reason:
-  // the sky behind the cards is a fixed layer, so every card that moves has its
-  // backdrop re-read and re-blurred that frame, a dozen times over at blur(24px).
-  // So the blur comes off for the length of the gesture and back a beat after it
-  // stops. What's behind these cards is a smooth gradient, which blurs to itself,
-  // so this isn't a look you can catch it without — the rule keeps the saturate
-  // for the part you could. See .settings-page.scrolling in App.css.
-  //
-  // The class is written straight onto the node instead of held in state — a
-  // re-render of the whole page per scroll event would cost more than the blur
-  // it's saving. React only rewrites className when its own computed value
-  // changes, so this survives in between renders.
   const scrollTimer = useRef(0)
   const onScroll = () => {
     const el = panelRef.current
@@ -1449,10 +1350,6 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   }
   useEffect(() => () => clearTimeout(scrollTimer.current), [])
 
-  // A sub-page's cards slide in over the sky the way the open's do, so their
-  // blur comes off for the move, as it does for a scroll. Shares the scroll's
-  // timer, so whichever ends last puts the glass back. 520ms covers the last
-  // card: 140ms of stagger plus the 0.34s slide.
   useLayoutEffect(() => {
     const el = panelRef.current
     if (!navDir || !el) return
@@ -1527,30 +1424,15 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
       tabIndex={modal ? -1 : undefined}
       className={`settings-page${modal ? ' settings-page--modal' : ''}${closing ? ' closing' : ''}${peeking ? ' peeking' : ''}${settled ? ' settled' : ''}`}
       onScroll={onScroll}
-      /* On the phone shells the page itself only fades its background in
-         (pageBgIn, which ends early); its contents rise in after it, and the
-         rise (pageRise, bubbling up from them) is what means "landed". The
-         modal's own entrance is on the page element, so any other animation
-         ending there counts too. Guarded on the target for that one: other
-         animations inside the page (a toggle, an info panel opening) bubble
-         their end events through here as well. The cards rise one after
-         another, so it is the last one's rise that counts: the header and
-         the earlier cards land while the lower ones are still moving. */
       onAnimationEnd={(e) => {
         if (closing) return
         if ((e.animationName === 'pageRise' && !e.target.nextElementSibling) || (e.target === e.currentTarget && e.animationName !== 'pageBgIn')) setSettled(true)
       }}
-      /* Only the modal is a dialog. The phone shells are a page that replaces
-         what was on screen, and announcing that as a dialog would promise a
-         layer the user could dismiss to get back to it. */
       role={modal ? 'dialog' : undefined}
       aria-modal={modal ? 'true' : undefined}
       aria-label={modal ? 'Settings' : undefined}
     >
       <header className="settings-page-header">
-        {/* Back is how you leave a page; a dialog has a close button instead.
-            So the modal keeps Back only where it means going up a level — out
-            of a sub-page and back to the list behind it. */}
         {(!modal || subView) && (
           <button className="back-btn" onClick={subView ? onSubViewBack : onBack} aria-label="Back">
             <ArrowLeft size={18} />
@@ -1558,16 +1440,12 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
           </button>
         )}
         <span className="settings-page-title">{SUB_VIEW_TITLES[subView] ?? 'Settings'}</span>
-        {/* Closes the dialog outright, from a sub-page as much as from the
-            list — Back is what walks up a level. */}
         {modal && (
           <button className="header-icon-btn settings-modal-close" onClick={onDismiss ?? onBack} aria-label="Close settings">
             <X size={18} />
           </button>
         )}
       </header>
-      {/* Keyed by sub-page so each move mounts the new page's cards fresh and
-          their entrance plays (see data-nav in App.css). */}
       <div className="settings-body" key={subView ?? 'main'} data-nav={navDir ?? undefined}>
         {body}
       </div>

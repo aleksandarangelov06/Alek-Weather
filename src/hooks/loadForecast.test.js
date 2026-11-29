@@ -2,11 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { loadForecast } from './useWeather'
 import { clearNwsPoints } from '../utils/nwsPoints'
 
-// loadForecast against a fake network. Each test describes the servers as a
-// list of [match, respond] pairs; `respond` returns a body, or HANG for a
-// server that accepts the request and never answers (until the request's
-// signal aborts it, which is what the time limits are for).
-
 const NOW = new Date('2026-07-16T18:00:00Z')
 const HANG = Symbol('hang')
 // Inland Maryland, near Bel Air: inside the NWS and MRMS domains.
@@ -34,8 +29,6 @@ function fakeNetwork(routes) {
   })
 }
 
-// AbortSignal.timeout runs on Node's internal timers, which fake timers can't
-// reach; this stand-in uses setTimeout so the tests control the clock.
 function timeoutOnFakeClock(ms) {
   const c = new AbortController()
   setTimeout(() => c.abort(new DOMException('timed out', 'TimeoutError')), ms)
@@ -46,8 +39,6 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.spyOn(AbortSignal, 'timeout').mockImplementation(timeoutOnFakeClock)
-  // Every test describes its own NWS point; one stored by an earlier test (or
-  // its 404 remembered as "outside coverage") would stand in for it.
   clearNwsPoints()
 })
 afterEach(() => {
@@ -69,8 +60,6 @@ describe('loadForecast', () => {
     let settled = false
     const pending = loadForecast(LOC).then((r) => { settled = true; return r })
 
-    // A stalled NWS holds the reading only for its grace period (and here the
-    // stalled radar for its own wait), not for the whole NWS budget...
     await vi.advanceTimersByTimeAsync(3000)
     expect(settled).toBe(false)
     await vi.advanceTimersByTimeAsync(1000)
@@ -129,8 +118,6 @@ describe('loadForecast', () => {
     let settled = false
     const pending = loadForecast(LOC).then((r) => { settled = true; return r })
 
-    // The radar alone could hold it for three of its six-second limits; the
-    // forecast waits for it only so long.
     await vi.advanceTimersByTimeAsync(4000)
     expect(settled).toBe(true)
     const { data, radarLate } = await pending

@@ -1,11 +1,3 @@
-/* ── Explore the weather (ExplorePage.jsx) ─────────────────────────────────
-   The Settings easter egg. Full screen over the app, under Help (900). Built
-   from the app's own parts rather than a look of its own: the Help page's
-   header (.help-page-header, .back-btn), the theme's page background, .card
-   for every surface and .section-label for the headings, so it follows the
-   theme setting like every other page. The category colours appear only as
-   small dots, the way the alert chips use theirs. */
-
 .explore {
   position: fixed;
   inset: 0;
@@ -140,9 +132,6 @@
   cursor: pointer;
 }
 
-/* Every surface: the theme's card, as the Help page draws its list. Not .card
-   itself, whose background is retinted by the sky level on .app, and this
-   page sits on the plain page background, not the sky. */
 .explore-card {
   border-radius: var(--radius);
   background: var(--card-bg);

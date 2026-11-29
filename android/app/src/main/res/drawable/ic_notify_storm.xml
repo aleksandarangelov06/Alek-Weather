@@ -1,6 +1,4 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- Cloud with a bolt. Filled rather than stroked so it stays solid at 24dp;
-     see ic_notify_rain.xml for the cloud. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

@@ -5,60 +5,27 @@ import { useCityConditions, conditionKey } from '../hooks/useCityConditions'
 import { getWeatherInfo, toTemp } from '../utils/weatherCodes'
 import { haptic } from '../utils/haptics'
 
-// Two, where the desktop splash shows six: the phone splash is a poster with a
-// centred wordmark, and these sit in the strip left between it and the version
-// line. A second row would either crowd the wordmark or need scrolling, and the
-// point of them is to be a glance, not a list.
 const MAX_CARDS = 2
 
-// Holding a card this long opens its menu. Close to the platform long-press
-// (Android's is 400ms, iOS context menus about 500ms): long enough that a slow
-// tap still opens the city, short enough not to feel like waiting.
 const HOLD_MS = 450
-// A finger that drifts further than this before the hold lands is a swipe or a
-// change of mind, not a hold.
 const HOLD_SLOP_PX = 10
 
-// The phone splash is one big tap-anywhere-to-search target; this is the one
-// thing on it you tap *at*. It gives the phone the same shortcut the desktop
-// splash has — the last places you opened, with their current conditions, one
-// tap from the forecast — without taking the poster apart. Recents are the
-// list; saved cities stand in only when a city was saved but never searched
-// (the recents list was cleared, say), matching SplashHome.
-//
-// With no place saved (and so nothing that opens on launch), the poster also
-// carries a search pill above the cards: on a first run it is the obvious way
-// in, where otherwise the only route to search was the corner button.
-//
-// Holding a card (or right-clicking it, or the context-menu key) pops a small
-// menu above it: set or clear it as home, save or unsave it, and remove it
-// from the strip. While the menu is up a scrim covers the rest of the screen,
-// so a tap anywhere else only closes it rather than also opening whatever was
-// under the finger.
 export function SplashCities({
   recents, savedCities, unit, exiting, entering, busy, onSelect, isHome, onSearch,
   isSaved, onSave, onUnsave, onSetHome, onClearHome, onRemoveRecent,
 }) {
-  // The splash covers the loading skeleton underneath it, so the card that was
-  // tapped carries the spinner — otherwise picking a city looks like nothing
-  // happened until the forecast lands. Only ever read alongside `busy`, so a
-  // value left over from a finished fetch marks nothing.
   const [pending, setPending] = useState(null)
   // The card whose menu is open, by conditionKey.
   const [menuKey, setMenuKey] = useState(null)
 
   const holdTimer = useRef(null)
   const holdStart = useRef(null)
-  // Set when a hold opened the menu, so the click the release sends afterwards
-  // doesn't also open the city.
   const didHold = useRef(false)
 
   const fromRecents = recents.length > 0
   const cities = (fromRecents ? recents : savedCities).slice(0, MAX_CARDS)
   const conditions = useCityConditions(cities)
 
-  // Derived rather than cleared in an effect: a card that left the strip (it
-  // was just removed) or a splash that is loading or leaving has no menu.
   const menuCity = menuKey && !busy && !exiting && !entering
     ? cities.find(c => conditionKey(c) === menuKey) ?? null
     : null
@@ -110,18 +77,12 @@ export function SplashCities({
 
   const handleClick = (city, key) => {
     if (didHold.current) { didHold.current = false; return }
-    // A tap on the lifted card puts the menu away rather than opening the city
-    // out from under it.
     if (menuCity && menuKey === key) { setMenuKey(null); return }
     openCity(city)
   }
 
-  // Right-click, the context-menu key, and on Android the browser's own
-  // long-press, which can land before HOLD_MS does.
   const handleContextMenu = (e, key) => {
     e.preventDefault()
-    // A press still in progress is a touch hold the browser beat us to: its
-    // release must not count as a tap. (A right-click never started one.)
     if (holdStart.current) didHold.current = true
     cancelHold()
     if (!(menuCity && menuKey === key)) openMenu(key)
@@ -149,8 +110,6 @@ export function SplashCities({
           <House size={17} aria-hidden="true" fill={home ? 'currentColor' : 'none'} />
           <span>{home ? 'Remove home' : 'Set as home'}</span>
         </button>
-        {/* When the strip is showing saved cities, removing a card already
-            unsaves it, so a separate save toggle would only repeat Remove. */}
         {fromRecents && (
           <button
             className="splash-menu-item"
@@ -199,8 +158,6 @@ export function SplashCities({
           const home = isHome?.(city)
           const opening = busy && pending === key
           const menuOpen = menuCity != null && menuKey === key
-          // The most recent place is the one the splash's sky, icon and headline
-          // are showing (see useLocalConditions): its card carries the check.
           const current = fromRecents && i === 0
           return (
             <div className={`splash-mini-slot${menuOpen ? ' splash-mini-slot--open' : ''}`} key={key}>
@@ -224,8 +181,6 @@ export function SplashCities({
                     <CircleCheck size={16} className="splash-mini-check" aria-label="Showing this weather" />
                   )}
                 </span>
-                {/* Cities stored from a search keep the country code on `country`,
-                    not `country_code` — fall back to it. */}
                 <span className="splash-mini-sub">
                   {[city.admin1, city.country_code ?? city.country].filter(Boolean).join(', ') || ' '}
                 </span>

@@ -1,7 +1,3 @@
-// Wind-turbine glyph in the Lucide line-icon style (stroked, currentColor, 24x24
-// viewBox) so it drops in anywhere a Lucide icon is used. Neither Lucide nor the
-// Fluent emoji set ships a windmill/turbine, so this is drawn inline the same way
-// the fog and strong-storm icons are. Three blades at 120° from a hub, on a tower.
 export function WindTurbine({ size = 24, ...props }) {
   return (
     <svg

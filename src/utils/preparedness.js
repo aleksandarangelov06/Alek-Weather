@@ -1,26 +1,18 @@
-// What to have ready for the weather the Storm Center is showing: a short
-// checklist picked from the hazards' levels (analyzeStorm in stormCenter.js),
-// the alerts in force and the temperature, and how urgent getting ready is.
-// Based on the standard ready.gov / Red Cross kit lists; the page draws each
-// item with an icon (StormCenterPage.jsx, PREP_ICONS).
-
 import { isPointAlert, isStormAlert } from './stormCenter'
 
 // Alerts, by what they ask of you.
 const RE = {
   tornado: /tornado/i,
   severe: /severe thunderstorm|extreme wind/i,
-  flood: /flood|hydrologic|storm surge/i,
+  flood: /flood|hydrologic|storm surge|rainfall/i,
   tropical: /hurricane|tropical storm|typhoon/i,
-  winter: /blizzard|winter storm|ice storm|lake effect|winter weather|freezing rain/i,
-  cold: /extreme cold|wind chill|cold weather|freeze/i,
+  winter: /blizzard|winter storm|ice storm|lake effect|winter weather|freezing rain|freezing drizzle|snowfall|blowing snow|snow squall|icy roads/i,
+  cold: /extreme cold|wind chill|cold weather|freeze|arctic outflow/i,
   heat: /heat/i,
-  wind: /high wind|wind advisory|dust storm/i,
+  wind: /high wind|wind advisory|wind warning|dust storm/i,
   fire: /red flag|fire weather/i,
 }
 
-// Every item there is, most important first within a storm. `why` is the one
-// line under it.
 const ITEMS = [
   { id: 'shelter', label: 'Pick your safe spot', why: 'An interior room on the lowest floor, away from windows.' },
   { id: 'alerts', label: 'Keep alerts on', why: 'A weather radio, or phone alerts with the sound up.' },
@@ -48,13 +40,9 @@ export const PREP_LEVELS = [
   { id: 'act', label: 'Act now', text: 'Have these on hand and be ready to take shelter.' },
 ]
 
-// Ahead of a storm (see stormOutlook): before it starts, there is still time
-// to shop, fill up and get the shovel out, so the list says so.
 const AHEAD = { id: 'ready', label: 'Get ready', text: 'It is on the way. Get these sorted before it starts, while roads are clear.' }
 const OUTLOOK_HAZARD = { thunder: 'thunder', rain: 'rain', wind: 'wind', snow: 'snow', ice: 'snow' }
 
-// `outlook` is the storm in the next three days, if any (stormOutlook): its
-// hazard counts at its expected level, so the list is ready before it is here.
 export function preparedness(storm, currentTempF, outlook = null) {
   const events = storm.alerts.map((a) => a.properties?.event ?? '')
   const has = (key) => events.some((e) => RE[key].test(e))
@@ -64,11 +52,6 @@ export function preparedness(storm, currentTempF, outlook = null) {
     id === outlookHazard ? outlook.level.index : 0,
   )
   const threat = storm.threat.level.index
-  // Act now for a warning drawn around the storm itself, or a storm alert
-  // rated Extreme. A zone-wide warning (winter storm, wind) covers a county or
-  // more, so this spot's own forecast (the threat level) decides instead. Not
-  // for heat, cold or coastal alerts rated Extreme: "be ready to take
-  // shelter" is storm advice, and their own items still come from `has` below.
   const warning = storm.alerts.some((a) =>
     isPointAlert(a.properties) || (isStormAlert(a) && a.properties?.severity === 'Extreme'))
 
@@ -81,8 +64,6 @@ export function preparedness(storm, currentTempF, outlook = null) {
   if (has('tropical')) add('groceries', 'water', 'food', 'meds', 'gobag', 'fuel', 'flashlight', 'charge', 'firstaid', 'outdoor')
   if (has('flood') || lvl('rain') >= 3) add('route', 'gobag', 'charge')
   if (has('wind') || lvl('wind') >= 2) add('outdoor', 'flashlight', 'charge')
-  // By how much snow there is here for this place (the snow level is rated
-  // against what it is used to), not by the zone's alert alone.
   if (lvl('snow') >= 3) add('groceries', 'shovel', 'warm', 'flashlight', 'water', 'food', 'fuel')
   else if (lvl('snow') >= 2) add('groceries', 'shovel', 'warm', 'fuel')
   else if (lvl('snow') >= 1 || has('winter')) add('shovel', 'warm')
@@ -90,8 +71,6 @@ export function preparedness(storm, currentTempF, outlook = null) {
   if (has('heat')) add('cool', 'water', 'meds')
   if (has('fire')) add('gobag', 'alerts', 'charge')
   if (threat >= 3) add('groceries', 'water', 'food', 'meds', 'firstaid')
-  // An ice storm brings down lines and closes roads for days, however little
-  // snow comes with it.
   if (events.some((e) => /ice storm|freezing rain/i.test(e)) || outlook?.kind === 'ice') add('groceries', 'flashlight', 'warm')
   // A big storm still to come: stock up and fill up while it is easy.
   const coming = outlook && outlook.startIdx > 0

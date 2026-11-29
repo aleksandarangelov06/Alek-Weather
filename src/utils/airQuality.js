@@ -1,9 +1,3 @@
-// Air-quality reference data shared by the phone Details cover (WeatherDetails)
-// and the web Details page (web/AirQualityCard).
-
-// Concentration each pollutant reaches when it alone would push the AQI to the
-// "unhealthy for sensitive groups" boundary — the point where its bar is full.
-// All values µg/m³, matching what Open-Meteo returns.
 export const POLLUTANTS = [
   { key: 'pm2_5',            name: 'PM2.5', full: 35.4,  desc: 'Fine particles' },
   { key: 'pm10',             name: 'PM10',  full: 154,   desc: 'Coarse particles' },
@@ -13,8 +7,6 @@ export const POLLUTANTS = [
   { key: 'carbon_monoxide',  name: 'CO',    full: 10000, desc: 'Combustion gas' },
 ]
 
-// The pollutant closest to its own concern level — the one actually driving
-// the index, which the single AQI number hides. null when none are reported.
 export function aqiDriver(airQuality) {
   const top = POLLUTANTS
     .map((p) => ({ ...p, value: airQuality?.[p.key], ratio: airQuality?.[p.key] != null ? airQuality[p.key] / p.full : -1 }))
@@ -22,8 +14,6 @@ export function aqiDriver(airQuality) {
   return top && top.ratio >= 0 ? top : null
 }
 
-// Pollen (CAMS Europe; null everywhere else), in grains/m³. The bands are a
-// general guide across species, not a per-species index.
 export const POLLENS = [
   { key: 'grass_pollen',   name: 'Grass' },
   { key: 'birch_pollen',   name: 'Birch' },

@@ -20,19 +20,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import org.json.JSONObject
 
-/**
- * Fetches and caches the forecast the home-screen widgets draw from.
- *
- * Same place as the notifications (the Home place the page syncs into
- * [NotifyStore]) and the same sources: Open-Meteo with the NWS overlay on top
- * for US points, plus Open-Meteo's US AQI and the most severe active NWS alert.
- * Only the forecast is required; the overlay, AQI and alert each fail on their
- * own and leave a widget with less, not with nothing.
- *
- * The result goes to one JSON file. Widgets never fetch themselves: every
- * provider update renders from this cache, so redrawing (a resize, a new
- * widget, the clock moving "Now" along) costs no network.
- */
 object WidgetData {
     private const val CACHE_FILE = "widget_forecast.json"
     private const val FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -47,8 +34,6 @@ object WidgetData {
         } catch (e: Exception) {
             return null
         }
-        // A cache for the old Home place is worse than "Updating": it would show
-        // the wrong city's weather under the new city's name.
         val store = NotifyStore(context)
         val lat = store.latitude ?: return null
         val lon = store.longitude ?: return null
@@ -58,7 +43,7 @@ object WidgetData {
 
     /** Fetches and stores a fresh forecast. Throws if the forecast itself can't be had. */
     fun fetch(context: Context, lat: Double, lon: Double, place: String) {
-        val data = JSONObject(httpGet(forecastUrl(lat, lon)))
+        val data = JSONObject(httpGet(forecastUrl(lat, lon), quota = context))
         val zone = try {
             ZoneId.of(data.optString("timezone"))
         } catch (e: Exception) {
@@ -73,7 +58,7 @@ object WidgetData {
         }
 
         val aqi = try {
-            JSONObject(httpGet("$AQI_URL?latitude=$lat&longitude=$lon&current=us_aqi&timezone=auto"))
+            JSONObject(httpGet("$AQI_URL?latitude=$lat&longitude=$lon&current=us_aqi&timezone=auto", quota = context))
                 .optJSONObject("current")
         } catch (e: Exception) {
             null
@@ -106,13 +91,9 @@ object WidgetData {
         append("&longitude=").append(lon)
         append("&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,")
         append("wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl")
-        // The hourly copies of the current fields stand in for it once a fetch
-        // is old enough that "current" no longer is (see WidgetSnapshot).
         append("&hourly=temperature_2m,weather_code,precipitation_probability,is_day,pressure_msl,")
         append("dew_point_2m,uv_index,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m")
         append("&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset")
-        // Canonical units, as the page and the notification worker fetch them;
-        // WidgetFormat converts for display.
         append("&temperature_unit=fahrenheit&wind_speed_unit=mph")
         append("&timezone=auto&forecast_days=5")
     }
@@ -145,7 +126,8 @@ object WidgetData {
         return best
     }
 
-    private fun httpGet(url: String, nws: Boolean = false): String {
+    private fun httpGet(url: String, nws: Boolean = false, quota: Context? = null): String {
+        if (quota != null) OpenMeteoQuota.check(quota)
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
@@ -153,6 +135,11 @@ object WidgetData {
             if (nws) setRequestProperty("User-Agent", WeatherCheckWorker.NWS_USER_AGENT)
         }
         try {
+            if (conn.responseCode == 429 && quota != null) {
+                OpenMeteoQuota.note429(quota, conn.errorStream?.bufferedReader()?.use { it.readText() })
+                // Standing down now: not a failure for WorkManager to retry into.
+                throw OpenMeteoQuota.Blocked()
+            }
             if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
             return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
@@ -161,15 +148,6 @@ object WidgetData {
     }
 }
 
-/**
- * Refreshes the widgets' forecast every 30 minutes while any widget is on a
- * home screen, and once on demand (app opened, Home place or units changed, a
- * widget added).
- *
- * It redraws every widget whether or not the fetch worked: the hour labels and
- * "Now" move with the clock, and a failed fetch still has the last forecast to
- * draw from.
- */
 class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
     override fun doWork(): Result {
@@ -181,18 +159,21 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
         val store = NotifyStore(ctx)
         val lat = store.latitude
         val lon = store.longitude
-        if (lat == null || lon == null) {
-            WidgetRenderer.updateAll(ctx)
-            return Result.success()
-        }
-        return try {
-            WidgetData.fetch(ctx, lat, lon, store.placeName ?: "Home")
-            WidgetRenderer.updateAll(ctx)
+        val result = if (lat == null || lon == null) {
             Result.success()
-        } catch (e: Exception) {
-            WidgetRenderer.updateAll(ctx)
-            Result.retry()
+        } else {
+            try {
+                WidgetData.fetch(ctx, lat, lon, store.placeName ?: "Home")
+                Result.success()
+            } catch (e: OpenMeteoQuota.Blocked) {
+                Result.success()
+            } catch (e: Exception) {
+                Result.retry()
+            }
         }
+        WidgetRefresh.done(ctx)
+        WidgetRenderer.updateAll(ctx)
+        return result
     }
 
     companion object {
@@ -216,16 +197,16 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
         }
 
-        /**
-         * One fetch now. REPLACE rather than KEEP: this is called when the Home
-         * place changes, and a run already in flight for the old place must not
-         * be the one that wins.
-         */
         fun refreshNow(context: Context) {
             if (!WidgetKind.anyPlaced(context)) return
             val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
                 .setConstraints(network)
                 .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(ONE_SHOT_WORK, ExistingWorkPolicy.REPLACE, request)
+        }
+
+        fun refreshFromTap(context: Context) {
+            val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>().build()
             WorkManager.getInstance(context).enqueueUniqueWork(ONE_SHOT_WORK, ExistingWorkPolicy.REPLACE, request)
         }
     }

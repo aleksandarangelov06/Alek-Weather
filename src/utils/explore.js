@@ -1,20 +1,7 @@
-// The data behind the Explore page (ExplorePage.jsx), the easter egg behind a
-// triple tap on "Alek Studios" in Settings: what the sky is doing around the
-// world right now, and the National Weather Service's notable alerts in force.
-//
-// Two requests, both made only when the page opens:
-//   - one Open-Meteo request for current conditions at every place in PLACES
-//     (the API takes comma-separated coordinates and answers with an array),
-//     cached and rationed: see sweep() below;
-//   - one NWS /alerts/active call, filtered to the events worth exploring.
-
 import { assertOpenMeteoQuota } from './openMeteoQuota'
 import { dedupeAlerts } from '../hooks/useWeather'
 import { THUNDER_CODES, SNOW_CODES } from './weatherCodes'
 
-// [name, admin1, country code, latitude, longitude]. Spread over every
-// continent and weighted toward places where something tends to be going on:
-// storm alley, the snow belts, the monsoon coasts, the deserts and the poles.
 const PLACE_ROWS = [
   ['Anchorage', 'Alaska', 'US', 61.22, -149.9],
   ['Seattle', 'Washington', 'US', 47.61, -122.33],
@@ -63,8 +50,6 @@ export const PLACES = PLACE_ROWS.map(([name, admin1, country_code, latitude, lon
   name, admin1, country_code, latitude, longitude,
 }))
 
-// The kinds of thing the page looks for. Each live condition and each alert
-// lands in one; the chips across the top of the page filter by them.
 export const CATEGORIES = [
   { id: 'severe', label: 'Storms', tint: '#ffb020' },
   { id: 'winter', label: 'Snow & ice', tint: '#8fd3ff' },
@@ -75,39 +60,32 @@ export const CATEGORIES = [
   { id: 'fog', label: 'Fog', tint: '#a8b3c4' },
 ]
 
-// ── Live conditions ─────────────────────────────────────────────────────────
-
 const FREEZING_RAIN = new Set([56, 57, 66, 67])
+const HEAVY_FREEZING_RAIN = new Set([57, 67])
 const HEAVY_RAIN = new Set([63, 65, 81, 82])
+const HEAVIEST_RAIN = new Set([65, 82])
+const HEAVY_SNOW = new Set([75, 86])
+const MODERATE_SNOW = new Set([73])
 const FOG = new Set([45, 48])
 const WINDY_MPH = 35
 
-// What, if anything, is notable at one place right now. Most dramatic first,
-// so a thunderstorm with strong gusts reads as a thunderstorm.
 function liveEvent(c) {
   const code = c.weather_code
-  if (THUNDER_CODES.has(code)) return { category: 'severe', label: 'Thunderstorm', rank: 0 }
-  if (FREEZING_RAIN.has(code)) return { category: 'winter', label: 'Freezing rain', rank: 1 }
-  if (SNOW_CODES.has(code)) {
-    const heavy = code === 75 || code === 86
-    return { category: 'winter', label: heavy ? 'Heavy snow' : 'Snowing', rank: heavy ? 1 : 2 }
+  if (THUNDER_CODES.has(code)) {
+    if (code === 95) return { category: 'severe', label: 'Thunderstorm', rank: 2 }
+    return { category: 'severe', label: 'Thunder & hail', rank: code === 99 ? 0 : 1 }
   }
-  if (HEAVY_RAIN.has(code)) return { category: 'flood', label: 'Heavy rain', rank: 2 }
-  if ((c.wind_gusts_10m ?? 0) >= WINDY_MPH) return { category: 'wind', label: 'Strong gusts', rank: 3 }
-  if (FOG.has(code)) return { category: 'fog', label: 'Fog', rank: 4 }
+  if (FREEZING_RAIN.has(code)) {
+    return { category: 'winter', label: 'Freezing rain', rank: HEAVY_FREEZING_RAIN.has(code) ? 3 : 5 }
+  }
+  if (HEAVY_SNOW.has(code)) return { category: 'winter', label: 'Heavy snow', rank: 4 }
+  if (HEAVY_RAIN.has(code)) return { category: 'flood', label: 'Heavy rain', rank: HEAVIEST_RAIN.has(code) ? 6 : 7 }
+  if (SNOW_CODES.has(code)) return { category: 'winter', label: 'Snowing', rank: MODERATE_SNOW.has(code) ? 8 : 9 }
+  if ((c.wind_gusts_10m ?? 0) >= WINDY_MPH) return { category: 'wind', label: 'Strong gusts', rank: 10 }
+  if (FOG.has(code)) return { category: 'fog', label: 'Fog', rank: 11 }
   return null
 }
 
-// The sweep is by far the app's most expensive request: Open-Meteo bills every
-// place in it as a call of its own, out of the same per-IP allowance the
-// forecast itself runs on. So it is kept to a few dozen places, made at most
-// once per LIVE_TTL_MS (the result is kept in storage, so reopening the page or
-// reloading the app reuses it), and never twice at once (StrictMode mounts the
-// page twice in development).
-//
-// It also stays out of the app's own stand-down (noteOpenMeteo429): a 429 here
-// only rests Explore, for EXPLORE_REST_MS, and the forecast carries on. It
-// does respect that stand-down, though: while the app is resting, so is this.
 const LIVE_KEY = 'alek-weather-explore-live'
 const REST_KEY = 'alek-weather-explore-rest-until'
 const LIVE_TTL_MS = 20 * 60 * 1000
@@ -182,21 +160,20 @@ export async function fetchLiveConditions() {
   return { events, extremes, checked: readings.length }
 }
 
-// ── NWS alerts ──────────────────────────────────────────────────────────────
-
-// The events worth exploring, by category. Everyday advisories (frost, small
-// craft, beach hazards) are left out: the page is for the remarkable.
 const ALERT_EVENTS = {
-  severe: ['Tornado Warning', 'Tornado Watch', 'Severe Thunderstorm Warning', 'Severe Thunderstorm Watch', 'Extreme Wind Warning'],
-  winter: ['Blizzard Warning', 'Winter Storm Warning', 'Winter Storm Watch', 'Ice Storm Warning', 'Lake Effect Snow Warning', 'Winter Weather Advisory', 'Extreme Cold Warning', 'Wind Chill Warning', 'Cold Weather Advisory'],
-  flood: ['Flash Flood Warning', 'Flash Flood Watch', 'Flood Warning', 'Coastal Flood Warning'],
-  tropical: ['Hurricane Warning', 'Hurricane Watch', 'Tropical Storm Warning', 'Tropical Storm Watch', 'Storm Surge Warning', 'Typhoon Warning'],
-  heat: ['Extreme Heat Warning', 'Excessive Heat Warning', 'Heat Advisory', 'Red Flag Warning', 'Fire Weather Watch'],
-  wind: ['High Wind Warning', 'High Wind Watch', 'Dust Storm Warning', 'Wind Advisory'],
+  severe: ['Extreme Wind Warning', 'Tornado Warning', 'Severe Thunderstorm Warning', 'Tornado Watch', 'Severe Thunderstorm Watch'],
+  winter: ['Blizzard Warning', 'Ice Storm Warning', 'Winter Storm Warning', 'Lake Effect Snow Warning', 'Extreme Cold Warning', 'Wind Chill Warning', 'Winter Storm Watch', 'Winter Weather Advisory', 'Cold Weather Advisory'],
+  flood: ['Flash Flood Warning', 'Flood Warning', 'Coastal Flood Warning', 'Flash Flood Watch'],
+  tropical: ['Hurricane Warning', 'Typhoon Warning', 'Storm Surge Warning', 'Tropical Storm Warning', 'Hurricane Watch', 'Tropical Storm Watch'],
+  heat: ['Extreme Heat Warning', 'Excessive Heat Warning', 'Red Flag Warning', 'Fire Weather Watch', 'Heat Advisory'],
+  wind: ['Dust Storm Warning', 'High Wind Warning', 'High Wind Watch', 'Wind Advisory'],
   fog: ['Dense Fog Advisory'],
 }
 const EVENT_CATEGORY = Object.fromEntries(
   Object.entries(ALERT_EVENTS).flatMap(([cat, events]) => events.map((e) => [e, cat])),
+)
+const EVENT_SEVERITY = Object.fromEntries(
+  Object.values(ALERT_EVENTS).flatMap((events) => events.map((e, i) => [e, i])),
 )
 
 const TIER = (event) => (/warning$/i.test(event) ? 0 : /watch$/i.test(event) ? 1 : 2)
@@ -234,11 +211,11 @@ export async function fetchNotableAlerts() {
       }
     })
     .filter(Boolean)
-    .sort((a, b) => a.tier - b.tier || new Date(b.sent ?? 0) - new Date(a.sent ?? 0))
+    .sort((a, b) => a.tier - b.tier
+      || EVENT_SEVERITY[a.event] - EVENT_SEVERITY[b.event]
+      || new Date(b.sent ?? 0) - new Date(a.sent ?? 0))
 }
 
-// The middle of an alert's shape (a plain average of its outer ring's points:
-// close enough to put a forecast inside it). Null when it has none.
 export function centroid(geometry) {
   if (!geometry) return null
   const ring = geometry.type === 'Polygon' ? geometry.coordinates?.[0]
@@ -249,9 +226,6 @@ export function centroid(geometry) {
   return { latitude: lat / ring.length, longitude: lon / ring.length }
 }
 
-// A place to open for an alert: the middle of its polygon, or, for the
-// zone-based alerts that have none (most winter and heat alerts), the middle of
-// its first zone, fetched from NWS.
 export async function alertPlace(alert) {
   let at = centroid(alert.geometry)
   if (!at && alert.zones[0]) {

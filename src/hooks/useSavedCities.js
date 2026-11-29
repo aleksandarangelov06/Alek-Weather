@@ -3,8 +3,6 @@ import { sameCity } from '../utils/location'
 
 const KEY = 'alek-weather-saved'
 const HOME_KEY = 'alek-weather-home'
-// The home that was replaced when a new home was assigned over an existing one.
-// Lets an accidental home change be undone by untapping (see unsetHome).
 const PREV_HOME_KEY = 'alek-weather-prev-home'
 
 function load() {
@@ -42,9 +40,6 @@ export function useSavedCities() {
     return cities.some(c => sameCity(c, city))
   }, [cities])
 
-  // Home is a single-slot favourite. Passing a city assigns it; assigning over
-  // a *different* existing home stashes the old one so unsetHome() can undo an
-  // accidental change. Passing null hard-clears the slot (and the stash).
   const setHome = useCallback((city) => {
     const currentHome = loadSlot(HOME_KEY)
     if (city) {
@@ -62,8 +57,6 @@ export function useSavedCities() {
     }
   }, [])
 
-  // Toggle-off from the weather card: if the current home replaced a previous
-  // one, restore that (undoing an accidental tap); otherwise just clear it.
   const unsetHome = useCallback(() => {
     const prev = loadSlot(PREV_HOME_KEY)
     localStorage.removeItem(PREV_HOME_KEY)

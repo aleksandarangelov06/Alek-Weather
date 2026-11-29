@@ -1,12 +1,4 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- Status-bar icons are masked to their alpha channel by the system, so these
-     are pure white silhouettes: any colour here would be thrown away. Shapes
-     are kept fat and open (nothing thinner than ~1.6dp) because a 24dp mono
-     icon loses hairlines entirely on a dense screen.
-
-     The cloud is three clockwise circles plus a bar, unioned by the default
-     nonZero fill; every subpath winds the same way so none of them punches a
-     hole in another. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

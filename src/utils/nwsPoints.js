@@ -1,14 +1,3 @@
-// What api.weather.gov/points says about a place: the forecast office and grid
-// square it falls in (as the URLs of its hourly, daily and gridpoint forecasts)
-// and which stations observe it. None of that changes from one load to the next,
-// but every load used to ask for it again — and the forecast requests could only
-// go out once it had answered, so each refresh paid a whole extra round trip to
-// api.weather.gov before the forecast itself was even requested. It is kept here
-// per point (coordinates to 4 places, as the request has them) instead.
-//
-// A place outside NWS coverage (the points call answers 404) is remembered too,
-// for less long, so a non-US place stops asking at all.
-
 const KEY = 'alek-weather-nws-points'
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 const OUTSIDE_MAX_AGE_MS = 24 * 60 * 60 * 1000
@@ -30,9 +19,6 @@ function writeAll(all) {
   } catch { /* full or unavailable: the next load just asks again */ }
 }
 
-// The stored entry for `key` — { at, point, stations? }, where `point` is null
-// for a place outside NWS coverage — or undefined when there is none, or it is
-// too old to trust.
 export function cachedNwsPoint(key) {
   const entry = readAll()[key]
   if (!entry || typeof entry.at !== 'number') return undefined
@@ -40,8 +26,6 @@ export function cachedNwsPoint(key) {
   return Date.now() - entry.at < maxAge ? entry : undefined
 }
 
-// Stores a fresh lookup (null: outside coverage), replacing any stations the
-// previous one had, and keeps only the MAX_ENTRIES most recent places.
 export function rememberNwsPoint(key, point) {
   const all = readAll()
   all[key] = { at: Date.now(), point }
@@ -58,8 +42,6 @@ export function rememberNwsStations(key, stations) {
   writeAll(all)
 }
 
-// Drops a stored point whose URLs have stopped answering (NWS re-gridded the
-// area), so the next load looks it up again.
 export function forgetNwsPoint(key) {
   const all = readAll()
   if (!(key in all)) return

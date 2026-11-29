@@ -20,9 +20,6 @@ import { currentHourIndex, METERS_PER_MILE, weekdayLabel } from './webData'
 import { formatPrecip, formatUnitDelta, unitSuffix, unitText } from '../../utils/units'
 import { useEffect, useRef, useState } from 'react'
 
-// The page is a fixed set of topics rather than a board of movable cards: each
-// reading lives in the same place every visit, next to the readings it goes
-// with, and the bar at the top jumps straight to a topic.
 const SECTIONS = [
   { id: 'rain',       title: 'Rain & storms',     icon: CloudRain, cards: ['precip', 'snow', 'storm'] },
   { id: 'atmosphere', title: 'Wind & atmosphere', icon: Wind,      cards: ['wind', 'humidity', 'pressure', 'visibility'] },
@@ -33,11 +30,6 @@ const SECTIONS = [
 // Cards that take their section's whole width rather than one cell.
 const FULL = new Set(['air'])
 
-// The moon as it looks tonight: a dark disc with the lit part laid over it.
-// The lit part is a half disc on the sunward side closed by the terminator, an
-// ellipse whose width follows cos(phase) — bulging away from the lit side for a
-// crescent, past the centre line for a gibbous. Mirrored south of the equator,
-// where the moon waxes from the left.
 function MoonGlyph({ phase, south, size = 84 }) {
   const r = size / 2 - 2
   const c = size / 2
@@ -61,8 +53,6 @@ function MoonGlyph({ phase, south, size = 84 }) {
   )
 }
 
-// The month's cycle as a track: the four principal phases drawn along it, and
-// a marker for tonight, so "waning crescent" reads as "nearly back to new".
 const CYCLE_STOPS = [
   { at: 0, label: 'New' },
   { at: 0.25, label: 'First qtr' },
@@ -93,10 +83,6 @@ function MoonCycle({ phase, south }) {
   )
 }
 
-// The UV index's five exposure bands as a bar, with the current reading marked
-// on it. The bands are drawn equal rather than to scale: Extreme is open-ended,
-// and to scale Low alone would take a quarter of the bar. Like the AQI dial the
-// bands keep their colours with colour coding off, since they are the legend.
 const UV_BANDS = [
   { from: 0,  to: 3,  color: 'var(--cond-green)'  },
   { from: 3,  to: 6,  color: 'var(--cond-yellow)' },
@@ -129,8 +115,6 @@ function UVScale({ value, label, color }) {
   )
 }
 
-// A panel's 24-hour history strip: the sparkline plus the two end labels, which
-// are what make it a chart rather than a decoration.
 function PanelChart({ values, times, timezone, color, step, format }) {
   const [ref, width] = useMeasure()
   const clean = values.filter((v) => v != null && Number.isFinite(v))
@@ -192,21 +176,12 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
   const { current, daily, hourly, timezone } = weather
   const mono = !colorCoding.details
   const tint = (c) => (mono ? 'var(--text-primary)' : c)
-  // The section in view, lit up in the jump bar. The one whose top most
-  // recently crossed the upper part of the window wins, so it changes as you
-  // scroll into a section rather than when its last card leaves.
   const sectionRefs = useRef({})
   const navRef = useRef(null)
   const [active, setActive] = useState(SECTIONS[0].id)
   useEffect(() => {
     const els = Object.values(sectionRefs.current).filter(Boolean)
     if (!els.length || !('IntersectionObserver' in window)) return
-    // The band starts just under the jump bar, which sticks below the header.
-    // A fixed share of the window would not clear it: after a jump, the end of
-    // the section before still shows under the bar, and on a short window that
-    // sliver sat inside the band and stole the highlight. The bar's stuck
-    // offset is read from its CSS (it follows the measured header height), plus
-    // its 48px height and a little air.
     const stuckAt = navRef.current ? parseFloat(getComputedStyle(navRef.current).top) || 104 : 104
     const bandTop = Math.round(stuckAt + 48 + 8)
     const io = new IntersectionObserver((entries) => {
@@ -236,22 +211,14 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
 
   const uvSeries = nextDay(hourly.uv_index)
   const uvCurrent = uvSeries[0] ?? current.uv_index ?? 0
-  // The card shows the reading rounded, so its band is read off the rounded
-  // value too: a raw 2.4 shows as "2" and should say Low, not Moderate.
   const uvNow = Math.round(uvCurrent)
   const uv = getUVLabel(uvNow)
 
-  // Highest reading still ahead in the 24 hours the chart covers, which at
-  // night is tomorrow's midday rather than anything today.
   const uvPeak = uvSeries.reduce((best, value, i) => {
     if (value == null || !Number.isFinite(value)) return best
     return !best || value > best.value ? { value, time: times[i] } : best
   }, null)
 
-  // The hours with UV 3 or more, when sun protection is advised: the stretch
-  // under way now, or else the next one to start in the 24 hours ahead. Its end
-  // is looked for a day further on, so a stretch that starts late in the
-  // window (tomorrow morning, seen from this afternoon) still gets one.
   const uvAhead = (hourly.uv_index ?? []).slice(hStart, hStart + 48)
   const uvAheadTimes = (hourly.time ?? []).slice(hStart, hStart + 48)
   const protectFrom = uvAhead.findIndex((v, i) => i < 24 && v != null && Math.round(v) >= 3)
@@ -268,8 +235,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
           value: protectTo > 0 ? `${uvHourAt(protectFrom)} – ${uvHourAt(protectTo)}` : `From ${uvHourAt(protectFrom)}`,
         }
 
-  // UV is zero at night, but "Low risk" reads oddly then; say why it's low and
-  // when it stops being.
   const sunUp = uvNow > 0 || (hourly.is_day?.[hStart] ?? current.is_day ?? 1) === 1
   const protectStart = protectFrom > 0 ? `${uvHourAt(protectFrom)}${protectTomorrow ? ' tomorrow' : ''}` : null
   const uvNote = uvNow >= 3 ? getUVNote(uvNow)
@@ -277,9 +242,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
       ? `${sunUp ? 'Low for now' : 'No UV until morning'}; protection needed from ${protectStart}.`
       : sunUp ? getUVNote(uvNow) : 'No UV while the sun is down.'
 
-  // Roughly how long fair skin (type II, which reddens after about 250 J/m²)
-  // takes to burn unprotected. One point of UV index is 25 mW/m² of
-  // sunburn-weighted sunlight, so the time falls off as 1/UV.
   const burnMins = uvNow > 0 ? 250 / (uvNow * 0.025) / 60 : null
   const burnText = burnMins == null ? 'None now'
     : burnMins >= 60 ? 'Over an hour'
@@ -292,9 +254,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
     return { value: `${Math.round(v)} · ${info.label}`, color: tint(info.color) }
   }
 
-  // Wall-clock comparison in the location's own timezone — the API's sunrise and
-  // sunset are naive local times, so parsing them as Dates would shift them into
-  // the browser's zone. Matches the mobile details card.
   const sunProgress = (() => {
     const toMinutes = (iso) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16)
     const localNow = new Date().toLocaleString('sv', { timeZone: timezone })
@@ -306,9 +265,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
   })()
   const sunTint = mono ? 'var(--text-primary)' : sunColor(sunProgress)
 
-  // Everything the Sun card says beyond the arc: what's next and how long until
-  // it, twilight, solar noon, golden hour, and how the day is changing. All in
-  // minutes after the location's midnight, like the arc above.
   const sun = sunTimes(daily.sunrise[0], daily.sunset[0], weather.latitude)
   const nowMin = (() => {
     const t = new Date().toLocaleString('sv', { timeZone: timezone })
@@ -357,15 +313,10 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
     : popPeak >= 20 ? `A slight chance of showers; up to ${popPeak}% later.`
     : 'No rain expected in the next 24 hours.'
 
-  // Storm risk from thunder potential, rain or snow, and gusts together (the
-  // same model as the phone Details cover; see utils/stormRisk).
   const stormDay = stormHours(hourly, hStart, 24, current.severe_storm)
   const stormNow = stormDay[0] ?? null
   const stormNext = stormPeak(stormDay)
 
-  // Snow arrives in inches (precipitation_unit=inch) and its depth in feet; the
-  // card follows the precipitation unit, as centimetres rather than millimetres
-  // since nobody measures snow in mm.
   const metricSnow = units.precip === 'mm'
   const snowNumber = (inches) => (metricSnow ? inches * 2.54 : inches).toFixed(1)
   const snowText = (inches) => `${snowNumber(inches)} ${metricSnow ? 'cm' : 'in'}`
@@ -393,9 +344,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
 
   const pollen = getPollenInfo(airQuality)
 
-  // A card that has nothing to say is null and left out of the grid: snow only
-  // while there is some in the forecast or on the ground, pollen only where the
-  // feed covers it.
   const panels = {
     precip: (
       <Panel
@@ -486,8 +434,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
       </Panel>
     ) : null,
 
-    // The moon as it looks tonight beside its phase and brightness, then where
-    // tonight sits in the month's cycle, then the dates that matter next.
     moon: (
       <div className="card web-detail">
         <div className="web-detail-head">
@@ -655,9 +601,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
       </Panel>
     ),
 
-    // Sun and UV used to share one double-width card. They are two different
-    // readings — where the sun is now, and how strong it is — so each takes an
-    // ordinary cell in the grid.
     sun: (
       <div className="card web-detail">
         <div className="web-detail-head">
@@ -737,9 +680,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
     air: <AirQualityCard airQuality={airQuality} timezone={timezone} tint={tint} />,
   }
 
-  // Only the sections with something to show. A section drops a card that has
-  // nothing to say (no snow in the forecast), and a whole section goes if all
-  // of its cards do.
   const sections = SECTIONS
     .map(s => ({ ...s, ids: s.cards.filter(id => panels[id]) }))
     .filter(s => s.ids.length)

@@ -17,15 +17,6 @@ import android.widget.RemoteViews
 import java.time.LocalDateTime
 import kotlin.math.roundToInt
 
-/**
- * Draws the widgets: one RemoteViews per widget, in the style its owner chose
- * on the setup screen ([WidgetConfigActivity]), from the cached forecast.
- *
- * The layouts carry the structure; everything that varies by style (background,
- * text and reading colors, tile and alert surfaces) is set here, so each kind
- * has one layout rather than one per style. Rows that repeat (days, hours,
- * tiles) are small cell layouts added with [RemoteViews.addView].
- */
 object WidgetRenderer {
 
     /** A text color: a resource the launcher resolves (Material You), or a fixed one. */
@@ -91,8 +82,6 @@ object WidgetRenderer {
         }
     }
 
-    // ── Entry points ─────────────────────────────────────────────────────────
-
     fun updateAll(context: Context) {
         val snap = WidgetSnapshot.from(WidgetData.cache(context))
         val manager = AppWidgetManager.getInstance(context)
@@ -118,6 +107,7 @@ object WidgetRenderer {
         snap: WidgetSnapshot?,
         clickable: Boolean,
     ): RemoteViews {
+        if (kind == WidgetKind.ICON) return buildIcon(context, snap, clickable)
         val pal = palette(context, style, theme)
         val v = RemoteViews(context.packageName, kind.layout)
         val root = android.R.id.background
@@ -146,6 +136,9 @@ object WidgetRenderer {
         v.setTextViewText(R.id.place, snap.place)
         v.ink(context, R.id.place, pal.text)
         v.setInt(R.id.pin, "setColorFilter", pal.text.resolve(context))
+        v.setInt(R.id.refresh, "setColorFilter", pal.text.resolve(context))
+        v.setInt(R.id.refresh, "setImageAlpha", if (WidgetRefresh.pending(context)) 90 else 230)
+        if (clickable) v.setOnClickPendingIntent(R.id.refresh, refreshIntent(context, kind))
         v.setTextViewText(R.id.temp, fmt.temp(snap.tempF))
         v.ink(context, R.id.temp, pal.text)
         v.setImageViewResource(R.id.icon, WeatherCodes.icon(snap.code, snap.isDay, pal.lightSurface))
@@ -168,6 +161,7 @@ object WidgetRenderer {
             WidgetKind.DETAILS -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
                 v.setTextViewText(R.id.updated, " · ${WidgetFormat.clockText(snap.fetchedAt)}")
+                v.setViewVisibility(R.id.updated, View.VISIBLE)
                 v.ink(context, R.id.updated, pal.sub)
                 tiles(context, v, pal, fmt, snap)
             }
@@ -179,11 +173,28 @@ object WidgetRenderer {
                 v.setInt(R.id.divider, "setBackgroundColor", pal.line.resolve(context))
                 dayRows(context, v, pal, fmt, snap)
             }
+            WidgetKind.ICON -> Unit // built by buildIcon, above
         }
         return v
     }
 
-    // ── Pieces ───────────────────────────────────────────────────────────────
+    private fun buildIcon(context: Context, snap: WidgetSnapshot?, clickable: Boolean): RemoteViews {
+        val v = RemoteViews(context.packageName, R.layout.widget_icon)
+        v.setInt(R.id.plate, "setBackgroundResource", AppIcon.plate(context))
+        if (clickable) v.setOnClickPendingIntent(android.R.id.background, openApp(context))
+        if (snap == null) {
+            v.setImageViewResource(R.id.icon, R.drawable.wx_sun_cloud)
+            v.setContentDescription(android.R.id.background, context.getString(R.string.app_name))
+            return v
+        }
+        v.setImageViewResource(R.id.icon, WeatherCodes.icon(snap.code, snap.isDay, lightSurface = false))
+        val fmt = WidgetFormat(NotifyStore(context).units)
+        v.setContentDescription(
+            android.R.id.background,
+            "${context.getString(R.string.app_name)}, ${fmt.temp(snap.tempF)}, ${WeatherCodes.label(snap.code)}",
+        )
+        return v
+    }
 
     private fun condition(context: Context, v: RemoteViews, pal: Palette, label: String, sub: String) {
         v.setTextViewText(R.id.cond, label)
@@ -348,12 +359,6 @@ object WidgetRenderer {
         }
     }
 
-    /**
-     * The low-to-high bar: a track with the day's range on it, colored from the
-     * low's temperature to the high's. A bitmap because RemoteViews has no way
-     * to offset a view by a computed fraction. Drawn at a nominal size; the
-     * ImageView stretches it to the row (fitXY), which only changes its length.
-     */
     private fun rangeBar(lo: Double, hi: Double, min: Double, max: Double, track: Int, light: Boolean): Bitmap {
         val w = 360f
         val h = 18f
@@ -401,13 +406,6 @@ object WidgetRenderer {
         return 0xff000000.toInt() or stops.last().second
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
-    /**
-     * A text color. On Android 12+ a resource color is handed to the launcher
-     * unresolved, so Material You follows a new wallpaper or dark mode the
-     * moment it changes instead of at the next refresh.
-     */
     private fun RemoteViews.ink(context: Context, id: Int, ink: Ink) {
         if (ink.res != 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             setColorStateList(id, "setTextColor", ink.res)
@@ -415,6 +413,16 @@ object WidgetRenderer {
             setTextColor(id, ink.resolve(context))
         }
     }
+
+    private fun refreshIntent(context: Context, kind: WidgetKind): PendingIntent {
+        val intent = Intent(context, kind.provider).setAction(AlekWidgetProvider.ACTION_REFRESH)
+        return PendingIntent.getBroadcast(
+            context, REFRESH_REQUEST + kind.ordinal, intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    private const val REFRESH_REQUEST = 1000
 
     private fun openApp(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)

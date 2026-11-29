@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One day in the Big combo widget: day, icon, rain chance, low, range bar, high.
-     The bar is a bitmap drawn by WidgetRenderer, since RemoteViews can't
-     position a segment inside a track. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="28dp"

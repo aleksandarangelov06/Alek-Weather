@@ -1,13 +1,6 @@
 import { GripVertical, Minus } from 'lucide-react'
 import { blockMeta } from './blockMeta'
 
-// One card in reorder mode, drawn as a short row so the whole stack fits on a
-// phone screen and a move is a short drag rather than hauling a 600px card
-// past the others. The whole row is the handle. A card that can't be removed
-// (onRemove null) gets a blank where the minus would be.
-//
-// Only the markup: ReorderList wires the drag in through the refs and handle
-// props, and ReorderListLazy draws it bare while that chunk is on its way.
 export function ReorderRowView({ id, onRemove, rowRef, handleRef, handleProps, style, dragging = false }) {
   const { label, Icon } = blockMeta(id)
   return (

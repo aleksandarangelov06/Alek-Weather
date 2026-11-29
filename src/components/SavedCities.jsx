@@ -4,8 +4,6 @@ import { sameCity } from '../utils/location'
 export function SavedCities({ cities, onSelect, onRemove, currentLocation, home, onRemoveHome }) {
   if (cities.length === 0 && !home) return null
 
-  // A city can be both Home and saved. Show it as a single row (with both
-  // icons) rather than once per list, so drop it from the saved list below.
   const homeAlsoSaved = home && cities.some(c => sameCity(c, home))
   const listCities = home ? cities.filter(c => !sameCity(c, home)) : cities
 

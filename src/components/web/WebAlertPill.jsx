@@ -4,17 +4,8 @@ import { TriangleAlert } from 'lucide-react'
 import { AlertModal } from '../WeatherAlerts'
 import { resolveStyle } from '../../utils/alertStyle'
 
-// Severity order for picking which alert the pill speaks for when several are
-// active. Only Extreme and Severe reach here — the pill exists for the alerts
-// that would change what you do today, and a Minor advisory following you from
-// tab to tab is noise.
 const RANK = { Extreme: 0, Severe: 1 }
 
-// The alert banner lives on the Today page, which means that on the web app's
-// other five tabs a severe alert is invisible until you navigate back. This is
-// the marker that follows you: a pill beside the page tabs that opens the alert
-// in place, so no tab is a dead end for it. Not rendered on Today itself, where
-// the full banner is already on screen.
 export function WebAlertPill({ alerts, tab, location }) {
   const [open, setOpen] = useState(false)
 
@@ -26,9 +17,6 @@ export function WebAlertPill({ alerts, tab, location }) {
 
   const top = severe[0]
   const style = resolveStyle(top.properties)
-  // A Warning means the hazard is happening or imminent, so it pulses — the
-  // same test .alert-row-icon uses on the banner, rather than severity, which
-  // rates a Tornado Watch Extreme too.
   const critical = /warning$/i.test((top.properties.event ?? '').trim())
 
   return (

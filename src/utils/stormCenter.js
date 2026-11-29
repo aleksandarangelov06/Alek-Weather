@@ -1,12 +1,6 @@
 import { precipTier, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 import { stormHour, stormLevel } from './stormRisk'
 
-// The reading behind the web app's Storm Center page: one threat level for
-// right now, the four hazards that make it up, the next 24 hours of storm risk,
-// and the alerts in force, ranked. Built on stormRisk.js so the page agrees
-// with the Storm risk tile everywhere else in the app, with active NWS alerts
-// laid over the forecast: a forecaster's warning outranks a model's hunch.
-
 export const FREEZING_RAIN_CODES = new Set([56, 57, 66, 67])
 const FREEZING_CODES = FREEZING_RAIN_CODES
 
@@ -23,16 +17,6 @@ function scale(points, v) {
   return points[points.length - 1][1]
 }
 
-// ── Impact, not amount ──────────────────────────────────────────────────────
-//
-// The same snow means very different things in different places: 2 inches
-// shuts Atlanta down and goes unnoticed in Bozeman. So snow is scored against
-// how used to it a place is, a multiplier on the amounts each level takes.
-// There is no snow climatology to hand, so it comes from what drives one:
-// latitude, and elevation (the forecast's own, from Open-Meteo). Around 1 for
-// a mid-latitude lowland city (Washington, Chicago is a little over), about
-// half in the Deep South, about 2 in Montana's valleys, more in the mountains.
-// The NWS sets its own warning criteria the same way, by place.
 export function snowTolerance(latitude, elevation) {
   const lat = Number.isFinite(latitude) ? Math.abs(latitude) : 40
   const byLat = scale([[28, 0.35], [34, 0.6], [38, 0.85], [42, 1.1], [46, 1.45], [55, 1.8]], lat)
@@ -42,26 +26,10 @@ export function snowTolerance(latitude, elevation) {
   return byLat + byElev
 }
 
-// Inches, for a place of tolerance 1; multiplied by the place's tolerance.
-// The 24-hour total sets the snow hazard (Low from half an inch, Moderate
-// from 2, High from 5, Extreme from 10); six hours of it sets an hour's
-// score on the timeline, so a burst reads as worse than the same snow spread
-// over a day.
 const SNOW_DAY = [[0, 0], [0.5, 20], [2, 40], [5, 60], [10, 80], [18, 100]]
 const SNOW_6H = [[0, 0], [0.3, 20], [1.2, 40], [3, 60], [6, 80], [10, 100]]
 const snowScore = (table, inches, tolerance) => scale(table.map(([x, y]) => [x * tolerance, y]), inches)
 
-// How far an alert on its own lifts a hazard and the headline threat (0-100).
-//
-// Storm-based warnings (tornado, severe thunderstorm, flash flood) are drawn
-// as a polygon around the storm itself, minutes to an hour ahead: being in one
-// means the danger is here. Everything else (winter storm, wind, heat, river
-// flood, every watch and advisory) is issued for whole forecast zones, often
-// a county or more of very different ground. A Winter Storm Warning for
-// Gallatin County is mostly about its mountains; the valley may see 2 inches.
-// So a zone alert only says "something is up around here" (Low), and the
-// forecast for this point decides how bad it is. Anything the NWS itself
-// rates Extreme is Extreme.
 const POINT_WARNING = /tornado|severe thunderstorm|flash flood|extreme wind|snow squall|dust storm/i
 const ZONE_FLOOR = [30, 22, 20, 0]
 
@@ -85,21 +53,9 @@ export function alertTier(props) {
   return 3
 }
 
-// Alerts for a storm: violent weather that is happening or about to. Everything
-// else the NWS warns about (coastal and river flooding, heat, freeze, fire
-// weather, surf, air quality) can be serious, but it can be issued under a
-// clear sky, and the Storm Center opening with an Extreme threat on a sunny day
-// for a tidal flood read as a false alarm. Those still show in the alert list.
-const STORM_EVENTS = /tornado|severe thunderstorm|flash flood|hurricane|tropical storm|storm surge|typhoon|extreme wind|high wind|blizzard|ice storm|winter storm|snow squall|dust storm/i
+const STORM_EVENTS = /tornado|severe thunderstorm|thunderstorm warning|hail warning|flash flood|hurricane|tropical storm|storm surge|typhoon|extreme wind|high wind|wind warning|blizzard|ice storm|winter storm|snow squall|dust storm|snowfall|rainfall|blowing snow|freezing rain|freezing drizzle/i
 export const isStormAlert = (a) => STORM_EVENTS.test(a?.properties?.event ?? '')
 
-// The alert that switches the Storm Center on by itself, or null. Only a
-// warning drawn around the storm itself (isPointAlert), a tropical one (a
-// hurricane is coming whatever the sky looks like yet), or a storm alert the
-// NWS rates Extreme. Zone-wide warnings (winter storm, high wind, blizzard)
-// cover a county or more, and opened it with a red LIVE banner over a dial
-// that, rightly, read Low for this spot. Those still open it once the weather
-// here turns (brandEvent in App.jsx), and are listed on the page either way.
 const TROPICAL_WARNING = /hurricane|tropical storm|storm surge|typhoon/i
 export function stormCenterAlert(alerts) {
   return sortAlerts(alerts).find((a) => {
@@ -110,10 +66,6 @@ export function stormCenterAlert(alerts) {
   }) ?? null
 }
 
-// The colour the Storm Center is tinted with: the top alert's, by tier (the
-// same red / orange / yellow the alert chips use), else the Storm Center tab glow's
-// colour for what is happening. Fixed hexes rather than the --cond-* theme
-// colours, because the page is dark in every theme.
 const TIER_TINT = ['#ff3b30', '#ff8a1f', '#ffc533']
 export const EVENT_TINT = { rain: '#3b9cff', snow: '#bfe6ff', storm: '#ffc533', extreme: '#ff3b30' }
 export const CALM_TINT = '#8fa3c4'
@@ -132,16 +84,12 @@ export function sortAlerts(alerts) {
     || (SEVERITY_RANK[a.properties?.severity] ?? 4) - (SEVERITY_RANK[b.properties?.severity] ?? 4))
 }
 
-// Which hazards an alert speaks to, by its event name. Only storm alerts are
-// matched (see the loop in analyzeStorm), and the patterns name the storm
-// events themselves: a bare /wind/ caught Wind Chill Warnings, and /freezing/
-// Freezing Fog Advisories, and lifted Wind and Snow and ice for them.
 const HAZARD_ALERTS = {
-  thunder: /thunderstorm|tornado|lightning/i,
+  thunder: /thunderstorm|tornado|lightning|hail/i,
   // Not coastal or lakeshore flooding: that is the tide, not rain.
-  rain: /(?<!coastal |lakeshore )flood|heavy rain|hydrologic|hurricane|tropical storm|storm surge|typhoon/i,
-  wind: /high wind|extreme wind|wind advisory|tornado|hurricane|tropical storm|typhoon|severe thunderstorm|dust storm/i,
-  snow: /winter storm|winter weather|snow squall|heavy snow|blizzard|ice storm|freezing rain|lake effect/i,
+  rain: /(?<!coastal |lakeshore )flood|heavy rain|rainfall|hydrologic|hurricane|tropical storm|storm surge|typhoon/i,
+  wind: /high wind|extreme wind|wind advisory|wind warning|tornado|hurricane|tropical storm|typhoon|severe thunderstorm|dust storm/i,
+  snow: /winter storm|winter weather|snow squall|heavy snow|snowfall|blowing snow|blizzard|ice storm|freezing rain|freezing drizzle|lake effect/i,
 }
 
 export const HAZARDS = ['thunder', 'rain', 'wind', 'snow']
@@ -151,14 +99,6 @@ const HAZARD_HOURS = 12
 // A score under this is "Minimal": the line the timeline calls calm.
 const CALM = 20
 
-// `start` is the index of the current hour in `weather.hourly`. `liveCode` is
-// the app's live condition (radar and nowcast included), which stands in for
-// the forecast's code for the current hour.
-// Each hour's storm risk from `start` on, at most `count` of them. The part of
-// analyzeStorm that looks at hours one at a time, apart so the outlook
-// (stormOutlook) can read further ahead than the page's 24 hours.
-// `live` is whether the first hour is the current one, which takes the live
-// reading (code, gusts, a severe warning in force) over the forecast's.
 function scoreHours({ weather, ranked, liveCode, start, count, live = true }) {
   const { hourly, current } = weather
   const tolerance = snowTolerance(weather.latitude, weather.elevation)
@@ -178,20 +118,12 @@ function scoreHours({ weather, ranked, liveCode, start, count, live = true }) {
     const pop = hourly.precipitation_probability?.[i]
     let h = stormHour({ cape: hourly.cape?.[i], code, pop, gust, severe: severeNow && k === 0 })
     const freezing = FREEZING_CODES.has(code)
-    // Snow is scored by how much falls over the next six hours here, against
-    // what this place is used to (see snowTolerance), instead of by the
-    // chance of it. Freezing rain keeps the forecast's own score: a glaze of
-    // ice is dangerous anywhere.
     const snowy = !freezing && (SNOW_CODES.has(code) || snowAt(i) > 0)
     let snowPart = 0
     if (snowy) {
       let sixHours = 0
       for (let j = i; j < Math.min(hourly.time.length, i + 6); j++) sixHours += snowAt(j)
       snowPart = snowScore(SNOW_6H, sixHours, tolerance)
-      // A snow code with no snowfall behind it (the live reading says it is
-      // snowing, the model's amounts say nothing) scored 0, and the hour read
-      // "Minimal, Calm" in the middle of a snowfall. Snow that is falling is at
-      // least Low, and heavy snow at least Moderate, whatever the amounts say.
       if (SNOW_CODES.has(code)) snowPart = Math.max(snowPart, precipTier(code) >= 3 ? 40 : 20)
       const { thunder, wind } = h.parts
       let score = Math.max(thunder, snowPart, wind)
@@ -205,8 +137,6 @@ function scoreHours({ weather, ranked, liveCode, start, count, live = true }) {
     }
     hours.push({
       ...h,
-      // stormHour names the biggest part, so a thunderstorm with a high rain
-      // chance reads as "rain". Here, thunder in the forecast is a thunderstorm.
       kind: h.thunderCode && h.score > 0 ? 'thunder' : h.kind,
       time: hourly.time[i],
       code,
@@ -264,10 +194,6 @@ export function analyzeStorm({ weather, alerts, liveCode, start, count = 24 }) {
   const todayIdx = daily.time.indexOf(hourly.time[start]?.slice(0, 10))
   const rainToday = todayIdx >= 0 ? daily.precipitation_sum?.[todayIdx] ?? null : null
 
-  // The headline threat: the next few hours, the day's snow here, or what the
-  // storm alerts in force lift it to (see alertFloor), whichever is worse.
-  // Only storm alerts lift it (see isStormAlert): a Coastal Flood Warning on a
-  // clear day is not a storm threat.
   const topAlert = ranked[0] ?? null
   const topStorm = ranked.find(isStormAlert) ?? null
   const near = Math.max(0, ...hours.slice(0, 3).map((h) => h.score))
@@ -279,9 +205,6 @@ export function analyzeStorm({ weather, alerts, liveCode, start, count = 24 }) {
   const peakIdx = hours.reduce((best, h, k) => (best < 0 || h.score > hours[best].score ? k : best), -1)
   const peak = peakIdx >= 0 ? hours[peakIdx] : null
 
-  // When it settles: the first hour, from the peak on, that is calm and stays
-  // calm the hour after. Null when it doesn't within the forecast shown, and
-  // 'quiet' when nothing ever rises above calm.
   let calmIdx = null
   if (!peak || peak.score < CALM) calmIdx = 'quiet'
   else {
@@ -301,23 +224,16 @@ export function analyzeStorm({ weather, alerts, liveCode, start, count = 24 }) {
     detail: { thunderAt, capeMax, popMax, gustMax, gustAt, snowTotal, freezing, rainToday, snowTolerance: tolerance, snowDay: stormLevel(snowDay) },
     alerts: ranked,
     topAlert,
-    // The alert the page leads with (banner, countdown, ticker tag): the most
-    // urgent storm alert, else the most urgent of any. A Coastal Flood Warning
-    // outranks a Severe Thunderstorm Watch by tier, but on a page about the
-    // storm it shouldn't be the banner over it.
     leadAlert: topStorm ?? topAlert,
     dominant: dominantHazard(topStorm, hazards, thunderAt >= 0),
   }
 }
 
-// The hazard the page leads with (its ring is highlighted): the top alert's
-// hazard if there is one, then a
-// thunderstorm in the forecast (lightning is the danger, whatever else scores
-// higher), else the hazard scoring highest.
 function dominantHazard(topAlert, hazards, thunderSoon) {
   const event = topAlert?.properties?.event ?? ''
   if (/tornado/i.test(event)) return 'tornado'
   if (/flood/i.test(event)) return 'flood'
+  if (/rainfall/i.test(event)) return 'rain'
   if (/thunderstorm/i.test(event)) return 'thunder'
   if (HAZARD_ALERTS.snow.test(event)) return 'snow'
   if (/wind|hurricane|tropical/i.test(event)) return 'wind'
@@ -328,9 +244,6 @@ function dominantHazard(topAlert, hazards, thunderSoon) {
   return best
 }
 
-// The labelled parts of an NWS alert body. Zone alerts write them as
-// "* WHAT...", "* WHERE...", "* WHEN..."; storm-based warnings as "HAZARD...",
-// "SOURCE...", "IMPACT...". Each is its own paragraph either way.
 const FACT_LABELS = {
   WHAT: 'What', WHERE: 'Where', WHEN: 'When', IMPACT: 'Impacts', IMPACTS: 'Impacts',
   HAZARD: 'Hazard', SOURCE: 'Source',
@@ -350,17 +263,6 @@ export function alertFacts(description, max = 4) {
   return out
 }
 
-// ── Advance warning ─────────────────────────────────────────────────────────
-//
-// The Storm Center used to switch on only once the weather here had already
-// turned, which is too late to buy groceries or fill the car. It now has two
-// modes: 'live', when it is happening (or a storm-based warning is out), and
-// 'ahead', when a significant storm is in the next three days, or a storm
-// watch or warning is out before anything has started. Both come from the
-// same scores the page shows, so the banner and the dial can't disagree.
-
-// Alerts that have not ended yet. A cached feed can hold on to one past its
-// end time, and it went on switching the Storm Center on.
 export function activeAlerts(alerts, nowMs) {
   return (alerts ?? []).filter((a) => {
     const end = a?.properties?.ends ?? a?.properties?.expires
@@ -374,11 +276,65 @@ const OUTLOOK_HOURS = 72
 // Calm hours between two stormy spells that still make them one storm.
 const EVENT_GAP = 3
 
-// The first significant storm in the next three days, or null: a spell of
-// stormy hours (Low or worse) that peaks High or worse, or brings snow or ice
-// that is at least Moderate for this place (2 inches in Washington, more in
-// Denver, see snowTolerance). CAPE alone is fuel rather than a forecast, so a
-// thunder spell also needs thunder in the forecast or a real chance of rain.
+const SETTLE_MIN = 0.3 // inches more on the ground: about 1 cm, the depth's smallest step
+const SETTLE_FALL_MIN = 0.1 // inches falling, so a wobble in the depth alone is not snow
+const FROZEN_GROUND_F = 33
+
+function settlingSnow({ weather, hours, start }) {
+  const { hourly } = weather
+  const last = hourly.time.length - 1
+  const depthAt = (i) => {
+    const ft = hourly.snow_depth?.[i]
+    return Number.isFinite(ft) ? ft * 12 : null
+  }
+  const groundAt = (i) => {
+    const soil = hourly.soil_temperature_0cm?.[i]
+    if (Number.isFinite(soil)) return soil
+    const air = hourly.temperature_2m?.[i]
+    return Number.isFinite(air) ? air : null
+  }
+
+  const spells = []
+  let spell = null
+  let gap = 0
+  hours.forEach((h, k) => {
+    if (h.snowfall > 0 || SNOW_CODES.has(h.code)) {
+      if (!spell) spell = { from: k, to: k }
+      spell.to = k
+      gap = 0
+    } else if (spell && ++gap >= EVENT_GAP) {
+      spells.push(spell)
+      spell = null
+      gap = 0
+    }
+  })
+  if (spell) spells.push(spell)
+
+  for (const s of spells) {
+    const span = hours.slice(s.from, s.to + 1)
+    const fallen = span.reduce((sum, h) => sum + (Number.isFinite(h.snowfall) ? h.snowfall : 0), 0)
+    if (fallen < SETTLE_FALL_MIN) continue
+    const first = start + s.from
+    const base = depthAt(first - 1) ?? depthAt(first)
+    let settled
+    if (base != null) {
+      let top = base
+      for (let i = first; i <= Math.min(last, start + s.to + 2); i++) {
+        const d = depthAt(i)
+        if (d != null && d > top) top = d
+      }
+      settled = top - base
+    } else {
+      settled = span.reduce((sum, h, k) => {
+        const g = groundAt(first + k)
+        return g != null && g <= FROZEN_GROUND_F && Number.isFinite(h.snowfall) ? sum + h.snowfall : sum
+      }, 0)
+    }
+    if (settled >= SETTLE_MIN) return { ...s, fallen, settled }
+  }
+  return null
+}
+
 export function stormOutlook({ weather, alerts, liveCode, start, count = OUTLOOK_HOURS }) {
   const ranked = sortAlerts(alerts)
   const hours = scoreHours({ weather, ranked, liveCode, start, count })
@@ -400,7 +356,7 @@ export function stormOutlook({ weather, alerts, liveCode, start, count = OUTLOOK
   })
   if (run) runs.push(run)
 
-  for (const r of runs) {
+  const describe = (r, settled = null) => {
     const span = hours.slice(r.from, r.to + 1)
     const peakAt = span.reduce((best, h, k) => (h.score > span[best].score ? k : best), 0)
     const peak = span[peakAt]
@@ -410,20 +366,15 @@ export function stormOutlook({ weather, alerts, liveCode, start, count = OUTLOOK
     let severity = Math.max(peak.score, snowSeverity)
     // A glaze of ice is dangerous anywhere, however little falls.
     if (freezing) severity = Math.max(severity, 40)
+    if (settled != null) severity = Math.max(severity, CALM)
     const kind = freezing ? 'ice'
-      : peak.kind === 'snow' || (snowSeverity >= 20 && snowSeverity >= peak.score - 10) ? 'snow'
+      : settled != null || peak.kind === 'snow' || (snowSeverity >= 20 && snowSeverity >= peak.score - 10) ? 'snow'
       : peak.kind ?? 'rain'
-    const wintry = kind === 'snow' || kind === 'ice'
-    if (kind === 'thunder' && !span.some((h) => h.thunderCode) && (peak.pop ?? 0) < 40) continue
-    if (severity < (wintry ? 40 : 60)) continue
 
     let gustMax = null
     span.forEach((h) => { if (h.gust != null && (gustMax == null || h.gust > gustMax)) gustMax = h.gust })
     const end = r.to + 1 < hours.length ? r.to + 1 : null
     const capped = Math.min(100, severity)
-    // A storm already under way began before this hour: walk back through the
-    // forecast's earlier hours (the feed carries the day before) to its first
-    // stormy one, allowing the same calm gaps a storm is joined across.
     let beganTime = null
     if (r.from === 0 && start > 0) {
       const back = Math.min(start, 24)
@@ -454,33 +405,36 @@ export function stormOutlook({ weather, alerts, liveCode, start, count = OUTLOOK
       gustMax,
       freezing,
       thunder: span.some((h) => h.thunderCode),
+      settling: settled != null,
+      settled,
+      // What it took to count (see the loop below).
+      peakPop: peak.pop ?? 0,
     }
   }
-  return null
+
+  let storm = null
+  for (const r of runs) {
+    const o = describe(r)
+    const wintry = o.kind === 'snow' || o.kind === 'ice'
+    if (o.kind === 'thunder' && !o.thunder && o.peakPop < 40) continue
+    if (o.severity < (wintry ? 40 : 60)) continue
+    storm = o
+    break
+  }
+
+  const snow = settlingSnow({ weather, hours, start })
+  if (snow && (!storm || snow.to < storm.startIdx)) return describe(snow, snow.settled)
+  if (storm && snow && snow.from <= (storm.endIdx ?? hours.length)) {
+    return { ...storm, settling: true, settled: snow.settled }
+  }
+  return storm
 }
 
-// ── How much has fallen ─────────────────────────────────────────────────────
-//
-// A storm's rain and snow, split into what has already fallen and what is
-// still to come, over the window the Storm progress bar shows (a warning's
-// times, or the outlook's storm). The page fills a gauge with it.
-//
-// Open-Meteo's hourly amounts are each the total for the hour *ending* at that
-// time, so the slot stamped 3 PM covers 2 to 3 PM. A slot the window's start,
-// its end or now cuts through counts the share of it on that side. An hour
-// with any snowfall counts toward snow (its precipitation is mostly that
-// snow's water), every other hour toward rain, so neither is counted twice.
-//
-// The hours already gone are the model's account of them, not a gauge's: an
-// estimate, and the page says so.
 const HOUR_MS = 3600000
 // Below these a gauge would be filling with nothing worth a gauge.
 export const RAIN_GAUGE_MIN = 0.05
 export const SNOW_GAUGE_MIN = 0.1
 
-// `toMs` turns an hourly timestamp into ms since the epoch; `start`, `end` and
-// `now` are ms too. Returns { rain, snow }, each { fallen, total, frac } in
-// inches, or null when the storm brings too little of it.
 export function stormPrecip({ hourly, toMs, start, end, now }) {
   const times = hourly?.time ?? []
   const amount = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
@@ -503,26 +457,44 @@ export function stormPrecip({ hourly, toMs, start, end, now }) {
   return { rain: gauge(rain, RAIN_GAUGE_MIN), snow: gauge(snow, SNOW_GAUGE_MIN) }
 }
 
-// ── What happens when ───────────────────────────────────────────────────────
-//
-// The storm's window broken into what is happening across it: a lane per kind
-// of weather (snow, freezing rain, rain, thunder, strong winds) with the spans
-// it is forecast for, and a lane per storm alert with the span it is in force.
-// A tornado is never in a forecast, only in a warning, so alerts are how the
-// page can say "Tornado Warning 3:10 to 3:45 AM".
-//
-// The weather lanes read the hourly codes the way the rest of the page does
-// (the hour stamped 3 AM is 3 to 4 AM; scoreHours, the timeline), with the
-// live reading standing in for the forecast's code in the current hour. So a
-// snowfall the radar and stations see, and the model hasn't caught up with,
-// is on the snow lane from now. Snow also counts any hour the model puts
-// snowfall in, whatever its code says.
-//
-// `start` is the index of the current hour; `window` is { start, end } in ms
-// (the progress bar's); `toMs` turns an hourly timestamp into ms;
-// `windowAlert` is the alert that set the window, left out of the lanes since
-// the bar itself is it. Spans carry `from` and `to` in ms, `fromIso` and
-// `toIso` for their labels, and `level` (1 light to 4 extreme) to shade by.
+const WET_RAIN = 0.005 // inches in an hour: enough to count as falling
+const WET_SNOW = 0.01
+const SPELL_GAP = 2
+const SPELL_AHEAD = 12
+const SPELL_BACK = 24
+const SPELL_MAX = 48
+
+export function precipSpell({ hourly, toMs, now }) {
+  const times = hourly?.time ?? []
+  const wet = (i) => (hourly.precipitation?.[i] ?? 0) >= WET_RAIN || (hourly.snowfall?.[i] ?? 0) >= WET_SNOW
+  // The slot now falls in: the first whose hour ends after now.
+  const here = times.findIndex((t) => toMs(t) > now)
+  if (here < 0) return null
+
+  let first = -1
+  for (let i = here; i < Math.min(times.length, here + SPELL_AHEAD); i++) {
+    if (wet(i)) { first = i; break }
+  }
+  if (first < 0) return null
+
+  let from = first
+  let gap = 0
+  for (let i = first - 1; i >= Math.max(0, here - SPELL_BACK); i--) {
+    if (wet(i)) { from = i; gap = 0 } else if (++gap > SPELL_GAP) break
+  }
+
+  let to = first
+  let ended = false
+  gap = 0
+  const last = Math.min(times.length - 1, first + SPELL_MAX)
+  for (let i = first + 1; i <= last; i++) {
+    if (wet(i)) { to = i; gap = 0 } else if (++gap > SPELL_GAP) { ended = true; break }
+  }
+  const openEnded = !ended
+
+  return { start: toMs(times[from]) - HOUR_MS, end: toMs(times[to]), openEnded }
+}
+
 const STRONG_GUST = 40
 const DAMAGING_GUST = 58
 const LANE_ORDER = ['thunder', 'snow', 'ice', 'rain', 'wind']
@@ -572,8 +544,6 @@ export function stormPhases({ hourly, liveCode, start, toMs, window: w, alerts =
     spans: lanes[id].map((s) => ({ from: s.from, to: s.to, fromIso: s.fromIso, toIso: s.toIso, level: s.level })),
   }))
 
-  // Storm alerts in force at some point in the window, most urgent first, one
-  // lane each. Alert times are real instants, so they need no toMs.
   const alertLanes = sortAlerts(alerts)
     .filter((a) => a !== windowAlert && a.id !== windowAlert?.id && isStormAlert(a))
     .map((a) => {
@@ -617,9 +587,6 @@ export function outlookName(o) {
 
 const dayNumber = (date) => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86400000
 
-// When a naive local hour falls, said the way a forecast says it, from the
-// forecast's own current hour: "by 4 PM", "tonight", "tomorrow morning",
-// "early Saturday", "Saturday afternoon".
 export function whenText(iso, nowIso) {
   if (!iso || !nowIso) return ''
   const days = dayNumber(iso.slice(0, 10)) - dayNumber(nowIso.slice(0, 10))
@@ -643,15 +610,6 @@ function alertLook(event) {
   return 'storm'
 }
 
-// What a phone or the web Home should show of the Storm Center right now, or
-// null for nothing: { mode: 'live' | 'ahead', kind (its look), label, score
-// (what the dial reads), level, alert, outlook }.
-//
-// Live: a storm-based warning (stormCenterAlert); weather here now that is at
-// least Moderate, or freezing rain; or a significant storm (the outlook's)
-// already under way. Ordinary rain no longer opens it over a Low dial.
-// Ahead: a significant storm later in the next three days, or a storm watch
-// or warning in effect before the weather has turned.
 export function stormCenterState({ weather, alerts, liveCode, start }) {
   const ranked = sortAlerts(alerts)
   const storm = analyzeStorm({ weather, alerts: ranked, liveCode, start })
@@ -697,8 +655,6 @@ export function stormCenterState({ weather, alerts, liveCode, start }) {
   return null
 }
 
-// A sentence or three on a storm that is coming: when, how bad, what it
-// brings. `snowText` and `gustText` format amounts in the page's units.
 export function outlookNote(o, { snowText, gustText } = {}) {
   const when = whenText(o.startTime, o.nowTime)
   const peak = o.peakIdx > o.startIdx

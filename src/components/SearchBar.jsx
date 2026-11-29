@@ -46,9 +46,6 @@ export function SearchBar({ onSearch, results, onSelect, onUseLocation, onClear,
   const hasQuery = query.trim().length > 0
   const showDropdown = open
 
-  // The geocoding API often returns the same city several times (administrative
-  // variants at near-identical coordinates). Collapse them so each city appears
-  // once, keeping the first (highest-ranked) hit.
   const dedupedResults = results.reduce((acc, city) => {
     if (!acc.some(c => sameCity(c, city))) acc.push(city)
     return acc

@@ -1,8 +1,8 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import {
-  ArrowDown, ArrowUp, Thermometer, TreePine, Car, Footprints,
+  ArrowDown, ArrowUp, TreePine, Car, Footprints,
   CloudLightning, CloudHail, CloudSnow, CloudRain, CloudDrizzle, Wind, ThermometerSun,
-  ThermometerSnowflake, CloudFog, Sun, Moon, CloudSun, Cloud, Haze, Gauge, ChevronLeft, ChevronRight,
+  ThermometerSnowflake, CloudFog, Sun, Moon, CloudSun, Cloud, Haze,
 } from 'lucide-react'
 import { toTemp, tempInk } from '../utils/weatherCodes'
 import { formatWind } from '../utils/units'
@@ -39,15 +39,13 @@ function hazardIcon(h, night) {
   }
 }
 
+// The one colour everything takes with colour coding off.
+const MONO_INK = 'color-mix(in srgb, var(--text-primary) 70%, transparent)'
+
 const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-// A whole number that counts up from 0 when `play` turns on (or when it
-// remounts with it on), easing out over `duration` after `delay` ms; a later
-// change of value (a refresh) counts on from the number already showing. React
-// renders the final text; the count only rewrites that same text node while it
-// runs, so a missed frame or reduced motion still leaves the right number.
 function CountUp({ value, suffix = '', play, delay = 0, duration = 650 }) {
   const ref = useRef(null)
   const shownValue = useRef(null)
@@ -75,17 +73,30 @@ function CountUp({ value, suffix = '', play, delay = 0, duration = 650 }) {
   return <span ref={ref}>{`${value}${suffix}`}</span>
 }
 
-// Memoised: App re-renders for every overlay, toggle and keystroke, and the
-// props here are the reading and the settings, which those leave alone.
-export const TodayCard = memo(function TodayCard({ hourly, daily, current, yesterday, timezone, unit, units, airQuality }) {
-  // Which day the At a Glance card shows: null follows the clock (tomorrow from
-  // 9pm), a tap pins it. `slide` is the direction the last tap moved, so the
-  // pane slides in from that side; the first render doesn't animate.
+function GlanceThermometer({ f, refF, lo, hi, mono }) {
+  const at = (t) => 22 + 72 * Math.min(1, Math.max(0, (t - lo) / Math.max(1, hi - lo)))
+  const level = at(f)
+  const ref = refF != null ? at(refF) : null
+  const colder = ref != null && ref > level + 0.5
+  return (
+    <span className="glance-thermo" style={{ '--thermo-c': mono ? MONO_INK : tempInk(f) }} aria-hidden="true">
+      <span className="glance-thermo-tube">
+        {colder && <span className="glance-thermo-gap" style={{ bottom: `${level}%`, height: `${ref - level}%` }} />}
+        <span className="glance-thermo-fill" style={{ height: `${level}%` }} />
+        <span className="glance-thermo-ticks" />
+        {ref != null && <span className="glance-thermo-ref" style={{ bottom: `${ref}%` }} />}
+      </span>
+      <span className="glance-thermo-bulb" />
+    </span>
+  )
+}
+
+export const TodayCard = memo(function TodayCard({ hourly, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true }) {
+  const mono = !colorCode
+  const scoreInk = (score) => (mono ? MONO_INK : scoreColor(score))
   const [picked, setPicked] = useState(null)
   const [slide, setSlide] = useState(null)
 
-  // The entrance plays when the card first scrolls into view, not on mount, so
-  // a card further down the list isn't already settled by the time it's seen.
   const cardRef = useRef(null)
   const [shown, setShown] = useState(() => typeof IntersectionObserver === 'undefined')
   useEffect(() => {
@@ -104,13 +115,8 @@ export const TodayCard = memo(function TodayCard({ hourly, daily, current, yeste
   const hourStr = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone }).replace(/^24$/, '00')
   const fmtTemp = (f) => `${toTemp(f, unit)}°`
 
-  // A difference in the display unit: °C steps are bigger, so the same day can
-  // be "4° colder" in °F and "2° colder" in °C.
   const delta = (diffF) => Math.round(Math.abs(unit === 'C' ? diffF * 5 / 9 : diffF))
 
-  // A reading's second line: how far it moved and from what ("↑3° from
-  // 18°"), or "Same as yesterday" inside the 2°F the headline also calls the
-  // same (see direction), so a "Same" headline never sits over a "↑1°".
   const changeNote = (r) => {
     const dir = direction(r.diffF)
     const d = delta(r.diffF)
@@ -118,11 +124,6 @@ export const TodayCard = memo(function TodayCard({ hourly, daily, current, yeste
     return { cls: dir, arrow: `${dir === 'colder' ? '↓' : '↑'}${d}°`, text: `from ${fmtTemp(r.thenF)}` }
   }
 
-  // The At a Glance temperature tile, laid out like the Conditions tile beside
-  // it: the change big ("↑ 3°" over "warmer than this time yesterday", or
-  // "Same" over "as this time yesterday"), then a two-line row per reading,
-  // its temperature over what it moved from. Without anything to compare
-  // against it is the day's high, with the low as its one row.
   const tempStats = (tomorrow) => {
     const cmp = tomorrow
       ? compareTomorrowWithToday(daily)
@@ -135,6 +136,7 @@ export const TodayCard = memo(function TodayCard({ hourly, daily, current, yeste
         label: 'Temperature', cls: 'plain', bigNum: toTemp(hi, unit), ink: tempInk(hi),
         sub: `high ${tomorrow ? 'tomorrow' : 'today'}`,
         rows: lo != null ? [{ label: 'Low', f: lo }] : [],
+        thermo: { f: hi, refF: null, ...thermoScale([hi, lo]) },
       }
     }
     const d = delta(cmp.diffF)
@@ -154,9 +156,9 @@ export const TodayCard = memo(function TodayCard({ hourly, daily, current, yeste
         lo != null && loY != null && { label: 'Low', f: lo, diffF: lo - loY, thenF: loY, ref: 'yesterday' },
       ]
     }
-    // The thermometer icon takes the colour of the temperature the headline is
-    // about: now, or the high when it compares highs.
     const leadF = tomorrow ? cmp.high.tomorrow : (cmp.now ?? cmp.high).today
+    const refF = tomorrow ? cmp.high.today : (cmp.now ?? cmp.high).yesterday
+    const kept = rows.filter(Boolean)
     return {
       label: tomorrow ? 'vs today' : 'vs yesterday',
       cls: same ? 'same' : cmp.direction,
@@ -165,8 +167,23 @@ export const TodayCard = memo(function TodayCard({ hourly, daily, current, yeste
       bigNum: same ? null : d,
       sub: same ? `as ${than}` : `${cmp.direction} than ${than}`,
       ink: leadF != null ? tempInk(leadF) : undefined,
-      rows: rows.filter(Boolean),
+      rows: kept,
+      thermo: leadF != null
+        ? { f: leadF, refF, ...thermoScale([leadF, refF, ...kept.flatMap(r => [r.f, r.thenF])]) }
+        : null,
     }
+  }
+
+  const thermoScale = (temps) => {
+    const ts = temps.filter(t => t != null)
+    return { lo: Math.min(...ts) - 4, hi: Math.max(...ts) + 4 }
+  }
+
+  // A row's change for its aria label, in words.
+  const changeWords = (r) => {
+    const n = changeNote(r)
+    if (n.cls === 'same') return `same as ${r.ref}`
+    return `${delta(r.diffF)}° ${n.cls} than ${r.ref}, ${n.text}`
   }
 
   // ── At a Glance ──
@@ -203,157 +220,138 @@ export const TodayCard = memo(function TodayCard({ hourly, daily, current, yeste
     setPicked(id)
   }
 
-  // Stagger order for the entrance: the tiles, then each banner. The numbers
-  // start counting as their tile lands (CSS steps 70ms a tile on entry and
-  // 45ms on a day switch; see "At a Glance motion").
   let order = 0
   const tempAt = temp ? order++ : -1
   const condAt = ratings ? order++ : -1
+  const actsAt = ratings ? order++ : -1
   const alertsAt = order
   const countDelay = (i) => (slide ? 80 + i * 45 : 160 + i * 70)
 
+  const ring = (score, at, cls) => (
+    <span className={`glance-ring ${cls}`} style={{ '--score-c': scoreInk(score) }} aria-hidden="true">
+      <svg viewBox="0 0 44 44">
+        <circle className="glance-ring-track" cx="22" cy="22" r="19" pathLength="100" />
+        <circle className="glance-ring-fill" cx="22" cy="22" r="19" pathLength="100" style={{ strokeDasharray: `${score * 10} 100` }} />
+      </svg>
+      <CountUp value={score} play={shown} delay={countDelay(at)} />
+    </span>
+  )
+
   return (
-    <div ref={cardRef} className={`card glance-card${shown ? ' glance-card--shown' : ''}`}>
+    <div ref={cardRef} className={`card glance-card${shown ? ' glance-card--shown' : ''}${mono ? ' glance-card--mono' : ''}`}>
       <div className="glance-head">
         <div className="section-label">AT A GLANCE</div>
-        {/* A pager: the day showing, between a chevron back to today and one on
-            to tomorrow. Each chevron greys out at its end. */}
-        <div className="glance-days" role="group" aria-label="Day to show">
+        <div className={`glance-switch${isTomorrow ? ' glance-switch--tomorrow' : ''}`} role="group" aria-label="Day to show">
+          <span className="glance-switch-pill" aria-hidden="true" />
           <button
             type="button"
-            className="glance-nav"
+            className="glance-switch-btn"
             onClick={() => pick('today')}
-            disabled={!isTomorrow}
-            aria-label={`Show ${todayLabel.toLowerCase()}`}
+            aria-pressed={!isTomorrow}
           >
-            <ChevronLeft size={18} strokeWidth={2.25} aria-hidden="true" />
+            {todayLabel}
           </button>
-          <span
-            key={day}
-            className={`glance-days-label${slide ? ` glance-days-label--${slide}` : ''}`}
-            aria-live="polite"
-          >
-            {isTomorrow ? 'Tomorrow' : todayLabel}
-          </span>
           <button
             type="button"
-            className="glance-nav"
+            className="glance-switch-btn"
             onClick={() => pick('tomorrow')}
-            disabled={isTomorrow || !tomorrowWin}
-            aria-label="Show tomorrow"
+            disabled={!tomorrowWin}
+            aria-pressed={isTomorrow}
           >
-            <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
+            Tomorrow
           </button>
         </div>
       </div>
 
       <div key={day} className={`glance-pane${slide ? ` glance-pane--${slide}` : ''}`}>
         {(temp || ratings) && (
-          <div className="glance-stats">
+          <div className="glance-hero">
             {temp && (
-              <div className="glance-tile glance-anim" style={{ '--i': tempAt }}>
-                <div className="glance-tile-label">
-                  <Thermometer size={13} style={{ color: temp.ink }} aria-hidden="true" />
-                  {temp.label}
-                </div>
-                <div className="glance-head-block">
+              <div className="glance-temp glance-anim" style={{ '--i': tempAt }}>
+                {temp.thermo && <GlanceThermometer {...temp.thermo} mono={mono} />}
+                <div className="glance-temp-text">
                   <div className={`glance-big glance-big--${temp.cls}`}>
-                    {temp.Icon && <temp.Icon size={22} strokeWidth={2.75} className="glance-big-icon" aria-hidden="true" />}
+                    {temp.Icon && <temp.Icon size={24} strokeWidth={2.75} className="glance-big-icon" aria-hidden="true" />}
                     {temp.bigNum != null
                       ? <CountUp value={temp.bigNum} suffix="°" play={shown} delay={countDelay(tempAt)} />
                       : <span>{temp.big}</span>}
                   </div>
                   <div className="glance-sub">{temp.sub}</div>
+                  {temp.rows.length > 0 && (
+                    <div className="glance-trows">
+                      {temp.rows.map(r => {
+                        const n = r.diffF != null ? changeNote(r) : null
+                        return (
+                          <div
+                            key={r.label}
+                            className="glance-trow"
+                            aria-label={`${r.label} ${fmtTemp(r.f)}${n ? `, ${changeWords(r)}` : ''}`}
+                          >
+                            <span className="glance-trow-name" aria-hidden="true">{r.label}</span>
+                            <span className="glance-trow-value" aria-hidden="true">{fmtTemp(r.f)}</span>
+                            {n && (
+                              <span className={`glance-trow-change glance-trow-change--${n.cls}`} aria-hidden="true">
+                                {n.arrow ?? '='}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
-                {temp.rows.length > 0 && (
-                  <div className="glance-rows">
-                    {temp.rows.map(r => {
-                      const n = r.diffF != null ? changeNote(r) : null
-                      return (
-                        <div key={r.label} className="glance-item">
-                          <span className="glance-item-name">{r.label}</span>
-                          <span className="glance-item-value">{fmtTemp(r.f)}</span>
-                          {n && (
-                            <span className="glance-item-note">
-                              {n.arrow && <span className={`glance-item-change glance-item-change--${n.cls}`}>{n.arrow} </span>}
-                              {n.text}
-                            </span>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
               </div>
             )}
 
-            {/* Conditions, in the same shape: the overall score as a ring out
-                of 10 with its word and the stretch of the day it covers, then
-                a two-line row per activity, its score over the reason for it
-                (once a tooltip only, which a phone never shows). */}
             {ratings && (
-              <div className="glance-tile glance-anim" style={{ '--i': condAt }}>
-                <div className="glance-tile-label">
-                  <Gauge size={13} aria-hidden="true" />
-                  Conditions
-                </div>
-                <div
-                  className="glance-head-block glance-score"
-                  style={{ '--score-c': scoreColor(ratings.overall) }}
-                  role="meter" aria-valuemin={1} aria-valuemax={10} aria-valuenow={ratings.overall}
-                  aria-label={`Conditions: ${ratings.overall} out of 10, ${scoreLabel(ratings.overall).toLowerCase()}, ${win.label.toLowerCase()}`}
-                >
-                  <span className="glance-ring" aria-hidden="true">
-                    <svg viewBox="0 0 44 44">
-                      <circle className="glance-ring-track" cx="22" cy="22" r="19" pathLength="100" />
-                      <circle
-                        className="glance-ring-fill"
-                        cx="22" cy="22" r="19" pathLength="100"
-                        style={{ strokeDasharray: `${ratings.overall * 10} 100` }}
-                      />
-                    </svg>
-                    <CountUp value={ratings.overall} play={shown} delay={countDelay(condAt)} />
-                  </span>
-                  <span className="glance-score-text" aria-hidden="true">
-                    <span className="glance-score-word">{scoreLabel(ratings.overall)}</span>
-                    <span className="glance-score-when">{win.label}</span>
-                  </span>
-                </div>
-                <div className="glance-rows">
-                  {ACTIVITIES.map(({ id, label, Icon }, row) => {
-                    const r = ratings[id]
-                    return (
-                      <div
-                        key={id}
-                        className="glance-item glance-item--icon"
-                        style={{ '--r': row, '--score-c': scoreColor(r.score) }}
-                        role="meter" aria-valuemin={1} aria-valuemax={10} aria-valuenow={r.score}
-                        aria-label={`${label}: ${r.score} out of 10, ${r.reason}`}
-                      >
-                        <Icon size={14} className="glance-item-icon" aria-hidden="true" />
-                        <span className="glance-item-name" aria-hidden="true">{label}</span>
-                        <span className="glance-item-value glance-item-score" aria-hidden="true">{r.score}</span>
-                        <span className="glance-item-note" aria-hidden="true">{r.reason}</span>
-                      </div>
-                    )
-                  })}
-                </div>
+              <div
+                className="glance-score glance-anim"
+                style={{ '--i': condAt }}
+                role="meter" aria-valuemin={1} aria-valuemax={10} aria-valuenow={ratings.overall}
+                aria-label={`Conditions: ${ratings.overall} out of 10, ${scoreLabel(ratings.overall).toLowerCase()}, ${win.label.toLowerCase()}`}
+              >
+                {ring(ratings.overall, condAt, 'glance-ring--big')}
+                <span className="glance-score-word" aria-hidden="true">{scoreLabel(ratings.overall)}</span>
+                <span className="glance-score-when" aria-hidden="true">{win.label}</span>
               </div>
             )}
           </div>
         )}
 
+        {ratings && (
+          <div className="glance-acts glance-anim" style={{ '--i': actsAt }}>
+            {ACTIVITIES.map(({ id, label, Icon }) => {
+              const r = ratings[id]
+              return (
+                <div
+                  key={id}
+                  className="glance-act"
+                  role="meter" aria-valuemin={1} aria-valuemax={10} aria-valuenow={r.score}
+                  aria-label={`${label}: ${r.score} out of 10, ${r.reason}`}
+                >
+                  {ring(r.score, actsAt, 'glance-ring--small')}
+                  <span className="glance-act-name" aria-hidden="true">
+                    <Icon size={13} strokeWidth={2.25} aria-hidden="true" />
+                    {label}
+                  </span>
+                  <span className="glance-act-reason" aria-hidden="true">{r.reason}</span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
         {hazards.length > 0 && (
-          <ul className="glance-alerts" aria-label="What to expect">
+          <ul className="glance-alerts glance-anim" style={{ '--i': alertsAt }} aria-label="What to expect">
             {hazards.map((h, n) => {
               const Icon = hazardIcon(h, nightSky)
               return (
                 <li
                   key={h.id}
                   className={`glance-alert glance-alert--${h.level} glance-anim`}
-                  style={{ '--glance-c': LEVEL_COLOR[h.level], '--i': alertsAt + n }}
+                  style={{ '--glance-c': mono ? MONO_INK : LEVEL_COLOR[h.level], '--i': alertsAt + n }}
                 >
-                  <span className="glance-alert-icon"><Icon size={18} className="glance-alert-svg" aria-hidden="true" /></span>
+                  <span className="glance-alert-icon"><Icon size={22} className="glance-alert-svg" aria-hidden="true" /></span>
                   <div className="glance-alert-body">
                     <div className="glance-alert-top">
                       <span className="glance-alert-label">{h.label}</span>

@@ -1,15 +1,3 @@
-// Header button icons: the phone shells' corner buttons (Locations, Search,
-// Settings), from Phosphor's Regular weight (buildings, magnifying-glass,
-// gear-six), copied from @phosphor-icons/core 2.1.1, MIT licensed,
-// Copyright (c) 2023 Phosphor Icons.
-//
-// Phosphor in place of the Fluent emoji outlines these used to be: those read
-// as emoji, chunky and decorative, where a geometric interface set reads as
-// controls and sits closer to the system icons on iOS. Every fill is
-// currentColor, so the buttons' own colour rules (white over a sky, Material
-// on-surface on Android, …) decide what they look like. The web layout keeps
-// its Lucide line icons.
-
 function Glyph({ size = 24, className, style, children }) {
   return (
     <svg

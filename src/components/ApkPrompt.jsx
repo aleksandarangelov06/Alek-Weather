@@ -3,19 +3,12 @@ import { X } from 'lucide-react'
 import { APK_URL, isAndroidWeb } from '../utils/apk'
 
 const DISMISSED_KEY = 'alek-weather-apk-prompt-dismissed'
-// Same reasoning as the update bar: let the weather land first, so the bar
-// doesn't read as part of the loading screen.
 const DELAY_MS = 4000
 
 function wasDismissed() {
   try { return localStorage.getItem(DISMISSED_KEY) === '1' } catch { return false }
 }
 
-/**
- * "Get the Android app" bar for the web version on an Android phone. Shown
- * once; closing it (or tapping Download) puts it away for good. Settings keeps
- * a permanent Download row for anyone who wants it later.
- */
 export function ApkPrompt() {
   const [show, setShow] = useState(false)
 

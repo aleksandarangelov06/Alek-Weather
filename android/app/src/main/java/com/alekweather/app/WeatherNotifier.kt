@@ -13,14 +13,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
-/**
- * Posts the app's weather notifications.
- *
- * Lives outside [MainActivity] because [WeatherCheckWorker] posts the same
- * notifications with no Activity — and usually no process — around: everything
- * here takes a plain Context so the foreground bridge and the background worker
- * share one channel, one tag scheme, and one permission check.
- */
 object WeatherNotifier {
     /** Channel the weather notifications post to (required on 26+). */
     const val CHANNEL_ID = "weather"
@@ -36,11 +28,6 @@ object WeatherNotifier {
             .createNotificationChannel(channel)
     }
 
-    /**
-     * Whether a notification would actually be shown. The grant can be revoked
-     * from system settings between runs, so the worker re-checks on every pass
-     * rather than trusting what the toggle stored.
-     */
     fun canPost(context: Context): Boolean {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
@@ -49,16 +36,6 @@ object WeatherNotifier {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    /**
-     * Posts (or replaces) a notification. `tag` doubles as the dedup key, so
-     * re-firing the same alert updates the existing one rather than stacking.
-     *
-     * `icon` is one of the ic_notify_* drawables, chosen by the caller from the
-     * weather it is reporting. It defaults to the launcher icon so nothing can
-     * post without one; the launcher icon is a poor status-bar glyph (the
-     * system masks small icons to their alpha, which turns a full-colour square
-     * into a solid blob), so every real call passes a silhouette.
-     */
     @SuppressLint("MissingPermission")
     fun post(
         context: Context,
@@ -80,8 +57,6 @@ object WeatherNotifier {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(icon)
-            // The accent the shade tints the icon and the app name with. Without
-            // it the system picks its own grey, and the icons read as disabled.
             .setColor(ContextCompat.getColor(context, R.color.icon_bg))
             .setContentTitle(title)
             .setContentText(body)
