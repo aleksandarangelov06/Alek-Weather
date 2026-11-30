@@ -36,8 +36,6 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
@@ -103,14 +101,6 @@ class MainActivity : AppCompatActivity() {
 
         /** Below this relative luminance a background needs light (white) icons. */
         const val LIGHT_ICON_THRESHOLD = 0.5
-
-        /** GitHub Releases API for the sideload self-update (see [Updater]). */
-        const val LATEST_RELEASE_URL =
-            "https://api.github.com/repos/aleksandarangelov06/Alek-Weather/releases/latest"
-
-        /** Every release APK is served from under here; nothing else is installed. */
-        const val RELEASE_DOWNLOAD_PREFIX =
-            "https://github.com/aleksandarangelov06/Alek-Weather/releases/download/"
     }
 
     @Volatile private var offeredApkUrl: String? = null
@@ -118,11 +108,15 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // First, so the forecast is on its way while the WebView starts up.
+        LaunchPrefetch.start(this)
         applyEdgeToEdge()
         val bootLook = BootLook.load(this)
         val bootDark = bootLook.dark(this)
         val bootArt = BootArt.renderAsync(resources.displayMetrics.density, bootDark)
         WeatherNotifier.ensureChannel(this)
+        AppUpdater.ensureChannel(this)
+        if (AppUpdater.autoEnabled(this)) UpdateWorker.schedule(this) else UpdateWorker.cancel(this)
         notifAsked = getSharedPreferences(NotifyStore.PREFS, MODE_PRIVATE).getBoolean("asked", false)
 
         val loader = WebViewAssetLoader.Builder()
@@ -187,6 +181,7 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest,
             ): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
+                ?: LaunchPrefetch.intercept(applicationContext, request)
 
             override fun shouldOverrideUrlLoading(
                 view: WebView,
@@ -567,6 +562,20 @@ class MainActivity : AppCompatActivity() {
         callback.invoke(origin, ok, false)
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppUpdater.foreground = true
+    }
+
+    override fun onStop() {
+        AppUpdater.foreground = false
+        // A downloaded update installs once the app is out of the way (installing restarts it).
+        if (!isChangingConfigurations && AppUpdater.autoEnabled(this)) {
+            AppUpdater.installDownloadedSoon(this)
+        }
+        super.onStop()
+    }
+
     override fun onPause() {
         web.onPause()
         web.pauseTimers()
@@ -581,6 +590,7 @@ class MainActivity : AppCompatActivity() {
         // Same for the widgets, unless their forecast is only a few minutes old.
         val fetchedAt = WidgetData.cache(this)?.optLong("fetchedAt") ?: 0L
         if (System.currentTimeMillis() - fetchedAt > WIDGET_FRESH_MS) WidgetRefreshWorker.refreshNow(this)
+        if (AppUpdater.autoEnabled(this)) UpdateWorker.checkSoon(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -591,13 +601,6 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         updateIo.shutdownNow()
         super.onDestroy()
-    }
-
-    /** Installed versionName, e.g. "0.2"; "" if it can't be read. */
-    private fun installedVersion(): String = try {
-        packageManager.getPackageInfo(packageName, 0).versionName ?: ""
-    } catch (e: PackageManager.NameNotFoundException) {
-        ""
     }
 
     private fun emitUpdate(event: String, detailJson: String) {
@@ -611,24 +614,32 @@ class MainActivity : AppCompatActivity() {
 
     inner class Updater {
         @JavascriptInterface
-        fun currentVersion(): String = installedVersion()
+        fun currentVersion(): String = AppUpdater.installedVersion(this@MainActivity)
+
+        /** Whether updates download and install on their own (Settings > App updates). */
+        @JavascriptInterface
+        fun isAuto(): Boolean = AppUpdater.autoEnabled(this@MainActivity)
+
+        @JavascriptInterface
+        fun setAuto(on: Boolean) = AppUpdater.setAutoEnabled(applicationContext, on)
+
+        /** Android 12+: automatic updates install without asking. Older: a notification asks. */
+        @JavascriptInterface
+        fun canInstallSilently(): Boolean = AppUpdater.canInstallSilently()
 
         /** Compare the latest release tag with the installed version; report back. */
         @JavascriptInterface
         fun check() {
             updateIo.execute {
                 try {
-                    val release = JSONObject(httpGet(LATEST_RELEASE_URL))
-                    val latest = release.optString("tag_name").removePrefix("v").trim()
-                    val current = installedVersion()
-                    val apkUrl = apkAssetUrl(release)
-                        ?.takeIf { it.startsWith(RELEASE_DOWNLOAD_PREFIX) }
-                    offeredApkUrl = apkUrl
+                    val release = AppUpdater.fetchLatest()
+                    val current = AppUpdater.installedVersion(this@MainActivity)
+                    offeredApkUrl = release.apkUrl
                     val out = JSONObject()
                         .put("current", current)
-                        .put("latest", latest)
-                    if (apkUrl != null && isNewer(latest, current)) {
-                        out.put("status", "available").put("url", apkUrl)
+                        .put("latest", release.version)
+                    if (release.apkUrl != null && AppUpdater.isNewer(release.version, current)) {
+                        out.put("status", "available").put("url", release.apkUrl)
                     } else {
                         out.put("status", "current")
                     }
@@ -644,7 +655,7 @@ class MainActivity : AppCompatActivity() {
         fun install(url: String) {
             updateIo.execute {
                 try {
-                    if (url != offeredApkUrl || !url.startsWith(RELEASE_DOWNLOAD_PREFIX)) {
+                    if (url != offeredApkUrl || !url.startsWith(AppUpdater.RELEASE_DOWNLOAD_PREFIX)) {
                         throw java.io.IOException("Update URL not recognised; check for updates again")
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -661,7 +672,12 @@ class MainActivity : AppCompatActivity() {
                         emitUpdate("alekupdate", JSONObject().put("status", "permission").toString())
                         return@execute
                     }
-                    val apk = downloadApk(url)
+                    val apk = File(cacheDir, "update.apk")
+                    AppUpdater.download(url, apk) { pct -> emitUpdate("alekupdateprogress", pct.toString()) }
+                    if (!AppUpdater.isNewerBuildOfUs(this@MainActivity, apk)) {
+                        apk.delete()
+                        throw java.io.IOException("The download isn't a newer Alek Weather")
+                    }
                     launchInstaller(apk)
                 } catch (e: Exception) {
                     emitUpdate("alekupdate", errorJson(e))
@@ -673,87 +689,10 @@ class MainActivity : AppCompatActivity() {
     private fun errorJson(e: Exception): String =
         JSONObject().put("status", "error").put("error", e.message ?: "Network error").toString()
 
-    /** First .apk asset's browser_download_url, or null if the release has none. */
-    private fun apkAssetUrl(release: JSONObject): String? {
-        val assets = release.optJSONArray("assets") ?: return null
-        for (i in 0 until assets.length()) {
-            val asset = assets.optJSONObject(i) ?: continue
-            if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
-                return asset.optString("browser_download_url").ifEmpty { null }
-            }
-        }
-        return null
-    }
-
-    /** Dotted numeric compare ("0.10" > "0.9"), tolerant of unequal segment counts. */
-    private fun isNewer(latest: String, current: String): Boolean {
-        if (latest.isEmpty()) return false
-        if (current.isEmpty()) return true
-        val a = latest.split(".")
-        val b = current.split(".")
-        for (i in 0 until maxOf(a.size, b.size)) {
-            val x = a.getOrNull(i)?.toIntOrNull() ?: 0
-            val y = b.getOrNull(i)?.toIntOrNull() ?: 0
-            if (x != y) return x > y
-        }
-        return false
-    }
-
-    private fun httpGet(url: String): String {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15000
-            readTimeout = 15000
-            // GitHub rejects requests without a User-Agent; the Accept pins the API version.
-            setRequestProperty("User-Agent", "AlekWeather-Android")
-            setRequestProperty("Accept", "application/vnd.github+json")
-        }
-        try {
-            if (conn.responseCode !in 200..299) throw java.io.IOException("HTTP ${conn.responseCode}")
-            return conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    /** Streams the release APK into cacheDir, emitting percent progress as it goes. */
-    private fun downloadApk(url: String): File {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15000
-            readTimeout = 30000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "AlekWeather-Android")
-        }
-        try {
-            if (conn.responseCode !in 200..299) throw java.io.IOException("HTTP ${conn.responseCode}")
-            val total = conn.contentLength.toLong()
-            val out = File(cacheDir, "update.apk")
-            var lastPct = -1
-            conn.inputStream.use { input ->
-                out.outputStream().use { sink ->
-                    val buf = ByteArray(64 * 1024)
-                    var read = input.read(buf)
-                    var done = 0L
-                    while (read >= 0) {
-                        sink.write(buf, 0, read)
-                        done += read
-                        if (total > 0) {
-                            val pct = (done * 100 / total).toInt()
-                            if (pct != lastPct) {
-                                lastPct = pct
-                                emitUpdate("alekupdateprogress", pct.toString())
-                            }
-                        }
-                        read = input.read(buf)
-                    }
-                }
-            }
-            return out
-        } finally {
-            conn.disconnect()
-        }
-    }
-
+    /**
+     * The tap-to-update path goes through the classic installer screen rather than a session:
+     * it ends on Android's "Open" button, so the app comes straight back after updating.
+     */
     private fun launchInstaller(apk: File) {
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
         val intent = Intent(Intent.ACTION_VIEW).apply {

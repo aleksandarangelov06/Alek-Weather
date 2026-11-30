@@ -54,6 +54,10 @@ const NWS_REQUEST_TIMEOUT_MS = 6000
 const NWS_BUDGET_MS = 10000
 const NWS_GRACE_MS = 2500
 const RADAR_WAIT_MS = 3500
+// Shorter waits while the launch screen is up: getting into the app beats holding it for
+// NWS and radar, which merge in when they land (nwsLate, radarLate).
+const NWS_GRACE_QUICK_MS = 1000
+const RADAR_WAIT_QUICK_MS = 1500
 export const RADAR_REFRESH_MS = 5 * 60 * 1000
 const GEOCODE_TIMEOUT_MS = 8000
 
@@ -650,10 +654,10 @@ async function walkStations(loc, key, point, known, nwsFetch) {
   return { obs: null, dry }
 }
 
-export async function loadForecast(loc, { lite = false } = {}) {
+export async function loadForecast(loc, { lite = false, quick = false } = {}) {
   assertOpenMeteoQuota()
   const radarPromise = sampleRadar(loc.latitude, loc.longitude)
-  const radarWaitUntil = Date.now() + RADAR_WAIT_MS
+  const radarWaitUntil = Date.now() + (quick ? RADAR_WAIT_QUICK_MS : RADAR_WAIT_MS)
   // One budget for every NWS request in this load; each also has its own limit.
   const nwsBudget = AbortSignal.timeout(NWS_BUDGET_MS)
   const nwsFetch = (url) => fetchWithin(url, NWS_REQUEST_TIMEOUT_MS, { headers: NWS_HEADERS, signal: nwsBudget })
@@ -711,7 +715,7 @@ export async function loadForecast(loc, { lite = false } = {}) {
     let graceTimer = 0
     const first = await Promise.race([
       overlay,
-      new Promise(resolve => { graceTimer = setTimeout(() => resolve(GRACE), NWS_GRACE_MS) }),
+      new Promise(resolve => { graceTimer = setTimeout(() => resolve(GRACE), quick ? NWS_GRACE_QUICK_MS : NWS_GRACE_MS) }),
     ])
     clearTimeout(graceTimer)
     if (first === GRACE) {
@@ -986,7 +990,8 @@ export function useWeather(initialCity = null) {
       setAlerts([])
     }
     try {
-      const { data, alertFeatures, aqiPending, radarLate, nwsLate } = await loadForecast(loc)
+      const quick = typeof document !== 'undefined' && !!document.getElementById('boot')
+      const { data, alertFeatures, aqiPending, radarLate, nwsLate } = await loadForecast(loc, { quick })
 
       if (fetchIdRef.current !== fetchId) return
       setWeather(data)

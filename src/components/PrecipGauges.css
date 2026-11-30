@@ -10,6 +10,9 @@
   --gauge-snow-base: #bcd7ee;
   --gauge-snow-icon: #cfe6fb;
   --gauge-flake: #f4f9ff;
+  /* Set here, not inherited: a sky-tinted card swaps --text-primary to white
+     while the color inherited from above it stays dark. */
+  color: var(--text-primary);
   flex: 1 1 240px;
   display: flex;
   align-items: center;
@@ -214,6 +217,12 @@
   --gauge-snow-icon: #5f9bd0;
   --gauge-flake: #8dbae2;
 }
+/* Light theme under a cloudy sky: the card is tinted dark, so snow takes its
+   dark-card colors too. */
+.sky-lvl-slight .precip-totals .sc-gauge,
+.sky-lvl-medium .precip-totals .sc-gauge,
+.sky-lvl-dark .precip-totals .sc-gauge,
+.sky-lvl-darkest .precip-totals .sc-gauge,
 [data-theme="dark"] .precip-totals .sc-gauge {
   --gauge-snow-top: #f4f9ff;
   --gauge-snow-base: #bcd7ee;

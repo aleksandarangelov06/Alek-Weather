@@ -12,6 +12,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import java.time.LocalDateTime
@@ -82,23 +83,44 @@ object WidgetRenderer {
         }
     }
 
+    /** A widget's size on the home screen, in dp. */
+    class Size(val width: Int, val height: Int)
+
+    private fun WidgetKind.designSize() = Size(designWidth, designHeight)
+
+    /**
+     * The size the launcher gives a placed widget: the narrow, tall end of its range in portrait,
+     * the wide, short end in landscape. The design size when the launcher hasn't said.
+     */
+    private fun sizeOf(context: Context, manager: AppWidgetManager, kind: WidgetKind, id: Int): Size {
+        val o = manager.getAppWidgetOptions(id)
+        val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val w = o.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+        val h = o.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+        return if (w > 0 && h > 0) Size(w, h) else kind.designSize()
+    }
+
     fun updateAll(context: Context) {
         val snap = WidgetSnapshot.from(WidgetData.cache(context))
         val manager = AppWidgetManager.getInstance(context)
         for (kind in WidgetKind.values()) {
-            for (id in kind.ids(context)) manager.updateAppWidget(id, build(context, kind, id, snap))
+            for (id in kind.ids(context)) manager.updateAppWidget(id, build(context, manager, kind, id, snap))
         }
     }
 
     fun update(context: Context, kind: WidgetKind, id: Int) {
         val snap = WidgetSnapshot.from(WidgetData.cache(context))
-        AppWidgetManager.getInstance(context).updateAppWidget(id, build(context, kind, id, snap))
+        val manager = AppWidgetManager.getInstance(context)
+        manager.updateAppWidget(id, build(context, manager, kind, id, snap))
     }
 
-    private fun build(context: Context, kind: WidgetKind, id: Int, snap: WidgetSnapshot?): RemoteViews =
-        build(context, kind, WidgetPrefs.style(context, id), WidgetPrefs.theme(context, id), snap, clickable = true)
+    private fun build(context: Context, manager: AppWidgetManager, kind: WidgetKind, id: Int, snap: WidgetSnapshot?): RemoteViews =
+        build(
+            context, kind, WidgetPrefs.style(context, id), WidgetPrefs.theme(context, id), snap,
+            clickable = true, size = sizeOf(context, manager, kind, id),
+        )
 
-    /** Also used by the setup screen for its live preview, with [clickable] off. */
+    /** Also used by the setup screen for its live preview, with [clickable] off, at the design size. */
     fun build(
         context: Context,
         kind: WidgetKind,
@@ -106,6 +128,7 @@ object WidgetRenderer {
         theme: WidgetTheme,
         snap: WidgetSnapshot?,
         clickable: Boolean,
+        size: Size = kind.designSize(),
     ): RemoteViews {
         if (kind == WidgetKind.ICON) return buildIcon(context, snap, clickable)
         val pal = palette(context, style, theme)
@@ -143,20 +166,45 @@ object WidgetRenderer {
         v.ink(context, R.id.temp, pal.text)
         v.setImageViewResource(R.id.icon, WeatherCodes.icon(snap.code, snap.isDay, pal.lightSurface))
 
+        // Room past the design size, in dp, which goes to more forecast rather than blank space.
+        // Text grows with the system font size, and the design height with it.
+        val fontScale = context.resources.configuration.fontScale
+        val extraW = size.width - kind.designWidth
+        val extraH = size.height - (kind.designHeight * fontScale).roundToInt()
+        val strip = (STRIP_DP * fontScale).roundToInt()
+        // Hours share the width, so the design's six stay until there is room for a seventh.
+        val wideHours = (DESIGN_HOURS + extraW / HOUR_DP).coerceAtLeast(MIN_HOURS)
+
         when (kind) {
             WidgetKind.COMPACT -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
+                // Tall enough: the next hours along the bottom. What's left grows the reading.
+                val fit = (size.width - COMPACT_PADDING_DP) / COMPACT_HOUR_DP
+                val hours = if (extraH >= strip && fit >= MIN_HOURS) fit else 0
+                hourStrip(context, v, pal, fmt, snap, hours)
+                val room = size.height - (if (hours > 0) strip else 0)
+                val scale = minOf(size.width.toFloat() / kind.designWidth, room / (kind.designHeight * fontScale))
+                hero(v, scale, tempSp = 48f, iconDp = 36f)
             }
             WidgetKind.NOW3 -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
                 v.setInt(R.id.divider, "setBackgroundColor", pal.line.resolve(context))
-                dayColumns(context, v, pal, fmt, snap)
+                dayColumns(context, v, pal, fmt, snap.days.take((DESIGN_DAYS + extraW / DAY_COL_DP).coerceAtLeast(1)))
+                hero(v, size.height / (kind.designHeight * fontScale), tempSp = 50f, iconDp = 40f)
             }
             WidgetKind.HOURLY -> {
                 val detail = snap.precipNote?.full ?: fmt.hiLo(snap.hiF, snap.loF)
                 v.setTextViewText(R.id.summary, if (detail.isEmpty()) label else "$label · $detail")
                 v.ink(context, R.id.summary, pal.sub)
-                hourCells(context, v, pal, fmt, snap)
+                hourCells(context, v, pal, fmt, snap.hours.take(wideHours))
+                // Tall enough for two or more rows: the coming days below the hours.
+                val rows = (extraH - DIVIDER_DP) / DAY_ROW_DP
+                val days = if (rows >= 2) snap.days.take(rows) else emptyList()
+                val shown = if (days.isEmpty()) View.GONE else View.VISIBLE
+                v.setViewVisibility(R.id.divider, shown)
+                v.setViewVisibility(R.id.days, shown)
+                v.setInt(R.id.divider, "setBackgroundColor", pal.line.resolve(context))
+                dayRows(context, v, pal, fmt, days)
             }
             WidgetKind.DETAILS -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
@@ -164,14 +212,19 @@ object WidgetRenderer {
                 v.setViewVisibility(R.id.updated, View.VISIBLE)
                 v.ink(context, R.id.updated, pal.sub)
                 tiles(context, v, pal, fmt, snap)
+                // Tall enough: the next hours between the reading and the tiles.
+                hourStrip(context, v, pal, fmt, snap, if (extraH >= strip) wideHours else 0)
             }
             WidgetKind.COMBO -> {
                 val feels = snap.feelsF?.let { "Feels ${fmt.temp(it)} · " } ?: ""
                 condition(context, v, pal, label, feels + fmt.hiLo(snap.hiF, snap.loF))
                 alert(context, v, pal, snap)
-                hourCells(context, v, pal, fmt, snap)
+                hourCells(context, v, pal, fmt, snap.hours.take(wideHours))
                 v.setInt(R.id.divider, "setBackgroundColor", pal.line.resolve(context))
-                dayRows(context, v, pal, fmt, snap)
+                // The design fits three rows under an alert; without one, its room goes to more days.
+                val room = extraH + if (snap.alert == null) (ALERT_DP * fontScale).roundToInt() else 0
+                val rows = (DESIGN_DAYS + Math.floorDiv(room, DAY_ROW_DP)).coerceAtLeast(1)
+                dayRows(context, v, pal, fmt, snap.days.take(rows))
             }
             WidgetKind.ICON -> Unit // built by buildIcon, above
         }
@@ -206,9 +259,29 @@ object WidgetRenderer {
     /** Shown from 20%: below that a number on every slot is noise. */
     private fun pop(p: Int?): String = if (p != null && p >= 20) "$p%" else ""
 
-    private fun dayColumns(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, snap: WidgetSnapshot) {
+    /**
+     * The big temperature and icon at [scale] times their layout size, between 1 and [MAX_HERO].
+     * Set on every render, small or not: launchers reuse the views from the last one.
+     */
+    private fun hero(v: RemoteViews, scale: Float, tempSp: Float, iconDp: Float) {
+        val s = scale.coerceIn(1f, MAX_HERO)
+        v.setTextViewTextSize(R.id.temp, TypedValue.COMPLEX_UNIT_SP, tempSp * s)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            v.setViewLayoutWidth(R.id.icon, iconDp * s, TypedValue.COMPLEX_UNIT_DIP)
+            v.setViewLayoutHeight(R.id.icon, iconDp * s, TypedValue.COMPLEX_UNIT_DIP)
+        }
+    }
+
+    /** An hour strip that only some sizes show: [count] hours, or hidden at 0. */
+    private fun hourStrip(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, snap: WidgetSnapshot, count: Int) {
+        val hours = snap.hours.take(count.coerceAtLeast(0))
+        v.setViewVisibility(R.id.hours, if (hours.isEmpty()) View.GONE else View.VISIBLE)
+        hourCells(context, v, pal, fmt, hours)
+    }
+
+    private fun dayColumns(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, days: List<WidgetSnapshot.Day>) {
         v.removeAllViews(R.id.days)
-        for (d in snap.days) {
+        for (d in days) {
             val c = RemoteViews(context.packageName, R.layout.cell_day_col)
             c.setTextViewText(R.id.day, d.label)
             c.ink(context, R.id.day, pal.sub)
@@ -223,9 +296,9 @@ object WidgetRenderer {
         }
     }
 
-    private fun hourCells(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, snap: WidgetSnapshot) {
+    private fun hourCells(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, hours: List<WidgetSnapshot.Hour>) {
         v.removeAllViews(R.id.hours)
-        snap.hours.forEachIndexed { i, h ->
+        hours.forEachIndexed { i, h ->
             val c = RemoteViews(context.packageName, R.layout.cell_hour)
             if (i == 0) c.setInt(R.id.cell, "setBackgroundResource", pal.tile)
             c.setTextViewText(R.id.time, h.label)
@@ -336,14 +409,14 @@ object WidgetRenderer {
         v.setInt(R.id.alert_icon, "setColorFilter", pal.alertText.resolve(context))
     }
 
-    private fun dayRows(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, snap: WidgetSnapshot) {
+    private fun dayRows(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, days: List<WidgetSnapshot.Day>) {
         v.removeAllViews(R.id.days)
-        if (snap.days.isEmpty()) return
+        if (days.isEmpty()) return
         // One scale across the rows, like the app's 7-day bars.
-        val min = snap.days.minOf { it.loF }
-        val max = snap.days.maxOf { it.hiF }
+        val min = days.minOf { it.loF }
+        val max = days.maxOf { it.hiF }
         val track = pal.line.resolve(context)
-        for (d in snap.days) {
+        for (d in days) {
             val c = RemoteViews(context.packageName, R.layout.cell_day_row)
             c.setTextViewText(R.id.day, d.label)
             c.ink(context, R.id.day, pal.text)
@@ -424,6 +497,28 @@ object WidgetRenderer {
 
     private const val REFRESH_REQUEST = 1000
 
+    // How a bigger widget spends its room (see build). Sizes in dp, matching the cell layouts.
+    private const val DESIGN_HOURS = 6
+    private const val DESIGN_DAYS = 3
+    private const val MIN_HOURS = 3
+    /** Extra width per extra hour in a strip. */
+    private const val HOUR_DP = 48
+    /** cell_hour's narrowest, in the Compact widget's tight row. */
+    private const val COMPACT_HOUR_DP = 44
+    private const val COMPACT_PADDING_DP = 32
+    /** cell_day_col's width. */
+    private const val DAY_COL_DP = 48
+    /** cell_day_row's height. */
+    private const val DAY_ROW_DP = 28
+    /** The divider above the day rows, with its margins. */
+    private const val DIVIDER_DP = 15
+    /** An hour strip (cell_hour) with the gap above it. */
+    private const val STRIP_DP = 108
+    /** The Big combo's alert banner with its margin. */
+    private const val ALERT_DP = 60
+    /** How far the big temperature and icon grow, at most. */
+    private const val MAX_HERO = 1.5f
+
     private fun openApp(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_MAIN)
@@ -438,14 +533,20 @@ object WidgetRenderer {
     fun sample(context: Context): WidgetSnapshot {
         val now = LocalDateTime.now()
         val base = now.withMinute(0)
-        val hours = listOf(54.0 to 2, 55.0 to 2, 55.0 to 3, 53.0 to 61, 51.0 to 63, 49.0 to 61).mapIndexed { i, (t, c) ->
-            WidgetSnapshot.Hour(if (i == 0) "Now" else WidgetFormat.hour(base.plusHours(i.toLong())), t, c, true,
-                listOf(null, null, 20, 70, 80, 60)[i])
+        val pops = listOf(null, null, 20, 70, 80, 60, 40, 20, null, null, null, null)
+        val hours = listOf(
+            54.0 to 2, 55.0 to 2, 55.0 to 3, 53.0 to 61, 51.0 to 63, 49.0 to 61,
+            48.0 to 61, 47.0 to 3, 46.0 to 3, 45.0 to 2, 44.0 to 2, 43.0 to 1,
+        ).mapIndexed { i, (t, c) ->
+            WidgetSnapshot.Hour(if (i == 0) "Now" else WidgetFormat.hour(base.plusHours(i.toLong())), t, c, true, pops[i])
         }
-        val days = listOf(Triple(61, 49.0, 39.0), Triple(0, 46.0, 33.0), Triple(2, 50.0, 35.0)).mapIndexed { i, (c, hi, lo) ->
+        val days = listOf(
+            Triple(61, 49.0, 39.0), Triple(0, 46.0, 33.0), Triple(2, 50.0, 35.0),
+            Triple(3, 53.0, 38.0), Triple(61, 51.0, 42.0), Triple(1, 48.0, 36.0),
+        ).mapIndexed { i, (c, hi, lo) ->
             WidgetSnapshot.Day(
                 now.toLocalDate().plusDays(i + 1L).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.US),
-                c, hi, lo, if (i == 0) 60 else null,
+                c, hi, lo, if (i == 0 || i == 4) 60 else null,
             )
         }
         return WidgetSnapshot(

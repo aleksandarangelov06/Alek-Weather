@@ -281,6 +281,12 @@ function UpdateSection() {
   const check = () => { setPhase('checking'); window.AndroidUpdate?.check() }
   const install = () => { setPct(0); setPhase('downloading'); window.AndroidUpdate?.install(urlRef.current) }
 
+  // Builds from before automatic updates don't have the toggle.
+  const hasAuto = typeof window.AndroidUpdate?.isAuto === 'function'
+  const [auto, setAuto] = useState(() => hasAuto && window.AndroidUpdate.isAuto())
+  const changeAuto = (on) => { setAuto(on); window.AndroidUpdate?.setAuto(on) }
+  const silent = hasAuto && window.AndroidUpdate.canInstallSilently()
+
   const status = {
     checking: 'Checking for updates…',
     current: `You're on the latest version (${ANDROID_VERSION_LABEL}).`,
@@ -300,6 +306,20 @@ function UpdateSection() {
           : <button className="install-btn" onClick={check} disabled={phase === 'checking' || phase === 'downloading'}>Check</button>}
       </div>
       {status && <p className="settings-row-info">{status}</p>}
+      {hasAuto && (
+        <>
+          <SettingRow label="Update automatically">
+            <Toggle id="toggle-auto-update" checked={auto} onChange={changeAuto} />
+          </SettingRow>
+          {auto && (
+            <p className="settings-row-info">
+              {silent
+                ? "New versions download in the background and install when you're not using the app."
+                : "New versions download in the background, then a notification lets you install them."}
+            </p>
+          )}
+        </>
+      )}
     </div>
   )
 }

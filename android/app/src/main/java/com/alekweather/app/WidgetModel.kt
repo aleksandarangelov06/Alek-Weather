@@ -58,6 +58,9 @@ class WidgetSnapshot(
         /** Past this, the "current" block is too old to stand for right now. */
         private const val STALE_CURRENT_MIN = 90L
         private const val NOTE_WINDOW = 12
+        /** As many as the widest and tallest widgets show; each takes what fits (see WidgetRenderer). */
+        private const val MAX_HOURS = 12
+        private const val MAX_DAYS = 6
 
         /** Null when the cache is missing or unreadable. */
         fun from(cache: JSONObject?): WidgetSnapshot? = try {
@@ -95,7 +98,7 @@ class WidgetSnapshot(
             val code = if (nwsHourly || stale) codeAt(idx) else dry(current.optInt("weather_code", codeAt(idx)), popAt(idx))
             val isDay = if (stale) hDay?.optInt(idx, 1) != 0 else current.optInt("is_day", hDay?.optInt(idx, 1) ?: 1) != 0
 
-            val hours = (0 until 6).mapNotNull { k ->
+            val hours = (0 until MAX_HOURS).mapNotNull { k ->
                 val i = idx + k
                 if (i >= times.length()) return@mapNotNull null
                 val t = hTemp?.doubleOrNull(i) ?: return@mapNotNull null
@@ -118,7 +121,7 @@ class WidgetSnapshot(
             for (i in 0 until dDates.length()) if (dDates.optString(i) == today.toString()) { ti = i; break }
             if (ti == -1) return null
 
-            val days = (1..3).mapNotNull { k ->
+            val days = (1..MAX_DAYS).mapNotNull { k ->
                 val i = ti + k
                 if (i >= dDates.length()) return@mapNotNull null
                 val hi = dHi?.doubleOrNull(i) ?: return@mapNotNull null

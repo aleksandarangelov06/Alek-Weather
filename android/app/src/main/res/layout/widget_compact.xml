@@ -57,5 +57,14 @@
             android:layout_marginTop="1dp"
             android:textSize="12sp"
             android:text="H 57°  L 38°" />
+
+        <!-- The next hours, once the widget is tall enough (WidgetRenderer). -->
+        <LinearLayout
+            android:id="@+id/hours"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

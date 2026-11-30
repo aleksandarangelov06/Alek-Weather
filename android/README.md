@@ -17,6 +17,7 @@ Some details that took figuring out:
 - **Service worker requests skip `WebViewClient`**, so a `ServiceWorkerClientCompat` routes them through the same asset loader. Without it the app still opens, but the Workbox precache never installs and offline doesn't work.
 - **Location needs two grants.** The WebView's own geolocation prompt only counts once Android's location permission is held, so `grantGeolocation` asks for that first and answers the WebView from the result. A denial isn't remembered, so the in-app locate button can ask again.
 - **Links to other sites** open in the real browser. Only the app's own pages stay in the WebView.
+- **The forecast starts before the page does.** `LaunchPrefetch.kt` remembers the Open-Meteo, NWS and radar-sample requests the page made in the first seconds of the last launch, sends the same ones as `onCreate` starts, and answers the page's matching requests from them in `shouldInterceptRequest`. That overlaps the network with WebView startup. It skips launches where the page fetched in the last 10 minutes (the page won't ask then), respects the Open-Meteo stand-down, and anything that doesn't match goes to the network as usual.
 - **Dark mode:** the theme is `Theme.AppCompat.DayNight` with algorithmic darkening allowed, so the web app's "System" theme sees the right `prefers-color-scheme`. The window background matches the PWA's background color, so there's no white flash before the page paints.
 - **Edge to edge:** the bars are transparent and the page draws behind them. A WebView only fills `env(safe-area-inset-*)` from a display cutout, so the real bar insets are pushed to the page as `--android-inset-*` CSS variables. They can also be read at startup through `AndroidBars.insets()`, so the first frame is already laid out right.
 - **Bar icon colors** follow the page. A small script injected after the first paint watches `<meta name="theme-color">` and the body background (which the app keeps matched to the top and bottom of the sky), and calls `AndroidBars.setBarAppearance`. The status and navigation icons then flip between light and dark as the sky changes.
@@ -35,7 +36,7 @@ The page and the native side talk through JavaScript interfaces registered in `M
 | `AndroidBoot` | `BootBridge` | `active()`, `look(theme, sky)`, `lift()` | `src/utils/bootStage.js`, `public/boot-sky.js` |
 | `AndroidTheme` | `ThemeBridge` | `systemSeed()` | `src/utils/materialTheme.js` |
 | `AndroidNotify` | `NotifyBridge` | `permission()`, `requestPermission()`, `syncSettings(json)` | `src/utils/notifications.js` |
-| `AndroidUpdate` | `Updater` | `currentVersion()`, `check()`, `install(url)` | `SettingsPage.jsx`, `UpdateToast.jsx` |
+| `AndroidUpdate` | `Updater` | `currentVersion()`, `check()`, `install(url)`, `isAuto()`, `setAuto(on)`, `canInstallSilently()` | `SettingsPage.jsx`, `UpdateToast.jsx` |
 | `AndroidHaptics` | `HapticBridge` | `tap()`, `heavy()` | `src/utils/haptics.js` |
 
 `AndroidBoot` is only registered while the native launch screen is up.
@@ -68,13 +69,25 @@ WorkManager keeps the schedule in its own database, so it survives reboots, forc
 
 ## Updates
 
-The app updates itself from GitHub Releases:
+The app updates itself from GitHub Releases, in one of two ways. Both live in `AppUpdater.kt`, with the page's side in `SettingsPage.jsx` and `UpdateToast.jsx`.
 
-- **When it checks:** 4 seconds after launch, at most every 6 hours, and when you tap Check in Settings > App updates. The automatic check only shows a bar when there's something newer. Tapping "Later" skips that version but not the next one.
-- **What a check does:** `Updater.check()` asks the GitHub API for the latest release, strips the `v` from its tag and compares it as dotted numbers with the installed `versionName`. It offers the first `.apk` asset it finds.
+### Automatic (Settings > App updates > Update automatically, on by default)
+
+- **When it checks:** `UpdateWorker` runs every 6 hours through WorkManager, including while the app is closed, and once when the app opens if the last check is older than that.
+- **Download:** a newer release's APK downloads to `cacheDir/auto-update.apk`. It's kept only if it's an APK of this package with a higher `versionCode` than the installed one; otherwise that version is marked failed and skipped.
+- **Install:** through a `PackageInstaller` session, never while the app is on screen, because installing replaces the running process. If the download finishes while the app is open, the install waits for `onStop`.
+- **Android 12 and later:** the session asks for `USER_ACTION_NOT_REQUIRED`. An app updating itself, with `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, gets to skip the confirmation, so the update installs silently. Afterwards `PackageReplacedReceiver` (`MY_PACKAGE_REPLACED`, delivered to the new version) posts an "Alek Weather updated" notification.
+- **When Android still wants a confirmation** (Android 8 to 11, or 12+ when it declines to skip it): `UpdateInstallReceiver` gets `STATUS_PENDING_USER_ACTION` and posts an "Update ready" notification that opens the confirmation. The same version isn't asked about again for 24 hours.
+- **Failures:** a cancelled confirmation is offered again later. Any other failure (a different signing key, for example) marks that version failed, so automatic updates leave it alone until the next release. The Update button still works.
+- Notifications go to the "App updates" channel, and only show if notifications are allowed. With automatic updates on and a silent install possible, the launch-time update bar is skipped.
+
+### Manual (Check and Update in Settings, or the update bar)
+
+- **When it checks:** with automatic updates off (or on Android 8 to 11), 4 seconds after launch, at most every 6 hours, and when you tap Check in Settings > App updates. The automatic check only shows a bar when there's something newer. Tapping "Later" skips that version but not the next one.
+- **What a check does:** `AppUpdater.fetchLatest()` asks the GitHub API for the latest release, strips the `v` from its tag and compares it as dotted numbers with the installed `versionName`. It offers the first `.apk` asset it finds.
 - **What install accepts:** `install()` only takes the exact URL the last check found, under `github.com/aleksandarangelov06/Alek-Weather/releases/download/`, so the page can't hand the installer an arbitrary file.
 - **The install-apps permission:** if the app isn't allowed to install apps yet, Android's settings page for it opens instead.
-- **Install:** the APK downloads to the app's cache with progress reported back to the page. It goes to the system installer through a `FileProvider` URI.
+- **Install:** the APK downloads to the app's cache with progress reported back to the page, and is checked the same way as an automatic download. It goes to the system installer through a `FileProvider` URI, the classic screen that ends on an "Open" button, so the app comes straight back.
 - **Confirmation:** Android always asks before installing, and refuses an APK signed with a different key than the installed one.
 
 ## Building
@@ -168,6 +181,7 @@ The release tag is `v` plus the `versionName` (`v2.1`), with no suffix: the upda
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | Local weather. Asked for the first time you use your location. |
 | `POST_NOTIFICATIONS` | Weather notifications. Asked when you turn them on (Android 13 and later). |
 | `REQUEST_INSTALL_PACKAGES` | Handing a downloaded update to the installer |
+| `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Automatic updates installing without a confirmation (Android 12 and later) |
 
 WorkManager adds a few of its own when the manifests merge (for example `RECEIVE_BOOT_COMPLETED`, so the schedule comes back after a reboot).
 

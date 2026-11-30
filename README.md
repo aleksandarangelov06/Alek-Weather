@@ -63,7 +63,7 @@ The APK is the same web app in a native shell, with its own copy of the build. I
 
 - Notifications for rain, snow and storms on the way, NWS alerts, and a summary of tomorrow, all for your Home place (or your first saved place if there's no Home). The forecast is checked about once an hour in the background, even with the app closed. Ordinary rain, snow and the summary stay quiet overnight (the summary comes between 5 and 10 pm), but severe weather and alerts come through whenever they're issued.
 - Home-screen widgets for the same place: Compact (2×2), Now + 3-day and Hourly (4×2), Details & conditions (4×3), and a Big combo (4×4) with any active NWS alert on top. Each one can be Sky (follows the weather like the app's background), Material You (your wallpaper's colors on Android 12 and later, in light, dark or following the system) or Frosted glass, picked when you add it and changed later by holding it. They refresh about every 30 minutes and whenever you open the app.
-- Updates from GitHub. The app checks for a newer release on its own every few hours, and you can check any time in Settings > App updates. The download goes to Android's installer, which still asks you to confirm.
+- Updates from GitHub, automatically. Every few hours the app checks for a newer release in the background and downloads it. On Android 12 and later it installs itself when you're not using the app; on older versions a notification lets you install it. You can turn this off, or check any time, in Settings > App updates.
 - Haptics on presses, which you can turn off under Settings > Touch.
 - Android's predictive back gesture, a native launch screen, and status and navigation bars that match the sky.
 
@@ -73,7 +73,7 @@ The last reading for up to five recently opened places stays on the device for a
 
 The web app is a PWA. Once it's installed, the app itself loads without a connection, though forecasts still need one. When a new version is deployed, a bar at the bottom offers to reload onto it; nothing reloads on its own.
 
-A slow NWS, radar or air quality service can't hold the forecast up for long. Air quality never holds it: its tile fills in when it lands. Once Open-Meteo has answered, the forecast waits at most 2.5 seconds more for the NWS and at most 3.5 seconds from the start for the radar. Either one that answers later is added when it arrives.
+A slow NWS, radar or air quality service can't hold the forecast up for long. Air quality never holds it: its tile fills in when it lands. Once Open-Meteo has answered, the forecast waits at most 2.5 seconds more for the NWS and at most 3.5 seconds from the start for the radar. On a launch with no recent forecast saved, while the launch screen is up, those waits are 1 and 1.5 seconds, so the app opens sooner. Either one that answers later is added when it arrives.
 
 Open-Meteo is free, but each internet connection gets about 600 requests a minute, 5,000 an hour and 10,000 a day. When that runs out (it can happen on shared Wi-Fi), the app stops asking, keeps showing what it has and tries again later. Settings > About > Help has the details.
 
@@ -133,7 +133,7 @@ On a phone, Settings is laid out like this. The Web style has the same options, 
 
 **Web**: just open <https://aleksandarangelov06.github.io/Alek-Weather/>. To install it, use your browser's install button (Chrome, Edge) or Settings > Add to Home Screen in the app. On an iPhone or iPad, use Share > Add to Home Screen in Safari.
 
-**Android** (8.0 or later): download [AlekWeather.apk](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) and open it. Android will ask you to allow installs from your browser or file manager the first time. It may also warn about an unknown developer, which is normal for anything installed outside the Play Store. After that, updates come through Settings > App updates.
+**Android** (8.0 or later): download [AlekWeather.apk](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) and open it. Android will ask you to allow installs from your browser or file manager the first time. It may also warn about an unknown developer, which is normal for anything installed outside the Play Store. After that, the app keeps itself up to date (see Settings > App updates).
 
 ## Running it locally
 

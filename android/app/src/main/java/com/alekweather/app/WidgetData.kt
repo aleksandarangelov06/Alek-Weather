@@ -95,7 +95,7 @@ object WidgetData {
         append("dew_point_2m,uv_index,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m")
         append("&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset")
         append("&temperature_unit=fahrenheit&wind_speed_unit=mph")
-        append("&timezone=auto&forecast_days=5")
+        append("&timezone=auto&forecast_days=7")
     }
 
     /** The active alert to show: the most severe, then the soonest to end. */

@@ -204,7 +204,7 @@ const BOOT_DONE_MS = 600
 const BOOT_SKY_KEY = 'alek-weather-boot-sky'
 
 const BLOCK_ORDER_KEY = 'alek-weather-block-order'
-const REMOVABLE_BLOCKS = ['overview', 'today']
+const REMOVABLE_BLOCKS = ['overview', 'today', 'totals']
 const HIDDEN_BLOCKS_KEY = 'alek-weather-hidden-blocks'
 const DEFAULT_BLOCK_ORDER = ['overview', 'today', 'nowcast', 'totals', 'hourly', 'daily', 'details', 'radar']
 const SHOW_TODAY_KEY = 'alek-weather-show-today'
@@ -547,6 +547,13 @@ function App() {
         root.style.removeProperty('--boot-sky')
         setBootGone(true)
       }, Math.max(BOOT_FADE_MS, BOOT_DONE_MS))
+    }
+    // In the APK the native screen does the fade and has been up since before the page
+    // started, so there's no flash to hold off and no layer to prep: go once the
+    // page has painted.
+    if (root.hasAttribute('data-native-boot')) {
+      let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(lift) })
+      return () => cancelAnimationFrame(frame)
     }
     t = setTimeout(() => {
       boot.classList.add('boot--prep')

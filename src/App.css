@@ -64,7 +64,11 @@
 }
 
 
-.card--details--mono {
+/* Declared on every element, not just the card: a var() in a custom property resolves where it
+   is declared, so tiles that switch --text-primary (dark ink on light glass over a light sky)
+   would otherwise inherit the card's white. The AQI bar and its marker keep their real colors. */
+.card--details--mono,
+.card--details--mono *:not(.aqi-gradient-bar, .aqi-gradient-bar *) {
   --cond-green:  var(--text-primary);
   --cond-lime:   var(--text-primary);
   --cond-yellow: var(--text-primary);
@@ -4958,7 +4962,8 @@ html.splash-lock .splash-mini-scrim {
   padding: 14px 18px;
 }
 
-.settings-row + .settings-row {
+.settings-row + .settings-row,
+.settings-row-info + .settings-row {
   border-top: 1px solid var(--border);
 }
 

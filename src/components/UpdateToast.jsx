@@ -51,7 +51,10 @@ export function UpdateToast() {
 
     let timer = null
     const last = Number(localStorage.getItem(LAST_CHECK_KEY)) || 0
-    if (Date.now() - last >= CHECK_EVERY_MS) {
+    // Updates that install themselves need no bar; the app checks in the background instead.
+    const bridge = window.AndroidUpdate
+    const automatic = bridge?.isAuto?.() && bridge?.canInstallSilently?.()
+    if (!automatic && Date.now() - last >= CHECK_EVERY_MS) {
       timer = setTimeout(() => {
         localStorage.setItem(LAST_CHECK_KEY, String(Date.now()))
         mine.current = true

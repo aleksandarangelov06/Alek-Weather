@@ -39,10 +39,10 @@ internal class BootOverlay(
 ) : FrameLayout(context), SurfaceHolder.Callback {
 
     private companion object {
-        const val BEAT = 700f
-        const val POPPED = 210f
-        const val LEAVING = 595f
-        const val GONE = 735f
+        const val BEAT = 500f
+        const val POPPED = 150f
+        const val LEAVING = 425f
+        const val GONE = 525f
         const val ROUNDS = 4
 
         // The glyphs' own loops (index.html's keyframes).
@@ -51,11 +51,12 @@ internal class BootOverlay(
         const val DRIFT_MS = 3600f
         const val BOLT_MS = 700f
 
-        // The name rising in, the sky fading in, and the exit (#boot's transition).
+        // The name rising in, the sky fading in, and the exit. The exit is quicker than
+        // #boot's 0.45s on the web: here it's the last thing between a tap and the app.
         const val NAME_DELAY_MS = 120f
         const val NAME_MS = 600f
         const val SKY_FADE_MS = 400L
-        const val FADE_MS = 450f
+        const val FADE_MS = 300f
 
         const val NAME = "Alek Weather"
 

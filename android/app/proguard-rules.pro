@@ -12,6 +12,7 @@
 # WorkManager instantiates workers reflectively by persisted class name.
 -keep class com.alekweather.app.WeatherCheckWorker { <init>(...); }
 -keep class com.alekweather.app.WidgetRefreshWorker { <init>(...); }
+-keep class com.alekweather.app.UpdateWorker { <init>(...); }
 
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

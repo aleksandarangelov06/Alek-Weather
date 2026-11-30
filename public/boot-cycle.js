@@ -1,8 +1,8 @@
 (function () {
-  var BEAT = 700      // ms each scene has the stage
-  var POPPED = 210    // ms into its turn the pop has settled
-  var LEAVING = 595   // ms into its turn it starts to go
-  var GONE = 735      // ms into its turn it has gone (overlapping the next pop)
+  var BEAT = 500      // ms each scene has the stage
+  var POPPED = 150    // ms into its turn the pop has settled
+  var LEAVING = 425   // ms into its turn it starts to go
+  var GONE = 525      // ms into its turn it has gone (overlapping the next pop)
   var ROUNDS = 4
   var POP = 'cubic-bezier(0.34, 1.56, 0.64, 1)'
   var OUT = 'cubic-bezier(0.4, 0, 1, 1)'
