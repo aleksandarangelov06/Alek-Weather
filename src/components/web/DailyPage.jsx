@@ -1,5 +1,9 @@
 import { useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Droplets, Sunrise, Sunset, Sun, Umbrella, Wind } from 'lucide-react'
+import {
+  ArrowDown, ArrowUp, Car, ChevronDown, ChevronLeft, ChevronRight, Droplets, Equal, Footprints, Sunrise, Sunset, Sun,
+  TreePine, Umbrella, Wind,
+} from 'lucide-react'
+import { dayWindow, direction, rateActivities, scoreColor, scoreLabel } from '../../utils/todayOutlook'
 import { WeatherIcon } from '../WeatherIcon'
 import {
   formatHour, formatTime, getUVLabel, getWeatherInfo, nowcastHourlyCode,
@@ -25,6 +29,115 @@ const chanceClass = (base, chance) =>
 
 function longDate(dateStr) {
   return new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+}
+
+// The same three ratings as the phone's day view, in its order and with its icons.
+const ACTIVITIES = [
+  { id: 'outside',  label: 'Outdoors', Icon: TreePine },
+  { id: 'driving',  label: 'Driving',  Icon: Car },
+  { id: 'exercise', label: 'Exercise', Icon: Footprints },
+]
+
+const COMPARE_ICON = { warmer: ArrowUp, colder: ArrowDown, same: Equal }
+
+// Today's date and hour on the place's own clock, as the hourly times write them.
+function placeClock(timezone) {
+  const now = new Date()
+  return {
+    today: now.toLocaleDateString('en-CA', { timeZone: timezone }),
+    // en-CA gives "24" for midnight on some engines; the hourly times use "00".
+    hour: now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone }).replace(/^24$/, '00'),
+  }
+}
+
+// The day's high against the day before (yesterday, for today) and the day after.
+function dayCompares(weather, i, unit, today) {
+  const { daily, yesterday } = weather
+  const highs = daily.temperature_2m_max
+  if (highs?.[i] == null) return []
+  const tomorrow = daily.time.find((d) => d > today)
+  const nameOf = (date) => (date === today ? 'today'
+    : date < today ? 'yesterday'
+    : date === tomorrow ? 'tomorrow'
+    : new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }))
+  const near = [
+    i > 0 ? { date: daily.time[i - 1], max: highs[i - 1] }
+      : yesterday?.max != null ? { date: yesterday.date, max: yesterday.max } : null,
+    i + 1 < daily.time.length ? { date: daily.time[i + 1], max: highs[i + 1] } : null,
+  ]
+  return near.filter((n) => n && n.max != null).map((n) => {
+    const diffF = highs[i] - n.max
+    const d = Math.round(Math.abs(unit === 'C' ? (diffF * 5) / 9 : diffF))
+    const dir = d === 0 ? 'same' : direction(diffF)
+    const name = nameOf(n.date)
+    return { key: n.date, dir, text: dir === 'same' ? `About the same as ${name}` : `${d}° ${dir} than ${name}` }
+  })
+}
+
+function DayCompare({ weather, i, unit }) {
+  const { today } = placeClock(weather.timezone)
+  const rows = dayCompares(weather, i, unit, today)
+  if (!rows.length) return null
+  return (
+    <ul className="web-compare" aria-label="High compared with nearby days">
+      {rows.map(({ key, dir, text }) => {
+        const Icon = COMPARE_ICON[dir]
+        return (
+          <li key={key} className={`web-compare-row web-compare--${dir}`}>
+            <Icon size={13} aria-hidden="true" />
+            {text}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+// How good the day is for being outside, driving and exercise, out of 10.
+function DayConditions({ weather, i, airQuality }) {
+  const { daily, hourly, timezone } = weather
+  const { today, hour } = placeClock(timezone)
+  const win = dayWindow(hourly, daily.time[i], today, hour)
+  const ratings = win ? rateActivities(hourly, win, airQuality?.hourly) : null
+  if (!ratings) return null
+  return (
+    <section className="web-cond" aria-label="Conditions">
+      <div className="web-cond-head">
+        <span className="web-cond-title">
+          Conditions
+          {win.label !== 'Daytime' && <span className="web-cond-when"> · {win.label}</span>}
+        </span>
+        <span className="web-cond-overall">
+          <span className="web-cond-dot" style={{ background: scoreColor(ratings.overall) }} aria-hidden="true" />
+          {scoreLabel(ratings.overall)}
+          <span className="web-cond-overall-score">{ratings.overall}/10</span>
+        </span>
+      </div>
+      <div className="web-cond-grid">
+        {ACTIVITIES.map(({ id, label, Icon }) => {
+          const r = ratings[id]
+          return (
+            <div
+              key={id}
+              className="web-cond-cell"
+              role="meter" aria-valuemin={1} aria-valuemax={10} aria-valuenow={r.score}
+              aria-label={`${label}: ${r.score} out of 10, ${r.reason}`}
+            >
+              <div className="web-cond-top">
+                <Icon size={14} className="web-cond-icon" aria-hidden="true" />
+                <span className="web-cond-name">{label}</span>
+                <span className="web-cond-score">{r.score}</span>
+              </div>
+              <div className="web-cond-bar" aria-hidden="true">
+                <i style={{ width: `${r.score * 10}%`, background: scoreColor(r.score) }} />
+              </div>
+              <div className="web-cond-reason">{r.reason}</div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
 }
 
 function weekCurves(daily, x, top, height) {
@@ -382,7 +495,7 @@ function HourChart({ weather, date, unit, colorCoding }) {
   )
 }
 
-function DayView({ weather, i, onSelect, unit, units, colorCoding }) {
+function DayView({ weather, i, onSelect, unit, units, colorCoding, airQuality }) {
   const { daily, timezone } = weather
   const date = daily.time[i]
   const n = daily.time.length
@@ -406,6 +519,7 @@ function DayView({ weather, i, onSelect, unit, units, colorCoding }) {
         <div className="web-dayview-title">
           <h3>{title}</h3>
           <span className="web-dayview-sub">{sub} · {info.label}</span>
+          <DayCompare weather={weather} i={i} unit={unit} />
         </div>
 
         <div className="web-dayview-temps">
@@ -443,6 +557,8 @@ function DayView({ weather, i, onSelect, unit, units, colorCoding }) {
         </div>
       </div>
 
+      <DayConditions weather={weather} i={i} airQuality={airQuality} />
+
       <div className="web-dayview-grid">
         <div className="web-dayview-hours">
           <HourChart key={date} weather={weather} date={date} unit={unit} colorCoding={colorCoding} />
@@ -466,7 +582,7 @@ function ChartKey() {
   )
 }
 
-export function DailyPage({ weather, unit, units, colorCoding }) {
+export function DailyPage({ weather, unit, units, colorCoding, airQuality = null }) {
   const board = useMediaQuery(BOARD_MQ)
   const [open, setOpen] = useState(0)
   const [selected, setSelected] = useState(0)
@@ -493,7 +609,7 @@ export function DailyPage({ weather, unit, units, colorCoding }) {
           />
         </div>
 
-        <DayView weather={weather} i={sel} onSelect={select} unit={unit} units={units} colorCoding={colorCoding} />
+        <DayView weather={weather} i={sel} onSelect={select} unit={unit} units={units} colorCoding={colorCoding} airQuality={airQuality} />
       </div>
     )
   }
@@ -568,6 +684,8 @@ export function DailyPage({ weather, unit, units, colorCoding }) {
 
               {isOpen && (
                 <div className="web-day-body">
+                  <DayCompare weather={weather} i={i} unit={unit} />
+                  <DayConditions weather={weather} i={i} airQuality={airQuality} />
                   <DayStats weather={weather} i={i} units={units} colorCoding={colorCoding} />
                   <DayHours weather={weather} date={date} unit={unit} colorCoding={colorCoding} />
                 </div>

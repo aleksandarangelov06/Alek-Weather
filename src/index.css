@@ -78,6 +78,178 @@ body {
   color: #fff;
 }
 
+/* Web layout: a desktop dialog instead of the phone card above. Kept here, not
+   in WebApp.css, so it still styles a crash that lands before that loads. */
+/* Its own palettes, keyed straight off the theme setting: a crash can leave the
+   app's variables half-applied, so nothing here leans on them. */
+.eb-web {
+  --eb-page: #f0f2f5;
+  --eb-surface: #ffffff;
+  --eb-ink: #1a1a2e;
+  --eb-muted: #64748b;
+  --eb-line: rgba(15, 23, 42, 0.1);
+  --eb-accent: #3b82f6;
+  --eb-on-accent: #ffffff;
+  --eb-red: #ef4444;
+  --eb-warn: #d97706;
+  color-scheme: light;
+  background: var(--eb-page);
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  font-family: var(--font, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  color: var(--eb-ink);
+}
+.eb-web-dialog {
+  width: min(540px, 100%);
+  background: var(--eb-surface);
+  border: 1px solid var(--eb-line);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 18px 48px -12px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  animation: eb-web-in 0.22s ease-out both;
+}
+:root[data-theme="dark"] .eb-web {
+  --eb-page: #0d0e10;
+  --eb-surface: #1c1c1e;
+  --eb-ink: #e6edf3;
+  --eb-muted: #9aa3ad;
+  --eb-line: rgba(255, 255, 255, 0.1);
+  --eb-accent: #58a6ff;
+  --eb-on-accent: #0b0f1a;
+  --eb-red: #ff8a8a;
+  --eb-warn: #fbbf24;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .eb-web {
+    --eb-page: #0d0e10;
+    --eb-surface: #1c1c1e;
+    --eb-ink: #e6edf3;
+    --eb-muted: #9aa3ad;
+    --eb-line: rgba(255, 255, 255, 0.1);
+    --eb-accent: #58a6ff;
+    --eb-on-accent: #0b0f1a;
+    --eb-red: #ff8a8a;
+    --eb-warn: #fbbf24;
+    color-scheme: dark;
+  }
+}
+@keyframes eb-web-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.99); }
+}
+.eb-web-body {
+  display: flex;
+  gap: 16px;
+  padding: 24px 24px 20px;
+}
+.eb-web-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--eb-warn) 16%, transparent);
+  color: var(--eb-warn);
+}
+.eb-web-badge--danger {
+  background: color-mix(in srgb, var(--eb-red) 14%, transparent);
+  color: var(--eb-red);
+}
+.eb-web-copy {
+  min-width: 0;
+  flex: 1;
+}
+.eb-web-title {
+  margin: 2px 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.eb-web-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--eb-muted);
+}
+.eb-web-details {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--eb-muted);
+}
+.eb-web-details summary {
+  width: fit-content;
+  cursor: pointer;
+  border-radius: 4px;
+  user-select: none;
+}
+.eb-web-details summary:hover { color: var(--eb-ink); }
+.eb-web-details pre {
+  margin: 8px 0 0;
+  max-height: 180px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--eb-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--eb-ink) 4%, transparent);
+  font: 12px/1.5 ui-monospace, 'Cascadia Code', Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+.eb-web-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--eb-line);
+  background: color-mix(in srgb, var(--eb-ink) 3%, transparent);
+}
+.eb-web-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--eb-accent);
+  color: var(--eb-on-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+.eb-web-btn:hover { filter: brightness(1.08); }
+.eb-web-btn:active { filter: brightness(0.95); }
+.eb-web-btn:focus-visible,
+.eb-web-details summary:focus-visible {
+  outline: 2px solid var(--eb-accent);
+  outline-offset: 2px;
+}
+.eb-web-btn--ghost {
+  background: transparent;
+  border-color: var(--eb-line);
+  color: var(--eb-ink);
+}
+.eb-web-btn--ghost:hover {
+  filter: none;
+  background: color-mix(in srgb, var(--eb-ink) 6%, transparent);
+}
+.eb-web-btn--danger {
+  background: var(--eb-red);
+  color: var(--eb-on-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .eb-web-dialog { animation: none; }
+}
+
 .chunk-error {
   display: flex;
   flex-direction: column;

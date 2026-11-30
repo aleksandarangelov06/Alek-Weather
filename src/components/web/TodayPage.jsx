@@ -7,6 +7,7 @@ import { HouseFilled, UpdatedText } from '../CurrentWeather'
 import { TodayCard } from '../TodayCard'
 import { WeatherOverview } from '../WeatherOverview'
 import { PrecipNowcast } from '../PrecipNowcast'
+import { PrecipTotals } from '../PrecipTotals'
 import { StormCenterBanner } from '../StormSheet'
 import { WeatherAlerts } from '../WeatherAlerts'
 import { WeatherIcon } from '../WeatherIcon'
@@ -107,7 +108,8 @@ function NowCard({
   lastUpdated, loading, onRefresh, saved, onSave, onRemove, isHome, onSetHome, onUnsetHome,
 }) {
   const { current, daily, timezone } = weather
-  const info = getWeatherInfo(liveWeatherCode(current, weather.minutely_15, radarClear), !current.is_day, current.severe_storm)
+  const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
+  const info = getWeatherInfo(liveCode, !current.is_day, current.severe_storm)
   const place = [location.name, location.admin1 && location.admin1 !== location.name ? location.admin1 : null]
     .filter(Boolean).join(', ')
   const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: timezone })
@@ -482,6 +484,7 @@ export function TodayPage(props) {
   const { current, hourly, daily, timezone } = weather
 
   const nowIso = localNow(timezone)
+  const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
   const events = sunEvents(daily)
   const nextSun = events.find((e) => e.iso > nowIso) ?? null
 
@@ -511,6 +514,9 @@ export function TodayPage(props) {
             radarTrend={radarTrend}
             wide
           />
+
+          {/* Only while rain or snow is falling or on its way (see usePrecipSpell). */}
+          <PrecipTotals hourly={hourly} timezone={timezone} units={units} liveCode={liveCode} />
 
           <HoursCard
             weather={weather}

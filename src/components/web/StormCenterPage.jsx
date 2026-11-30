@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  ArrowLeft, BatteryCharging, Bookmark, CalendarClock, BriefcaseMedical, CloudRain, DoorClosed, Flashlight, Fuel,
-  GlassWater, House, ShoppingCart, Map as MapIcon, Armchair, Backpack, Pill, Radio, RefreshCw, Sandwich, ShieldCheck, Shirt,
-  Shovel, Snowflake, Sun, TriangleAlert, Waves, Wind, Zap,
+  ArrowLeft, ArrowRight, BatteryCharging, Bookmark, CalendarClock, BriefcaseMedical, CloudRain, DoorClosed, Droplets, Eye,
+  Flashlight, Fuel, GlassWater, House, Leaf, ShoppingCart, Map as MapIcon, Armchair, Backpack, Pill, Radio, RefreshCw,
+  Sandwich, ShieldCheck, Shirt, Shovel, Snowflake, Sun, Sunrise, Sunset, TriangleAlert, Waves, Wind, Zap,
 } from 'lucide-react'
 import { AlertModal } from '../WeatherAlerts'
 import { AlertAreaMap } from '../AlertAreaMapLazy'
@@ -14,7 +14,7 @@ import { HouseFilled, UpdatedText } from '../CurrentWeather'
 import { SourceNote } from '../SourceNote'
 import { GaugeList } from '../PrecipGauges'
 import { resolveStyle } from '../../utils/alertStyle'
-import { isSnowing } from '../../utils/conditions'
+import { getAQIInfo, isSnowing } from '../../utils/conditions'
 import {
   activeAlerts, alertFacts, alertTier, analyzeStorm, HAZARDS, isStormAlert, outlookName, outlookNote,
   stormOutlook, stormPhases, stormPrecip, stormTint, whenText,
@@ -22,9 +22,10 @@ import {
 import { stormLevel, stormNote, STORM_KIND_NAME } from '../../utils/stormRisk'
 import { preparedness } from '../../utils/preparedness'
 import { alertAgency } from '../../utils/worldAlerts'
-import { getWeatherInfo, getWindDirection, liveWeatherCode, SNOW_CODES, toTemp } from '../../utils/weatherCodes'
-import { formatPrecip, formatWind, snowText, unitSuffix, unitText } from '../../utils/units'
-import { currentHourIndex, hourLabel, localNow, naiveMinutes } from './webData'
+import { getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, SNOW_CODES, toTemp } from '../../utils/weatherCodes'
+import { formatPrecip, formatVisibility, formatWind, snowText, unitSuffix, unitText } from '../../utils/units'
+import { formatMinutes, isoMinutes } from '../../utils/sunTimes'
+import { currentHourIndex, hourLabel, localNow, METERS_PER_MILE, naiveMinutes, weekdayLabel } from './webData'
 import './StormCenter.css'
 
 const LEVEL_COLORS = ['#8a8f98', '#9cc97a', '#e7c449', '#ec9346', '#ec5f56']
@@ -112,43 +113,54 @@ function Backdrop({ tint, inline = false }) {
   return inline ? backdrop : createPortal(backdrop, document.body)
 }
 
-function Ticker({ storm, timezone, lines }) {
+// The one time that matters most: the storm's arrival, or the lead alert starting or ending.
+function keyClock(storm, clock, timezone, arrival) {
+  if (arrival) return { label: 'Arrives in', at: arrival.at, sub: arrival.text, color: 'var(--sc-tint)' }
   const top = storm.leadAlert
-  const tag = top && alertTier(top.properties) === 0 ? 'Warning' : storm.alerts.length ? 'Alerts' : 'Latest'
-  const items = [
-    ...storm.alerts.map((a) => {
-      const end = a.properties.ends ?? a.properties.expires
-      return {
-        id: a.id,
-        color: resolveStyle(a.properties).color,
-        text: `${a.properties.event}${end ? ` until ${alertTime(end, timezone)}` : ''}`,
-      }
-    }),
-    ...lines.filter(Boolean).map((text, i) => ({ id: `line-${i}`, text })),
-  ]
-  const run = (hidden) => (
-    <div className="sc-ticker-run" aria-hidden={hidden || undefined}>
-      {items.map((it) => (
-        <span key={it.id} className="sc-ticker-item" style={it.color ? { '--item': it.color } : undefined}>
-          {it.color && <TriangleAlert size={14} aria-hidden="true" />}
-          {it.text}
-        </span>
-      ))}
-    </div>
-  )
-  return (
-    <div
-      className="sc-ticker"
-      style={{ '--dur': `${Math.max(30, items.length * 9)}s`, '--tag': top ? resolveStyle(top.properties).color : undefined }}
-    >
-      <span className="sc-ticker-tag">{tag}</span>
-      <div className="sc-ticker-track" role="marquee" aria-label="Storm headlines">
-        <div className="sc-ticker-belt">
-          {run(false)}
-          {run(true)}
-        </div>
-      </div>
-    </div>
+  const startIso = top && (top.properties.onset ?? top.properties.effective)
+  const endIso = top && (top.properties.ends ?? top.properties.expires)
+  if (!endIso) return null
+  const pending = startIso && +new Date(startIso) > clock
+  return {
+    label: pending ? 'Alert begins in' : 'Alert ends in',
+    at: +new Date(pending ? startIso : endIso),
+    sub: pending ? `Starts ${alertTime(startIso, timezone)}` : `Until ${alertTime(endIso, timezone)}`,
+    color: resolveStyle(top.properties).color,
+  }
+}
+
+// When the risk drops back to Minimal.
+function calmLabel(storm) {
+  const { calmIdx, hours } = storm
+  if (calmIdx === 'quiet') return 'All day'
+  if (calmIdx == null) return 'Not in the next day'
+  return calmIdx === 0 ? 'Now' : hourLabel(hours[calmIdx].time)
+}
+
+// Visibility in words that fit a storm, where "fog" would mislead in snow or rain.
+function visibilityLabel(miles) {
+  if (miles < 0.25) return 'Near zero'
+  if (miles < 1) return 'Poor'
+  if (miles < 3) return 'Reduced'
+  if (miles < 6) return 'Fair'
+  return 'Good'
+}
+
+// The next sunrise or sunset still to come, on the place's own clock.
+function nextSun(daily, nowIso) {
+  for (let d = 0; d < (daily.time?.length ?? 0); d++) {
+    for (const [kind, iso] of [['rise', daily.sunrise?.[d]], ['set', daily.sunset?.[d]]]) {
+      if (iso && iso > nowIso) return { kind, iso }
+    }
+  }
+  return null
+}
+
+function LiveBadge({ ahead }) {
+  return ahead ? (
+    <span className="sc-live sc-live--ahead"><CalendarClock size={13} aria-hidden="true" />Storm ahead</span>
+  ) : (
+    <span className="sc-live"><span className="sc-live-dot" aria-hidden="true" />Live</span>
   )
 }
 
@@ -269,11 +281,7 @@ function Hero({ place, title, note, storm, actions, ahead, dialScore, dialLevel 
     <header className="sc-hero">
       <div className="sc-hero-text">
         <p className="sc-kicker">
-          {ahead ? (
-            <span className="sc-live sc-live--ahead"><CalendarClock size={13} aria-hidden="true" />Storm ahead</span>
-          ) : (
-            <span className="sc-live"><span className="sc-live-dot" aria-hidden="true" />Live</span>
-          )}
+          <LiveBadge ahead={ahead} />
           <span className="sc-place">{place}</span>
         </p>
         <h1 className="sc-title">{title}</h1>
@@ -287,10 +295,7 @@ function Hero({ place, title, note, storm, actions, ahead, dialScore, dialLevel 
 
 function Facts({ storm, weather, info, unit, units, clock, arrival }) {
   const { current, timezone } = weather
-  const top = storm.leadAlert
-  const startIso = top && (top.properties.onset ?? top.properties.effective)
-  const endIso = top && (top.properties.ends ?? top.properties.expires)
-  const pending = startIso && +new Date(startIso) > clock
+  const key = keyClock(storm, clock, timezone, arrival)
   const quiet = storm.calmIdx === 'quiet'
   const gust = current.wind_gusts_10m
   const wintry = (storm.now?.hazard.snow ?? 0) > 0 || SNOW_CODES.has(storm.now?.code)
@@ -322,19 +327,11 @@ function Facts({ storm, weather, info, unit, units, clock, arrival }) {
             : storm.detail.rainToday >= 0.01 ? `${formatPrecip(storm.detail.rainToday, units)} expected today` : 'This hour'}
         </dd>
       </div>
-      {arrival ? (
-        <div className="sc-fact-clock" style={{ '--alert': 'var(--sc-tint)' }}>
-          <dt>Arrives in</dt>
-          <dd><Countdown to={arrival.at} /></dd>
-          <dd className="sc-fact-sub">{arrival.text}</dd>
-        </div>
-      ) : endIso ? (
-        <div className="sc-fact-clock" style={{ '--alert': resolveStyle(top.properties).color }}>
-          <dt>{pending ? 'Alert begins in' : 'Alert ends in'}</dt>
-          <dd><Countdown to={+new Date(pending ? startIso : endIso)} /></dd>
-          <dd className="sc-fact-sub">
-            {pending ? `Starts ${alertTime(startIso, timezone)}` : `Until ${alertTime(endIso, timezone)}`}
-          </dd>
+      {key ? (
+        <div className="sc-fact-clock" style={{ '--alert': key.color }}>
+          <dt>{key.label}</dt>
+          <dd><Countdown to={key.at} /></dd>
+          <dd className="sc-fact-sub">{key.sub}</dd>
         </div>
       ) : (
         <div>
@@ -344,6 +341,227 @@ function Facts({ storm, weather, info, unit, units, clock, arrival }) {
         </div>
       )}
     </dl>
+  )
+}
+
+// ── Desktop only ──
+
+// Where and when, with the place actions on the right.
+function DeskBar({ ahead, place, timezone, actions }) {
+  const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: timezone })
+  return (
+    <header className="sc-bar">
+      <p className="sc-kicker">
+        <LiveBadge ahead={ahead} />
+        <span className="sc-place">{place}</span>
+        <span className="sc-date">{date}</span>
+      </p>
+      <PlaceActions {...actions} />
+    </header>
+  )
+}
+
+// The headline, what it means, and the three times to know: the countdown, the peak, and when it calms down.
+function DeskSummary({ title, note, storm, clock, timezone, arrival, ahead, dialScore, dialLevel }) {
+  const key = keyClock(storm, clock, timezone, arrival)
+  const { now, peak, peakIdx } = storm
+  const quiet = storm.calmIdx === 'quiet'
+  return (
+    <section className="sc-top" aria-label="Storm summary">
+      <div className="sc-top-text">
+        <h1 className="sc-title">{title}</h1>
+        <p className="sc-note">{note}</p>
+        <dl className="sc-keys">
+          {key ? (
+            <div className="sc-key sc-key--clock" style={{ '--alert': key.color }}>
+              <dt>{key.label}</dt>
+              <dd><Countdown to={key.at} /></dd>
+              <dd className="sc-key-sub">{key.sub}</dd>
+            </div>
+          ) : (
+            <div className="sc-key">
+              <dt>Right now</dt>
+              <dd style={{ color: LEVEL_COLORS[now?.level.index ?? 0] }}>{now?.level.label ?? '-'}</dd>
+              <dd className="sc-key-sub">{now?.kind ? STORM_KIND_NAME[now.kind] : 'Calm'}</dd>
+            </div>
+          )}
+          <div className="sc-key">
+            <dt>Peak threat</dt>
+            <dd style={quiet ? undefined : { color: LEVEL_COLORS[peak.level.index] }}>
+              {quiet ? 'None' : peakIdx === 0 ? 'Now' : hourLabel(peak.time)}
+            </dd>
+            <dd className="sc-key-sub">{quiet ? 'Nothing stormy ahead' : `${peak.level.label} risk`}</dd>
+          </div>
+          <div className="sc-key">
+            <dt>Calm by</dt>
+            <dd>{calmLabel(storm)}</dd>
+            <dd className="sc-key-sub">{quiet ? 'Minimal risk' : 'Risk back to Minimal'}</dd>
+          </div>
+        </dl>
+      </div>
+      <ThreatDial score={dialScore} level={dialLevel} caption={ahead ? 'Expected peak' : 'Threat level'} />
+    </section>
+  )
+}
+
+// Everything the regular Home page shows about right now, in one card.
+function NowPanel({ storm, weather, info, unit, units, airQuality, nowIso }) {
+  const { current, daily } = weather
+  const temp = current.temperature_2m
+  const feels = current.apparent_temperature
+  const hi = daily.temperature_2m_max?.[0]
+  const lo = daily.temperature_2m_min?.[0]
+  // Name the feels-like reading for what it is once it parts from the thermometer.
+  const feelsName = feels != null && temp != null && temp - feels >= 3 && temp <= 50 ? 'Wind chill'
+    : feels != null && temp != null && feels - temp >= 3 && temp >= 80 ? 'Heat index'
+    : 'Feels like'
+  const gust = current.wind_gusts_10m
+  const wintry = (storm.now?.hazard.snow ?? 0) > 0 || SNOW_CODES.has(storm.now?.code)
+  const visMi = current.visibility != null ? current.visibility / METERS_PER_MILE : null
+  const aqi = airQuality?.us_aqi
+  const sun = nextSun(daily, nowIso)
+  const uv = getUVLabel(current.uv_index ?? 0)
+
+  const stats = [
+    {
+      id: 'wind', Icon: Wind, label: 'Wind',
+      value: formatWind(current.wind_speed_10m, units),
+      sub: [gust != null && `Gusts ${formatWind(gust, units)}`, current.wind_direction_10m != null && `from ${getWindDirection(current.wind_direction_10m)}`]
+        .filter(Boolean).join(', '),
+      // 40 mph is gusty enough to notice, 58 is severe-thunderstorm strength.
+      color: gust >= 58 ? 'var(--cond-red)' : gust >= 40 ? 'var(--cond-orange)' : null,
+    },
+    {
+      id: 'precip', Icon: wintry ? Snowflake : CloudRain, label: wintry ? 'Snow chance' : 'Rain chance',
+      value: storm.now?.pop != null ? `${Math.round(storm.now.pop)}%` : '-',
+      sub: wintry
+        ? (storm.detail.snowTotal >= 0.1 ? `${snowText(storm.detail.snowTotal, units)} in the next day` : 'This hour')
+        : storm.detail.rainToday >= 0.01 ? `${formatPrecip(storm.detail.rainToday, units)} expected today` : 'This hour',
+    },
+    {
+      id: 'humidity', Icon: Droplets, label: 'Humidity',
+      value: current.relative_humidity_2m != null ? `${Math.round(current.relative_humidity_2m)}%` : '-',
+      sub: current.dew_point_2m != null ? `Dew point ${toTemp(current.dew_point_2m, unit)}°` : '',
+    },
+    {
+      id: 'vis', Icon: Eye, label: 'Visibility',
+      value: formatVisibility(current.visibility, units),
+      sub: visMi != null ? visibilityLabel(visMi) : '',
+      color: visMi != null && visMi < 1 ? 'var(--cond-orange)' : null,
+    },
+    aqi != null ? {
+      id: 'aqi', Icon: Leaf, label: 'Air quality',
+      value: Math.round(aqi),
+      sub: getAQIInfo(aqi).label,
+      color: aqi > 100 ? getAQIInfo(aqi).color : null,
+    } : {
+      id: 'uv', Icon: Sun, label: 'UV index',
+      value: Math.round(current.uv_index ?? 0),
+      sub: uv.label,
+    },
+    sun && {
+      id: 'sun', Icon: sun.kind === 'rise' ? Sunrise : Sunset, label: sun.kind === 'rise' ? 'Sunrise' : 'Sunset',
+      value: formatMinutes(isoMinutes(sun.iso)),
+      sub: `in ${spanText((naiveMinutes(sun.iso) - naiveMinutes(nowIso)) * 60000)}`,
+    },
+  ].filter(Boolean)
+
+  return (
+    <section className="sc-now" aria-labelledby="sc-now-title">
+      <h2 id="sc-now-title" className="sc-now-title">Right now</h2>
+      <div className="sc-now-main">
+        <span className="sc-now-icon"><WeatherIcon id={info.icon} alt="" /></span>
+        <div className="sc-now-read">
+          <span className="sc-now-temp">{toTemp(temp, unit)}°</span>
+          <span className="sc-now-cond">{info.label}</span>
+        </div>
+        <dl className="sc-now-day">
+          <div>
+            <dt>{feelsName}</dt>
+            <dd className={feelsName !== 'Feels like' ? 'is-marked' : undefined}>{feels != null ? `${toTemp(feels, unit)}°` : '-'}</dd>
+          </div>
+          {hi != null && lo != null && (
+            <div>
+              <dt>High / Low</dt>
+              <dd>{toTemp(hi, unit)}° <span className="sc-now-sep">/</span> {toTemp(lo, unit)}°</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      <dl className="sc-now-stats">
+        {stats.map(({ id, Icon, label, value, sub, color }) => (
+          <div key={id} className="sc-now-stat">
+            <dt><Icon size={14} aria-hidden="true" />{label}</dt>
+            <dd style={color ? { color } : undefined}>{value}</dd>
+            {sub && <dd className="sc-now-sub" title={sub}>{sub}</dd>}
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+const HEAVY_CODES = new Set([95, 96, 99])
+
+// The week ahead, with the stormy days picked out.
+function DayForecast({ weather, unit, units, onOpen }) {
+  const { daily, timezone } = weather
+  const days = daily.time ?? []
+  const lows = (daily.temperature_2m_min ?? []).filter(Number.isFinite)
+  const highs = (daily.temperature_2m_max ?? []).filter(Number.isFinite)
+  if (!days.length || !lows.length || !highs.length) return null
+  const min = Math.min(...lows)
+  const span = Math.max(...highs) - min || 1
+  const pos = (f) => Math.min(100, Math.max(0, ((f - min) / span) * 100))
+
+  return (
+    <Section
+      id="sc-days"
+      title={`Next ${days.length} days`}
+      aside={onOpen && (
+        <button type="button" className="sc-link" onClick={onOpen}>
+          Full week
+          <ArrowRight size={14} aria-hidden="true" />
+        </button>
+      )}
+    >
+      <ul className="sc-days">
+        {days.map((date, i) => {
+          const code = daily.weather_code?.[i]
+          const info = getWeatherInfo(code, false)
+          const lo = daily.temperature_2m_min?.[i]
+          const hi = daily.temperature_2m_max?.[i]
+          const snow = daily.snowfall_sum?.[i] ?? 0
+          const rain = daily.precipitation_sum?.[i] ?? 0
+          const pop = daily.precipitation_probability_max?.[i] ?? 0
+          const heavy = snow >= 1 || rain >= 0.5 || HEAVY_CODES.has(code)
+          const name = i === 0 ? 'Today' : weekdayLabel(date, timezone)
+          const amount = snow >= 0.1 ? snowText(snow, units) : pop >= 10 ? `${Math.round(pop)}%` : ''
+          const left = Number.isFinite(lo) ? pos(lo) : 0
+          const width = Number.isFinite(hi) ? Math.max(pos(hi) - left, 3) : 0
+          return (
+            <li
+              key={date}
+              className={`sc-day${heavy ? ' is-heavy' : ''}${i === 0 ? ' is-today' : ''}`}
+              title={info.label}
+              aria-label={`${name}: ${info.label}, high ${toTemp(hi, unit)}°, low ${toTemp(lo, unit)}°${
+                snow >= 0.1 ? `, ${snowText(snow, units)} of snow` : pop >= 10 ? `, ${Math.round(pop)}% chance of precipitation` : ''}`}
+            >
+              <span className="sc-day-name" aria-hidden="true">{name}</span>
+              <span className="sc-day-icon" aria-hidden="true"><WeatherIcon id={info.icon} alt="" /></span>
+              <span className="sc-day-amt" aria-hidden="true">
+                {amount && <>{snow >= 0.1 ? <Snowflake size={12} /> : <Droplets size={12} />}{amount}</>}
+              </span>
+              <span className="sc-day-lo" aria-hidden="true">{toTemp(lo, unit)}°</span>
+              <span className="sc-day-track" aria-hidden="true">
+                <span className="sc-day-bar" style={{ left: `${left}%`, width: `${width}%` }} />
+              </span>
+              <span className="sc-day-hi" aria-hidden="true">{toTemp(hi, unit)}°</span>
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
   )
 }
 
@@ -539,7 +757,7 @@ function smoothPath(pts) {
   return d
 }
 
-function Timeline({ storm }) {
+function Timeline({ storm, stats = true }) {
   const { hours, peak, peakIdx, calmIdx, now } = storm
   if (hours.length < 2) return null
   const W = 1000, H = 200
@@ -550,11 +768,6 @@ function Timeline({ storm }) {
   const line = smoothPath(pts)
   const area = `${line} L ${W} ${H} L 0 ${H} Z`
   const kindName = (k) => (k ? STORM_KIND_NAME[k].toLowerCase() : 'calm')
-
-  const calmText = quiet ? 'All day'
-    : calmIdx == null ? 'Not in the next day'
-    : calmIdx === 0 ? 'Now'
-    : hourLabel(hours[calmIdx].time)
 
   return (
     <Section id="sc-timeline" title="24-hour threat timeline" aside="Storm risk by hour">
@@ -601,7 +814,7 @@ function Timeline({ storm }) {
         </div>
       </div>
 
-      <dl className="sc-stats">
+      {stats && <dl className="sc-stats">
         <div>
           <dt>Right now</dt>
           <dd style={{ color: LEVEL_COLORS[now.level.index] }}>{now.level.label}</dd>
@@ -616,10 +829,10 @@ function Timeline({ storm }) {
         </div>
         <div>
           <dt>Calm by</dt>
-          <dd>{calmText}</dd>
+          <dd>{calmLabel(storm)}</dd>
           <dd className="sc-stats-sub">{quiet ? 'Minimal risk' : 'Risk back to Minimal'}</dd>
         </div>
-      </dl>
+      </dl>}
     </Section>
   )
 }
@@ -732,13 +945,13 @@ function Outlook({ outlook, units }) {
   )
 }
 
-function Tips({ storm, current, outlook }) {
+function Tips({ storm, current, outlook, title = 'Tips' }) {
   const { level, items } = preparedness(storm, current.temperature_2m, outlook)
   if (!items.length) return null
   return (
     <Section
       id="sc-tips"
-      title="Tips"
+      title={title}
       aside={<span className={`sc-tips-level sc-tips-level--${level.id}`}>{level.label}</span>}
     >
       <ul className="sc-tips">
@@ -828,9 +1041,9 @@ function Alerts({ storm, timezone, clock, agency, onRead, onMap }) {
 
 const HOUR_ROWS = 6
 
-function HourByHour({ storm, weather, start, unit, units }) {
+function HourByHour({ storm, weather, start, unit, units, count = HOUR_ROWS, feels = false }) {
   const { hourly, current } = weather
-  const rows = storm.hours.slice(0, HOUR_ROWS)
+  const rows = storm.hours.slice(0, count)
   if (!rows.length) return null
   const worst = rows.reduce((best, h, k) => (h.score > rows[best].score ? k : best), 0)
   const showWorst = rows[worst].level.index > 0
@@ -839,7 +1052,7 @@ function HourByHour({ storm, weather, start, unit, units }) {
   return (
     <Section
       id="sc-hbh"
-      title="Next 6 hours"
+      title={`Next ${rows.length} hours`}
       aside={showWorst ? `Worst ${worst === 0 ? 'now' : `at ${hourLabel(rows[worst].time)}`}` : null}
     >
       <table className="sc-hbh">
@@ -850,6 +1063,7 @@ function HourByHour({ storm, weather, start, unit, units }) {
             <th scope="col">Rain</th>
             <th scope="col">Gusts</th>
             <th scope="col">Temp</th>
+            {feels && <th scope="col">Feels</th>}
             <th scope="col">Risk</th>
           </tr>
         </thead>
@@ -858,6 +1072,7 @@ function HourByHour({ storm, weather, start, unit, units }) {
             const i = start + k
             const info = getWeatherInfo(h.code, hourly.is_day?.[i] === 0)
             const temp = k === 0 ? current.temperature_2m : hourly.temperature_2m?.[i]
+            const feel = k === 0 ? current.apparent_temperature : hourly.apparent_temperature?.[i]
             // 40 mph is gusty enough to notice, 58 is severe-thunderstorm strength.
             const gustTone = h.gust >= 58 ? ' is-severe' : h.gust >= 40 ? ' is-strong' : ''
             return (
@@ -869,6 +1084,7 @@ function HourByHour({ storm, weather, start, unit, units }) {
                   {h.gust != null ? <>{unitText('wind', h.gust, units)}<small> {windSuffix}</small></> : '-'}
                 </td>
                 <td>{Number.isFinite(temp) ? `${toTemp(temp, unit)}°` : '-'}</td>
+                {feels && <td className="sc-hbh-feels">{Number.isFinite(feel) ? `${toTemp(feel, unit)}°` : '-'}</td>}
                 <td style={h.level.index > 0 ? { color: LEVEL_COLORS[h.level.index] } : undefined}>{h.level.label}</td>
               </tr>
             )
@@ -883,7 +1099,7 @@ export function StormCenterPage({
   stormKind, stormLabel, stormPhase = null, stormScore = null, onStormClose = null,
   active = true, weather, location, alerts: allAlerts, unit, units, radarClear, radarTrend,
   nowcastMode, radarMode, radarSource, weatherAnimations, lastUpdated, loading, onRefresh, onNavigate,
-  saved, onSave, onRemove, isHome, onSetHome, onUnsetHome, mobile = false,
+  saved, onSave, onRemove, isHome, onSetHome, onUnsetHome, airQuality = null, mobile = false,
 }) {
   const clock = useClock(30000)
   const [reading, setReading] = useState(null)
@@ -909,7 +1125,6 @@ export function StormCenterPage({
   // A warning names the page; otherwise the weather happening now does.
   const top = storm.leadAlert
   const title = event?.label ?? top?.properties?.event ?? 'All clear for now'
-  const quiet = storm.calmIdx === 'quiet'
   const amounts = { snowText: (inches) => snowText(inches, units), gustText: (mph) => formatWind(mph, units) }
   const note = ahead && outlook ? outlookNote(outlook, amounts)
     : event || storm.threat.level.index > 0
@@ -932,100 +1147,63 @@ export function StormCenterPage({
     text: `${outlookName(outlook)} ${whenText(outlook.startTime, outlook.nowTime)}`,
   } : null
 
-  const tickerLines = [
-    `${place}: ${info.label}, ${toTemp(current.temperature_2m, unit)}°`,
-    current.wind_gusts_10m != null && `Gusts ${formatWind(current.wind_gusts_10m, units)}`,
-    note,
-    !quiet && storm.peak && `Peak threat ${storm.peak.level.label.toLowerCase()} ${storm.peakIdx === 0 ? 'now' : `around ${hourLabel(storm.peak.time)}`}`,
-    storm.detail.rainToday >= 0.01 && `${formatPrecip(storm.detail.rainToday, units)} of rain expected today`,
-  ]
-
   const readingAlert = storm.alerts.find((a) => a.id === reading)
   const mappedAlert = storm.alerts.find((a) => a.id === mapped)
   const portal = () => document.getElementById('alert-portal-root') ?? document.body
 
-  return (
+  const banner = top && (
+    <AlertBanner
+      alert={top}
+      others={storm.alerts.filter((a) => a !== top)}
+      timezone={timezone}
+      clock={clock}
+      onRead={setReading}
+    />
+  )
+  const radar = (
+    <RadarSection
+      location={location}
+      weather={weather}
+      radarMode={radarMode}
+      radarSource={radarSource}
+      weatherAnimations={weatherAnimations}
+      onOpenRadar={onOpenRadar}
+      mobile={mobile}
+    />
+  )
+  const outlookSection = showOutlook && <Outlook outlook={outlook} units={units} />
+  const alertList = agency && (
+    <Alerts storm={storm} timezone={timezone} clock={clock} agency={agency} onRead={setReading} onMap={setMapped} />
+  )
+  const nowcast = nowcastMode !== 'off' && (
+    <div className="sc-section sc-nowcast">
+      <PrecipNowcast
+        minutely={weather.minutely_15}
+        currentTime={current.time}
+        mode="always"
+        current={current}
+        radarClear={radarClear}
+        radarTrend={radarTrend}
+        wide
+      />
+    </div>
+  )
+  const progressBar = progress && <StormProgress storm={progress} clock={clock} phases={phases} timezone={timezone} />
+  const gauges = precip && <PrecipGauges precip={precip} window={progress} clock={clock} units={units} liveCode={liveCode} />
+  const hasGauges = !!precip && (!!precip.rain || !!precip.snow)
+  const foot = (
+    <footer className="sc-foot">
+      <p>
+        {agency
+          ? <>Alerts come from {agency.the ? `the ${agency.name}` : agency.name}. Threat levels are Alek Weather&apos;s own reading of the forecast and the alerts in effect.</>
+          : <>Official weather alerts aren&apos;t available for this area, so threat levels are Alek Weather&apos;s own reading of the forecast.</>}
+        {' '}Always follow official guidance.
+      </p>
+      <SourceNote current={current} minutely={weather.minutely_15} radarClear={radarClear} />
+    </footer>
+  )
+  const modals = (
     <>
-      {active && <Backdrop tint={tint} inline={mobile} />}
-      <div className={mobile ? 'sc sc--mobile' : 'web-page sc'} style={{ '--sc-tint': tint }}>
-        {!mobile && <Ticker storm={storm} timezone={timezone} lines={tickerLines} />}
-        {top && (
-          <AlertBanner
-            alert={top}
-            others={storm.alerts.filter((a) => a !== top)}
-            timezone={timezone}
-            clock={clock}
-            onRead={setReading}
-          />
-        )}
-
-        <Hero
-          place={place}
-          title={title}
-          note={note}
-          storm={storm}
-          ahead={ahead}
-          dialScore={dialScore}
-          dialLevel={dialLevel}
-          actions={{
-            saved, onSave, onRemove, isHome, onSetHome, onUnsetHome, lastUpdated, loading, onRefresh,
-            onClose: mobile ? null : onStormClose,
-          }}
-        />
-
-        <Facts storm={storm} weather={weather} info={info} unit={unit} units={units} clock={clock} arrival={arrival} />
-
-        {progress && <StormProgress storm={progress} clock={clock} phases={phases} timezone={timezone} />}
-        {precip && <PrecipGauges precip={precip} window={progress} clock={clock} units={units} liveCode={liveCode} />}
-
-        <div className="sc-layout">
-          <div className="sc-col">
-            {/* Ahead of a storm the outlook leads; once it is here, the radar. */}
-            {ahead && showOutlook && <Outlook outlook={outlook} units={units} />}
-            <RadarSection
-              location={location}
-              weather={weather}
-              radarMode={radarMode}
-              radarSource={radarSource}
-              weatherAnimations={weatherAnimations}
-              onOpenRadar={onOpenRadar}
-              mobile={mobile}
-            />
-            {!ahead && showOutlook && <Outlook outlook={outlook} units={units} />}
-            <Timeline storm={storm} />
-            <Hazards storm={storm} units={units} />
-            {agency && <Alerts storm={storm} timezone={timezone} clock={clock} agency={agency} onRead={setReading} onMap={setMapped} />}
-          </div>
-          <div className="sc-col">
-            <Tips storm={storm} current={current} outlook={outlook} />
-            <HourByHour storm={storm} weather={weather} start={start} unit={unit} units={units} />
-            {nowcastMode !== 'off' && (
-              <div className="sc-section sc-nowcast">
-                <PrecipNowcast
-                  minutely={weather.minutely_15}
-                  currentTime={current.time}
-                  mode="always"
-                  current={current}
-                  radarClear={radarClear}
-                  radarTrend={radarTrend}
-                  wide
-                />
-              </div>
-            )}
-          </div>
-        </div>
-
-        <footer className="sc-foot">
-          <p>
-            {agency
-              ? <>Alerts come from {agency.the ? `the ${agency.name}` : agency.name}. Threat levels are Alek Weather&apos;s own reading of the forecast and the alerts in effect.</>
-              : <>Official weather alerts aren&apos;t available for this area, so threat levels are Alek Weather&apos;s own reading of the forecast.</>}
-            {' '}Always follow official guidance.
-          </p>
-          <SourceNote current={current} minutely={weather.minutely_15} radarClear={radarClear} />
-        </footer>
-      </div>
-
       {readingAlert && createPortal(
         <AlertModal alert={readingAlert} location={location} onClose={() => setReading(null)} />,
         portal(),
@@ -1034,6 +1212,115 @@ export function StormCenterPage({
         <AlertAreaMap key={mappedAlert.id} alert={mappedAlert} location={location} onClose={() => setMapped(null)} />,
         portal(),
       )}
+    </>
+  )
+  const actions = { saved, onSave, onRemove, isHome, onSetHome, onUnsetHome, lastUpdated, loading, onRefresh }
+
+  if (mobile) {
+    return (
+      <>
+        {active && <Backdrop tint={tint} inline />}
+        <div className="sc sc--mobile" style={{ '--sc-tint': tint }}>
+          {banner}
+
+          <Hero
+            place={place}
+            title={title}
+            note={note}
+            storm={storm}
+            ahead={ahead}
+            dialScore={dialScore}
+            dialLevel={dialLevel}
+            actions={{ ...actions, onClose: null }}
+          />
+
+          <Facts storm={storm} weather={weather} info={info} unit={unit} units={units} clock={clock} arrival={arrival} />
+
+          {progressBar}
+          {gauges}
+
+          <div className="sc-layout">
+            <div className="sc-col">
+              {/* Ahead of a storm the outlook leads; once it is here, the radar. */}
+              {ahead && outlookSection}
+              {radar}
+              {!ahead && outlookSection}
+              <Timeline storm={storm} />
+              <Hazards storm={storm} units={units} />
+              {alertList}
+            </div>
+            <div className="sc-col">
+              <Tips storm={storm} current={current} outlook={outlook} />
+              <HourByHour storm={storm} weather={weather} start={start} unit={unit} units={units} />
+              {nowcast}
+            </div>
+          </div>
+
+          {foot}
+        </div>
+        {modals}
+      </>
+    )
+  }
+
+  // Desktop reads top down as: where, what's in effect, how bad and when, right now, how far through,
+  // then the detail. The main column is about the storm; the side column is what to do and what's next.
+  return (
+    <>
+      {active && <Backdrop tint={tint} />}
+      <div className="web-page sc sc--desk" style={{ '--sc-tint': tint }}>
+        <DeskBar ahead={ahead} place={place} timezone={timezone} actions={{ ...actions, onClose: onStormClose }} />
+        {banner}
+
+        <DeskSummary
+          title={title}
+          note={note}
+          storm={storm}
+          clock={clock}
+          timezone={timezone}
+          arrival={arrival}
+          ahead={ahead}
+          dialScore={dialScore}
+          dialLevel={dialLevel}
+        />
+
+        <NowPanel
+          storm={storm}
+          weather={weather}
+          info={info}
+          unit={unit}
+          units={units}
+          airQuality={airQuality}
+          nowIso={nowIso}
+        />
+
+        {progress && (
+          <div className={`sc-run${hasGauges ? ' has-gauges' : ''}`}>
+            {progressBar}
+            {gauges}
+          </div>
+        )}
+
+        <div className="sc-layout">
+          <div className="sc-col">
+            {ahead && outlookSection}
+            {radar}
+            {!ahead && outlookSection}
+            <Hazards storm={storm} units={units} />
+            <Timeline storm={storm} stats={false} />
+            {alertList}
+          </div>
+          <aside className="sc-col sc-side" aria-label="What to do and what's next">
+            <Tips storm={storm} current={current} outlook={outlook} title="What to do" />
+            <HourByHour storm={storm} weather={weather} start={start} unit={unit} units={units} count={12} feels />
+            {nowcast}
+            <DayForecast weather={weather} unit={unit} units={units} onOpen={onNavigate ? () => onNavigate('daily') : null} />
+          </aside>
+        </div>
+
+        {foot}
+      </div>
+      {modals}
     </>
   )
 }

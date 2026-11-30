@@ -4,6 +4,8 @@
   gap: 12px;
   width: 100%;
   padding: 12px 14px;
+  /* It's a <button>: drop the browser's own border, which drew a ring round it. */
+  border: 0;
   color: var(--text-primary);
   font: inherit;
   text-align: start;

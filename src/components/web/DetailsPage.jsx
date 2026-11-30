@@ -316,6 +316,13 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
   const stormDay = stormHours(hourly, hStart, 24, current.severe_storm)
   const stormNow = stormDay[0] ?? null
   const stormNext = stormPeak(stormDay)
+  // Each forecast day's worst hour, from now on (today counts only the hours left).
+  const stormAll = stormHours(hourly, hStart, Infinity, current.severe_storm)
+  const stormDays = (daily.time ?? []).map((date) => {
+    const peak = stormPeak(stormAll.filter((h) => h.time.startsWith(date)))
+    return peak ? { date, peak, name: weekdayLabel(date, timezone) } : null
+  }).filter(Boolean)
+  const stormWorst = stormDays.reduce((best, d) => (!best || d.peak.score > best.peak.score ? d : best), null)
 
   const metricSnow = units.precip === 'mm'
   const snowNumber = (inches) => (metricSnow ? inches * 2.54 : inches).toFixed(1)
@@ -415,6 +422,33 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
           color={tint(stormNow.level.color)}
           step={20}
         />
+        {stormDays.length > 1 && (
+          <div className="web-storm-week">
+            <span className="web-storm-week-title">Next {stormDays.length} days</span>
+            <ol className="web-storm-days" aria-label="Peak storm risk for each day">
+              {stormDays.map(({ date, peak, name }) => (
+                <li
+                  key={date}
+                  className="web-storm-day"
+                  title={`${name}: ${peak.level.label}${peak.kind ? `, ${STORM_KIND_NAME[peak.kind].toLowerCase()}` : ''}`}
+                  aria-label={`${name}: ${peak.level.label}`}
+                >
+                  <span className="web-storm-day-col" aria-hidden="true">
+                    <span
+                      className="web-storm-day-bar"
+                      style={{
+                        height: `${Math.max(8, Math.min(100, peak.score))}%`,
+                        background: tint(peak.level.color),
+                        opacity: peak.level.index === 0 ? 0.35 : 1,
+                      }}
+                    />
+                  </span>
+                  <span className="web-storm-day-name" aria-hidden="true">{name}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
         <StatRow
           items={[
             {
@@ -423,6 +457,13 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
                 ? `${stormNext.level.label} ${stormNext.time === times[0] ? 'now' : `at ${formatHour(stormNext.time, timezone)}`}`
                 : null,
               color: stormNext ? tint(stormNext.level.color) : undefined,
+            },
+            {
+              label: 'Worst day',
+              value: stormWorst
+                ? stormWorst.peak.level.index > 0 ? `${stormWorst.peak.level.label} ${stormWorst.name === 'Today' ? 'today' : `on ${stormWorst.name}`}` : 'None this week'
+                : null,
+              color: stormWorst?.peak.level.index > 0 ? tint(stormWorst.peak.level.color) : undefined,
             },
             {
               label: 'Storm energy',

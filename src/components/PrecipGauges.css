@@ -53,19 +53,20 @@
   background: linear-gradient(180deg, #5fb2ff, #2f7fe0);
 }
 
+/* A low, smooth swell on the water's surface, one 40px wavelength per tile. */
 .sc-gauge--rain .sc-gauge-fill::before {
   content: '';
   position: absolute;
   left: 0;
-  bottom: 100%;
-  width: 200%;
-  height: 6px;
-  background: radial-gradient(circle at 25% 100%, #5fb2ff 70%, transparent 72%) 0 0 / 22px 12px repeat-x;
-  animation: sc-gauge-wave 3.2s linear infinite;
+  bottom: calc(100% - 1px);
+  width: calc(100% + 40px);
+  height: 4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 4' preserveAspectRatio='none'%3E%3Cpath d='M0 2 Q10 0.5 20 2 T40 2 V4 H0 Z' fill='%235fb2ff'/%3E%3C/svg%3E") 0 0 / 40px 4px repeat-x;
+  animation: sc-gauge-wave 4s linear infinite;
 }
 
 @keyframes sc-gauge-wave {
-  to { transform: translateX(-22px); }
+  to { transform: translateX(-40px); }
 }
 
 .sc-gauge--snow .sc-gauge-fill {
@@ -211,7 +212,8 @@
   color: var(--text-tertiary);
 }
 
-.precip-totals .sc-gauge {
+.precip-totals .sc-gauge,
+.wt-reading-gauge .sc-gauge {
   --gauge-snow-top: #e4eef9;
   --gauge-snow-base: #a6c6e3;
   --gauge-snow-icon: #5f9bd0;
@@ -223,14 +225,20 @@
 .sky-lvl-medium .precip-totals .sc-gauge,
 .sky-lvl-dark .precip-totals .sc-gauge,
 .sky-lvl-darkest .precip-totals .sc-gauge,
-[data-theme="dark"] .precip-totals .sc-gauge {
+[data-theme="dark"] .precip-totals .sc-gauge,
+.sky-lvl-slight .wt-reading-gauge .sc-gauge,
+.sky-lvl-medium .wt-reading-gauge .sc-gauge,
+.sky-lvl-dark .wt-reading-gauge .sc-gauge,
+.sky-lvl-darkest .wt-reading-gauge .sc-gauge,
+[data-theme="dark"] .wt-reading-gauge .sc-gauge {
   --gauge-snow-top: #f4f9ff;
   --gauge-snow-base: #bcd7ee;
   --gauge-snow-icon: #cfe6fb;
   --gauge-flake: #f4f9ff;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .precip-totals .sc-gauge {
+  :root:not([data-theme="light"]) .precip-totals .sc-gauge,
+  :root:not([data-theme="light"]) .wt-reading-gauge .sc-gauge {
     --gauge-snow-top: #f4f9ff;
     --gauge-snow-base: #bcd7ee;
     --gauge-snow-icon: #cfe6fb;

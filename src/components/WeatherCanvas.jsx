@@ -169,13 +169,10 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
     const cfg = CFG[scene]
     let raf, flash = 0
     let fogClock = 0
-    // Frames until the header's position is read again (see mirrorToHeader).
-    let measureIn = 0
 
     const resize = () => {
       canvas.width = window.innerWidth
       canvas.height = window.innerHeight
-      measureIn = 0
     }
     resize()
     window.addEventListener('resize', resize)
@@ -396,42 +393,12 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
         }
         ctx.globalAlpha = 1
       }
-
-      mirrorToHeader()
     }
 
-    let mirror = null, lookupIn = 0
-    let box = null, sx = 1, sy = 1
-    const remeasure = () => { measureIn = 0; iconIn = 0 }
+    const remeasure = () => { iconIn = 0 }
     const ro = new ResizeObserver(remeasure)
     ro.observe(canvas)
     window.addEventListener('scroll', remeasure, { passive: true })
-    function mirrorToHeader() {
-      if (!mirror?.isConnected) {
-        if (mirror) ro.unobserve(mirror)
-        mirror = null
-        if (lookupIn-- > 0) return
-        lookupIn = 30
-        mirror = document.querySelector('.header-fx')
-        if (!mirror) return
-        ro.observe(mirror)
-        measureIn = 0
-      }
-      if (measureIn-- <= 0) {
-        measureIn = 15
-        box = mirror.getBoundingClientRect()
-        const w = Math.round(box.width), h = Math.round(box.height)
-        if (mirror.width !== w || mirror.height !== h) { mirror.width = w; mirror.height = h }
-        sx = canvas.width / (canvas.clientWidth || canvas.width)
-        sy = canvas.height / (canvas.clientHeight || canvas.height)
-      }
-      const w = mirror.width, h = mirror.height
-      const mctx = mirror.getContext('2d')
-      mctx.clearRect(0, 0, w, h)
-      if (w > 0 && h > 0) {
-        mctx.drawImage(canvas, box.left * sx, box.top * sy, box.width * sx, box.height * sy, 0, 0, w, h)
-      }
-    }
 
     raf = requestAnimationFrame(draw)
     return () => {
@@ -439,8 +406,6 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
       ro.disconnect()
       window.removeEventListener('scroll', remeasure)
       window.removeEventListener('resize', resize)
-      // Leave the header's copy empty rather than frozen on the last frame.
-      if (mirror?.isConnected) mirror.getContext('2d').clearRect(0, 0, mirror.width, mirror.height)
     }
   }, [scene])
 

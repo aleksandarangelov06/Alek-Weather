@@ -53,7 +53,7 @@ export function WebLayout(props) {
       {panel('today', () => (stormKind
         ? <StormCenterPage {...props} active={tab === 'today'} />
         : <TodayPage {...props} />))}
-      {panel('daily', () => <DailyPage weather={weather} unit={unit} units={units} colorCoding={colorCoding} />)}
+      {panel('daily', () => <DailyPage weather={weather} unit={unit} units={units} colorCoding={colorCoding} airQuality={airQuality} />)}
       {panel('details', () => (
         <DetailsPage
           weather={weather}

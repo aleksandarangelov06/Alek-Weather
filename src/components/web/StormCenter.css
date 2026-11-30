@@ -1,20 +1,10 @@
 :root[data-storm] {
-  /* One flat colour for the backdrop and the tab bar's strip. */
+  /* One flat colour for the backdrop. */
   --sc-bg: #141518;
 }
 
 :root[data-storm] body {
   background: var(--sc-bg);
-}
-
-:root[data-storm] .app .app-header--tabs::before {
-  background: var(--sc-bg);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-:root[data-storm] .header-sky,
-:root[data-storm] .header-fx {
-  opacity: 0;
 }
 
 /* ── Backdrop ── */
@@ -81,87 +71,6 @@
   font: inherit;
   -webkit-tap-highlight-color: transparent;
 }
-
-/* ── Ticker (desktop only) ── */
-
-.sc-ticker {
-  display: flex;
-  align-items: stretch;
-  height: 40px;
-  overflow: hidden;
-  border: 1px solid var(--sc-line);
-  border-radius: 6px;
-  background: var(--sc-raised);
-}
-
-/* The label, in the top alert's colour when there is one. */
-.sc-ticker-tag {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  padding: 0 14px;
-  background: var(--tag, #3a3d44);
-  color: #141518;
-  font-size: 13.5px;
-  font-weight: 700;
-}
-
-.sc-ticker:not([style*="--tag"]) .sc-ticker-tag { color: var(--text-primary); }
-
-.sc-ticker-track {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
-}
-
-.sc-ticker-belt {
-  display: flex;
-  width: max-content;
-  height: 100%;
-  animation: sc-crawl var(--dur, 40s) linear infinite;
-}
-
-.sc-ticker:hover .sc-ticker-belt { animation-play-state: paused; }
-
-@keyframes sc-crawl {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
-}
-
-.sc-ticker-run {
-  display: flex;
-  align-items: center;
-}
-
-.sc-ticker-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 18px;
-  font-size: 14px;
-  white-space: nowrap;
-  color: var(--text-secondary);
-}
-
-/* A dot between headlines. */
-.sc-ticker-item::after {
-  content: '';
-  width: 4px;
-  height: 4px;
-  margin-left: 12px;
-  border-radius: 50%;
-  background: var(--text-tertiary);
-}
-
-.sc-ticker-item[style] {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.sc-ticker-item svg { color: var(--item); }
 
 /* ── Alert banner ── */
 
@@ -1205,10 +1114,397 @@
   color: var(--text-tertiary);
 }
 
+/* ── Desktop ──
+   Each block is a card, so related things read as one group and the page scans
+   top down: where, what's in effect, how bad and when, right now, then detail. */
+
+.web-page.sc--desk {
+  gap: 16px;
+}
+
+.sc--desk {
+  --sc-radius: 10px;
+}
+
+/* Cards: the summary, right now, storm progress and every section. */
+.sc--desk :is(.sc-top, .sc-now, .sc-run, .sc-section) {
+  padding: 18px 20px;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius);
+  background: var(--sc-raised);
+}
+
+.sc--desk .sc-section-head {
+  margin-bottom: 14px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sc--desk .sc-section-head h2 {
+  font-size: 16px;
+}
+
+/* Cards inside cards sink instead of rising. */
+.sc--desk .sc-alert {
+  background: var(--web-sunken);
+}
+
+.sc--desk .sc-banner {
+  border-radius: var(--sc-radius);
+}
+
+/* Toolbar: where and when on the left, actions on the right. */
+.sc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+.sc-bar .sc-kicker {
+  margin: 0;
+}
+
+.sc-bar .sc-place {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sc-date {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.sc-date::before {
+  content: '·';
+  margin-right: 10px;
+  color: var(--text-tertiary);
+}
+
+.sc-bar .sc-actions {
+  margin-top: 0;
+}
+
+/* Summary: headline and key times, with the dial on the right, washed in the storm's colour. */
+.sc--desk .sc-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  padding: 22px 24px;
+  border-color: color-mix(in srgb, var(--sc-tint) 30%, var(--sc-line));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--sc-tint) 15%, var(--sc-raised)) 0%, var(--sc-raised) 70%);
+}
+
+.sc--desk .sc-title {
+  font-size: clamp(30px, 3.2vw, 42px);
+}
+
+.sc--desk .sc-note {
+  max-width: 68ch;
+  margin-top: 10px;
+  font-size: 16.5px;
+}
+
+.sc--desk .sc-dial {
+  width: 200px;
+}
+
+.sc-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 640px;
+  margin: 20px 0 0;
+}
+
+.sc-key {
+  min-width: 0;
+  padding: 2px 16px;
+}
+
+.sc-key:first-child { padding-left: 0; }
+.sc-key + .sc-key { border-left: 1px solid var(--sc-line); }
+
+.sc-key dt {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.sc-key dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-key dd.sc-key-sub {
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-key--clock dd:not(.sc-key-sub) { color: var(--alert); }
+
+/* Right now: the reading on the left, the details in a grid beside it. */
+.sc-now {
+  display: grid;
+  grid-template-columns: minmax(250px, auto) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 4px 28px;
+}
+
+.sc-now-title {
+  grid-column: 1 / -1;
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sc-now-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: start;
+  gap: 4px 16px;
+  padding-right: 28px;
+  border-right: 1px solid var(--sc-line);
+}
+
+/* WeatherIcon sizes itself at 1em, so the font size sets it. */
+.sc-now-icon {
+  display: flex;
+  flex-shrink: 0;
+  font-size: 76px;
+  line-height: 1;
+}
+
+.sc-now-read {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.sc-now-temp {
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-now-cond {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.sc-now-day {
+  display: flex;
+  flex-basis: 100%;
+  gap: 24px;
+  margin: 12px 0 0;
+}
+
+.sc-now-day dt {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.sc-now-day dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wind chill or heat index, set apart from a plain feels-like. */
+.sc-now-day dd.is-marked { color: var(--cond-info); }
+
+.sc-now-sep { color: var(--text-tertiary); font-weight: 400; }
+
+.sc-now-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin: 0;
+}
+
+.sc-now-stat {
+  min-width: 0;
+}
+
+.sc-now-stat dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.sc-now-stat dt svg {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+.sc-now-stat dd {
+  margin: 3px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-now-stat dd.sc-now-sub {
+  margin: 1px 0 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Storm progress, with the rain and snow so far beside it. */
+.sc--desk .sc-run :is(.sc-progress, .sc-accum) {
+  padding: 0;
+  border: 0;
+}
+
+.sc-run.has-gauges {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 28px;
+}
+
+.sc-run.has-gauges .sc-accum {
+  padding-left: 28px;
+  border-left: 1px solid var(--sc-line);
+}
+
+/* The two columns. */
+.sc--desk .sc-layout {
+  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+  gap: 16px;
+}
+
+.sc--desk .sc-col {
+  gap: 16px;
+}
+
+.sc--desk .sc-radar-frame {
+  --sc-map-h: 400px;
+}
+
+.sc--desk .sc-hbh th,
+.sc--desk .sc-hbh td {
+  padding: 7px 6px;
+}
+
+.sc-hbh-feels { color: var(--text-secondary); }
+
+.sc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sc-link:hover { color: var(--text-primary); }
+
+/* Next 7 days. */
+.sc-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-day {
+  display: grid;
+  grid-template-columns: 48px 28px 64px 36px minmax(40px, 1fr) 36px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-day + .sc-day { border-top: 1px solid var(--sc-line); }
+
+.sc-day-name { font-weight: 600; }
+.sc-day.is-today .sc-day-name { color: var(--text-primary); }
+
+.sc-day-icon {
+  display: flex;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.sc-day-amt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* A heavy day (deep snow, a soaking or thunder) takes the storm's colour. */
+.sc-day.is-heavy .sc-day-amt {
+  color: var(--sc-tint);
+  font-weight: 700;
+}
+
+.sc-day-lo {
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.sc-day-hi {
+  font-weight: 600;
+}
+
+.sc-day-track {
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sc-day-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.85));
+}
+
 /* ── Narrower windows ── */
 
 @media (max-width: 1099px) {
-  .sc-layout { grid-template-columns: minmax(0, 1fr); }
+  .sc-layout,
+  .sc--desk .sc-layout { grid-template-columns: minmax(0, 1fr); }
+  .sc-now { grid-template-columns: minmax(0, 1fr); }
+  .sc-now-main { padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--sc-line); }
+  .sc-now-stats { margin-top: 12px; }
+}
+
+@media (max-width: 860px) {
+  .sc--desk .sc-top { grid-template-columns: minmax(0, 1fr); }
+  .sc--desk .sc-dial { justify-self: center; }
+  .sc-run.has-gauges { grid-template-columns: minmax(0, 1fr); }
+  .sc-run.has-gauges .sc-accum { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--sc-line); }
+  .sc-now-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 640px) {
@@ -1235,7 +1531,4 @@
   .sc-refresh.is-spinning svg,
   .sc-live-dot,
   .sc-dial-tick.is-on { animation: none; }
-  /* The crawl stops; the headlines can still be scrolled through by hand. */
-  .sc-ticker-belt { animation: none; }
-  .sc-ticker-track { overflow-x: auto; scrollbar-width: none; }
 }

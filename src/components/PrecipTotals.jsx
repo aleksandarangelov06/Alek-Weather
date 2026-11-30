@@ -1,17 +1,5 @@
-import { useEffect, useState } from 'react'
 import { GaugeList } from './PrecipGauges'
-import { precipSpell, stormPrecip } from '../utils/stormCenter'
-import { localNow, naiveMinutes } from './web/webData'
-
-// Re-renders every minute, so the gauges move on without waiting for a refresh.
-function useMinuteClock() {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60000)
-    return () => clearInterval(id)
-  }, [])
-  return now
-}
+import { usePrecipSpell } from '../hooks/usePrecipSpell'
 
 // "3 PM", or "Sat 3 PM" off today, in the place's own time.
 function hourAt(ms, timezone) {
@@ -23,12 +11,9 @@ function hourAt(ms, timezone) {
 }
 
 export function PrecipTotals({ hourly, timezone, units, liveCode }) {
-  const clock = useMinuteClock()
-  const nowIso = localNow(timezone)
-  const toMs = (iso) => clock + (naiveMinutes(iso) - naiveMinutes(nowIso)) * 60000
-  const spell = precipSpell({ hourly, toMs, now: clock })
-  const precip = spell ? stormPrecip({ hourly, toMs, start: spell.start, end: spell.end, now: clock }) : null
-  if (!precip || (!precip.rain && !precip.snow)) return null
+  const found = usePrecipSpell(hourly, timezone)
+  if (!found) return null
+  const { spell, precip, clock } = found
 
   const title = precip.rain && precip.snow ? 'RAIN & SNOW' : precip.snow ? 'SNOWFALL' : 'RAINFALL'
   const until = spell.openEnded ? 'until later' : `until about ${hourAt(spell.end, timezone)}`

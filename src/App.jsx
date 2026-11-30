@@ -1657,12 +1657,6 @@ function App() {
       style={weather && weatherAnimations ? SKY_CARD_VARS[skyC] : undefined}
     >
       <header ref={headerRef} className={`app-header${!weather && !showNav ? ' app-header--no-city' : ''}${showNav ? ' app-header--tabs' : ''}${placeInHeader ? ' app-header--float' : ''}${placeInHeader && scrolledDown ? ' app-header--scrolled' : ''}`}>
-        {headerTabs && weather && weatherAnimations && (
-          <div className={`header-sky ${skyC}`} aria-hidden="true" />
-        )}
-        {headerTabs && weather && weatherAnimations && (
-          <canvas className="header-fx" aria-hidden="true" />
-        )}
         <button
           className={`header-icon-btn${searchHolding ? ' header-icon-btn--holding' : ''}${searchSweeping ? ' is-searching' : ''}${navOwnsCorners ? ' header-btn--gone' : ''}`}
           style={{ '--long-press-ms': `${LONG_PRESS_MS}ms`, '--glass-sweep-ms': `${SEARCH_OPEN_MS}ms` }}
