@@ -1,57 +1,44 @@
 import { useMediaQuery } from './useMediaQuery'
 import { BOARD_MQ } from './DailyPage'
+import './HomePage.css'
 
 const rep = (n) => Array.from({ length: n }, (_, i) => i)
 
+// The same blocks as TodayPage, in the same places (see HomePage.css).
 function TodaySkeleton() {
   return (
-    <div className="wt-grid">
-      <div className="wt-main">
-        <div className="card skeleton-card wt-now">
+    <div className="wh wh-skeleton">
+      <div className="wh-bar">
+        <div>
           <div className="skeleton-line skeleton-web-place" />
           <div className="skeleton-line skeleton-web-meta" />
-          <div className="wt-reading">
-            <div className="skeleton-circle skeleton-web-now-icon" />
-            <div className="skeleton-line skeleton-web-now-temp" />
-          </div>
-          <div className="wt-stats">
-            {rep(6).map((i) => (
-              <div key={i} className="wt-stat">
-                <div className="skeleton-line skeleton-web-sm" />
-                <div className="skeleton-line skeleton-web-md" />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="card skeleton-card wt-hours">
-          <div className="skeleton-line skeleton-label" />
-          <div className="wt-strip">
-            <div className="wt-strip-list">
-              {rep(12).map((i) => (
-                <div key={i} className="wt-hour">
-                  <div className="skeleton-line skeleton-web-xs" />
-                  <div className="skeleton-circle skeleton-web-icon" />
-                  <div className="skeleton-line skeleton-web-sm" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="card skeleton-card wt-week">
-          <div className="skeleton-line skeleton-label" />
-          <div className="wt-days">
-            {rep(7).map((i) => (
-              <div key={i} className="skeleton-line skeleton-web-week-row" />
-            ))}
-          </div>
         </div>
       </div>
 
-      <div className="wt-side">
-        <div className="card skeleton-card skeleton-web-side skeleton-web-side--tall" />
-        <div className="card skeleton-card skeleton-web-side" />
+      <div className="wh-hero">
+        <div className="card skeleton-card wh-panel wh-now">
+          <div className="wh-reading">
+            <div className="skeleton-circle skeleton-web-now-icon" />
+            <div className="skeleton-line skeleton-web-now-temp" />
+          </div>
+          <div className="skeleton-line skeleton-web-md" />
+          <div className="skeleton-line skeleton-web-lg" />
+        </div>
+        <div className="card skeleton-card wh-panel wh-radar skeleton-wh-radar" />
+      </div>
+
+      <div className="card skeleton-card wh-panel wh-hours">
+        <div className="skeleton-line skeleton-label" />
+        <div className="skeleton-tile skeleton-wh-graph" />
+      </div>
+
+      <div className="card skeleton-card wh-panel wh-days">
+        <div className="skeleton-line skeleton-label" />
+        <div className="wh-day-cols" style={{ '--days': 10 }}>
+          {rep(10).map((i) => (
+            <div key={i} className="skeleton-tile skeleton-wh-day" />
+          ))}
+        </div>
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { memo, useState, useSyncExternalStore } from 'react'
+import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getWeatherInfo, formatHour, liveWeatherCode, nowcastHourlyCode, toTemp, tempStyle } from '../utils/weatherCodes'
 import { unitText, unitSuffix, formatPrecip } from '../utils/units'
 import { isoMinutes, formatMinutes } from '../utils/sunTimes'
@@ -6,6 +6,25 @@ import { isoMinutes, formatMinutes } from '../utils/sunTimes'
 const HOURS = 24
 const STEP = 2
 const METRIC_KEY = 'alek-weather-hourly-metric'
+
+// Room at the start of every row's track for the widest condition label, plus
+// the gap and the shortest line after it (--hrl-cond-room, App.css). Each pill
+// is placed past that room on one shared scale, so a long label never pushes a
+// cooler reading out past a warmer one.
+function measureCondRoom(list) {
+  if (!list) return
+  let room = 0
+  for (const cond of list.querySelectorAll('.hourly-tl-cond')) {
+    const line = cond.nextElementSibling
+    const cs = getComputedStyle(cond)
+    const ls = line ? getComputedStyle(line) : null
+    // offsetWidth: layout size, not skewed by a card's entrance scale.
+    const need = cond.offsetWidth + parseFloat(cs.marginRight || 0) +
+      (ls ? parseFloat(ls.minWidth || 0) + parseFloat(ls.marginRight || 0) : 0)
+    room = Math.max(room, need)
+  }
+  list.style.setProperty('--hrl-cond-room', `${Math.ceil(room)}px`)
+}
 
 const BAR_TONE = {
   0: 'clear', 1: 'mainly', 2: 'partly', 3: 'overcast',
@@ -92,6 +111,15 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
     setPicked(id)
     try { localStorage.setItem(METRIC_KEY, id) } catch { /* kept for this visit only */ }
   }
+  const rowsRef = useRef(null)
+  // After every render (the labels shown change with the forecast), and again
+  // once web fonts are in, since they change the labels' widths.
+  useLayoutEffect(() => { measureCondRoom(rowsRef.current) })
+  useLayoutEffect(() => {
+    let live = true
+    document.fonts?.ready.then(() => { if (live) measureCondRoom(rowsRef.current) })
+    return () => { live = false }
+  }, [])
 
   const now = new Date()
   const currentHourStr = now.toLocaleString('en-CA', {
@@ -165,7 +193,7 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
           style={{ backgroundImage: barBg, height: `${(n / (rowIdx.length * STEP)) * 100}%` }}
           aria-hidden="true"
         />
-        <ol className="hourly-tl-rows">
+        <ol className="hourly-tl-rows" ref={rowsRef}>
           {rowIdx.map((i, r) => {
             const label = i === 0 ? 'Now' : formatHour(hours[i], timezone)
             const { label: cond } = infos[i]

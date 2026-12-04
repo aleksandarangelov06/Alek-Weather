@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import {
-  ArrowRight, Bookmark, ChevronLeft, ChevronRight, CloudRain, Droplets, Eye, House, Leaf,
-  RefreshCw, Sun, Sunrise, Sunset, Wind,
+  ArrowRight, Bookmark, CloudRain, Droplets, Eye, House, Leaf, MapPin, RefreshCw, Sun, Sunrise, Sunset, Wind,
 } from 'lucide-react'
 import { HouseFilled, UpdatedText } from '../CurrentWeather'
-import { TodayCard } from '../TodayCard'
 import { WeatherOverview } from '../WeatherOverview'
 import { PrecipNowcast } from '../PrecipNowcast'
 import { PrecipTotals } from '../PrecipTotals'
@@ -13,40 +11,25 @@ import { WeatherAlerts } from '../WeatherAlerts'
 import { WeatherIcon } from '../WeatherIcon'
 import { SourceNote } from '../SourceNote'
 import { WeatherRadar } from '../WeatherRadarLazy'
-import { isSnowing } from '../../utils/conditions'
+import { HourGraph } from './HomeHours'
+import { isSnowing, getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
 import {
-  getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, nowcastHourlyCode,
-  SUN_ORANGE, tempInk, tempStyle, toTemp,
+  getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, precipTier,
+  SNOW_CODES, SUN_ORANGE, tempInk, tempStyle, toTemp,
 } from '../../utils/weatherCodes'
-import { getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
-import { formatPrecip, formatVisibility, formatWind, unitSuffix, unitText } from '../../utils/units'
+import { formatPrecip, formatVisibility, formatWind } from '../../utils/units'
 import { formatMinutes, isoMinutes } from '../../utils/sunTimes'
+import { sameCity } from '../../utils/location'
 import {
-  currentHourIndex, daylightLength, hourLabel, localNow, METERS_PER_MILE, naiveMinutes, weekdayLabel,
+  currentHourIndex, daylightLength, hourLabel, localNow, METERS_PER_MILE, naiveMinutes, shortDate, weekdayLabel,
 } from './webData'
+import './HomePage.css'
 
-const HOURS = 24
-const METRIC_KEY = 'alek-weather-hourly-metric'
+const DAYS = 10
+const MAX_PLACES = 6
 
-const METRICS = [
-  { id: 'temp',     label: 'Temp',     key: 'temperature_2m',            now: 'temperature_2m' },
-  { id: 'feels',    label: 'Feels',    key: 'apparent_temperature',      now: 'apparent_temperature' },
-  { id: 'precip',   label: 'Precip',   key: 'precipitation_probability' },
-  { id: 'wind',     label: 'Wind',     key: 'wind_speed_10m',            now: 'wind_speed_10m' },
-  { id: 'humidity', label: 'Humidity', key: 'relative_humidity_2m',      now: 'relative_humidity_2m' },
-  { id: 'uv',       label: 'UV',       key: 'uv_index',                  now: 'uv_index' },
-]
-
-function metricName(id, unit, units) {
-  switch (id) {
-    case 'temp':     return `Temperature (°${unit})`
-    case 'feels':    return `Feels like (°${unit})`
-    case 'precip':   return 'Chance of precipitation (%)'
-    case 'wind':     return `Wind (${unitSuffix('wind', units)})`
-    case 'humidity': return 'Humidity (%)'
-    default:         return 'UV index'
-  }
-}
+// Single keys that jump to the other tabs while Home is showing.
+const SHORTCUTS = { r: 'radar', w: 'daily', d: 'details' }
 
 // "45 min", "1 hour", "2½ hours".
 function untilText(mins) {
@@ -67,410 +50,403 @@ function sunEvents(daily) {
   return out
 }
 
-const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const placeName = (p) => [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : null].filter(Boolean).join(', ')
 
-// Whether a horizontal scroller has more to show on either side.
-function useScrollEdges(ref) {
-  const [edges, setEdges] = useState({ start: true, end: true })
+const editable = (el) => el instanceof HTMLElement
+  && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
+
+// R, W and D open Radar, This week and Details, while Home is the tab showing
+// and nothing else (a field, a dialog) has the keyboard.
+function useShortcuts(active, onNavigate) {
+  const nav = useRef(onNavigate)
+  useEffect(() => { nav.current = onNavigate })
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const update = () => {
-      const start = el.scrollLeft <= 2
-      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
-      setEdges((e) => (e.start === start && e.end === end ? e : { start, end }))
+    if (!active) return
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      const tab = SHORTCUTS[e.key.toLowerCase()]
+      if (!tab || editable(e.target) || document.querySelector('[aria-modal="true"]')) return
+      e.preventDefault()
+      nav.current?.(tab)
     }
-    update()
-    el.addEventListener('scroll', update, { passive: true })
-    // Also catches the panel coming back from display: none on a tab switch.
-    const ro = new ResizeObserver(update)
-    ro.observe(el)
-    return () => { el.removeEventListener('scroll', update); ro.disconnect() }
-  }, [ref])
-  return edges
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [active])
 }
 
-function Stat({ icon: Icon, label, value, sub, color }) {
+// One or two plain sentences on what the next twelve hours hold.
+function headline({ hourly, current }, start, liveCode, unit, units) {
+  const n = Math.min(13, hourly.time.length - start)
+  if (n < 2) return null
+  const wet = (i) => (hourly.precipitation_probability?.[i] ?? 0) >= 50 || precipTier(hourly.weather_code[i]) > 0
+  const kind = (i) => (SNOW_CODES.has(hourly.weather_code[i]) || (hourly.snowfall?.[i] ?? 0) > 0 ? 'Snow' : 'Rain')
+  const out = []
+
+  if (precipTier(liveCode) > 0) {
+    let end = -1
+    for (let k = 1; k < n; k++) if (!wet(start + k)) { end = start + k; break }
+    const what = SNOW_CODES.has(liveCode) ? 'Snow' : 'Rain'
+    out.push(end >= 0 ? `${what} until around ${hourLabel(hourly.time[end])}.` : `${what} on and off for the next 12 hours.`)
+  } else {
+    let first = -1
+    for (let k = 1; k < n; k++) if (wet(start + k)) { first = start + k; break }
+    out.push(first >= 0 ? `${kind(first)} likely from around ${hourLabel(hourly.time[first])}.` : 'Dry for the next 12 hours.')
+  }
+
+  const now = current.temperature_2m
+  let hi = start, lo = start
+  for (let k = 1; k < n; k++) {
+    const i = start + k
+    if (hourly.temperature_2m[i] > hourly.temperature_2m[hi]) hi = i
+    if (hourly.temperature_2m[i] < hourly.temperature_2m[lo]) lo = i
+  }
+  if (Number.isFinite(now)) {
+    if (hourly.temperature_2m[hi] - now >= 3) out.push(`Warming to ${toTemp(hourly.temperature_2m[hi], unit)}° by ${hourLabel(hourly.time[hi])}.`)
+    else if (now - hourly.temperature_2m[lo] >= 3) out.push(`Cooling to ${toTemp(hourly.temperature_2m[lo], unit)}° by ${hourLabel(hourly.time[lo])}.`)
+  }
+
+  const gust = Math.max(...(hourly.wind_gusts_10m?.slice(start, start + n) ?? [0]).filter(Number.isFinite), 0)
+  if (gust >= 30) out.push(`Gusts up to ${formatWind(gust, units)}.`)
+  return out.join(' ')
+}
+
+function PlaceBar({
+  location, weather, places, home, onPlaceSelect, lastUpdated, loading, onRefresh,
+  saved, onSave, onRemove, isHome, onSetHome, onUnsetHome,
+}) {
+  const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: weather.timezone })
+
+  // Home first, then the saved places, each once.
+  const list = []
+  for (const p of [home, ...(places ?? [])]) {
+    if (p && !list.some((q) => sameCity(q, p))) list.push(p)
+  }
+  const chips = list.slice(0, MAX_PLACES)
+  const showChips = onPlaceSelect && chips.some((p) => !sameCity(p, location))
+
   return (
-    <div className="wt-stat">
-      <div className="wt-stat-label">
-        <Icon size={14} aria-hidden="true" style={color ? { color } : undefined} />
-        {label}
+    <header className="wh-bar">
+      <div className="wh-where">
+        <h1 className="wh-place">{placeName(location)}</h1>
+        <p className="wh-meta">
+          <span>{dateStr}</span>
+          <span aria-hidden="true">·</span>
+          <UpdatedText date={lastUpdated} />
+          <button
+            type="button"
+            className={`wt-icon-btn wt-refresh${loading ? ' is-spinning' : ''}`}
+            onClick={onRefresh}
+            disabled={loading}
+            aria-label="Refresh weather"
+            title="Refresh"
+          >
+            <RefreshCw size={13} />
+          </button>
+        </p>
       </div>
-      <div className="wt-stat-value" style={color ? { color } : undefined}>{value}</div>
-      {sub && <div className="wt-stat-sub" title={typeof sub === 'string' ? sub : undefined}>{sub}</div>}
-    </div>
+
+      <div className="wt-actions">
+        <button
+          type="button"
+          className={`wt-action${isHome ? ' is-on' : ''}`}
+          onClick={isHome ? onUnsetHome : onSetHome}
+          aria-pressed={isHome}
+          title={isHome ? 'This is your home location. Click to unset it.' : 'Make this your home location'}
+        >
+          {isHome ? <HouseFilled size={15} /> : <House size={15} />}
+          <span>{isHome ? 'Home' : 'Set as home'}</span>
+        </button>
+        <button
+          type="button"
+          className={`wt-action${saved ? ' is-on' : ''}`}
+          onClick={saved ? onRemove : onSave}
+          aria-pressed={saved}
+          title={saved ? 'Remove from saved places' : 'Save this place'}
+        >
+          <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />
+          <span>{saved ? 'Saved' : 'Save'}</span>
+        </button>
+      </div>
+
+      {showChips && (
+        <nav className="wh-places" aria-label="Your places">
+          {chips.map((p) => {
+            const here = sameCity(p, location)
+            const isHomePlace = home && sameCity(p, home)
+            const Icon = isHomePlace ? House : MapPin
+            return (
+              <button
+                key={`${p.latitude},${p.longitude}`}
+                type="button"
+                className={`wh-chip${here ? ' is-here' : ''}`}
+                aria-current={here ? 'location' : undefined}
+                onClick={here ? undefined : () => onPlaceSelect(p)}
+                title={here ? 'Showing now' : `Show the weather in ${placeName(p)}`}
+              >
+                <Icon size={13} aria-hidden="true" />
+                {p.name}
+              </button>
+            )
+          })}
+        </nav>
+      )}
+    </header>
   )
 }
 
-function NowCard({
-  weather, location, unit, units, radarClear, airQuality, colorCoding, nowIso, nextSun,
-  lastUpdated, loading, onRefresh, saved, onSave, onRemove, isHome, onSetHome, onUnsetHome,
-}) {
-  const { current, daily, timezone } = weather
-  const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
+function NowPanel({ weather, unit, units, colorCoding, liveCode }) {
+  const { current, daily, hourly, timezone } = weather
   const info = getWeatherInfo(liveCode, !current.is_day, current.severe_storm)
-  const place = [location.name, location.admin1 && location.admin1 !== location.name ? location.admin1 : null]
-    .filter(Boolean).join(', ')
-  const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: timezone })
-
   const hi = daily.temperature_2m_max?.[0]
   const lo = daily.temperature_2m_min?.[0]
-  const cc = colorCoding.details
-  const tint = (c) => (cc ? c : undefined)
   const dayTemp = (f) => (
     <b style={tempStyle(f, colorCoding.current, 0.3, colorCoding.glow, colorCoding.frost)}>{toTemp(f, unit)}°</b>
   )
-
-  const rain = daily.precipitation_probability_max?.[0]
-  const rainSum = daily.precipitation_sum?.[0]
-  const wind = current.wind_speed_10m
-  const gust = current.wind_gusts_10m
-  const uv = getUVLabel(current.uv_index ?? 0)
-  const aqi = airQuality?.us_aqi
-  const visMi = current.visibility != null ? current.visibility / METERS_PER_MILE : null
-  const daylight = daily.sunrise?.[0] && daily.sunset?.[0] ? daylightLength(daily.sunrise[0], daily.sunset[0]) : null
+  const line = headline(weather, currentHourIndex(hourly, timezone), liveCode, unit, units)
 
   return (
-    <section className="card wt-now" aria-label="Current conditions">
-      <header className="wt-now-head">
-        <div className="wt-now-where">
-          <h1 className="wt-place">{place}</h1>
-          <p className="wt-meta">
-            <span>{dateStr}</span>
-            <span className="wt-meta-dot" aria-hidden="true">·</span>
-            <UpdatedText date={lastUpdated} />
-            <button
-              type="button"
-              className={`wt-icon-btn wt-refresh${loading ? ' is-spinning' : ''}`}
-              onClick={onRefresh}
-              disabled={loading}
-              aria-label="Refresh weather"
-              title="Refresh"
-            >
-              <RefreshCw size={13} />
-            </button>
-          </p>
-        </div>
-        <div className="wt-actions">
-          <button
-            type="button"
-            className={`wt-action${isHome ? ' is-on' : ''}`}
-            onClick={isHome ? onUnsetHome : onSetHome}
-            aria-pressed={isHome}
-            title={isHome ? 'This is your home location. Click to unset it.' : 'Make this your home location'}
-          >
-            {isHome ? <HouseFilled size={15} /> : <House size={15} />}
-            <span>{isHome ? 'Home' : 'Set as home'}</span>
-          </button>
-          <button
-            type="button"
-            className={`wt-action${saved ? ' is-on' : ''}`}
-            onClick={saved ? onRemove : onSave}
-            aria-pressed={saved}
-            title={saved ? 'Remove from saved places' : 'Save this place'}
-          >
-            <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />
-            <span>{saved ? 'Saved' : 'Save'}</span>
-          </button>
-        </div>
-      </header>
-
-      <div className="wt-reading">
-        <span className="wt-reading-icon"><WeatherIcon id={info.icon} alt={info.label} /></span>
+    <section className="card wh-panel wh-now" aria-label="Current conditions">
+      <div className="wh-reading">
+        <span className="wh-reading-icon"><WeatherIcon id={info.icon} alt="" /></span>
         <span
-          className="wt-reading-temp"
+          className="wh-reading-temp"
           style={tempStyle(current.temperature_2m, colorCoding.current, 1, colorCoding.glow, colorCoding.frost)}
         >
-          {toTemp(current.temperature_2m, unit)}<span className="wt-reading-unit">°{unit}</span>
+          {toTemp(current.temperature_2m, unit)}<span className="wh-reading-unit">°{unit}</span>
         </span>
-        <div className="wt-reading-text">
-          <div className="wt-reading-cond">{info.label}</div>
-          <div className="wt-reading-sub">
-            <span>Feels like {dayTemp(current.apparent_temperature)}</span>
-            {hi != null && lo != null && (
-              <span>High {dayTemp(hi)} <span className="wt-sep">/</span> Low {dayTemp(lo)}</span>
-            )}
-          </div>
-        </div>
       </div>
-
-      <div className="wt-stats">
-        <Stat
-          icon={CloudRain}
-          label="Precipitation"
-          value={rain != null ? `${rain}%` : '-'}
-          sub={rainSum >= 0.01 ? `${formatPrecip(rainSum, units)} expected` : 'Chance today'}
-          color={tint(rain != null ? getPrecipInfo(rain).color : null)}
-        />
-        <Stat
-          icon={Wind}
-          label="Wind"
-          value={formatWind(wind, units)}
-          sub={[
-            current.wind_direction_10m != null && `From ${getWindDirection(current.wind_direction_10m)}`,
-            gust != null && `gusts ${formatWind(gust, units)}`,
-          ].filter(Boolean).join(', ') || null}
-          color={tint(wind != null ? getWindInfo(wind).color : null)}
-        />
-        <Stat
-          icon={Droplets}
-          label="Humidity"
-          value={current.relative_humidity_2m != null ? `${Math.round(current.relative_humidity_2m)}%` : '-'}
-          sub={current.dew_point_2m != null ? `Dew point ${toTemp(current.dew_point_2m, unit)}°` : null}
-          color={tint(current.relative_humidity_2m != null ? getHumidityInfo(current.relative_humidity_2m).color : null)}
-        />
-        <Stat icon={Sun} label="UV index" value={Math.round(current.uv_index ?? 0)} sub={uv.label} color={tint(uv.color)} />
-        {aqi != null ? (
-          <Stat icon={Leaf} label="Air quality" value={Math.round(aqi)} sub={getAQIInfo(aqi).label} color={tint(getAQIInfo(aqi).color)} />
-        ) : (
-          <Stat
-            icon={Eye}
-            label="Visibility"
-            value={formatVisibility(current.visibility, units)}
-            sub={visMi != null ? getVisibilityInfo(visMi).label : null}
-            color={tint(visMi != null ? getVisibilityInfo(visMi).color : null)}
-          />
+      <p className="wh-cond">{info.label}</p>
+      <p className="wh-temps">
+        <span>Feels like {dayTemp(current.apparent_temperature)}</span>
+        {hi != null && lo != null && (
+          <span>High {dayTemp(hi)} · Low {dayTemp(lo)}</span>
         )}
-        {nextSun ? (
-          <Stat
-            icon={nextSun.kind === 'rise' ? Sunrise : Sunset}
-            label={nextSun.kind === 'rise' ? 'Sunrise' : 'Sunset'}
-            value={formatMinutes(isoMinutes(nextSun.iso))}
-            sub={`in ${untilText(naiveMinutes(nextSun.iso) - naiveMinutes(nowIso))}`}
-            color={tint(SUN_ORANGE)}
-          />
-        ) : (
-          <Stat icon={Sun} label="Daylight" value={daylight ?? '-'} sub="Today" color={tint(SUN_ORANGE)} />
-        )}
-      </div>
+      </p>
+      {line && <p className="wh-headline">{line}</p>}
     </section>
   )
 }
 
-function HoursCard({ weather, unit, units, radarClear, colorCoding, nowIso, events }) {
-  const { hourly, daily, current, timezone } = weather
-  const minutely = weather.minutely_15
-  const scrollRef = useRef(null)
-  const edges = useScrollEdges(scrollRef)
-
-  const [picked, setPicked] = useState(() => {
-    try { return localStorage.getItem(METRIC_KEY) ?? 'temp' } catch { return 'temp' }
-  })
-  const pick = (id) => {
-    setPicked(id)
-    try { localStorage.setItem(METRIC_KEY, id) } catch { /* kept for this visit only */ }
-  }
-
-  const start = currentHourIndex(hourly, timezone)
-  const count = Math.max(0, Math.min(HOURS, hourly.time.length - start))
-  const available = METRICS.filter((m) => m.id === 'temp'
-    || hourly[m.key]?.slice(start, start + count).some(Number.isFinite))
-  const metric = available.find((m) => m.id === picked) ?? available[0]
-
-  const items = []
-  for (let k = 0; k < count; k++) {
-    const i = start + k
-    const time = hourly.time[i]
-    items.push({ kind: 'hour', i, k, time })
-    const prefix = time.slice(0, 13)
-    for (const ev of events) {
-      if (ev.iso.slice(0, 13) === prefix && (k > 0 || ev.iso > nowIso)) items.push({ kind: 'sun', rise: ev.kind === 'rise', iso: ev.iso })
-    }
-  }
-
-  const valueOf = (i, k) => {
-    // "Now" reads the live values, so the first tile agrees with the card above.
-    if (k === 0 && metric.now && Number.isFinite(current[metric.now])) return current[metric.now]
-    return hourly[metric.key]?.[i]
-  }
-  const text = (v) => {
-    if (v == null || !Number.isFinite(v)) return '-'
-    switch (metric.id) {
-      case 'temp':
-      case 'feels': return `${toTemp(v, unit)}°`
-      case 'wind':  return unitText('wind', v, units)
-      case 'uv':    return String(Math.round(v))
-      default:      return `${Math.round(v)}%`
-    }
-  }
-  const style = (v) => {
-    if (!Number.isFinite(v)) return undefined
-    if (metric.id === 'temp' || metric.id === 'feels') {
-      return tempStyle(v, colorCoding.hourly, 0.35, colorCoding.glow, colorCoding.frost)
-    }
-    if (metric.id === 'precip' && v > 0) return { color: 'var(--web-precip)' }
-    return undefined
-  }
-
-  // Under the strip: today's precipitation total, when there is any.
-  const di = daily.time.indexOf(nowIso.slice(0, 10))
-  const total = di >= 0 ? daily.precipitation_sum?.[di] : null
-  const snow = di >= 0 ? daily.snowfall_sum?.[di] : null
-  const notes = []
-  if (total >= 0.01) notes.push(`${snow > 0 ? 'Precipitation' : 'Rain'} today: ${formatPrecip(total, units)}`)
-
-  const scrollBy = (dir) => {
-    const el = scrollRef.current
-    if (!el) return
-    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: reducedMotion() ? 'auto' : 'smooth' })
-  }
-
+function RadarPanel({ location, weather, radarMode, radarSource, weatherAnimations, onNavigate }) {
   return (
-    <section className="card wt-hours" aria-labelledby="wt-hours-title">
-      <div className="wt-card-head">
-        <h2 id="wt-hours-title" className="section-label wt-title">NEXT 24 HOURS</h2>
-        {available.length > 1 && (
-          <div className="web-seg wt-seg" role="group" aria-label="Reading shown">
-            {available.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className={`web-seg-btn${m.id === metric.id ? ' web-seg-btn--active' : ''}`}
-                aria-pressed={m.id === metric.id}
-                aria-label={metricName(m.id, unit, units)}
-                onClick={() => pick(m.id)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className={`wt-strip${edges.start ? '' : ' wt-strip--from'}${edges.end ? '' : ' wt-strip--more'}`}>
-        <button
-          type="button"
-          className="wt-strip-nav wt-strip-nav--prev"
-          onClick={() => scrollBy(-1)}
-          hidden={edges.start}
-          aria-label="Earlier hours"
-          tabIndex={-1}
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <ol className="wt-strip-list" ref={scrollRef} tabIndex={0} aria-label="Hourly forecast">
-          {items.map((it) => {
-            if (it.kind === 'sun') {
-              const Icon = it.rise ? Sunrise : Sunset
-              const time = formatMinutes(isoMinutes(it.iso))
-              return (
-                <li key={`sun-${it.iso}`} className="wt-hour wt-hour--sun" aria-label={`${it.rise ? 'Sunrise' : 'Sunset'} at ${time}`}>
-                  <span className="wt-hour-time" aria-hidden="true">{time.replace(' ', ' ')}</span>
-                  <span className="wt-hour-glyph"><Icon size={26} aria-hidden="true" /></span>
-                  <span className="wt-hour-value" aria-hidden="true">{it.rise ? 'Sunrise' : 'Sunset'}</span>
-                  <span className="wt-hour-chance" aria-hidden="true">&nbsp;</span>
-                </li>
-              )
-            }
-            const { i, k, time } = it
-            const code = k === 0
-              ? (liveWeatherCode(current, minutely, radarClear) ?? hourly.weather_code[i])
-              : nowcastHourlyCode(hourly.weather_code[i], minutely, time, current)
-            const info = getWeatherInfo(code, hourly.is_day?.[i] === 0)
-            const v = valueOf(i, k)
-            const chance = hourly.precipitation_probability?.[i] ?? 0
-            const label = k === 0 ? 'Now' : hourLabel(time)
-            const suffix = metric.id === 'wind' && Number.isFinite(v) ? unitSuffix('wind', units) : null
-            // The chance of rain rides under every reading but its own.
-            const showChance = metric.id !== 'precip' && chance >= 10
-            return (
-              <li
-                key={time}
-                className={`wt-hour${k === 0 ? ' wt-hour--now' : ''}`}
-                aria-label={`${label}, ${info.label}, ${text(v)}${suffix ? ` ${suffix}` : ''}${showChance ? `, ${chance}% chance of precipitation` : ''}`}
-              >
-                <span className="wt-hour-time" aria-hidden="true">{label}</span>
-                <span className="wt-hour-icon" aria-hidden="true"><WeatherIcon id={info.icon} alt="" /></span>
-                <span className="wt-hour-value" style={style(v)} aria-hidden="true">
-                  {text(v)}
-                  {suffix && <small>{suffix}</small>}
-                </span>
-                <span className="wt-hour-chance" aria-hidden="true">
-                  {showChance ? <><Droplets size={11} />{chance}%</> : ' '}
-                </span>
-              </li>
-            )
-          })}
-        </ol>
-        <button
-          type="button"
-          className="wt-strip-nav wt-strip-nav--next"
-          onClick={() => scrollBy(1)}
-          hidden={edges.end}
-          aria-label="Later hours"
-          tabIndex={-1}
-        >
-          <ChevronRight size={18} />
-        </button>
-      </div>
-
-      {notes.length > 0 && <p className="wt-foot">{notes.join(' · ')}</p>}
+    <section className="card wh-panel wh-radar" aria-label="Radar">
+      <WeatherRadar
+        location={location}
+        timezone={weather.timezone}
+        mode={radarMode}
+        source={radarSource}
+        rainFx={weatherAnimations}
+        snow={isSnowing(weather.current)}
+        onOpen={() => onNavigate('radar')}
+      />
     </section>
   )
 }
 
-function WeekCard({ weather, unit, colorCoding, onNavigate }) {
+function DayColumns({ weather, unit, colorCoding, onOpenDay, onNavigate }) {
   const { daily, current, timezone } = weather
-  const highs = daily.temperature_2m_max
-  const lows = daily.temperature_2m_min
+  const n = Math.min(DAYS, daily.time.length)
+  const highs = daily.temperature_2m_max.slice(0, n)
+  const lows = daily.temperature_2m_min.slice(0, n)
   const weekMin = Math.min(...lows)
   const weekMax = Math.max(...highs)
   const span = weekMax - weekMin || 1
   const pos = (f) => Math.min(100, Math.max(0, ((f - weekMin) / span) * 100))
   const cc = colorCoding.daily
-  const temp = (f, cls) => (
-    <span className={cls} style={tempStyle(f, cc, 0.35, colorCoding.glow, colorCoding.frost)}>{toTemp(f, unit)}°</span>
-  )
+  const listRef = useRef(null)
+
+  // Left and right step between the days, like a toolbar.
+  const onKeyDown = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    const buttons = [...listRef.current.querySelectorAll('button')]
+    const i = buttons.indexOf(document.activeElement)
+    if (i < 0) return
+    e.preventDefault()
+    buttons[Math.max(0, Math.min(buttons.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))].focus()
+  }
 
   return (
-    <section className="card wt-week" aria-labelledby="wt-week-title">
-      <div className="wt-card-head">
-        <h2 id="wt-week-title" className="section-label wt-title">NEXT 7 DAYS</h2>
-        <button type="button" className="web-link-btn" onClick={() => onNavigate('daily')}>
-          Full week
-          <ArrowRight size={14} />
+    <section className="card wh-panel wh-days" aria-labelledby="wh-days-title">
+      <div className="wh-head">
+        <h2 id="wh-days-title" className="wh-title">{n}-day forecast</h2>
+        <button type="button" className="wh-link" onClick={() => onNavigate('daily')} title="This week (W)">
+          This week
+          <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
-      <ul className="wt-days">
-        {daily.time.map((date, i) => {
+      <ol className="wh-day-cols" ref={listRef} onKeyDown={onKeyDown} style={{ '--days': n }}>
+        {daily.time.slice(0, n).map((date, i) => {
           const info = getWeatherInfo(daily.weather_code[i], false)
           const chance = daily.precipitation_probability_max?.[i] ?? 0
           const lo = lows[i], hi = highs[i]
-          const left = pos(lo)
-          const width = Math.max(pos(hi) - left, 3)
           const name = i === 0 ? 'Today' : weekdayLabel(date, timezone)
           return (
-            <li
-              key={date}
-              className={`wt-day${i === 0 ? ' wt-day--today' : ''}`}
-              aria-label={`${name}: ${info.label}, high ${toTemp(hi, unit)}°, low ${toTemp(lo, unit)}°${chance >= 10 ? `, ${chance}% chance of precipitation` : ''}`}
-            >
-              <span className="wt-day-name" aria-hidden="true">{name}</span>
-              <span className="wt-day-icon" aria-hidden="true"><WeatherIcon id={info.icon} alt="" /></span>
-              <span className="wt-day-cond" aria-hidden="true">{info.label}</span>
-              <span className="wt-day-chance" aria-hidden="true">
-                {chance >= 10 && <><Droplets size={11} />{chance}%</>}
-              </span>
-              {temp(lo, 'wt-day-lo')}
-              <span className="wt-day-track" aria-hidden="true">
-                <span
-                  className="wt-day-bar"
-                  style={{
-                    left: `${left}%`,
-                    width: `${width}%`,
-                    background: cc ? `linear-gradient(90deg, ${tempInk(lo)}, ${tempInk(hi)})` : 'var(--graph-line)',
-                  }}
-                />
-                {i === 0 && current.temperature_2m != null && (
-                  <span className="wt-day-now" style={{ left: `${pos(current.temperature_2m)}%` }} title="Now" />
-                )}
-              </span>
-              {temp(hi, 'wt-day-hi')}
+            <li key={date}>
+              <button
+                type="button"
+                className={`wh-day${i === 0 ? ' wh-day--today' : ''}`}
+                onClick={() => onOpenDay(i)}
+                aria-label={`${name}, ${shortDate(date)}: ${info.label}, high ${toTemp(hi, unit)}°, low ${toTemp(lo, unit)}°${chance >= 10 ? `, ${chance}% chance of precipitation` : ''}. Open in This week.`}
+                title={`${name}: ${info.label}`}
+              >
+                <span className="wh-day-name">{name}</span>
+                <span className="wh-day-date">{shortDate(date)}</span>
+                <span className="wh-day-icon"><WeatherIcon id={info.icon} alt="" /></span>
+                <span className={`wh-day-chance${chance >= 10 ? '' : ' is-none'}`}>
+                  <Droplets size={11} aria-hidden="true" />{chance}%
+                </span>
+                <span className="wh-day-hi" style={tempStyle(hi, cc, 0.35, colorCoding.glow, colorCoding.frost)}>{toTemp(hi, unit)}°</span>
+                <span className="wh-day-track" aria-hidden="true">
+                  <span
+                    className="wh-day-bar"
+                    style={{
+                      bottom: `${pos(lo)}%`,
+                      height: `${Math.max(pos(hi) - pos(lo), 4)}%`,
+                      background: cc ? `linear-gradient(0deg, ${tempInk(lo)}, ${tempInk(hi)})` : 'var(--graph-line)',
+                    }}
+                  />
+                  {i === 0 && current.temperature_2m != null && (
+                    <span className="wh-day-now" style={{ bottom: `${pos(current.temperature_2m)}%` }} />
+                  )}
+                </span>
+                <span className="wh-day-lo" style={tempStyle(lo, cc, 0.35, colorCoding.glow, colorCoding.frost)}>{toTemp(lo, unit)}°</span>
+              </button>
             </li>
           )
         })}
-      </ul>
+      </ol>
+    </section>
+  )
+}
+
+function Tile({ icon: Icon, label, value, sub, color, meter, visual, onOpen }) {
+  return (
+    <button type="button" className="wh-tile" onClick={onOpen} title={`${label}: more in Details (D)`}>
+      <span className="wh-tile-label">
+        <Icon size={14} aria-hidden="true" style={color ? { color } : undefined} />
+        {label}
+      </span>
+      <span className="wh-tile-body">
+        <span className="wh-tile-text">
+          <span className="wh-tile-value">{value}</span>
+          {sub && <span className="wh-tile-sub">{sub}</span>}
+        </span>
+        {visual}
+      </span>
+      {meter != null && (
+        <span className="wh-meter" aria-hidden="true">
+          <i style={{ width: `${Math.max(0, Math.min(100, meter))}%`, background: color ?? 'var(--accent)' }} />
+        </span>
+      )}
+    </button>
+  )
+}
+
+function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, onNavigate }) {
+  const { current, daily } = weather
+  const tint = (c) => (colorCoding.details ? c : undefined)
+  const open = () => onNavigate('details')
+
+  const rain = daily.precipitation_probability_max?.[0]
+  const rainSum = daily.precipitation_sum?.[0]
+  const wind = current.wind_speed_10m
+  const gust = current.wind_gusts_10m
+  const dir = current.wind_direction_10m
+  const humidity = current.relative_humidity_2m
+  const uvIndex = current.uv_index ?? 0
+  const uv = getUVLabel(uvIndex)
+  const aqi = airQuality?.us_aqi
+  const visMi = current.visibility != null ? current.visibility / METERS_PER_MILE : null
+
+  const events = sunEvents(daily)
+  const nextSun = events.find((e) => e.iso > nowIso) ?? null
+  const rise = daily.sunrise?.[0], set = daily.sunset?.[0]
+  const dayFrac = rise && set
+    ? ((naiveMinutes(nowIso) - naiveMinutes(rise)) / (naiveMinutes(set) - naiveMinutes(rise))) * 100
+    : null
+  const daylight = rise && set ? daylightLength(rise, set) : null
+
+  return (
+    <section className="wh-tiles" aria-label="Conditions now">
+      <Tile
+        icon={CloudRain}
+        label="Precipitation"
+        value={rain != null ? `${rain}%` : '-'}
+        sub={rainSum >= 0.01 ? `${formatPrecip(rainSum, units)} expected today` : 'Chance today'}
+        color={tint(rain != null ? getPrecipInfo(rain).color : null)}
+        meter={rain ?? 0}
+        onOpen={open}
+      />
+      <Tile
+        icon={Wind}
+        label="Wind"
+        value={formatWind(wind, units)}
+        sub={[
+          dir != null && `From ${getWindDirection(dir)}`,
+          gust != null && `gusts ${formatWind(gust, units)}`,
+        ].filter(Boolean).join(', ') || null}
+        color={tint(wind != null ? getWindInfo(wind).color : null)}
+        visual={dir != null && (
+          <span className="wh-compass" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="40" height="40">
+              <circle cx="20" cy="20" r="18" />
+              {/* Points the way the wind blows: from `dir`, so towards dir + 180. */}
+              <path d="M20 7 L25 22 L20 19 L15 22 Z" transform={`rotate(${dir + 180} 20 20)`} />
+            </svg>
+          </span>
+        )}
+        onOpen={open}
+      />
+      <Tile
+        icon={Droplets}
+        label="Humidity"
+        value={humidity != null ? `${Math.round(humidity)}%` : '-'}
+        sub={current.dew_point_2m != null ? `Dew point ${toTemp(current.dew_point_2m, unit)}°` : null}
+        color={tint(humidity != null ? getHumidityInfo(humidity).color : null)}
+        meter={humidity ?? 0}
+        onOpen={open}
+      />
+      <Tile
+        icon={Sun}
+        label="UV index"
+        value={Math.round(uvIndex)}
+        sub={uv.label}
+        color={tint(uv.color)}
+        meter={(uvIndex / 11) * 100}
+        onOpen={open}
+      />
+      {aqi != null ? (
+        <Tile
+          icon={Leaf}
+          label="Air quality"
+          value={Math.round(aqi)}
+          sub={getAQIInfo(aqi).label}
+          color={tint(getAQIInfo(aqi).color)}
+          meter={(aqi / 300) * 100}
+          onOpen={open}
+        />
+      ) : (
+        <Tile
+          icon={Eye}
+          label="Visibility"
+          value={formatVisibility(current.visibility, units)}
+          sub={visMi != null ? getVisibilityInfo(visMi).label : null}
+          color={tint(visMi != null ? getVisibilityInfo(visMi).color : null)}
+          meter={visMi != null ? (visMi / 10) * 100 : null}
+          onOpen={open}
+        />
+      )}
+      <Tile
+        icon={nextSun?.kind === 'rise' ? Sunrise : Sunset}
+        label={nextSun ? (nextSun.kind === 'rise' ? 'Sunrise' : 'Sunset') : 'Daylight'}
+        value={nextSun ? formatMinutes(isoMinutes(nextSun.iso)) : (daylight ?? '-')}
+        sub={nextSun
+          ? `in ${untilText(naiveMinutes(nextSun.iso) - naiveMinutes(nowIso))}${daylight ? ` · ${daylight} of daylight` : ''}`
+          : 'Today'}
+        color={tint(SUN_ORANGE)}
+        meter={dayFrac}
+        onOpen={open}
+      />
     </section>
   )
 }
@@ -478,18 +454,17 @@ function WeekCard({ weather, unit, colorCoding, onNavigate }) {
 export function TodayPage(props) {
   const {
     weather, location, alerts, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
-    hasActiveAlert, onNavigate, radarMode, radarSource, weatherAnimations,
+    hasActiveAlert, onNavigate, onOpenDay, active = true,
     stormOfferKind, stormOfferLabel, stormOfferPhase, stormOfferTint, onStormOpen,
   } = props
   const { current, hourly, daily, timezone } = weather
+  useShortcuts(active, onNavigate)
 
   const nowIso = localNow(timezone)
   const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
-  const events = sunEvents(daily)
-  const nextSun = events.find((e) => e.iso > nowIso) ?? null
 
   return (
-    <div className="web-page wt">
+    <div className="web-page wh">
       {stormOfferKind && (
         <StormCenterBanner
           kind={stormOfferKind}
@@ -501,76 +476,74 @@ export function TodayPage(props) {
       )}
       <WeatherAlerts alerts={alerts} location={location} />
 
-      <div className="wt-grid">
-        <div className="wt-main">
-          <NowCard {...props} nowIso={nowIso} nextSun={nextSun} />
+      <PlaceBar {...props} />
 
-          <PrecipNowcast
-            minutely={weather.minutely_15}
-            currentTime={current.time}
-            mode={nowcastMode}
-            current={current}
-            radarClear={radarClear}
-            radarTrend={radarTrend}
-            wide
-          />
-
-          {/* Only while rain or snow is falling or on its way (see usePrecipSpell). */}
-          <PrecipTotals hourly={hourly} timezone={timezone} units={units} liveCode={liveCode} />
-
-          <HoursCard
-            weather={weather}
-            unit={unit}
-            units={units}
-            radarClear={radarClear}
-            colorCoding={colorCoding}
-            nowIso={nowIso}
-            events={events}
-          />
-
-          <WeekCard weather={weather} unit={unit} colorCoding={colorCoding} onNavigate={onNavigate} />
-        </div>
-
-        <aside className="wt-side" aria-label="Today's outlook">
-          <TodayCard
-            hourly={hourly}
-            daily={daily}
-            current={current}
-            yesterday={weather.yesterday}
-            timezone={timezone}
-            unit={unit}
-            units={units}
-            airQuality={airQuality}
-            colorCode={colorCoding.glance}
-          />
-          <WeatherOverview
-            hourly={hourly}
-            daily={daily}
-            current={current}
-            minutely={weather.minutely_15}
-            radarClear={radarClear}
-            timezone={timezone}
-            hasActiveAlert={hasActiveAlert}
-            unit={unit}
-            units={units}
-            airQuality={airQuality}
-            colorCode={colorCoding.overview}
-          />
-          <div className="wt-radar">
-            <WeatherRadar
-              location={location}
-              timezone={timezone}
-              mode={radarMode}
-              source={radarSource}
-              rainFx={weatherAnimations}
-              snow={isSnowing(current)}
-              onOpen={() => onNavigate('radar')}
-            />
-          </div>
-        </aside>
+      <div className="wh-hero">
+        <NowPanel weather={weather} unit={unit} units={units} colorCoding={colorCoding} liveCode={liveCode} />
+        <RadarPanel {...props} />
       </div>
 
-      <SourceNote current={current} minutely={weather.minutely_15} radarClear={radarClear} />
+      {/* Only while rain or snow is falling or on its way; empty (and hidden) otherwise. */}
+      <div className="wh-precip">
+        <PrecipNowcast
+          minutely={weather.minutely_15}
+          currentTime={current.time}
+          mode={nowcastMode}
+          current={current}
+          radarClear={radarClear}
+          radarTrend={radarTrend}
+          wide
+        />
+        <PrecipTotals hourly={hourly} timezone={timezone} units={units} liveCode={liveCode} current={current} minutely={weather.minutely_15} radarClear={radarClear} />
+      </div>
+
+      <section className="card wh-panel wh-hours" aria-labelledby="wh-hours-title">
+        <div className="wh-head">
+          <h2 id="wh-hours-title" className="wh-title">Next 48 hours</h2>
+          <div className="wh-legend" aria-hidden="true">
+            <span><i className="wh-legend-line" />Temperature</span>
+            <span><i className="wh-legend-bar" />Chance of precipitation</span>
+            <span className="wh-legend-night"><i />Night</span>
+          </div>
+        </div>
+        <HourGraph weather={weather} unit={unit} units={units} colorCoding={colorCoding} radarClear={radarClear} />
+      </section>
+
+      <DayColumns weather={weather} unit={unit} colorCoding={colorCoding} onOpenDay={onOpenDay ?? (() => onNavigate('daily'))} onNavigate={onNavigate} />
+
+      <div className="wh-lower">
+        <DetailTiles
+          weather={weather}
+          unit={unit}
+          units={units}
+          airQuality={airQuality}
+          colorCoding={colorCoding}
+          nowIso={nowIso}
+          onNavigate={onNavigate}
+        />
+        <WeatherOverview
+          hourly={hourly}
+          daily={daily}
+          current={current}
+          minutely={weather.minutely_15}
+          radarClear={radarClear}
+          timezone={timezone}
+          hasActiveAlert={hasActiveAlert}
+          unit={unit}
+          units={units}
+          airQuality={airQuality}
+          showConditions={false}
+          showAirQuality={false}
+          colorCode={colorCoding.overview}
+        />
+      </div>
+
+      <footer className="wh-foot">
+        <SourceNote current={current} minutely={weather.minutely_15} radarClear={radarClear} />
+        <p className="wh-keys" aria-label="Keyboard shortcuts: R for Radar, W for This week, D for Details">
+          <kbd>R</kbd> Radar <kbd>W</kbd> This week <kbd>D</kbd> Details
+        </p>
+      </footer>
     </div>
   )
 }

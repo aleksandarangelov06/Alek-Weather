@@ -7,7 +7,7 @@ import { HrrrLayer, focusHrrrLayer, RETRY_MS } from '../utils/hrrrLayer'
 import { tileWait, noteTileFailure, noteTileSuccess } from '../utils/tileTrip'
 import { addBasemap } from '../utils/basemap'
 import { RadarRain } from './RadarRain'
-import { RadarSweep } from './RadarSweep'
+import { RadarSweep, SWEEP_PERIOD_MS } from './RadarSweep'
 import { fetchWithin } from '../utils/fetchTimeout'
 import { releasePress, springFrom } from '../utils/tactilePress'
 
@@ -302,6 +302,14 @@ function IrisShell({ fill, className, frameRef, scrimRef, circleRef, innerRef, c
   )
 }
 
+// Everything the loading sweep's reveal sets on the radar pane, for taking it
+// off again (see startReveal).
+const REVEAL_STYLES = [
+  'left', 'top', 'width', 'height', 'border-style', 'border-color', 'border-width',
+  'mask-image', 'mask-repeat', 'mask-origin', 'mask-position', 'mask-size',
+  '-webkit-mask-image', '-webkit-mask-repeat', '-webkit-mask-origin', '-webkit-mask-position', '-webkit-mask-size',
+]
+
 const revealAnimates = () =>
   document.documentElement.dataset.shell === 'mobile' &&
   !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -334,7 +342,11 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
   const [playing, setPlaying]     = useState(false)
   const [expanded, setExpanded]   = useState(false)
   const [mapReady, setMapReady]   = useState(false)
-  const [radarShown, setRadarShown] = useState(false)
+  // The loading sweep over the live map: 'loading' until the first radar frame
+  // is in, 'reveal' while the beam paints it in, then 'done'. See startReveal.
+  // revealRef holds the running reveal's teardown.
+  const [sweep, setSweep] = useState('loading')
+  const revealRef = useRef(null)
   const sweepRef = useRef(null)
   const [zooming, setZooming] = useState(false)
   const [rainMap, setRainMap]     = useState(null)
@@ -522,11 +534,17 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
       interactive: false,
       keyboard: false,
     }).addTo(map)
+    // The radar frames get a pane of their own, above the basemap (tilePane,
+    // 200) and below markers and overlays: one element the loading sweep's
+    // reveal can mask without masking the map under it (see startReveal).
+    map.createPane('radar').style.zIndex = '250'
     mapInst.current = map
     setMapReady(true)
     setRainMap(map)
     return () => {
       wheelEl.removeEventListener('wheel', onWheel, { capture: true })
+      revealRef.current?.stop()
+      revealRef.current = null
       map.remove()
       mapInst.current = null
       baseTileRef.current = null
@@ -534,7 +552,7 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
       activeKey.current = null
       setMapReady(false)
       setRainMap(null)
-      setRadarShown(false)
+      setSweep('loading')
       clearTimeout(zoomSettle)
       setZooming(false)
     }
@@ -555,7 +573,7 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
   useEffect(() => {
     const map = mapInst.current
     const el = sweepRef.current
-    if (!map || !mapReady || !el || radarShown) return
+    if (!map || !mapReady || !el || sweep === 'done') return
     const here = [location.latitude, location.longitude]
     let box = null
     const measure = () => {
@@ -575,7 +593,79 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
       map.off('move zoom viewreset', place)
       map.off('resize', onResize)
     }
-  }, [mapReady, radarShown, location.latitude, location.longitude])
+  }, [mapReady, sweep, location.latitude, location.longitude])
+
+  // The first radar frame, painted in by the loading sweep's beam. The radar
+  // pane is masked to the sector the beam has swept since the frame arrived: a
+  // conic gradient centred on the location (where the beam pivots), whose
+  // angle (--reveal, registered in App.css) runs from 0 to a full turn on the
+  // beam's own clock, starting from where the beam is at that moment, so the
+  // radar appears just behind its leading edge. After one turn the mask comes
+  // off and the sweep fades out. Called from the layer effect's show(), before
+  // the frame's opacity goes up, so the frame is never drawn unmasked.
+  //
+  // The mask is drawn over its element's box and hides everything outside it,
+  // and the pane has no box: Leaflet leaves it at the map pane's origin, which
+  // moves with every pan. So for the length of the reveal the pane is given one
+  // that covers the map's view (a transparent border on its top and left keeps
+  // its children exactly where they were), and the mask image is laid over the
+  // view. Kept there through pans, zooms and resizes.
+  //
+  // Skipped under reduced motion, where the beam holds still: the frame just shows.
+  const startReveal = useCallback(() => {
+    const map = mapInst.current
+    const pane = map?.getPane('radar')
+    const turn = sweepRef.current?.querySelector('.radar-sweep-rotor')?.getAnimations?.()[0]
+    const progress = turn?.effect?.getComputedTiming?.().progress
+    if (!map || !pane?.animate || progress == null ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSweep('done')
+      return
+    }
+    const here = [location.latitude, location.longitude]
+    const from = progress * 360
+    const s = pane.style
+    const place = () => {
+      const v = map.containerPointToLayerPoint([0, 0]) // the view's top-left, in the pane
+      const size = map.getSize()
+      const c = map.latLngToContainerPoint(here)
+      const lx = Math.min(0, v.x)
+      const ly = Math.min(0, v.y)
+      s.left = `${lx}px`
+      s.top = `${ly}px`
+      s.borderStyle = 'solid'
+      s.borderColor = 'transparent'
+      s.borderWidth = `${-ly}px 0 0 ${-lx}px`
+      s.width = `${Math.max(0, v.x + size.x)}px`
+      s.height = `${Math.max(0, v.y + size.y)}px`
+      s.webkitMaskPosition = s.maskPosition = `${v.x - lx}px ${v.y - ly}px`
+      s.webkitMaskSize = s.maskSize = `${size.x}px ${size.y}px`
+      s.webkitMaskImage = s.maskImage =
+        `conic-gradient(from ${from}deg at ${c.x}px ${c.y}px, #000 var(--reveal), transparent var(--reveal))`
+    }
+    place()
+    s.webkitMaskRepeat = s.maskRepeat = 'no-repeat'
+    s.webkitMaskOrigin = s.maskOrigin = 'border-box'
+    const anim = pane.animate([{ '--reveal': '0deg' }, { '--reveal': '360deg' }], {
+      duration: SWEEP_PERIOD_MS, easing: 'linear', fill: 'forwards',
+    })
+    // On the clock the beam's angle was just read on, not the next frame's.
+    const now = document.timeline?.currentTime
+    if (now != null) anim.startTime = now
+    map.on('move zoom resize viewreset zoomend', place)
+    const stop = () => {
+      map.off('move zoom resize viewreset zoomend', place)
+      anim.cancel()
+      for (const p of REVEAL_STYLES) s.removeProperty(p)
+    }
+    anim.onfinish = () => {
+      stop()
+      revealRef.current = null
+      setSweep('done')
+    }
+    revealRef.current = { stop }
+    setSweep('reveal')
+  }, [location.latitude, location.longitude])
 
   useEffect(() => {
     const map = mapInst.current
@@ -587,7 +677,7 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
       if (!layer) {
         const src = drawnSrc(frame, hd)
         const opts = {
-          opacity: 0, zIndex: 200, maxZoom: MAP_MAX_ZOOM, crossOrigin: true, className: 'radar-tiles',
+          opacity: 0, zIndex: 200, maxZoom: MAP_MAX_ZOOM, crossOrigin: true, className: 'radar-tiles', pane: 'radar',
           rainRamp: src === 'hrrr' ? frame.pal : src === 'rv' ? 'rv' : 'nws',
         }
         if (src === 'mrms') {
@@ -645,9 +735,12 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
         const prevLayer = layerCache.current.get(prev)
         if (prevLayer) prevLayer.setOpacity(0)
       }
+      // The first frame since the map was made: the sweep paints it in rather
+      // than it appearing at once. Set up before the opacity below, in the
+      // same task, so the frame is never drawn unmasked.
+      if (!prev) startReveal()
       layer.setOpacity(RADAR_OPACITY)
       activeKey.current = key
-      setRadarShown(true)
     }
 
     const attachAndShow = () => {
@@ -674,7 +767,7 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
     }
     if (d <= win) handle = idle(next, { timeout: 300 })
     return () => cancelIdle(handle)
-  }, [mapReady, frames, idx, playing, hd, dragging, windowMoving, zooming])
+  }, [mapReady, frames, idx, playing, hd, dragging, windowMoving, zooming, startReveal])
 
   useEffect(() => {
     if (!playing || frames.length === 0) return
@@ -1091,7 +1184,7 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
       <div className="radar-map-stage">
       <div className="radar-map-wrap">
         <div ref={mapRef} className="radar-map" />
-        <RadarSweep done={radarShown} dot={false} enter={false} anchorRef={sweepRef} />
+        <RadarSweep done={sweep === 'done'} dot={false} enter={false} anchorRef={sweepRef} />
         {rainFx && rainMap && (
           <RadarRain map={rainMap} getLayer={getActiveLayer} snow={snow} paused={irisOn} />
         )}

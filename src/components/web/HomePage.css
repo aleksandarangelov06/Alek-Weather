@@ -1,0 +1,826 @@
+/* ── Web Home (TodayPage) ──
+   A desktop page, not the phone's card stack: flat panels with a thin rule
+   instead of a shadow, sentence-case headings, hover and focus states on
+   everything that can be clicked, and a layout that uses the width: the
+   reading beside a big radar, then the hours, the days and the details each
+   across the page. */
+
+.wh {
+  --wh-radius: 14px;
+  --wh-gap: 20px;
+  --wh-surface: var(--card-bg);
+  gap: var(--wh-gap);
+}
+
+/* The surface the hour chart's tooltip sits on, to match the panel under it. */
+.sky-lvl-slight .wh  { --wh-surface: var(--sky-card, #5a6d85); }
+.sky-lvl-medium .wh  { --wh-surface: var(--sky-card, #4d6078); }
+.sky-lvl-dark .wh    { --wh-surface: var(--sky-card, #3e5068); }
+.sky-lvl-darkest .wh { --wh-surface: var(--sky-card, #324055); }
+
+/* Every top-level card on the page, including the ones other components draw
+   (the nowcast, the rain totals, the outlook): flat, ruled, one radius. */
+.web-page.wh .card:not(.card .card) {
+  margin: 0;
+  border-radius: var(--wh-radius);
+  border: 1px solid var(--web-line);
+  box-shadow: none;
+}
+
+.wh-panel {
+  padding: 20px 22px;
+  min-width: 0;
+}
+
+.wh-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 14px;
+}
+
+.wh-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.1px;
+  color: var(--text-primary);
+}
+
+.wh-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  margin: -5px -10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, gap 0.15s;
+}
+
+.wh-link:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  gap: 8px;
+}
+
+.sky-lvl-slight .wh-link,
+.sky-lvl-medium .wh-link,
+.sky-lvl-dark .wh-link,
+.sky-lvl-darkest .wh-link {
+  color: #fff;
+}
+
+.sky-lvl-slight .wh-link:hover,
+.sky-lvl-medium .wh-link:hover,
+.sky-lvl-dark .wh-link:hover,
+.sky-lvl-darkest .wh-link:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.wh :is(.wh-link, .wh-chip, .wh-day, .wh-tile, .wh-graph):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wh-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Place bar ── */
+
+.wh-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+/* On a sky, the bar is on the sky itself, so it goes white. */
+.sky-lvl-slight .wh-bar,
+.sky-lvl-medium .wh-bar,
+.sky-lvl-dark .wh-bar,
+.sky-lvl-darkest .wh-bar {
+  --text-primary: #fff;
+  --temp-light: 0;
+  --text-secondary: rgba(255, 255, 255, 0.85);
+  --text-tertiary: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.wh-place {
+  margin: 0;
+  font-family: var(--font-display), var(--font);
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 650;
+  line-height: 1.15;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.wh-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.wh-meta .updated-text {
+  font-size: inherit;
+  color: inherit;
+}
+
+.wh-places {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--web-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--card-bg) 60%, transparent);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: none;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.wh-chip:hover {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--text-primary) 22%, transparent);
+}
+
+.wh-chip.is-here {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text-primary);
+  cursor: default;
+}
+
+.sky-lvl-slight .wh-chip,
+.sky-lvl-medium .wh-chip,
+.sky-lvl-dark .wh-chip,
+.sky-lvl-darkest .wh-chip {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.sky-lvl-slight .wh-chip.is-here,
+.sky-lvl-medium .wh-chip.is-here,
+.sky-lvl-dark .wh-chip.is-here,
+.sky-lvl-darkest .wh-chip.is-here {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* ── Hero: the reading beside the radar ── */
+
+.wh-hero {
+  display: grid;
+  grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr);
+  gap: var(--wh-gap);
+  align-items: stretch;
+}
+
+.wh-now {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 26px 28px;
+}
+
+.wh-reading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.wh-reading-icon {
+  display: flex;
+  font-size: clamp(64px, 5.4vw, 84px);
+  line-height: 1;
+}
+
+.wh-reading-temp {
+  font-family: var(--font-display), var(--font);
+  font-size: clamp(64px, 6vw, 92px);
+  font-weight: 300;
+  line-height: 0.95;
+  letter-spacing: -2px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.wh-reading-unit {
+  margin-left: 2px;
+  font-size: 0.34em;
+  font-weight: 500;
+  letter-spacing: 0;
+  vertical-align: 0.95em;
+  color: var(--text-secondary);
+}
+
+.wh-cond {
+  margin: 14px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.wh-temps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.wh-temps b {
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.wh-headline {
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--web-line);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+/* The radar fills its panel: no card of its own inside this one, no header,
+   the map edge to edge and taller than the phone's. */
+.wh-radar {
+  --wh-map-h: 340px;
+  padding: 0;
+  overflow: hidden;
+}
+
+:root .wh .wh-radar .radar-card:not(.radar-expanded) {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.wh .wh-radar .radar-header {
+  display: none;
+}
+
+:root .wh .wh-radar .radar-card:not(.radar-expanded) .radar-map-wrap {
+  margin: 0;
+  border-radius: 0;
+}
+
+.wh .wh-radar .radar-map-wrap::after {
+  display: none;
+}
+
+.wh .wh-radar .radar-card:not(.radar-expanded) .radar-map {
+  height: var(--wh-map-h);
+}
+
+.wh .wh-radar .radar-controls {
+  padding: 10px 18px 12px;
+}
+
+/* Says what a click does, on hover and keyboard focus. */
+.wh-radar .radar-map-tap {
+  cursor: pointer;
+}
+
+.wh-radar .radar-map-tap::after {
+  content: 'Open radar  (R)';
+  white-space: pre;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 0;
+  translate: 0 -3px;
+  transition: opacity 0.15s, translate 0.15s;
+  pointer-events: none;
+}
+
+.wh-radar .radar-map-tap:hover::after,
+.wh-radar .radar-map-tap:focus-visible::after {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.wh-radar .radar-map-tap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ── Rain on its way (nowcast, totals): only there when there is some ── */
+
+.wh-precip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--wh-gap);
+}
+
+.wh-precip:empty {
+  display: none;
+}
+
+/* ── Next 48 hours ── */
+
+.wh-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.wh-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wh-legend i {
+  display: inline-block;
+}
+
+.wh-legend-line {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--graph-line);
+}
+
+.wh-legend-bar {
+  width: 8px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--web-precip);
+}
+
+.wh-legend-night i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--web-sunken);
+  box-shadow: inset 0 0 0 1px var(--web-line);
+}
+
+.wh-graph {
+  position: relative;
+  margin: 0 -4px;
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  outline: none;
+}
+
+.wh-graph svg {
+  display: block;
+  overflow: visible;
+}
+
+.wh-graph text {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+.wh-graph-night { fill: var(--web-sunken); }
+.wh-graph-grid { stroke: var(--web-line); stroke-width: 1; }
+.wh-graph-day { stroke: color-mix(in srgb, var(--text-primary) 22%, transparent); stroke-width: 1; stroke-dasharray: 3 3; }
+.wh-graph-tick { font-size: 11px; fill: var(--text-tertiary); }
+.wh-graph-dayname { font-size: 12px; font-weight: 650; fill: var(--text-secondary); }
+.wh-graph-hour { font-size: 11.5px; fill: var(--text-tertiary); }
+.wh-graph-hour--now { font-weight: 700; fill: var(--text-primary); }
+.wh-graph-temp { font-size: 11.5px; font-weight: 600; fill: var(--text-secondary); }
+.wh-graph-bar { fill: var(--web-precip); }
+.wh-graph-line { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.wh-graph-now { fill: var(--wh-surface); stroke: var(--text-primary); stroke-width: 2; }
+.wh-graph-cursor { stroke: color-mix(in srgb, var(--text-primary) 45%, transparent); stroke-width: 1; }
+.wh-graph-dot { stroke: var(--wh-surface); stroke-width: 2.5; }
+
+.wh-tip {
+  position: absolute;
+  top: 6px;
+  z-index: 2;
+  min-width: 196px;
+  margin-left: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--web-line);
+  background: var(--wh-surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.08);
+  font-size: 13px;
+  color: var(--text-primary);
+  pointer-events: none;
+}
+
+.wh-tip--flip {
+  margin-left: -14px;
+  translate: -100% 0;
+}
+
+.wh-tip-when {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.wh-tip-cond {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  font-weight: 600;
+}
+
+.wh-tip-icon {
+  display: flex;
+  font-size: 26px;
+}
+
+.wh-tip-temp {
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.wh-tip-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 14px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.wh-tip-rows dt { color: var(--text-secondary); }
+.wh-tip-rows dd { margin: 0; text-align: right; }
+
+/* ── Days, as columns ── */
+
+.wh-day-cols {
+  display: grid;
+  grid-template-columns: repeat(var(--days, 10), minmax(64px, 1fr));
+  gap: 4px;
+  margin: 0 -6px;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.wh-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.wh-day:hover {
+  background: var(--web-sunken);
+  border-color: var(--web-line);
+}
+
+.wh-day--today {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.wh-day-name {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.wh-day-date {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+
+.wh-day-icon {
+  display: flex;
+  margin: 4px 0 2px;
+  font-size: 34px;
+}
+
+.wh-day-chance {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--web-precip);
+}
+
+.wh-day-chance.is-none {
+  visibility: hidden;
+}
+
+.wh-day-hi,
+.wh-day-lo {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.wh-day-lo {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* High above, low below, the bar between them on the run's own scale. */
+.wh-day-track {
+  position: relative;
+  width: 6px;
+  height: 84px;
+  margin: 4px 0;
+  border-radius: 3px;
+  background: var(--web-sunken);
+}
+
+.wh-day-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 3px;
+}
+
+.wh-day-now {
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  translate: -50% 50%;
+  border-radius: 50%;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--wh-surface);
+}
+
+/* ── Details and outlook ── */
+
+.wh-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  gap: var(--wh-gap);
+  align-items: start;
+}
+
+.wh-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wh-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 132px;
+  padding: 16px 18px;
+  border: 1px solid var(--web-line);
+  border-radius: var(--wh-radius);
+  background: var(--wh-surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, translate 0.15s, box-shadow 0.15s;
+}
+
+/* The tiles are drawn on the panel colour; on a sky the text goes white. */
+.sky-lvl-slight .wh-tile,
+.sky-lvl-medium .wh-tile,
+.sky-lvl-dark .wh-tile,
+.sky-lvl-darkest .wh-tile,
+.sky-lvl-slight .wh-tip,
+.sky-lvl-medium .wh-tip,
+.sky-lvl-dark .wh-tip,
+.sky-lvl-darkest .wh-tip {
+  --text-primary: #fff;
+  --temp-light: 0;
+  --text-secondary: rgba(255, 255, 255, 0.85);
+  --text-tertiary: rgba(255, 255, 255, 0.72);
+  color: #fff;
+}
+
+.wh-tile:hover {
+  border-color: color-mix(in srgb, var(--text-primary) 24%, transparent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+  translate: 0 -1px;
+}
+
+.wh-tile-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.wh-tile-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wh-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wh-tile-value {
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.wh-tile-sub {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.wh-meter {
+  display: block;
+  height: 5px;
+  margin-top: auto;
+  border-radius: 3px;
+  background: var(--web-sunken);
+  overflow: hidden;
+}
+
+.wh-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.wh-compass {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.wh-compass circle {
+  fill: none;
+  stroke: var(--web-line);
+  stroke-width: 2;
+}
+
+.wh-compass path {
+  fill: var(--text-primary);
+}
+
+.wh-lower > .card--insight {
+  padding: 18px 20px;
+}
+
+/* ── Foot ── */
+
+.wh-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.wh-foot .source-note {
+  margin: 0;
+}
+
+.wh-keys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.wh-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--web-line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.wh-keys kbd:first-child {
+  margin-left: 0;
+}
+
+.sky-lvl-slight .wh-foot,
+.sky-lvl-medium .wh-foot,
+.sky-lvl-dark .wh-foot,
+.sky-lvl-darkest .wh-foot {
+  --text-secondary: rgba(255, 255, 255, 0.85);
+  --text-tertiary: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wh-link,
+  .wh-chip,
+  .wh-day,
+  .wh-tile,
+  .wh-radar .radar-map-tap::after { transition: none; }
+  .wh-tile:hover { translate: none; }
+}
+
+/* ── Loading placeholder (WebLoadingScreen) ── */
+
+.wh-skeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.wh-skeleton .wh-now {
+  gap: 14px;
+}
+
+.skeleton-wh-radar { min-height: 400px; }
+.skeleton-wh-graph { height: 236px; margin-top: 16px; border-radius: 10px; }
+.skeleton-wh-day { height: 220px; border-radius: 10px; }
+
+/* ── Narrower windows ── */
+
+@media (max-width: 1100px) {
+  .wh-hero,
+  .wh-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wh-radar { --wh-map-h: 300px; }
+}
+
+@media (max-width: 720px) {
+  .wh-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wh-panel { padding: 16px 16px; }
+  .wh-now { padding: 20px; }
+}
+
+/* Touch screens get no hover, so the radar says it opens without one. */
+@media (hover: none) {
+  .wh-radar .radar-map-tap::after { content: 'Open radar'; opacity: 1; translate: 0 0; }
+  .wh-graph { cursor: default; }
+}

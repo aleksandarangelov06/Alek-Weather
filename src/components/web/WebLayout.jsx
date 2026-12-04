@@ -44,6 +44,14 @@ export function WebLayout(props) {
   const [visited, setVisited] = useState(() => new Set([tab]))
   if (tab !== 'radar' && !visited.has(tab)) setVisited(new Set(visited).add(tab))
 
+  // A day picked on Home opens This week on that day: the page is rebuilt
+  // (`n` is its key) so it starts there rather than where it was left.
+  const [dayFocus, setDayFocus] = useState({ n: 0, day: 0 })
+  const openDay = (day) => {
+    setDayFocus((f) => ({ n: f.n + 1, day }))
+    props.onNavigate('daily')
+  }
+
   const panel = (id, render) => (id === tab || (id !== 'radar' && visited.has(id))) && (
     <Panel key={id} id={id} active={id === tab} render={render} />
   )
@@ -52,8 +60,18 @@ export function WebLayout(props) {
     <div className="web-shell">
       {panel('today', () => (stormKind
         ? <StormCenterPage {...props} active={tab === 'today'} />
-        : <TodayPage {...props} />))}
-      {panel('daily', () => <DailyPage weather={weather} unit={unit} units={units} colorCoding={colorCoding} airQuality={airQuality} />)}
+        : <TodayPage {...props} active={tab === 'today'} onOpenDay={openDay} />))}
+      {panel('daily', () => (
+        <DailyPage
+          key={dayFocus.n}
+          initialDay={dayFocus.day}
+          weather={weather}
+          unit={unit}
+          units={units}
+          colorCoding={colorCoding}
+          airQuality={airQuality}
+        />
+      ))}
       {panel('details', () => (
         <DetailsPage
           weather={weather}

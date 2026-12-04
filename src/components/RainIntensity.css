@@ -1,0 +1,121 @@
+/* ── Rain intensity meter (RainIntensity.jsx) ── */
+
+/* The Rainfall card's gauge with the meter beside it. */
+.precip-totals-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.precip-totals-row .sc-accum-gauges {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+/* Scale, bar and reading side by side: no taller than the gauge tube. */
+.rain-intensity {
+  --ri-ink: var(--text-primary);
+  color: var(--text-primary);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rain-intensity-label {
+  margin-bottom: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.rain-intensity-body {
+  display: flex;
+  gap: 6px;
+  height: 96px; /* the gauge tube's height */
+}
+
+/* One label beside each quarter of the bar. */
+.rain-intensity-scale {
+  display: grid;
+  grid-template-rows: repeat(4, 1fr);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+.rain-intensity-scale span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.rain-intensity-scale .is-active { color: var(--text-primary); }
+
+.rain-intensity-track {
+  position: relative;
+  width: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ri-ink) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ri-ink) 12%, transparent);
+}
+
+/* Class boundaries at each quarter. */
+.rain-intensity-track::after {
+  --mark: color-mix(in srgb, var(--ri-ink) 30%, transparent);
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--mark), var(--mark)) 0 25% / 100% 1px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 0 50% / 100% 1px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 0 75% / 100% 1px no-repeat;
+  pointer-events: none;
+}
+
+/* The gradient spans the whole track, so the top of the fill shows the color
+   of where it reaches: pale blue light, blue moderate, deep blue heavy, violet. */
+.rain-intensity-fill {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(0deg, #9fd0ff 0%, #5fb2ff 25%, #2f7fe0 50%, #1d4fc4 75%, #7b3fe4 100%)
+    0 100% / 100% calc(100% / var(--frac, 1)) no-repeat;
+  transform-origin: bottom;
+  transition: height 0.8s ease;
+  animation:
+    rain-intensity-in 1s cubic-bezier(0.22, 1, 0.36, 1) both,
+    rain-intensity-live 3.4s ease-in-out 1s infinite;
+}
+
+@keyframes rain-intensity-in {
+  from { height: 0; }
+}
+
+/* Uneven steps, so it moves like gusty rain rather than a metronome. */
+@keyframes rain-intensity-live {
+  0%   { transform: scaleY(1); }
+  15%  { transform: scaleY(calc(1 + var(--wobble))); }
+  30%  { transform: scaleY(calc(1 - var(--wobble) * 0.6)); }
+  45%  { transform: scaleY(calc(1 + var(--wobble) * 0.4)); }
+  62%  { transform: scaleY(calc(1 - var(--wobble))); }
+  78%  { transform: scaleY(calc(1 + var(--wobble) * 0.7)); }
+  100% { transform: scaleY(1); }
+}
+
+.rain-intensity-reading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 64px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.rain-intensity-reading strong { font-size: 14px; font-weight: 700; }
+.rain-intensity-rate { font-size: 12px; color: var(--text-secondary); }
+.rain-intensity-source { font-size: 10px; color: var(--text-tertiary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rain-intensity-fill { animation: none; transition: none; }
+}

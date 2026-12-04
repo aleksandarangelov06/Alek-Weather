@@ -28,6 +28,7 @@ import { WeatherCanvas } from './components/WeatherCanvas'
 import { SkyStage } from './components/SkyStage'
 import { PrecipNowcast } from './components/PrecipNowcast'
 import { PrecipTotals } from './components/PrecipTotals'
+import { RADAR_SWEEP_KEY } from './components/RadarSweep'
 import { WeatherAlerts } from './components/WeatherAlerts'
 import { WeatherOverview } from './components/WeatherOverview'
 import { TodayCard } from './components/TodayCard'
@@ -251,11 +252,12 @@ function App() {
   const [gyroscope, storeGyroscope] = usePersistentSetting('alek-weather-gyroscope', onByDefault)
   const [haptics, setHaptics] = useState(() => localStorage.getItem(HAPTICS_KEY) !== 'false')
   const [iconMotion, changeIconMotion] = usePersistentSetting(ICON_MOTION_KEY, onByDefault)
+  const [radarSweep, changeRadarSweep] = usePersistentSetting(RADAR_SWEEP_KEY, onByDefault)
   const iconSet = useIconSet()
   const [radarEnhanced, changeRadarEnhanced] = usePersistentSetting(RADAR_ENHANCED_KEY, onByDefault)
   const [radarMode, changeRadarMode] = usePersistentSetting(RADAR_MODE_KEY, (saved) => {
-    if (saved === 'combined' || saved === 'both') return 'combined'
-    return 'split'
+    // Combined unless split was picked in Settings.
+    return saved === 'split' ? 'split' : 'combined'
   })
   const [radarSource, changeRadarSource] = usePersistentSetting(RADAR_SOURCE_KEY, (saved) => (RADAR_SOURCES.includes(saved) ? saved : 'auto'))
   const [colorCoding, setColorCoding] = useState(() => {
@@ -1376,7 +1378,7 @@ function App() {
     details: <WeatherDetails latitude={weather.latitude} current={weather.current} daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding.details} />,
     radar:   <WeatherRadar location={location} timezone={weather.timezone} mode={radarMode} source={radarSource} sky={weatherAnimations ? skyC : ''} rainFx={weatherAnimations && webLayout} snow={isSnowing(weather.current)} />,
     nowcast: <PrecipNowcast minutely={weather.minutely_15} currentTime={weather.current.time} mode={nowcastMode} current={weather.current} radarClear={radarClear} radarTrend={radarTrend} />,
-    totals:  <PrecipTotals hourly={weather.hourly} timezone={weather.timezone} units={units} liveCode={liveCode} />,
+    totals:  <PrecipTotals hourly={weather.hourly} timezone={weather.timezone} units={units} liveCode={liveCode} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />,
   } : null
   const stackable = blockOrder.filter(id => id !== 'aqi'
     && !(isDesktop && (id === 'nowcast' || id === 'overview' || id === 'today')))
@@ -1407,6 +1409,9 @@ function App() {
     const fromPage = navPageUp
     closeNavPage()
     firstPickRef.current = false
+    // The Storm Center tab stands in for Home: clicking it goes to the regular
+    // Home page, and the banner there opens the Storm Center again.
+    if (id === 'today' && stormMode) setStormPageOpen(false)
     setWebTab(id)
     if (!weather && !loading && navCity && ((webSplash && splashPhase === 'visible') || fromPage)) {
       handleSplashCitySelect(navCity)
@@ -1473,6 +1478,8 @@ function App() {
     onWeatherAnimationsChange: changeWeatherAnimations,
     iconMotion,
     onIconMotionChange: changeIconMotion,
+    radarSweep,
+    onRadarSweepChange: changeRadarSweep,
     iconSet,
     onIconSetChange: setIconSet,
     gyroscope,
@@ -1516,6 +1523,9 @@ function App() {
       radarMode={radarMode}
       radarSource={radarSource}
       hasActiveAlert={hasActiveAlert}
+      places={cities}
+      home={home}
+      onPlaceSelect={(city) => { addRecent(city); fetchWeather(city) }}
       saved={isSaved(location)}
       onSave={saveCurrent}
       onRemove={removeCurrent}

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  ArrowLeft, ArrowRight, BatteryCharging, Bookmark, CalendarClock, BriefcaseMedical, CloudRain, DoorClosed, Droplets, Eye,
-  Flashlight, Fuel, GlassWater, House, Leaf, ShoppingCart, Map as MapIcon, Armchair, Backpack, Pill, Radio, RefreshCw,
+  ArrowRight, BatteryCharging, CalendarClock, BriefcaseMedical, CloudRain, CloudSun, DoorClosed, Droplets, Eye,
+  Flashlight, Fuel, GlassWater, Leaf, ShoppingCart, Map as MapIcon, Armchair, Backpack, Pill, Radio, RefreshCw,
   Sandwich, ShieldCheck, Shirt, Shovel, Snowflake, Sun, Sunrise, Sunset, TriangleAlert, Waves, Wind, Zap,
 } from 'lucide-react'
 import { AlertModal } from '../WeatherAlerts'
@@ -10,9 +10,8 @@ import { AlertAreaMap } from '../AlertAreaMapLazy'
 import { PrecipNowcast } from '../PrecipNowcast'
 import { WeatherIcon } from '../WeatherIcon'
 import { WeatherRadar } from '../WeatherRadarLazy'
-import { HouseFilled, UpdatedText } from '../CurrentWeather'
+import { UpdatedText } from '../CurrentWeather'
 import { SourceNote } from '../SourceNote'
-import { GaugeList } from '../PrecipGauges'
 import { resolveStyle } from '../../utils/alertStyle'
 import { getAQIInfo, isSnowing } from '../../utils/conditions'
 import {
@@ -230,35 +229,9 @@ function ThreatDial({ score, level, caption = 'Threat level' }) {
   )
 }
 
-function PlaceActions({ saved, onSave, onRemove, isHome, onSetHome, onUnsetHome, lastUpdated, loading, onRefresh, onClose }) {
+function PlaceActions({ lastUpdated, loading, onRefresh, onClose }) {
   return (
     <div className="sc-actions">
-      {onClose && (
-        <button type="button" className="sc-action" onClick={onClose} title="Show the regular forecast on Home">
-          <ArrowLeft size={15} aria-hidden="true" />
-          Show forecast
-        </button>
-      )}
-      <button
-        type="button"
-        className={`sc-action${isHome ? ' is-on' : ''}`}
-        onClick={isHome ? onUnsetHome : onSetHome}
-        aria-pressed={isHome}
-        title={isHome ? 'This is your home location. Click to unset it.' : 'Make this your home location'}
-      >
-        {isHome ? <HouseFilled size={15} /> : <House size={15} aria-hidden="true" />}
-        {isHome ? 'Home' : 'Set as home'}
-      </button>
-      <button
-        type="button"
-        className={`sc-action${saved ? ' is-on' : ''}`}
-        onClick={saved ? onRemove : onSave}
-        aria-pressed={saved}
-        title={saved ? 'Remove from saved places' : 'Save this place'}
-      >
-        <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
-        {saved ? 'Saved' : 'Save'}
-      </button>
       <span className="sc-updated">
         <UpdatedText date={lastUpdated} />
         <button
@@ -272,6 +245,12 @@ function PlaceActions({ saved, onSave, onRemove, isHome, onSetHome, onUnsetHome,
           <RefreshCw size={14} />
         </button>
       </span>
+      {onClose && (
+        <button type="button" className="sc-forecast-btn" onClick={onClose} title="Leave Storm Center and show the regular forecast">
+          <CloudSun size={15} aria-hidden="true" />
+          Regular forecast
+        </button>
+      )}
     </div>
   )
 }
@@ -704,12 +683,36 @@ function StormProgress({ storm: w, clock, phases = [], timezone }) {
   )
 }
 
-function PrecipGauges({ precip, window: w, clock, units, liveCode }) {
-  if (!precip.rain && !precip.snow) return null
+// How much rain and snow the whole storm is expected to bring.
+function StormTotals({ precip, window: w, clock, units }) {
+  const totals = [
+    precip.rain && { id: 'rain', name: 'Rain', Icon: CloudRain, fmt: (x) => formatPrecip(x, units), ...precip.rain },
+    precip.snow && { id: 'snow', name: 'Snow', Icon: Snowflake, fmt: (x) => snowText(x, units), ...precip.snow },
+  ].filter(Boolean)
+  if (!totals.length) return null
   return (
-    <section className="sc-accum" aria-label="Rain and snow so far">
-      <GaugeList precip={precip} window={w} clock={clock} units={units} liveCode={liveCode} />
-      <p className="sc-accum-note">Estimated from the forecast model&apos;s hourly amounts, not a rain gauge.</p>
+    <section className="sc-accum" aria-label="Rain and snow expected this storm">
+      <div className="sc-totals">
+        {totals.map((t) => {
+          const left = Math.max(0, t.total - t.fallen)
+          const status = clock < w.start ? 'Expected over the whole storm'
+            : clock >= w.end ? (w.openEnded ? 'And possibly more after that' : 'All of it has fallen')
+            : t.fmt(left) === t.fmt(0) ? 'Nearly all of it has fallen'
+            : `About ${t.fmt(left)} still to come`
+          const { Icon } = t
+          return (
+            <div key={t.id} className={`sc-total sc-total--${t.id}`}>
+              <span className="sc-total-kind"><Icon size={15} aria-hidden="true" />{t.name} this storm</span>
+              <span className="sc-total-amount">
+                {w.openEnded && <span className="sc-total-pre">At least </span>}
+                <strong>{t.fmt(t.total)}</strong>
+              </span>
+              <span className="sc-total-status">{status}</span>
+            </div>
+          )
+        })}
+      </div>
+      <p className="sc-accum-note">Estimated from the forecast model&apos;s hourly amounts.</p>
     </section>
   )
 }
@@ -1099,7 +1102,7 @@ export function StormCenterPage({
   stormKind, stormLabel, stormPhase = null, stormScore = null, onStormClose = null,
   active = true, weather, location, alerts: allAlerts, unit, units, radarClear, radarTrend,
   nowcastMode, radarMode, radarSource, weatherAnimations, lastUpdated, loading, onRefresh, onNavigate,
-  saved, onSave, onRemove, isHome, onSetHome, onUnsetHome, airQuality = null, mobile = false,
+  airQuality = null, mobile = false,
 }) {
   const clock = useClock(30000)
   const [reading, setReading] = useState(null)
@@ -1133,7 +1136,7 @@ export function StormCenterPage({
   // How far through the storm we are (see StormProgress).
   const progress = stormWindow({ outlook, alerts: storm.alerts, clock, timezone })
   const showOutlook = !!outlook && !(outlook.startIdx === 0 && progress)
-  // How much of its rain and snow has fallen, over that same window.
+  // How much rain and snow it brings over that same window (StormTotals).
   const nowIso = localNow(timezone)
   const toMs = (iso) => clock + (naiveMinutes(iso) - naiveMinutes(nowIso)) * 60000
   const precip = progress ? stormPrecip({ hourly, toMs, start: progress.start, end: progress.end, now: clock }) : null
@@ -1189,7 +1192,7 @@ export function StormCenterPage({
     </div>
   )
   const progressBar = progress && <StormProgress storm={progress} clock={clock} phases={phases} timezone={timezone} />
-  const gauges = precip && <PrecipGauges precip={precip} window={progress} clock={clock} units={units} liveCode={liveCode} />
+  const gauges = precip && <StormTotals precip={precip} window={progress} clock={clock} units={units} />
   const hasGauges = !!precip && (!!precip.rain || !!precip.snow)
   const foot = (
     <footer className="sc-foot">
@@ -1214,7 +1217,7 @@ export function StormCenterPage({
       )}
     </>
   )
-  const actions = { saved, onSave, onRemove, isHome, onSetHome, onUnsetHome, lastUpdated, loading, onRefresh }
+  const actions = { lastUpdated, loading, onRefresh }
 
   if (mobile) {
     return (

@@ -1,6 +1,6 @@
 import L from 'leaflet'
-import { waitForTileHost, noteTileFailure, noteTileSuccess } from './tileTrip'
-import { T, MIN_DBZ, IEM_RGB, RV_MIN, RV_RAMP, idxToDbz, decodePixels, gaussian, renderField } from './hrrrCore'
+import { waitForTileHost, noteTileFailure, noteTileSuccess, tileWait } from './tileTrip'
+import { T, MIN_DBZ, IEM_RGB, RV_MIN, RV_RAMP, idxToDbz, decodePixels, gaussian, renderField, sourcesWithFallback } from './hrrrCore'
 
 export { colorDbz } from './hrrrCore'
 
@@ -167,6 +167,10 @@ function cancelJob(id) {
 }
 
 export const RETRY_MS = [2000, 6000, 15000]
+// Past RETRY_MS, a radar tile still missing data tries again this often (see
+// HrrrLayer._retry), about five minutes in all.
+const TILE_RETRY_TAIL_MS = 30000
+const TILE_RETRY_MAX = 12
 
 const HELD_BYTES = 32 * 1024 * 1024
 const HELD_MAX = 4000 // entries, so clear tiles (null, no bytes) are bounded too
@@ -272,6 +276,14 @@ export const HrrrLayer = L.GridLayer.extend({
     return L.Util.template(this._url, { z, x, y })
   },
 
+  // The coarser source tile covering source tile (x, y) at zoom z, and which
+  // quarter of it that is: the stand-in if (x, y) fails to load.
+  _parentSource(z, x, y) {
+    if (z < 1) return undefined
+    const url = this._sourceUrl(z - 1, x >> 1, y >> 1)
+    return { key: `${this.options.run}|${url}`, url, qx: x & 1, qy: y & 1 }
+  },
+
   createTile(coords, done) {
     const tile = L.DomUtil.create('canvas', 'leaflet-tile')
     const size = this.getTileSize()
@@ -293,12 +305,19 @@ export const HrrrLayer = L.GridLayer.extend({
     return tile
   },
 
+  // A tile drawn with source tiles missing shows the coarser tile above each
+  // one in its place (sourcesWithFallback), or a hole where that failed too
+  // (and its neighbours' blur fades into the hole), so it keeps trying for the
+  // full detail while it is on the map: the
+  // RETRY_MS steps, then every TILE_RETRY_TAIL_MS, up to TILE_RETRY_MAX tries.
+  // A retry only repaints the tile with a full drawing (see keep in _draw), so
+  // trying again can close a hole but never widen one.
   _retry(tile, coords, key, attempt) {
-    if (attempt >= RETRY_MS.length) return
+    if (attempt >= TILE_RETRY_MAX) return
     setTimeout(() => {
       if (!tile.isConnected || !this._map) return
       this._draw(tile, coords, key, attempt + 1).catch(() => this._retry(tile, coords, key, attempt + 1))
-    }, RETRY_MS[attempt])
+    }, RETRY_MS[attempt] ?? TILE_RETRY_TAIL_MS)
   },
 
   async _load(tile, coords, key) {
@@ -332,7 +351,15 @@ export const HrrrLayer = L.GridLayer.extend({
 
     const run = this.options.run
     const keep = (rec, complete) => {
-      paint(tile, rec, this.options.palette)
+      // A partial drawing only goes on a tile that has nothing yet. Over one
+      // that does, it could hold less than the tile already shows (a source
+      // that loaded last time can fail this time, while the server is standing
+      // down), and painting it would wipe radar off the map: the hole would
+      // grow with every retry instead of closing. Only a full drawing replaces.
+      if (complete || !tile._hrrrPainted) {
+        paint(tile, rec, this.options.palette)
+        tile._hrrrPainted = true
+      }
       if (!complete) { this._retry(tile, coords, key, attempt); return }
       heldSet(key, rec)
       // Only with a real run time, which is what clears it out later.
@@ -347,8 +374,9 @@ export const HrrrLayer = L.GridLayer.extend({
       for (let ty = Math.floor(by / T); ty <= Math.floor((by + bh - 1) / T); ty++) {
         for (let tx = Math.floor(bx / T); tx <= Math.floor((bx + bw - 1) / T); tx++) {
           if (ty < 0 || ty >= n) { sources.push({ tx, ty }); continue }
-          const url = this._sourceUrl(sz, ((tx % n) + n) % n, ty)
-          sources.push({ tx, ty, key: `${run}|${url}`, url })
+          const wx = ((tx % n) + n) % n
+          const url = this._sourceUrl(sz, wx, ty)
+          sources.push({ tx, ty, key: `${run}|${url}`, url, parent: this._parentSource(sz, wx, ty) })
         }
       }
       try {
@@ -372,25 +400,26 @@ export const HrrrLayer = L.GridLayer.extend({
           want.push({ tx, ty, p: Promise.resolve(null) })
           continue
         }
-        const url = this._sourceUrl(sz, ((tx % n) + n) % n, ty)
-        want.push({ tx, ty, p: sourceTile(`${this.options.run}|${url}`, url) })
+        const wx = ((tx % n) + n) % n
+        const url = this._sourceUrl(sz, wx, ty)
+        want.push({ tx, ty, p: sourceTile(`${this.options.run}|${url}`, url), parent: this._parentSource(sz, wx, ty) })
       }
     }
     const got = await Promise.allSettled(want.map((w) => w.p))
-    if (got.every((g) => g.status === 'rejected')) throw new Error('Radar source tiles unavailable')
-
-    const geom = { gx, gy, span, bx, by, bw, bh, kernel, want, got }
     const complete = got.every((g) => g.status === 'fulfilled')
+    const data = complete ? got.map((g) => g.value)
+      : await sourcesWithFallback(want, got, sourceTile, (url) => tileWait(url) === 0)
+    if (!data) throw new Error('Radar source tiles unavailable')
+
+    const geom = { gx, gy, span, bx, by, bw, bh, kernel, want, data }
     return inSlice(this, () => {
       if (!tile.isConnected) return
       keep(this._render(geom, tile.width, tile.height), complete)
     })
   },
 
-  _render({ want, got, ...geom }, W, H) {
-    const sources = got.map((g, i) => ({
-      tx: want[i].tx, ty: want[i].ty, data: g.status === 'fulfilled' ? g.value : null,
-    }))
+  _render({ want, data, ...geom }, W, H) {
+    const sources = want.map((w, i) => ({ tx: w.tx, ty: w.ty, data: data[i] }))
     return renderField(geom, sources, W, H)
   },
 })

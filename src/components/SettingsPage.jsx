@@ -1059,6 +1059,7 @@ function WebSettings({
   radarMode, onRadarModeChange, radarSource, onRadarSourceChange, radarEnhanced, onRadarEnhancedChange,
   radarOutsideUs, onRadarHelpOpen,
   weatherAnimations, onWeatherAnimationsChange, iconMotion, onIconMotionChange, iconSet, onIconSetChange,
+  radarSweep, onRadarSweepChange,
   colorCoding, onColorCodingToggle, onHelpOpen, onExploreOpen,
   notifyEnabled, notifyTypes, notifyPermission, onNotifyEnabledChange, onNotifyTypeToggle,
 }) {
@@ -1122,6 +1123,9 @@ function WebSettings({
           <WebGroup title="Motion">
             <WebRow label="Weather effects" desc="An animated sky behind the forecast, with rain, snow and fog to match the conditions.">
               <Toggle id="ws-weather-anim" checked={weatherAnimations} onChange={onWeatherAnimationsChange} />
+            </WebRow>
+            <WebRow label="Radar sweep" desc="A spinning beam while the radar loads, which paints the first frame in.">
+              <Toggle id="ws-radar-sweep" checked={radarSweep} onChange={onRadarSweepChange} />
             </WebRow>
           </WebGroup>
           <WebGroup title="Icons">

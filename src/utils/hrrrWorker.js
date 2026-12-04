@@ -1,5 +1,5 @@
-import { T, decodePixels, renderField } from './hrrrCore'
-import { waitForTileHost, noteTileFailure, noteTileSuccess } from './tileTrip'
+import { T, decodePixels, renderField, sourcesWithFallback } from './hrrrCore'
+import { waitForTileHost, noteTileFailure, noteTileSuccess, tileWait } from './tileTrip'
 
 const SRC_CACHE_MAX = 192
 const srcCache = new Map()
@@ -87,15 +87,16 @@ async function render({ id, layer, geom, want, W, H }) {
     want.map((w) => (w.url ? sourceTile(w.key, w.url) : Promise.resolve(null))),
   )
   if (!live.has(id)) return // cancelled while its sources loaded
-  if (got.every((g) => g.status === 'rejected')) {
+  const complete = got.every((g) => g.status === 'fulfilled')
+  const data = complete ? got.map((g) => g.value)
+    : await sourcesWithFallback(want, got, sourceTile, (url) => tileWait(url) === 0)
+  if (!live.has(id)) return // cancelled while the fallbacks loaded
+  if (!data) {
     live.delete(id)
     self.postMessage({ id, error: 'Radar source tiles unavailable' })
     return
   }
-  const sources = got.map((g, i) => ({
-    tx: want[i].tx, ty: want[i].ty, data: g.status === 'fulfilled' ? g.value : null,
-  }))
-  const complete = got.every((g) => g.status === 'fulfilled')
+  const sources = want.map((w, i) => ({ tx: w.tx, ty: w.ty, data: data[i] }))
   ready.push({ id, layer, geom, sources, complete, W, H })
   schedule()
 }

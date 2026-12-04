@@ -582,10 +582,10 @@ function ChartKey() {
   )
 }
 
-export function DailyPage({ weather, unit, units, colorCoding, airQuality = null }) {
+export function DailyPage({ weather, unit, units, colorCoding, airQuality = null, initialDay = 0 }) {
   const board = useMediaQuery(BOARD_MQ)
-  const [open, setOpen] = useState(0)
-  const [selected, setSelected] = useState(0)
+  const [open, setOpen] = useState(initialDay)
+  const [selected, setSelected] = useState(initialDay)
   const { daily, timezone } = weather
   const n = daily.time.length
   const sel = Math.min(selected, n - 1)

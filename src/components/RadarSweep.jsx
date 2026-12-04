@@ -1,6 +1,14 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-const SWEEP_PERIOD_MS = 2400
+// One turn of the beam. Its clock starts at the document's zero, so the beam's
+// angle at any moment is (document.timeline.currentTime % period) / period turns.
+export const SWEEP_PERIOD_MS = 900
+// The Motion setting "Radar sweep" (Settings, Appearance). Off: no beam while
+// the radar loads, and the first frame just shows instead of being swept in.
+export const RADAR_SWEEP_KEY = 'alek-weather-radar-sweep'
+function sweepOff() {
+  try { return localStorage.getItem(RADAR_SWEEP_KEY) === 'false' } catch { return false }
+}
 // The fade once the radar is in (.radar-sweep--done).
 const FADE_MS = 450
 
@@ -43,10 +51,11 @@ export function RadarSweep({ done = false, dot = true, enter = true, anchorRef =
   const rotorRef = useRef(null)
   const beamRef = useRef(null)
   const turn = useRef(null)
+  const [off] = useState(sweepOff)
 
   useLayoutEffect(() => {
     const rotor = rotorRef.current
-    if (!rotor?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!rotor || !rotor.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const a = rotor.animate(
       [{ transform: 'rotate(0turn)' }, { transform: 'rotate(1turn)' }],
       { duration: SWEEP_PERIOD_MS, iterations: Infinity },
@@ -73,9 +82,11 @@ export function RadarSweep({ done = false, dot = true, enter = true, anchorRef =
       className={`radar-sweep${enter ? '' : ' radar-sweep--now'}${done ? ' radar-sweep--done' : ''}`}
       aria-hidden="true"
     >
-      <div className="radar-sweep-rotor" ref={rotorRef}>
-        <canvas ref={beamRef} className="radar-sweep-beam" width={BEAM_PX} height={BEAM_PX} />
-      </div>
+      {!off && (
+        <div className="radar-sweep-rotor" ref={rotorRef}>
+          <canvas ref={beamRef} className="radar-sweep-beam" width={BEAM_PX} height={BEAM_PX} />
+        </div>
+      )}
       {dot && <span className="radar-sweep-dot" />}
     </div>
   )

@@ -78,6 +78,47 @@ export function decodePixels(px) {
   return any ? out : null
 }
 
+// One quarter (qx, qy: 0 or 1) of a source tile, doubled to a full tile: the
+// same ground as a missing tile one zoom finer, at half the detail.
+export function quadrantOf(parent, qx, qy) {
+  if (!parent) return null // the coarser tile is clear, so this part is too
+  const out = new Uint8Array(T * T)
+  const h = T / 2
+  let any = false
+  for (let y = 0; y < T; y++) {
+    const row = (qy * h + (y >> 1)) * T + qx * h
+    for (let x = 0; x < T; x++) {
+      const v = parent[row + (x >> 1)]
+      out[y * T + x] = v
+      if (v) any = true
+    }
+  }
+  return any ? out : null
+}
+
+// The data for each wanted source tile. One that failed to load is filled
+// from the coarser tile above it (want[i].parent), so a failed download shows
+// softer radar there instead of a hole; the drawing still counts as incomplete,
+// so the tile keeps retrying for the full detail. canFetch skips the fallback
+// while the server is standing down, rather than holding the drawing back.
+// Null when every source failed and none could be filled.
+export async function sourcesWithFallback(want, got, fetchTile, canFetch) {
+  let usable = false
+  const data = await Promise.all(got.map(async (g, i) => {
+    if (g.status === 'fulfilled') { usable = true; return g.value }
+    const p = want[i].parent
+    if (!p || !canFetch(p.url)) return null
+    try {
+      const d = quadrantOf(await fetchTile(p.key, p.url), p.qx, p.qy)
+      usable = true
+      return d
+    } catch {
+      return null
+    }
+  }))
+  return usable ? data : null
+}
+
 export function gaussian(sigma) {
   const r = Math.max(1, Math.ceil(sigma * 2.5))
   const k = new Float32Array(2 * r + 1)

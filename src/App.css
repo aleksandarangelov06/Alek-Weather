@@ -1975,7 +1975,10 @@ body {
   flex: none;
   display: flex;
   align-items: center;
-  width: calc(var(--p, 0.5) * (100% - var(--hrl-pill-room)));
+  /* Past the label room (set from HourlyForecast.jsx), then along what's left.
+     Every row shares this scale, so the pills keep the readings' order. */
+  width: calc(var(--hrl-cond-room, 0px) +
+    var(--p, 0.5) * max(0px, 100% - var(--hrl-pill-room) - var(--hrl-cond-room, 0px)));
   min-width: max-content;
   transition: width 0.4s cubic-bezier(0.2, 0, 0, 1);
 }
@@ -6154,6 +6157,14 @@ button.reorder-row-action:focus-visible {
   background: #3b82f6;
   border: 2px solid #fff;
   box-shadow: 0 0 2px rgba(0, 0, 0, 0.45);
+}
+
+/* The angle of the radar pane's mask while the beam paints the first frame in
+   (startReveal in WeatherRadar). Registered so it animates as an angle. */
+@property --reveal {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
 }
 
 /* No motion: RadarSweep doesn't turn the beam; it holds still at the top. */

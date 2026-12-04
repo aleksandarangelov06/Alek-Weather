@@ -1,3 +1,4 @@
+/* Rain and snow gauges: the Storm Center's and the forecast's Rainfall card. */
 .sc-accum-gauges {
   display: flex;
   flex-wrap: wrap;
@@ -196,7 +197,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 .precip-totals-head .section-label { margin: 0; }
 
@@ -204,12 +205,6 @@
   font-size: 12px;
   color: var(--text-secondary);
   text-align: right;
-}
-
-.precip-totals-note {
-  margin: 14px 0 0;
-  font-size: 12px;
-  color: var(--text-tertiary);
 }
 
 .precip-totals .sc-gauge,
