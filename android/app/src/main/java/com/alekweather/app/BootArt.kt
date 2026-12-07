@@ -1,6 +1,8 @@
 package com.alekweather.app
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -11,6 +13,8 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.PathParser
+import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.Callable
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
@@ -206,12 +210,13 @@ internal object BootArt {
         return LAYERS.map { draw(it, density, palette) }
     }
 
-    /** [render] on a thread of its own, to overlap the WebView's start; null if memory ran out. */
-    fun renderAsync(density: Float, dark: Boolean): Future<List<Drawn?>?> {
+    /** [renderCached] on a thread of its own, to overlap the WebView's start; null if memory ran out. */
+    fun renderAsync(context: Context, density: Float, dark: Boolean): Future<List<Drawn?>?> {
+        val app = context.applicationContext
         val task = FutureTask<List<Drawn?>?>(
             Callable {
                 try {
-                    render(density, dark)
+                    renderCached(app, density, dark)
                 } catch (e: OutOfMemoryError) {
                     null
                 }
@@ -219,6 +224,79 @@ internal object BootArt {
         )
         Thread(task, "BootArt").start()
         return task
+    }
+
+    // ---- Saved copies ----
+    // Drawing the layers (their glows are software blurs) is the slow part of putting the
+    // launch screen up. The result only changes with the art, the screen density and light
+    // or dark, so it's saved after the first draw and read back on later launches.
+
+    private const val CACHE_DIR = "boot-art"
+    private const val INDEX = "index.txt"
+
+    /** [render], from the copy saved on an earlier launch when there is one. */
+    fun renderCached(context: Context, density: Float, dark: Boolean): List<Drawn?> {
+        val dir = cacheDir(context, density, dark)
+        try {
+            load(dir)?.let { return it }
+        } catch (e: Exception) {
+            // A damaged copy: draw afresh, and it's saved over.
+        }
+        val drawn = render(density, dark)
+        // Saved off this thread, so the launch screen doesn't wait on it.
+        Thread({
+            try {
+                save(context, dir, drawn)
+            } catch (e: Exception) {
+                // Not saved this time; the next launch draws again.
+            }
+        }, "BootArtSave").start()
+        return drawn
+    }
+
+    /** One folder per art version (the app's install), density and theme. */
+    private fun cacheDir(context: Context, density: Float, dark: Boolean): File {
+        val installed = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        } catch (e: Exception) {
+            0L
+        }
+        val key = "$installed-${(density * 100).roundToInt()}-${if (dark) "dark" else "light"}"
+        return File(File(context.cacheDir, CACHE_DIR), key)
+    }
+
+    private fun load(dir: File): List<Drawn?>? {
+        val index = File(dir, INDEX)
+        if (!index.isFile) return null
+        val lines = index.readLines()
+        if (lines.firstOrNull() != "layers=${LAYERS.size}") return null
+        val out = MutableList<Drawn?>(LAYERS.size) { null }
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        for (line in lines.drop(1)) {
+            val (i, left, top) = line.split(' ').takeIf { it.size == 3 } ?: return null
+            val n = i.toIntOrNull()?.takeIf { it in out.indices } ?: return null
+            val bitmap = BitmapFactory.decodeFile(File(dir, "$n.png").path, opts) ?: return null
+            out[n] = Drawn(bitmap, left.toFloat(), top.toFloat())
+        }
+        return out
+    }
+
+    private fun save(context: Context, dir: File, drawn: List<Drawn?>) {
+        val root = File(context.cacheDir, CACHE_DIR)
+        val tmp = File(root, "${dir.name}.tmp").apply { deleteRecursively(); mkdirs() }
+        val index = StringBuilder("layers=${drawn.size}\n")
+        drawn.forEachIndexed { i, d ->
+            if (d == null) return@forEachIndexed
+            FileOutputStream(File(tmp, "$i.png")).use { d.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            index.append("$i ${d.left} ${d.top}\n")
+        }
+        // The index last, so a half-written folder never loads.
+        File(tmp, INDEX).writeText(index.toString())
+        dir.deleteRecursively()
+        tmp.renameTo(dir)
+        // Copies from an earlier install go now; the other theme's copy stays.
+        val installedPrefix = dir.name.substringBefore('-') + "-"
+        root.listFiles()?.forEach { if (!it.name.startsWith(installedPrefix)) it.deleteRecursively() }
     }
 
     private fun draw(layer: Layer, density: Float, palette: Palette): Drawn? {

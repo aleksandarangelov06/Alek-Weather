@@ -9,20 +9,17 @@ import { blockMeta } from './components/blockMeta'
 import { useCoverHistory } from './utils/detailCover'
 import { useWeather } from './hooks/useWeather'
 import { useStaleRefresh } from './hooks/useStaleRefresh'
-import { RADAR_ENHANCED_KEY } from './hooks/useRadarPrecip'
+import { RADAR_ENHANCED_KEY, RADAR_SENSITIVITY, RADAR_SENSITIVITY_KEY } from './hooks/useRadarPrecip'
+import { radarReading } from './utils/radarReading'
 import { inMrmsDomain } from './utils/mrms'
 import { useSavedCities } from './hooks/useSavedCities'
 import { usePersistentSetting, onByDefault, orDefault } from './hooks/usePersistentSetting'
 import { useRecentSearches } from './hooks/useRecentSearches'
 import { SearchBar } from './components/SearchBar'
-import { SearchSheet } from './components/SearchSheet'
 import { StyleCoverArt } from './components/StyleCoverArt'
 import { SavedCities } from './components/SavedCities'
-import { SavedCitiesPage } from './components/SavedCitiesPage'
 import { CurrentWeather } from './components/CurrentWeather'
 import { HourlyForecast } from './components/HourlyForecast'
-import { DailyForecast } from './components/DailyForecast'
-import { WeatherDetails } from './components/WeatherDetails'
 import { WeatherRadar } from './components/WeatherRadarLazy'
 import { WeatherCanvas } from './components/WeatherCanvas'
 import { SkyStage } from './components/SkyStage'
@@ -31,9 +28,12 @@ import { PrecipTotals } from './components/PrecipTotals'
 import { RADAR_SWEEP_KEY } from './components/RadarSweep'
 import { WeatherAlerts } from './components/WeatherAlerts'
 import { WeatherOverview } from './components/WeatherOverview'
-import { TodayCard } from './components/TodayCard'
+import { BriefingCard } from './components/BriefingCard'
+import { briefingDay, placeNow } from './utils/briefing'
 import { SettingsPage } from './components/SettingsPageLazy'
-import { HelpPage } from './components/HelpPage'
+// Kept out of the startup code: below the first screen, or opened on request.
+import { DailyForecast, WeatherDetails, HelpPage, SearchSheet, SavedCitiesPage } from './components/startupParts'
+import { preloadParts } from './components/lazyPart'
 import { StormCenterBanner, StormSheet } from './components/StormSheet'
 import { ExplorePage } from './components/ExplorePageLazy'
 import { isStormAlert, sortAlerts, stormTint } from './utils/stormCenter'
@@ -63,7 +63,13 @@ import { IS_PHONE, IS_DESKTOP } from './utils/device'
 import { DESKTOP_MQ, PLATFORM_THEME_KEY, initialPlatformTheme } from './utils/platformTheme'
 import { applyMaterialTokens, DEFAULT_SEED, isValidSeed, resolveSeed, systemSeed, SYSTEM_SEED } from './utils/materialTheme'
 import { useNotifications } from './hooks/useNotifications'
-import { syncNotificationSettings, notificationPlace } from './utils/notifications'
+import { useNotificationOpen } from './hooks/useNotificationOpen'
+import { useOpenPlace } from './hooks/useOpenPlace'
+import {
+  OPEN_TO_KEY, MAX_FIX_AGE_MS, loadOpenTo, lastKnownFix, chooseOpenPlace, followedPlace,
+  canOpenToNearest, hasInstantFix, loadAutoPlace, hasLocationPermission, askLocationPermission,
+} from './utils/openPlace'
+import { syncNotificationSettings, notificationPlace, notificationTargetPlace, samePlace } from './utils/notifications'
 import { liftNativeBoot, rememberBootLook } from './utils/bootStage'
 import { armPageTransition } from './utils/pageTransition'
 import { installTactilePress } from './utils/tactilePress'
@@ -187,13 +193,26 @@ function loadJSON(key) {
   catch { return null }
 }
 
-const INITIAL_CITY = (() => {
+// The place the app opens to: Home (or the first saved place), or with "Open to: Nearest
+// saved place" whichever saved place the device is near. Decided before anything draws, so
+// the boot screen and the cached reading are already the right place's. The Android app
+// knows the phone's last position at once; a browser only after a moment, so there it opens
+// to the place it opened to last time. Either way useOpenPlace checks a fresh position next.
+const LAUNCH = (() => {
   try {
-    const homeCity = JSON.parse(localStorage.getItem('alek-weather-home'))
-    if (homeCity) return homeCity
-    return (JSON.parse(localStorage.getItem('alek-weather-saved')) ?? [])[0] ?? null
-  } catch { return null }
+    const home = JSON.parse(localStorage.getItem('alek-weather-home'))
+    const cities = JSON.parse(localStorage.getItem('alek-weather-saved')) ?? []
+    const openTo = loadOpenTo()
+    if (openTo === 'nearest' && !hasInstantFix()) {
+      const last = followedPlace({ openTo, autoPlace: loadAutoPlace(), home, cities })
+      return { place: last ?? chooseOpenPlace({ openTo, fix: null, home, cities }), byFix: false, at: Date.now() }
+    }
+    const fix = openTo === 'nearest' ? lastKnownFix() : null
+    const usable = !!fix && (fix.at == null || Date.now() - fix.at <= MAX_FIX_AGE_MS)
+    return { place: chooseOpenPlace({ openTo, fix, home, cities }), byFix: usable, at: Date.now() }
+  } catch { return { place: null, byFix: false, at: Date.now() } }
 })()
+const INITIAL_CITY = LAUNCH.place
 const HAS_SAVED_CITY = !!INITIAL_CITY
 
 // Launch boot screen timing (see the #boot effect in App), in ms since page start.
@@ -205,10 +224,30 @@ const BOOT_DONE_MS = 600
 const BOOT_SKY_KEY = 'alek-weather-boot-sky'
 
 const BLOCK_ORDER_KEY = 'alek-weather-block-order'
+// How many history entries a settings sub-page sits above Settings itself.
+// Enhanced accuracy only opens from the Radar page.
+const subViewDepth = (view) => (view === 'accuracy' ? 2 : view ? 1 : 0)
+
 const REMOVABLE_BLOCKS = ['overview', 'today', 'totals']
 const HIDDEN_BLOCKS_KEY = 'alek-weather-hidden-blocks'
-const DEFAULT_BLOCK_ORDER = ['overview', 'today', 'nowcast', 'totals', 'hourly', 'daily', 'details', 'radar']
+const DEFAULT_BLOCK_ORDER = ['today', 'overview', 'nowcast', 'totals', 'hourly', 'daily', 'details', 'radar']
 const SHOW_TODAY_KEY = 'alek-weather-show-today'
+
+// The 'today' block was At a Glance; it's now the Briefing card. Once, put it back on and
+// at the top, since a layout that hid or buried At a Glance says nothing about this card.
+// After that, hiding and reordering it stick as usual.
+const BRIEFING_MOVED_KEY = 'alek-weather-briefing-moved'
+;(() => {
+  try {
+    if (localStorage.getItem(BRIEFING_MOVED_KEY)) return
+    const order = JSON.parse(localStorage.getItem(BLOCK_ORDER_KEY) ?? 'null')
+    if (Array.isArray(order)) {
+      localStorage.setItem(BLOCK_ORDER_KEY, JSON.stringify(['today', ...order.filter(id => id !== 'today')]))
+    }
+    localStorage.removeItem(SHOW_TODAY_KEY)
+    localStorage.setItem(BRIEFING_MOVED_KEY, '1')
+  } catch { /* storage off */ }
+})()
 const NOWCAST_MODE_KEY  = 'alek-weather-nowcast-mode'
 const COLOR_CODING_KEY  = 'alek-weather-color-coding'
 const DEFAULT_COLOR_CODING = { current: false, hourly: true, daily: true, overview: true, details: true, glance: true, glow: true, frost: true }
@@ -279,7 +318,7 @@ function App() {
   // The same, for the magnifier's sweep and the search overlay.
   const [searchSweeping, setSearchSweeping] = useState(false)
   const searchOpenTimer = useRef(null)
-  const [subView, setSubView] = useState(null) // null | 'colorcoding' | 'radar' | 'effects' | 'units' | 'theme' | 'notifications'
+  const [subView, setSubView] = useState(null) // null | 'colorcoding' | 'radar' | 'accuracy' | 'effects' | 'units' | 'theme' | 'notifications'
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_MQ).matches)
   const [webTab, setWebTab] = useWebTab()
   const [webPage, setWebPage] = useState(null)
@@ -345,6 +384,7 @@ function App() {
   const {
     location, weather, airQuality, alerts, lastUpdated, searchResults, loading, error,
     searchCity, selectCity, locateMe, setSearchResults, fetchWeather, restoreReading, reset, clearError, retry,
+    reapplyRadar,
   } = useWeather(INITIAL_CITY)
 
   const placeKey = location ? `${location.latitude},${location.longitude}` : ''
@@ -369,12 +409,20 @@ function App() {
     if (weather && location && lastUpdated) rememberConditions(location, weather, lastUpdated.getTime())
   }, [lastUpdated, weather]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [radarSensitivity, storeRadarSensitivity] = usePersistentSetting(
+    RADAR_SENSITIVITY_KEY, (saved) => (Object.hasOwn(RADAR_SENSITIVITY, saved ?? '') ? saved : 'balanced'))
+  // Stored first, so the radar verdict run again reads the new level.
+  const changeRadarSensitivity = useCallback((next) => {
+    storeRadarSensitivity(next)
+    reapplyRadar()
+  }, [storeRadarSensitivity, reapplyRadar])
+
   const radarClear = radarEnhanced ? (weather?.radarClear ?? null) : null
   const radarTrend = radarEnhanced ? (weather?.current?.radar_trend ?? null) : null
 
   const { cities, save, remove, isSaved, home, setHome, unsetHome, isHome } = useSavedCities()
   const { recents, addRecent, removeRecent } = useRecentSearches()
-  const { notifyEnabled, notifyTypes, permission: notifyPermission, toggleNotifyEnabled, toggleType } = useNotifications()
+  const { notifyEnabled, notifyTypes, permission: notifyPermission, summaryAt: notifySummaryAt, toggleNotifyEnabled, toggleType, setSummaryAt: setNotifySummaryAt } = useNotifications()
 
   const saveCurrent = useCallback(() => save(location), [save, location])
   const removeCurrent = useCallback(() => remove(location), [remove, location])
@@ -382,7 +430,20 @@ function App() {
   const goHome = useCallback(() => { if (home) fetchWeather(home) }, [home, fetchWeather])
   const refreshCurrent = useCallback(() => fetchWeather(location), [fetchWeather, location])
 
-  const notifyPlace = notificationPlace({ home, cities, location })
+  const [openTo, storeOpenTo] = usePersistentSetting(OPEN_TO_KEY, (raw) => (raw === 'nearest' ? 'nearest' : 'home'))
+  const changeOpenTo = async (next) => {
+    // Nearest needs the phone's position: ask first, and stay on Home if it's refused.
+    if (next === 'nearest' && !hasLocationPermission() && !(await askLocationPermission())) return
+    storeOpenTo(next)
+  }
+  const { autoPlace, stopAutoSwitch } = useOpenPlace({
+    openTo, home, cities, location, launch: LAUNCH, fetchWeather,
+    busy: showSettings || searchOpen || savedOpen || stormOpen || exploreOpen || !!help,
+  })
+
+  // Notifications (and the widgets) follow the place the app last opened to by nearest
+  // place; otherwise Home, as before.
+  const notifyPlace = followedPlace({ openTo, autoPlace, home, cities }) ?? notificationPlace({ home, cities, location })
   const notifyLat = notifyPlace?.latitude ?? null
   const notifyLon = notifyPlace?.longitude ?? null
   // The widgets show this place too, under its name and in these units.
@@ -395,8 +456,9 @@ function App() {
     syncNotificationSettings({
       enabled: notifyEnabled, types: notifyTypes, location: place, unit,
       units: { wind: windUnit, pressure: pressureUnit },
+      summaryAt: notifySummaryAt,
     })
-  }, [notifyEnabled, notifyTypes, notifyLat, notifyLon, notifyName, unit, windUnit, pressureUnit])
+  }, [notifyEnabled, notifyTypes, notifyLat, notifyLon, notifyName, unit, windUnit, pressureUnit, notifySummaryAt])
   useEffect(() => {
     const handler = (e) => { e.preventDefault(); setInstallPrompt(e) }
     window.addEventListener('beforeinstallprompt', handler)
@@ -684,7 +746,7 @@ function App() {
         setWebPage('settings')
         if (splashPhase !== 'done') setSplashPhase('done')
         window.scrollTo({ top: 0, behavior: 'auto' })
-        history.go(subView ? -2 : -1)
+        history.go(-(1 + subViewDepth(subView)))
       }
     }
     const ready = mode === 'web' ? loadWebShell() : Promise.resolve()
@@ -763,10 +825,12 @@ function App() {
 
   const closeSettings = () => history.back()
 
-  const dismissSettings = () => history.go(subView ? -2 : -1)
+  const dismissSettings = () => history.go(-(1 + subViewDepth(subView)))
 
+  // Each sub-page's history entry names it, so Back from a nested one (Enhanced
+  // accuracy, opened from Radar) lands on the page it came from.
   const openSubView = (view) => {
-    history.pushState({ overlay: 'subview' }, '')
+    history.pushState({ overlay: 'subview', view }, '')
     setSubView(view)
   }
 
@@ -779,7 +843,7 @@ function App() {
   const closeExplore = () => history.back()
   const exploreGo = (place) => {
     exploreGoTo.current = place
-    history.go(-(1 + (showSettings ? (subView ? 2 : 1) : 0)))
+    history.go(-(1 + (showSettings ? 1 + subViewDepth(subView) : 0)))
   }
 
   const openHelp = (article = null) => {
@@ -875,11 +939,13 @@ function App() {
   useEffect(() => {
     if (!bootGone) return
     const ric = window.requestIdleCallback
+    // Everything split out of the startup code, so nothing waits when it's first opened.
+    const preload = () => { preloadSettings(); preloadParts() }
     if (ric) {
-      const id = ric(() => preloadSettings(), { timeout: 3000 })
+      const id = ric(preload, { timeout: 3000 })
       return () => window.cancelIdleCallback?.(id)
     }
-    const t = setTimeout(preloadSettings, 1500)
+    const t = setTimeout(preload, 1500)
     return () => clearTimeout(t)
   }, [bootGone])
 
@@ -993,6 +1059,7 @@ function App() {
         return
       }
       if (subView && history.state?.overlay === 'settings') setSubView(null)
+      else if (subView && history.state?.overlay === 'subview') setSubView(history.state.view ?? null)
       else if (showSettings) doCloseSettings()
       else if (searchOpen) doCloseSearch()
       else if (savedOpen) doCloseSaved()
@@ -1028,6 +1095,36 @@ function App() {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [help])
+
+  // A tapped weather notification (see useNotificationOpen): show its place, then the alert
+  // it was about, or the forecast it summed up.
+  const [notifyTarget, setNotifyTarget] = useState(null)
+  useNotificationOpen((target) => {
+    // The notification chose the place; a fresh position mustn't move off it.
+    stopAutoSwitch()
+    if (showSettings) dismissSettings()
+    const place = notificationTargetPlace(target, { home, cities })
+    // On a cold start the first place is still loading, with no location yet.
+    if (place && !samePlace(place, location ?? INITIAL_CITY)) {
+      landFirstPick()
+      fetchWeather(place)
+    }
+    setNotifyTarget(target)
+  })
+  const notifyTargetHere = notifyTarget && weather && !loading && samePlace(location, notifyTarget)
+  const alertOpenRequest = notifyTargetHere && notifyTarget.kind === 'alert' ? notifyTarget : null
+  const scrolledFor = useRef(0)
+  useEffect(() => {
+    if (!notifyTargetHere || scrolledFor.current === notifyTarget.at) return
+    // Tomorrow's summary opens the Briefing card, which is covering tomorrow by then.
+    const block = { rain: 'hourly', tomorrow: isBlockShown('today') ? 'today' : 'daily' }[notifyTarget.kind]
+    if (!block) return
+    scrolledFor.current = notifyTarget.at
+    requestAnimationFrame(() => {
+      document.querySelector(`.sortable-block[data-block="${block}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
+  }, [notifyTargetHere, notifyTarget]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSavedPageSelect = (city) => {
     addRecent(city)
@@ -1370,9 +1467,12 @@ function App() {
     return () => mq.removeEventListener('change', save)
   }, [darkMode, skyC, hasWeather, weatherAnimations, skyLat, skyLon, splashOwnsSky])
 
+  const briefingShown = isBlockShown('today')
+  const briefingOnTomorrow = !!weather && briefingDay({ daily: weather.daily, ...placeNow(weather.timezone) }) === 'tomorrow'
   const blockComponents = weather && !loading ? {
-    today:   <TodayCard hourly={weather.hourly} daily={weather.daily} current={weather.current} yesterday={weather.yesterday} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCode={colorCoding.glance} />,
-    overview: <WeatherOverview hourly={weather.hourly} daily={weather.daily} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} timezone={weather.timezone} hasActiveAlert={hasActiveAlert} unit={unit} units={units} airQuality={airQuality} colorCode={colorCoding.overview} />,
+    today:   <BriefingCard hourly={weather.hourly} daily={weather.daily} current={weather.current} yesterday={weather.yesterday} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCode={colorCoding.glance} />,
+    // With the Briefing card up, what to wear (and, in the evening, tomorrow) is said there.
+    overview: <WeatherOverview hourly={weather.hourly} daily={weather.daily} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} timezone={weather.timezone} hasActiveAlert={hasActiveAlert} unit={unit} units={units} airQuality={airQuality} colorCode={colorCoding.overview} showClothing={!briefingShown} skipTomorrow={briefingShown && briefingOnTomorrow} />,
     hourly:  <HourlyForecast hourly={weather.hourly} daily={weather.daily} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.hourly} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />,
     daily:   <DailyForecast daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.daily} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} yesterday={weather.yesterday} airQuality={airQuality} />,
     details: <WeatherDetails latitude={weather.latitude} current={weather.current} daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding.details} />,
@@ -1488,6 +1588,10 @@ function App() {
     onHapticsChange: changeHaptics,
     radarEnhanced,
     onRadarEnhancedChange: changeRadarEnhanced,
+    radarSensitivity,
+    onRadarSensitivityChange: changeRadarSensitivity,
+    radarReading: radarReading(weather, radarEnhanced, radarSensitivity),
+    radarPlace: location?.name ?? null,
     radarMode,
     onRadarModeChange: changeRadarMode,
     radarSource,
@@ -1501,6 +1605,10 @@ function App() {
     notifyPermission,
     onNotifyEnabledChange: toggleNotifyEnabled,
     onNotifyTypeToggle: toggleType,
+    notifySummaryAt,
+    onNotifySummaryAtChange: setNotifySummaryAt,
+    openTo: canOpenToNearest() ? openTo : null,
+    onOpenToChange: changeOpenTo,
   }
 
   const weatherPanel = weather && !loading && !navPageUp && (webLayout ? web && (
@@ -1561,6 +1669,7 @@ function App() {
         <WeatherAlerts
           alerts={alerts}
           location={location}
+          openRequest={alertOpenRequest}
           // Each alert's sheet carries a button into the Storm Center.
           onStormCenter={webLayout ? null : openStormCenter}
         />
@@ -1588,6 +1697,7 @@ function App() {
           glow={colorCoding.glow}
           frost={colorCoding.frost}
         />
+        {isDesktop && isBlockShown('today') && blockComponents.today}
         {isDesktop && isBlockShown('nowcast') && blockComponents.nowcast}
         {isDesktop && isBlockShown('overview') && blockComponents.overview}
       </div>
@@ -2066,6 +2176,7 @@ function App() {
           subView={subView}
           onColorCodingOpen={() => openSubView('colorcoding')}
           onRadarOpen={() => openSubView('radar')}
+          onAccuracyOpen={() => openSubView('accuracy')}
           onWeatherEffectsOpen={() => openSubView('effects')}
           onUnitsOpen={() => openSubView('units')}
           onThemeOpen={() => openSubView('theme')}

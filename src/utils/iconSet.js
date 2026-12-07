@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import {
   createLucideIcon, Sun, Cloud, CloudSun, CloudFog, CloudRain, CloudSnow, CloudLightning,
-  CloudSunRain, Snowflake, Thermometer,
+  CloudSunRain, CloudDrizzle, CloudRainWind, Snowflake, Thermometer,
 } from 'lucide-react'
 
 export const ICON_SET_KEY = 'alek-weather-icon-set'
@@ -54,6 +54,7 @@ const CrescentMoon = createLucideIcon('crescent-moon', [
 
 export const LINE_ICON_FOR_ID = {
   sun: Sun, moon: CrescentMoon, sunSmall: Sun, sunCloud: CloudSun, cloud: Cloud,
-  fog: CloudFog, sunRain: CloudSunRain, rain: CloudRain, snow: CloudSnow,
+  fog: CloudFog, sunRain: CloudSunRain, rain: CloudRain,
+  rainLight: CloudDrizzle, rainHeavy: CloudRainWind, snow: CloudSnow,
   snowflake: Snowflake, storm: CloudLightning, stormStrong: CloudLightning, therm: Thermometer,
 }

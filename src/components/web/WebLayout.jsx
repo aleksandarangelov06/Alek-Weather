@@ -60,7 +60,7 @@ export function WebLayout(props) {
     <div className="web-shell">
       {panel('today', () => (stormKind
         ? <StormCenterPage {...props} active={tab === 'today'} />
-        : <TodayPage {...props} active={tab === 'today'} onOpenDay={openDay} />))}
+        : <TodayPage {...props} onOpenDay={openDay} />))}
       {panel('daily', () => (
         <DailyPage
           key={dayFocus.n}

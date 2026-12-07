@@ -10,10 +10,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
@@ -35,9 +37,20 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val types = store.types
         if (types.isEmpty()) return Result.success()
 
+        // A run booked for the summary (see planSummary) does only that.
+        val summaryRun = inputData.getString(KEY_MODE) == MODE_SUMMARY
+        val now = LocalTime.now()
+        val nowMinute = now.hour * 60 + now.minute
+        val summaryDue = types.contains("tomorrow") &&
+            store.notifiedDate("tomorrow") != LocalDate.now().toString() &&
+            NotifyLogic.summaryDue(
+                nowMinute, store.summaryAt, if (summaryRun) NotifyLogic.SUMMARY_EARLY_MIN else 0,
+            )
+        if (summaryRun && !summaryDue) return Result.success()
+
         var failed = false
 
-        if (types.contains("alerts")) {
+        if (!summaryRun && types.contains("alerts")) {
             try {
                 checkAlerts(store, lat, lon)
             } catch (e: Exception) {
@@ -45,7 +58,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             }
         }
 
-        if (types.contains("rain") || types.contains("tomorrow")) {
+        val wantRain = !summaryRun && types.contains("rain")
+        if (wantRain || summaryDue) {
             try {
                 val data = JSONObject(httpGet(forecastUrl(lat, lon)))
                 val zone = zoneOf(data.optString("timezone"))
@@ -54,8 +68,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
                 } catch (e: Exception) {
                     // Keep the Open-Meteo values.
                 }
-                if (types.contains("rain")) checkRain(store, data, zone)
-                if (types.contains("tomorrow")) checkTomorrow(store, data, zone)
+                if (wantRain) checkRain(store, data, zone, lat, lon)
+                if (summaryDue) checkTomorrow(store, data, lat, lon)
             } catch (e: OpenMeteoQuota.Blocked) {
             } catch (e: HttpException) {
                 // A 429 has started the stand-down (in httpGet); don't retry into it.
@@ -65,32 +79,101 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             }
         }
 
+        // Each hourly run books the summary's own run once its time is near.
+        if (!summaryRun) planSummary(applicationContext, store)
+
         return if (failed) Result.retry() else Result.success()
     }
 
+    /** What a tap on the notification opens, for the page's useNotificationOpen. */
+    private fun openTarget(kind: String, lat: Double, lon: Double): JSONObject =
+        JSONObject().put("kind", kind).put("lat", lat).put("lon", lon).apply {
+            NotifyStore(applicationContext).placeName?.let { put("name", it) }
+        }
+
     private fun checkAlerts(store: NotifyStore, lat: Double, lon: Double) {
         val point = "%.4f,%.4f".format(Locale.US, lat, lon)
-        val url = "$NOAA_ALERTS_URL?point=$point"
+        // status=actual leaves out NWS test and exercise messages.
+        val url = "$NOAA_ALERTS_URL?point=$point&status=actual"
         val features = JSONObject(httpGet(url, nws = true)).optJSONArray("features") ?: return
         val seen = store.seenAlertIds()
-        val fired = mutableListOf<String>()
+        val quiet = NotifyLogic.inQuietHours(LocalTime.now().hour)
+        val nowMs = System.currentTimeMillis()
 
-        for (i in 0 until features.length()) {
-            val alert = features.optJSONObject(i) ?: continue
+        val alerts = (0 until features.length()).mapNotNull { features.optJSONObject(it) }
+        // An update and the alert it replaces can both be listed; only the newest speaks.
+        val superseded = alerts.flatMap { references(it.optJSONObject("properties")) }.toSet()
+
+        val handled = mutableListOf<String>()
+        val threads = mutableListOf<NotifyStore.AlertThread>()
+
+        for (alert in alerts) {
             val id = alert.optString("id")
             if (id.isEmpty() || seen.contains(id)) continue
-            val props = alert.optJSONObject("properties")
-            val title = props?.optString("event")?.ifEmpty { null } ?: "Weather Alert"
-            val body = props?.optString("headline")?.ifEmpty { null }
-                ?: props?.optString("areaDesc")?.substringBefore(';')
-                ?: ""
-            WeatherNotifier.post(applicationContext, id, title, body, R.drawable.ic_notify_alert)
-            fired.add(id)
+            if (id in superseded) {
+                handled.add(id)
+                continue
+            }
+            val props = alert.optJSONObject("properties") ?: JSONObject()
+            val event = props.optString("event").ifEmpty { "Weather Alert" }
+            val rank = NotifyLogic.alertRank(props.optString("severity"))
+
+            // Updates and cancellations take over the notification of the alert they replace.
+            val refs = references(props)
+            val prior = refs.firstNotNullOfOrNull { ref ->
+                store.alertThread(ref) ?: threads.firstOrNull { it.id == ref }
+            }
+            val tag = prior?.tag ?: refs.firstOrNull { it in seen } ?: id
+
+            if (props.optString("messageType").equals("Cancel", ignoreCase = true)) {
+                WeatherNotifier.cancel(applicationContext, tag)
+                handled.add(id)
+                continue
+            }
+
+            val endsAt = NotifyLogic.epochMillis(props.optString("ends"))
+                ?: NotifyLogic.epochMillis(props.optString("expires"))
+            if (endsAt != null && endsAt <= nowMs) {
+                handled.add(id)
+                continue
+            }
+
+            val urgent = NotifyLogic.isUrgentAlert(rank)
+            val news = prior == null || NotifyLogic.alertUpdateIsNews(prior.event, prior.rank, event, rank)
+            // Lesser alerts wait for morning. Left unmarked, they post then if still in effect.
+            if (quiet && news && !urgent) continue
+
+            val body = props.optString("headline").ifEmpty { null }
+                ?: props.optString("areaDesc").substringBefore(';')
+            WeatherNotifier.post(
+                applicationContext,
+                tag,
+                if (urgent) WeatherNotifier.CHANNEL_SEVERE else WeatherNotifier.CHANNEL_ALERTS,
+                event,
+                body,
+                R.drawable.ic_notify_alert,
+                open = openTarget("alert", lat, lon).put("id", id).put("event", event),
+                endsAt = endsAt,
+                silent = !news,
+            )
+            handled.add(id)
+            threads.add(NotifyStore.AlertThread(id, tag, event, rank))
         }
-        store.markAlertsSeen(fired)
+        store.markAlertsSeen(handled)
+        store.rememberAlertThreads(threads)
     }
 
-    private fun checkRain(store: NotifyStore, data: JSONObject, zone: ZoneId) {
+    /** Ids of the alerts this message updates or cancels, in the features' own id form. */
+    private fun references(props: JSONObject?): List<String> {
+        val refs = props?.optJSONArray("references") ?: return emptyList()
+        return (0 until refs.length()).mapNotNull { i ->
+            val ref = refs.optJSONObject(i) ?: return@mapNotNull null
+            ref.optString("@id").ifEmpty { null }
+                ?: ref.optString("identifier").ifEmpty { null }?.let { "$NOAA_ALERTS_BASE$it" }
+        }
+    }
+
+    private fun checkRain(store: NotifyStore, data: JSONObject, zone: ZoneId, lat: Double, lon: Double) {
         val today = LocalDate.now(zone).toString()
 
         val hourly = data.optJSONObject("hourly") ?: return
@@ -115,7 +198,11 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             if (!wet[j]) continue
             if (peak == -1 || severityAt(codes, start + j) > severityAt(codes, start + peak)) peak = j
         }
-        if (peak == -1) return
+        if (peak == -1) {
+            // Dry for the next 12 hours: an earlier "rain on the way" no longer holds.
+            WeatherNotifier.cancel(applicationContext, RAIN_TAG)
+            return
+        }
         val worst = PRECIP[codes.optInt(start + peak, -1)] ?: return
 
         var from = peak
@@ -123,71 +210,66 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         var to = peak
         while (to + 1 < span && (wet[to + 1] || (to + 2 < span && wet[to + 2]))) to++
 
-        if (inQuietHours(zone) && worst.severity < QUIET_BYPASS_SEVERITY) return
+        // Null when the forecast carried no chances for these hours.
+        var peakProb: Int? = null
+        if (probs != null) {
+            for (j in from..to) {
+                if (probs.isNull(start + j)) continue
+                peakProb = maxOf(peakProb ?: 0, probs.optInt(start + j, 0))
+            }
+        }
+        if (!NotifyLogic.likelyEnough(worst.severity, peakProb)) {
+            WeatherNotifier.cancel(applicationContext, RAIN_TAG)
+            return
+        }
 
-        val prior = store.notifiedDate("rain")
-        if (prior != null && prior.substringBefore('|') == today &&
-            worst.severity <= (prior.substringAfter('|', "").toIntOrNull() ?: 0)
+        val spellStart = parseHour(times.optString(start + from)) ?: return
+        val spellEnd = parseHour(times.optString(start + to))?.plusHours(1) ?: return
+        val (notify, remember) = NotifyLogic.rainDecision(
+            store.rainEvent,
+            NotifyLogic.RainEvent(spellStart, spellEnd, worst.severity),
+        )
+        if (!notify) {
+            store.rainEvent = remember
+            return
+        }
+        // Left unremembered, it notifies after quiet hours if still on the way.
+        if (NotifyLogic.inQuietHours(LocalTime.now().hour) &&
+            worst.severity < NotifyLogic.QUIET_BYPASS_SEVERITY
         ) return
 
         val startsIn = from
-        val hours = to - from + 1
         val openEnded = to == span - 1
+        val title = "${worst.label} ${NotifyLogic.whenTitle(startsIn, NotifyLogic.clock(nowHour + startsIn))}"
+        val body = NotifyLogic.rainBody(
+            worst.label, nowHour, startsIn, to - from + 1, if (openEnded) span - 1 else null, peakProb,
+        )
 
-        var peakProb = 0
-        if (probs != null) {
-            for (j in from..to) peakProb = maxOf(peakProb, probs.optInt(start + j, 0))
-        }
+        WeatherNotifier.post(
+            applicationContext,
+            RAIN_TAG,
+            WeatherNotifier.CHANNEL_RAIN,
+            title,
+            body,
+            worst.icon,
+            open = openTarget("rain", lat, lon),
+            endsAt = spellEnd.atZone(zone).toInstant().toEpochMilli(),
+        )
+        store.rainEvent = remember
+    }
 
-        val title = "${worst.label} ${whenTitle(startsIn, clock(nowHour + startsIn))}"
-        val body = buildString {
-            append(worst.label.lowercase(Locale.US).replaceFirstChar { it.uppercase() })
-            append(' ')
-            append(
-                when {
-                    startsIn <= 0 -> "starting now"
-                    startsIn == 1 -> "starting within the hour"
-                    startsIn <= 3 -> "starting in about $startsIn hours"
-                    else -> "starting around ${clock(nowHour + startsIn)}"
-                },
-            )
-            append(
-                when {
-                    openEnded -> ", continuing past ${clock(nowHour + span - 1)}"
-                    hours <= 1 -> ", clearing within the hour"
-                    else -> ", lasting about $hours hours"
-                },
-            )
-            append('.')
-            if (peakProb in 1 until CONFIDENT_PROB) append(" Chance peaks at $peakProb%.")
-        }
-
-        WeatherNotifier.post(applicationContext, "rain-forecast", title, body, worst.icon)
-        store.markNotifiedDate("rain", "$today|${worst.severity}")
+    private fun parseHour(iso: String): LocalDateTime? = try {
+        LocalDateTime.parse(iso)
+    } catch (e: Exception) {
+        null
     }
 
     private fun severityAt(codes: JSONArray, index: Int): Int =
         PRECIP[codes.optInt(index, -1)]?.severity ?: 0
 
-    /** "Heavy Rain" + this = the notification title. */
-    private fun whenTitle(hoursAway: Int, clock: String): String = when {
-        hoursAway <= 0 -> "Starting Now"
-        hoursAway == 1 -> "Within the Hour"
-        hoursAway <= 3 -> "in $hoursAway Hours"
-        else -> "at $clock"
-    }
-
-    /** 15 -> "3 PM". Hours past 23 wrap, since they are offsets from now. */
-    private fun clock(hour: Int): String {
-        val h = ((hour % 24) + 24) % 24
-        val h12 = if (h % 12 == 0) 12 else h % 12
-        return "$h12 ${if (h < 12) "AM" else "PM"}"
-    }
-
-    private fun checkTomorrow(store: NotifyStore, data: JSONObject, zone: ZoneId) {
-        val today = LocalDate.now(zone).toString()
-        if (store.notifiedDate("tomorrow") == today) return
-        if (LocalTime.now(zone).hour !in TOMORROW_HOUR_START until TOMORROW_HOUR_END) return
+    /** The caller has checked that the summary is due and hasn't gone out today. */
+    private fun checkTomorrow(store: NotifyStore, data: JSONObject, lat: Double, lon: Double) {
+        val today = LocalDate.now().toString()
 
         val daily = data.optJSONObject("daily") ?: return
         val highs = daily.optJSONArray("temperature_2m_max") ?: return
@@ -241,23 +323,76 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         }
 
         val unit = store.unit
+        // What to wear leads, as on the Briefing card; then the numbers.
+        val outfit = daily.optJSONArray("time")?.optString(1)?.ifEmpty { null }?.let { tomorrowOutfit(data, it) }
         WeatherNotifier.post(
             applicationContext,
             "tomorrow-weather",
+            WeatherNotifier.CHANNEL_DAILY,
             "Tomorrow's Weather",
-            "High ${fmtTemp(high, unit)}, Low ${fmtTemp(low, unit)}$condition$windNote$weekContext.",
+            (outfit?.let { "$it. " } ?: "") +
+                "High ${fmtTemp(high, unit)}, Low ${fmtTemp(low, unit)}$condition$windNote$weekContext.",
             icon,
+            open = openTarget("tomorrow", lat, lon),
         )
         store.markNotifiedDate("tomorrow", today)
+    }
+
+    /**
+     * What to wear on [dateStr] (the place's local date): the 6 to 10 AM chill, the
+     * afternoon's warmth and the evening's, and any rain or snow from 6 AM to 10 PM.
+     */
+    private fun tomorrowOutfit(data: JSONObject, dateStr: String): String? {
+        val hourly = data.optJSONObject("hourly") ?: return null
+        val times = hourly.optJSONArray("time") ?: return null
+        val feels = hourly.optJSONArray("apparent_temperature") ?: return null
+        val codes = hourly.optJSONArray("weather_code")
+        val probs = hourly.optJSONArray("precipitation_probability")
+        var morning = Double.NaN
+        var afternoon = Double.NaN
+        var evening = Double.NaN
+        var sureKind: String? = null
+        var maybeKind: String? = null
+        for (i in 0 until times.length()) {
+            val t = times.optString(i)
+            if (!t.startsWith(dateStr) || t.length < 13) continue
+            val h = t.substring(11, 13).toIntOrNull() ?: continue
+            val f = if (feels.isNull(i)) Double.NaN else feels.optDouble(i)
+            if (!f.isNaN()) {
+                when (h) {
+                    in 6..9 -> morning = if (morning.isNaN()) f else minOf(morning, f)
+                    in 12..17 -> afternoon = if (afternoon.isNaN()) f else maxOf(afternoon, f)
+                    in 18..21 -> evening = if (evening.isNaN()) f else minOf(evening, f)
+                }
+            }
+            if (h !in 6..21 || codes == null) continue
+            val code = codes.optInt(i, -1)
+            val pop = if (probs == null || probs.isNull(i)) null else probs.optInt(i)
+            val kind = when {
+                SNOW_CODES.contains(code) || FREEZING_CODES.contains(code) -> "boots"
+                RAIN_CODES.contains(code) || SHOWER_CODES.contains(code) || THUNDER_CODES.contains(code) -> "umbrella"
+                pop != null && pop >= 50 -> "umbrella"
+                else -> null
+            } ?: continue
+            // Boots outrank an umbrella.
+            if (pop == null || pop >= 40) {
+                if (sureKind != "boots") sureKind = kind
+            } else if (pop >= 20) {
+                if (maybeKind != "boots") maybeKind = kind
+            }
+        }
+        return NotifyLogic.outfitText(
+            morning.takeUnless { it.isNaN() },
+            afternoon.takeUnless { it.isNaN() },
+            evening.takeUnless { it.isNaN() },
+            sureKind ?: maybeKind,
+            sureKind != null,
+        )
     }
 
     /** Forecasts are fetched in Fahrenheit; the page's unit choice is applied here. */
     private fun fmtTemp(fahrenheit: Double, unit: String): String =
         if (unit == "C") "${((fahrenheit - 32) * 5 / 9).roundToInt()}°" else "${fahrenheit.roundToInt()}°"
-
-    /** Overnight, when a phone buzzing about drizzle is worse than silence. */
-    private fun inQuietHours(zone: ZoneId): Boolean =
-        LocalTime.now(zone).hour.let { it >= QUIET_HOUR_START || it < QUIET_HOUR_END }
 
     private fun zoneOf(timezone: String): ZoneId = try {
         if (timezone.isEmpty()) ZoneId.systemDefault() else ZoneId.of(timezone)
@@ -269,7 +404,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         append(FORECAST_URL)
         append("?latitude=").append(lat)
         append("&longitude=").append(lon)
-        append("&hourly=weather_code,precipitation_probability")
+        append("&hourly=weather_code,precipitation_probability,apparent_temperature")
         append("&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max")
         append("&temperature_unit=fahrenheit&wind_speed_unit=mph")
         append("&timezone=auto&forecast_days=7")
@@ -299,6 +434,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
     companion object {
         private const val FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
         internal const val NOAA_ALERTS_URL = "https://api.weather.gov/alerts/active"
+        /** Prefix that turns a CAP identifier into the id the alerts feed uses. */
+        private const val NOAA_ALERTS_BASE = "https://api.weather.gov/alerts/"
         internal const val NWS_USER_AGENT =
             "AlekWeatherApp/1.0 (angelov6+alekweather@terpmail.umd.edu)"
 
@@ -340,15 +477,9 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         /** How far ahead the precipitation scan looks. */
         private const val WINDOW_HOURS = 12
-        /** At or above this chance, the forecast speaks for itself. */
-        private const val CONFIDENT_PROB = 90
-        private const val QUIET_BYPASS_SEVERITY = 70
 
-        /** Rain and tomorrow hold off overnight; alerts never do. */
-        private const val QUIET_HOUR_START = 22
-        private const val QUIET_HOUR_END = 7
-        private const val TOMORROW_HOUR_START = 17
-        private const val TOMORROW_HOUR_END = 22
+        /** One notification for precipitation, replaced as the forecast changes. */
+        private const val RAIN_TAG = "rain-forecast"
 
         /** Sustained wind (mph) that gets a mention in tomorrow's summary. */
         private const val BREEZY_MPH = 20
@@ -356,6 +487,13 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         private const val PERIODIC_WORK = "weather-check"
         private const val ONE_SHOT_WORK = "weather-check-now"
+        private const val SUMMARY_WORK = "weather-summary"
+
+        private const val KEY_MODE = "mode"
+        private const val MODE_SUMMARY = "summary"
+
+        /** Book the summary's own run when it is due within this long (hourly runs, plus slack). */
+        private const val PLAN_AHEAD_SEC = 75 * 60L
 
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<WeatherCheckWorker>(1, TimeUnit.HOURS)
@@ -372,6 +510,31 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         fun cancel(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
+            WorkManager.getInstance(context).cancelUniqueWork(SUMMARY_WORK)
+        }
+
+        /**
+         * The hourly check alone would send tomorrow's summary at a different minute each
+         * day. When the chosen time is near, this books a run for that minute. If it is
+         * late (Doze), the hourly check sends the summary instead, within the grace period.
+         */
+        fun planSummary(context: Context, store: NotifyStore = NotifyStore(context)) {
+            val wm = WorkManager.getInstance(context)
+            if (!store.enabled || !store.types.contains("tomorrow")) {
+                wm.cancelUniqueWork(SUMMARY_WORK)
+                return
+            }
+            if (store.notifiedDate("tomorrow") == LocalDate.now().toString()) return
+            val delay = NotifyLogic.secondsUntil(LocalTime.now(), store.summaryAt)
+            if (delay > PLAN_AHEAD_SEC) return
+            val request = OneTimeWorkRequestBuilder<WeatherCheckWorker>()
+                .setInitialDelay(delay, TimeUnit.SECONDS)
+                .setInputData(workDataOf(KEY_MODE to MODE_SUMMARY))
+                .setConstraints(
+                    Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
+                )
+                .build()
+            wm.enqueueUniqueWork(SUMMARY_WORK, ExistingWorkPolicy.REPLACE, request)
         }
 
         fun checkNow(context: Context) {

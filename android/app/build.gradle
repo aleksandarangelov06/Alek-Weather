@@ -19,8 +19,8 @@ android {
         minSdk 26
         targetSdk 34
         // Keep versionName in step with ANDROID_VERSION in src/utils/version.js.
-        versionCode 25
-        versionName "2.5"
+        versionCode 26
+        versionName "2.6"
 
         resourceConfigurations += ['en']
     }
@@ -60,4 +60,9 @@ dependencies {
     implementation 'androidx.activity:activity-ktx:1.8.2'
     implementation 'androidx.webkit:webkit:1.10.0'
     implementation 'androidx.work:work-runtime-ktx:2.9.0'
+    // Installs the baseline profile (src/main/baseline-prof.txt) on APKs from outside Play.
+    implementation 'androidx.profileinstaller:profileinstaller:1.3.1'
+
+    // NotifyLogicTest: plain JVM tests, run with gradlew test.
+    testImplementation 'junit:junit:4.13.2'
 }

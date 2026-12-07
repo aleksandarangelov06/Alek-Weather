@@ -806,15 +806,31 @@ async function overlayNws(data, nwsChain, alertsPromise) {
 
 export function applyRadar(data, obs) {
   const cur = data.current
-  const v = radarVerdict(obs, { snowy: precipIsSnow(cur) })
+  // Undo an earlier clear-sky swap first, so a new sample or a new Sensitivity
+  // judges the forecast's own code rather than the radar's last word.
+  if (cur?.radar_base) {
+    Object.assign(cur, cur.radar_base)
+    delete cur.radar_base
+  }
+  // Precipitation that only a forecast vouches for: what the radar sees overhead
+  // may overrule it even when it can't make a full call (radarVerdict).
+  const source = cur?.weather_code_source
+  const forecastPrecip = !!cur && precipTier(cur.weather_code ?? -1) > 0 && source !== 'station' && source !== 'warning'
+  const v = radarVerdict(obs, { snowy: precipIsSnow(cur), forecastPrecip })
   data.radar = obs ?? data.radar ?? null
   data.radarClear = v.clear
   if (cur) {
     cur.radar_dbz = v.dbz
     cur.radar_trend = v.trend
+    cur.radar_reason = v.reason
   }
 
   if (v.clear === true && cur?.weather_code_source === 'forecast') {
+    cur.radar_base = {
+      weather_code: cur.weather_code,
+      weather_code_confirmed: cur.weather_code_confirmed,
+      weather_code_source: cur.weather_code_source,
+    }
     cur.weather_code = cur.model_weather_code
     cur.weather_code_confirmed = false
     cur.weather_code_source = null
@@ -1138,8 +1154,14 @@ export function useWeather(initialCity = null) {
     fetchWeather(failedLocRef.current)
   }, [fetchWeather])
 
+  // Judge the radar sample already in hand again, after Sensitivity changes.
+  const reapplyRadar = useCallback(() => {
+    setWeather(w => (w?.radar ? withRadar(w, w.radar) : w))
+  }, [])
+
   return {
     location, weather, airQuality, alerts, lastUpdated, searchResults, loading, error,
     searchCity, selectCity, locateMe, setSearchResults, fetchWeather, restoreReading, reset, clearError, retry,
+    reapplyRadar,
   }
 }

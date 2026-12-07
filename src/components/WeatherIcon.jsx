@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import {
   SunGlyph, MoonGlyph, SunSmallGlyph, SunCloudGlyph, CloudGlyph,
-  SunRainGlyph, RainGlyph, SnowGlyph, SnowflakeGlyph, StormGlyph, ThermGlyph,
+  SunRainGlyph, RainGlyph, RainLightGlyph, RainHeavyGlyph, SnowGlyph, SnowflakeGlyph, StormGlyph, ThermGlyph,
 } from './weatherGlyphs'
 import { LINE_ICON_FOR_ID, useIconSet } from '../utils/iconSet'
 
@@ -13,6 +13,8 @@ const GLYPHS = {
   cloud: CloudGlyph,
   sunRain: SunRainGlyph,
   rain: RainGlyph,
+  rainLight: RainLightGlyph,
+  rainHeavy: RainHeavyGlyph,
   snow: SnowGlyph,
   snowflake: SnowflakeGlyph,
   storm: StormGlyph,
@@ -58,6 +60,10 @@ function SecondBolt({ u }) {
   )
 }
 
+// Intensity variants also carry their family's class, so the family's colors
+// and motion apply to them too.
+const FAMILY = { rainLight: 'rain', rainHeavy: 'rain' }
+
 export function WeatherIcon({ id, alt = '' }) {
   const u = useId().replace(/:/g, '')
   const iconSet = useIconSet()
@@ -67,7 +73,7 @@ export function WeatherIcon({ id, alt = '' }) {
     if (!Line) return null
     return (
       <Line
-        className={`weather-icon weather-icon-line weather-icon-line--${id}`}
+        className={`weather-icon weather-icon-line weather-icon-line--${id}${FAMILY[id] ? ` weather-icon-line--${FAMILY[id]}` : ''}`}
         size="1em" strokeWidth={1.75}
         role="img" aria-label={alt || undefined} aria-hidden={alt ? undefined : true}
         style={{ verticalAlign: 'middle' }}
@@ -83,7 +89,7 @@ export function WeatherIcon({ id, alt = '' }) {
 
   return (
     <svg
-      className={`weather-icon weather-icon--${id}`} viewBox="0 0 32 32" fill="none"
+      className={`weather-icon weather-icon--${id}${FAMILY[id] ? ` weather-icon--${FAMILY[id]}` : ''}`} viewBox="0 0 32 32" fill="none"
       role="img" aria-label={alt || undefined} aria-hidden={alt ? undefined : true}
       style={{ width: '1em', height: '1em', verticalAlign: 'middle' }}
     >

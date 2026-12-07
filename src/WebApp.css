@@ -754,10 +754,10 @@
   to   { opacity: 1; transform: none; }
 }
 
-:is(.web-page, .wh-hero, .wh-lower, .web-detail-grid) > :nth-child(2) { --web-card-delay: 35ms; }
-:is(.web-page, .wh-hero, .wh-lower, .web-detail-grid) > :nth-child(3) { --web-card-delay: 70ms; }
-:is(.web-page, .wh-hero, .wh-lower, .web-detail-grid) > :nth-child(4) { --web-card-delay: 105ms; }
-:is(.web-page, .wh-hero, .wh-lower, .web-detail-grid) > :nth-child(n + 5) { --web-card-delay: 140ms; }
+:is(.web-page, .wh-hero, .wh-lower) > :nth-child(2) { --web-card-delay: 35ms; }
+:is(.web-page, .wh-hero, .wh-lower) > :nth-child(3) { --web-card-delay: 70ms; }
+:is(.web-page, .wh-hero, .wh-lower) > :nth-child(4) { --web-card-delay: 105ms; }
+:is(.web-page, .wh-hero, .wh-lower) > :nth-child(n + 5) { --web-card-delay: 140ms; }
 
 .app--revealed .web-page { animation-name: web-page-reveal; }
 .app--revealed .web-page .card:not(.card .card) { animation-name: web-card-reveal; }
@@ -779,7 +779,7 @@
 
 /* The page's own cards manage their spacing through the flex gap. */
 .web-page > .card,
-.web-page .web-detail-grid > .card {
+.web-dx-pane > .card {
   margin-bottom: 0;
 }
 
@@ -2298,112 +2298,234 @@
   .web-board-day { transition: none; }
 }
 
-.web-detail-grid {
+/* ── Details: every reading in a sidebar, the chosen one in full beside it ── */
+
+/* The page fits the window under the header, so the page never scrolls: the
+   list and the reading scroll on their own only if they have to. The negative
+   margin gives back most of the shell's tall bottom padding. */
+.web-dx {
+  --dx-surface: var(--card-bg);
+  --dx-pad-bottom: 20px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 16px;
+  height: calc(100dvh - var(--web-header-h, 92px) - clamp(14px, 2vw, 24px) - var(--dx-pad-bottom) - var(--sa-bottom, 0px));
+  min-height: 480px;
+  margin-bottom: calc(var(--dx-pad-bottom) - clamp(40px, 5vw, 64px));
 }
+.sky-lvl-slight .web-dx  { --dx-surface: var(--sky-card, #5a6d85); }
+.sky-lvl-medium .web-dx  { --dx-surface: var(--sky-card, #4d6078); }
+.sky-lvl-dark .web-dx    { --dx-surface: var(--sky-card, #3e5068); }
+.sky-lvl-darkest .web-dx { --dx-surface: var(--sky-card, #324055); }
 
-.web-details {
-  gap: 28px;
-}
-
-.web-details-nav.card,
-.web-details-nav {
-  position: sticky;
-  top: calc(var(--web-header-h, 92px) + 12px);
-  z-index: 5;
-  display: flex;
-  gap: 4px;
-  padding: 6px;
+.web-dx-nav.card,
+.web-dx-nav {
+  min-height: 0;
   margin: 0;
-  border-radius: 999px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  align-self: center;
-  max-width: 100%;
+  padding: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
-.web-details-nav::-webkit-scrollbar { display: none; }
 
-.web-details-chip {
-  display: inline-flex;
+.web-dx-group + .web-dx-group { margin-top: 10px; }
+
+.web-dx-group-title {
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.web-dx-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 7px;
-  flex: 0 0 auto;
-  padding: 9px 16px;
-  border-radius: 999px;
-  color: var(--text-secondary);
-  font-family: var(--font-display), var(--font);
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.web-dx-item:hover { background: var(--hover-subtle); }
+.web-dx-item.is-on { background: var(--hover-medium); }
+.web-dx-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.web-dx-item-icon {
+  display: flex;
+  color: var(--text-tertiary);
+}
+
+.web-dx-item-name {
+  overflow: hidden;
   font-size: 14px;
   font-weight: 600;
-  text-decoration: none;
   white-space: nowrap;
-  transition: background 0.15s, color 0.15s;
-}
-.web-details-chip:hover {
-  background: var(--hover-subtle);
-  color: var(--text-primary);
-}
-.web-details-chip--active {
-  background: var(--hover-medium);
-  color: var(--text-primary);
-}
-.web-details-chip--active svg {
-  color: var(--accent);
-}
-.web-details-chip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  text-overflow: ellipsis;
 }
 
-.web-details-section {
-  scroll-margin-top: calc(var(--web-header-h, 92px) + 76px);
-}
-
-.web-details-heading {
+.web-dx-item-read {
   display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 0 12px 4px;
-  font-family: var(--font-display), var(--font);
-  font-size: clamp(17px, 1.9vw, 20px);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.web-details-heading svg {
-  color: var(--accent);
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  max-width: 132px;
+  line-height: 1.2;
 }
 
-.sky-active .web-details-heading {
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-.sky-active .web-details-heading svg {
-  color: rgba(255, 255, 255, 0.85);
+.web-dx-item-value {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* Each card fills its cell, so cards sharing a row are the same height. */
-.web-detail-slot {
+/* One line per reading: the status is the reading pane's to say. */
+.web-dx-item-status { display: none; }
+
+/* The chosen reading: the phone's detail page, with a desktop's room. Its
+   card fills the pane, and the chart takes whatever height is left. */
+.web-dx-pane {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
-.web-detail-slot > .card {
-  flex: 1;
-  margin-bottom: 0;
+.web-dx-pane > .card {
+  flex: 1 0 auto;
+  padding: 26px 28px;
 }
-.web-detail-slot--full {
-  grid-column: 1 / -1;
+.web-dx-pane .web-detail-value { font-size: clamp(40px, 4.4vw, 56px); }
+.web-dx-pane .web-detail-note { min-height: 0; font-size: 14.5px; }
+
+/* Stats as one ruled row, not a pile of boxes. */
+.web-dx-pane .web-detail-stats {
+  gap: 0;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--web-line);
+}
+.web-dx-pane .web-detail-stat {
+  flex: 1 1 0;
+  min-width: 120px;
+  padding: 2px 18px;
+  border-radius: 0;
+  background: none;
+}
+.web-dx-pane .web-detail-stat:first-child { padding-left: 0; }
+.web-dx-pane .web-detail-stat + .web-detail-stat { border-left: 1px solid var(--web-line); }
+
+/* Its chart: hover or arrow keys read any hour. */
+.web-dx-chart {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 200px;
+  margin: 18px -4px 4px;
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  outline: none;
+}
+.web-dx-chart:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.web-dx-chart svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+}
+.web-dx-chart text {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.web-dx-night { fill: var(--web-sunken); }
+.web-dx-grid { stroke: var(--web-line); stroke-width: 1; }
+.web-dx-day { stroke: color-mix(in srgb, var(--text-primary) 22%, transparent); stroke-width: 1; stroke-dasharray: 3 3; }
+.web-dx-tick { font-size: 11px; fill: var(--text-tertiary); }
+.web-dx-dayname { font-size: 12px; font-weight: 650; fill: var(--text-secondary); }
+.web-dx-hour { font-size: 11.5px; fill: var(--text-tertiary); }
+.web-dx-hour--now { font-weight: 700; fill: var(--text-primary); }
+.web-dx-line { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.web-dx-now { fill: var(--dx-surface); stroke-width: 2; }
+.web-dx-cursor { stroke: color-mix(in srgb, var(--text-primary) 45%, transparent); stroke-width: 1; }
+.web-dx-dot { stroke: var(--dx-surface); stroke-width: 2.5; }
+
+.web-dx-tip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  margin-left: 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--web-line);
+  border-radius: 10px;
+  background: var(--dx-surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.web-dx-tip--flip {
+  margin-left: -14px;
+  translate: -100% 0;
+}
+.web-dx-tip-when {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+.web-dx-tip-value {
+  margin-top: 2px;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.web-dx-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-.web-detail-grid--atmosphere {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-@media (min-width: 1440px) {
-  .web-detail-grid--atmosphere {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+/* Narrower windows: the readings become a row of tabs over the reading. */
+@media (max-width: 1099px) {
+  .web-dx {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+    min-height: 0;
+    margin-bottom: 0;
   }
+  .web-dx-pane { overflow: visible; }
+  .web-dx-chart { flex: none; height: 220px; }
+  .web-dx-nav.card,
+  .web-dx-nav {
+    position: static;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .web-dx-nav [role="tablist"] { display: flex; gap: 4px; }
+  .web-dx-group { display: contents; }
+  .web-dx-group-title { display: none; }
+  .web-dx-item {
+    flex: none;
+    width: auto;
+    grid-template-columns: 18px auto auto;
+  }
+  .web-dx-item-status { display: none; }
 }
 
 .web-detail {
@@ -2460,23 +2582,6 @@
   color: var(--text-secondary);
   margin: 8px 0 0;
   min-height: 2.6em;
-}
-
-.web-detail-chart {
-  margin-top: 10px;
-}
-
-.web-detail-chart-axis {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 11px;
-  color: var(--text-tertiary);
-  margin-top: 2px;
-}
-
-.web-detail-chart-range {
-  font-variant-numeric: tabular-nums;
 }
 
 .web-detail-stats {
@@ -3263,10 +3368,6 @@
 }
 
 @media (max-width: 1099px) {
-  .web-detail-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .web-day-row {
     grid-template-columns: 76px 54px minmax(70px, 1fr) 44px minmax(120px, 1.4fr) 18px;
     gap: 8px;
@@ -4305,6 +4406,8 @@
 
 .skeleton-web-chart { height: 190px; border-radius: 14px; }
 .skeleton-web-panel-chart { height: 120px; border-radius: 12px; margin-top: 14px; }
+.skeleton-web-dx-chart { height: 220px; border-radius: 12px; margin-top: 18px; }
+.skeleton-web-dx-item { width: 80%; height: 16px; margin: 12px 10px; }
 .skeleton-web-dial { height: 148px; border-radius: 14px; }
 .skeleton-web-board-day { cursor: default; gap: 8px; }
 .skeleton-web-board-plot { width: 80%; height: 150px; margin-top: 12px; border-radius: 12px; }
@@ -4752,4 +4855,21 @@
 .splash-bg.splash-bg--web .splash-search .search-bar input::placeholder {
   color: color-mix(in srgb, var(--text-primary) 72%, transparent);
   opacity: 1;
+}
+
+/* Search results bounce in, one after another, whenever the set changes
+   (SearchBar keys its rows by the whole set). */
+:root[data-shell="desktop"] .search-result {
+  animation: search-result-bounce 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(min(var(--i, 0), 6) * 35ms);
+}
+
+@keyframes search-result-bounce {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  60%  { opacity: 1; }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell="desktop"] .search-result { animation: none; }
 }

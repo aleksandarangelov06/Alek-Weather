@@ -1,8 +1,8 @@
-import { CalendarDays, Clock, CloudSnow, Eye, LayoutGrid, Radar as RadarIcon, Sparkles, Umbrella } from 'lucide-react'
+import { CalendarDays, Clock, CloudSnow, LayoutGrid, Radar as RadarIcon, Sparkles, Sunrise, Umbrella } from 'lucide-react'
 
 const BLOCK_META = {
   overview: { label: 'Weather insight', Icon: Sparkles },
-  today:    { label: 'At a glance',     Icon: Eye },
+  today:    { label: 'Briefing',        Icon: Sunrise },
   nowcast:  { label: 'Precipitation',   Icon: Umbrella },
   totals:   { label: 'Rain & snow',     Icon: CloudSnow },
   hourly:   { label: 'Hourly forecast', Icon: Clock },

@@ -70,6 +70,8 @@ export function DayTempPlot({ hours, unit, colorCoding = true, timezone }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const gradId = `dtc-line-${uid}`
   const fillId = `dtc-fill-${uid}`
+  const pastId = `dtc-past-${uid}`
+  const aheadId = `dtc-ahead-${uid}`
   const pts = usable(hours)
   if (pts.length < 2) return null
 
@@ -95,6 +97,14 @@ export function DayTempPlot({ hours, unit, colorCoding = true, timezone }) {
   // Now, if the day on show is today at the place.
   const nowIso = new Date().toLocaleString('sv', { timeZone: timezone }).replace(' ', 'T')
   const nowK = hours.findIndex((h) => h.time.slice(0, 13) === nowIso.slice(0, 13))
+  // Now: the hours before it fade, so where the line brightens is the time.
+  const nowX = nowK >= 0 ? x(nowK) : null
+  const curve = (clip, cls) => (
+    <g clipPath={clip ? `url(#${clip})` : undefined} className={cls}>
+      <path d={area} fill={`url(#${fillId})`} />
+      <path d={line} className="day-temp-line" stroke={`url(#${gradId})`} vectorEffect="non-scaling-stroke" />
+    </g>
+  )
 
   return (
     <div className="day-temp-plot" role="img" aria-label={`Temperature through the day: ${trendText(pts, unit)}`}>
@@ -109,11 +119,20 @@ export function DayTempPlot({ hours, unit, colorCoding = true, timezone }) {
             <stop offset="0%" style={{ stopColor: ink(max), stopOpacity: 0.22 }} />
             <stop offset="100%" style={{ stopColor: ink(min), stopOpacity: 0 }} />
           </linearGradient>
+          {nowX != null && (
+            <>
+              <clipPath id={pastId}><rect x={-10} y={-10} width={nowX + 10} height={H + 20} /></clipPath>
+              <clipPath id={aheadId}><rect x={nowX} y={-10} width={W - nowX + 10} height={H + 20} /></clipPath>
+            </>
+          )}
         </defs>
-        <path d={area} fill={`url(#${fillId})`} />
-        <path d={line} className="day-temp-line" stroke={`url(#${gradId})`} vectorEffect="non-scaling-stroke" />
+        {nowX == null ? curve(null) : (
+          <>
+            {curve(pastId, 'day-temp-past')}
+            {curve(aheadId)}
+          </>
+        )}
       </svg>
-      {nowK >= 0 && <span className="day-temp-now" style={{ left: `${pct(nowK)}%` }} aria-hidden="true" />}
       {[{ p: hi, cls: 'is-high' }, { p: loPt, cls: 'is-low' }].map(({ p, cls }) => (
         <span
           key={cls}

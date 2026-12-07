@@ -50,6 +50,9 @@ export function SearchBar({ onSearch, results, onSelect, onUseLocation, onClear,
     if (!acc.some(c => sameCity(c, city))) acc.push(city)
     return acc
   }, [])
+  // Rows are keyed by the whole result set, so a new set remounts them and
+  // replays their entrance (the desktop bounce in WebApp.css).
+  const resultSet = dedupedResults.map(c => `${c.latitude},${c.longitude}`).join('|')
 
   return (
     <div className="search-wrapper">
@@ -107,7 +110,12 @@ export function SearchBar({ onSearch, results, onSelect, onUseLocation, onClear,
             const home = isHome?.(city)
             const saved = !home && isSaved?.(city)
             return (
-              <button key={i} className="dropdown-item" onMouseDown={() => handleSelect(city)}>
+              <button
+                key={`${resultSet}#${i}`}
+                className="dropdown-item search-result"
+                style={{ '--i': i }}
+                onMouseDown={() => handleSelect(city)}
+              >
                 <span className="city-name">{city.name}</span>
                 <span className="city-sub">
                   {[city.admin1, city.country].filter(Boolean).join(', ')}

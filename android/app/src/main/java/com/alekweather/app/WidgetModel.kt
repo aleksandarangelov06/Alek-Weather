@@ -47,7 +47,8 @@ class WidgetSnapshot(
 
     class Hour(val label: String, val tempF: Double, val code: Int, val isDay: Boolean, val pop: Int?)
     class Day(val label: String, val code: Int, val hiF: Double, val loF: Double, val pop: Int?)
-    class Alert(val event: String, val until: LocalDateTime?)
+    /** [id]: the NWS alert's id, so a tap can open it in the app. */
+    class Alert(val event: String, val until: LocalDateTime?, val id: String? = null)
     /** The next sunrise or sunset, and the other one after it. */
     class SunEvent(val isSunset: Boolean, val at: LocalDateTime, val other: LocalDateTime?)
 
@@ -154,7 +155,7 @@ class WidgetSnapshot(
                     }
                 }
                 // An alert that has run out since the fetch is no longer active.
-                if (until != null && until.isBefore(now)) null else Alert(event, until)
+                if (until != null && until.isBefore(now)) null else Alert(event, until, a.optString("id").ifEmpty { null })
             }
 
             return WidgetSnapshot(
@@ -287,9 +288,9 @@ object WeatherCodes {
         55 to Entry("Heavy Drizzle", R.drawable.wx_rain),
         56 to Entry("Freezing Drizzle", R.drawable.wx_rain),
         57 to Entry("Freezing Drizzle", R.drawable.wx_rain),
-        61 to Entry("Slight Rain", R.drawable.wx_rain),
+        61 to Entry("Slight Rain", R.drawable.wx_rain_light),
         63 to Entry("Moderate Rain", R.drawable.wx_rain),
-        65 to Entry("Heavy Rain", R.drawable.wx_rain),
+        65 to Entry("Heavy Rain", R.drawable.wx_rain_heavy),
         66 to Entry("Light Freezing Rain", R.drawable.wx_rain),
         67 to Entry("Freezing Rain", R.drawable.wx_rain),
         71 to Entry("Slight Snow", R.drawable.wx_snow),

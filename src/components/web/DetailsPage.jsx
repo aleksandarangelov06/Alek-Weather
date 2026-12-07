@@ -7,18 +7,17 @@ import { SunDial } from '../WeatherDetails'
 import { WindTurbine } from '../WindTurbine'
 import { formatHour, getUVLabel, getWindDirection, sunColor, toTemp, SUN_ORANGE } from '../../utils/weatherCodes'
 import {
-  getHumidityInfo, getHumidityNote, getPollenInfo, getPrecipInfo,
+  getAQIInfo, getHumidityInfo, getHumidityNote, getPollenInfo, getPrecipInfo,
   getPressureInfo, getPressureTrend, getSnowInfo, getStormInfo,
   getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
 } from '../../utils/conditions'
 import { getMoonInfo } from '../../utils/moon'
 import { STORM_KIND_NAME, stormHours, stormNote, stormPeak } from '../../utils/stormRisk'
 import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../../utils/sunTimes'
-import { useMeasure } from './chartUtils'
-import { Sparkline } from './Sparkline'
+import { DetailChart } from './DetailChart'
 import { currentHourIndex, METERS_PER_MILE, weekdayLabel } from './webData'
 import { formatPrecip, formatUnitDelta, unitSuffix, unitText } from '../../utils/units'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 const SECTIONS = [
   { id: 'rain',       title: 'Rain & storms',     icon: CloudRain, cards: ['precip', 'snow', 'storm'] },
@@ -27,8 +26,10 @@ const SECTIONS = [
   { id: 'air',        title: 'Air quality',       icon: Leaf,      cards: ['air', 'pollen'] },
 ]
 
-// Cards that take their section's whole width rather than one cell.
-const FULL = new Set(['air'])
+// The reading on show, kept between visits.
+const PICK_KEY = 'alek-weather-details-metric'
+// How far ahead the charts run: twice the phone's day, with room to read it.
+const AHEAD = 48
 
 function MoonGlyph({ phase, south, size = 84 }) {
   const r = size / 2 - 2
@@ -115,27 +116,6 @@ function UVScale({ value, label, color }) {
   )
 }
 
-function PanelChart({ values, times, timezone, color, step, format }) {
-  const [ref, width] = useMeasure()
-  const clean = values.filter((v) => v != null && Number.isFinite(v))
-  return (
-    <div className="web-detail-chart" ref={ref}>
-      {clean.length >= 2 && <Sparkline values={values} width={width} height={58} color={color} step={step} />}
-      {clean.length >= 2 && (
-        <div className="web-detail-chart-axis">
-          <span>Now</span>
-          {format && (
-            <span className="web-detail-chart-range">
-              {format(Math.min(...clean))} – {format(Math.max(...clean))}
-            </span>
-          )}
-          <span>{times.length ? formatHour(times[times.length - 1], timezone) : ''}</span>
-        </div>
-      )}
-    </div>
-  )
-}
-
 function Panel({ icon, title, value, unit, status, note, color, children, footer }) {
   return (
     <div className="card web-detail">
@@ -176,27 +156,18 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
   const { current, daily, hourly, timezone } = weather
   const mono = !colorCoding.details
   const tint = (c) => (mono ? 'var(--text-primary)' : c)
-  const sectionRefs = useRef({})
+  const [picked, setPicked] = useState(() => {
+    try { return localStorage.getItem(PICK_KEY) } catch { return null }
+  })
   const navRef = useRef(null)
-  const [active, setActive] = useState(SECTIONS[0].id)
-  useEffect(() => {
-    const els = Object.values(sectionRefs.current).filter(Boolean)
-    if (!els.length || !('IntersectionObserver' in window)) return
-    const stuckAt = navRef.current ? parseFloat(getComputedStyle(navRef.current).top) || 104 : 104
-    const bandTop = Math.round(stuckAt + 48 + 8)
-    const io = new IntersectionObserver((entries) => {
-      const visible = entries.filter(e => e.isIntersecting)
-      if (!visible.length) return
-      visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-      setActive(visible[0].target.id.replace('details-', ''))
-    }, { rootMargin: `-${bandTop}px 0px -60% 0px` })
-    els.forEach(el => io.observe(el))
-    return () => io.disconnect()
-  }, [])
 
   const hStart = currentHourIndex(hourly, timezone)
   const nextDay = (arr) => (arr ?? []).slice(hStart, hStart + 24)
   const times = nextDay(hourly.time)
+  const ahead = (arr) => (arr ?? []).slice(hStart, hStart + AHEAD)
+  const aheadTimes = ahead(hourly.time)
+  const aheadNight = ahead(hourly.is_day).map((d) => d === 0)
+  const chart = (props) => <DetailChart times={aheadTimes} night={aheadNight} timezone={timezone} {...props} />
 
   const humidity = current.relative_humidity_2m
   const humInfo = getHumidityInfo(humidity)
@@ -314,6 +285,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
     : 'No rain expected in the next 24 hours.'
 
   const stormDay = stormHours(hourly, hStart, 24, current.severe_storm)
+  const stormAhead = stormHours(hourly, hStart, AHEAD, current.severe_storm)
   const stormNow = stormDay[0] ?? null
   const stormNext = stormPeak(stormDay)
   // Each forecast day's worst hour, from now on (today counts only the hours left).
@@ -362,14 +334,14 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
         note={precipNote}
         color={tint(popInfo.color)}
       >
-        <PanelChart
-          values={popSeries}
-          times={times}
-          timezone={timezone}
-          color={tint(popInfo.color)}
-          step={10}
-          format={(v) => `${Math.round(v)}%`}
-        />
+        {chart({
+          label: 'Chance of precipitation',
+          values: ahead(hourly.precipitation_probability),
+          color: tint(popInfo.color),
+          step: 25,
+          domain: [0, 100],
+          format: (v) => `${Math.round(v)}%`,
+        })}
         <StatRow
           items={[
             { label: 'Today’s total', value: daily.precipitation_sum?.[0] != null ? formatPrecip(daily.precipitation_sum[0], units) : null },
@@ -389,14 +361,13 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
         note={snowNote}
         color={tint(snowInfo.color)}
       >
-        <PanelChart
-          values={snowSeries}
-          times={times}
-          timezone={timezone}
-          color={tint(snowDay > 0 ? snowInfo.color : 'var(--cond-blue)')}
-          step={0.5}
-          format={snowText}
-        />
+        {chart({
+          label: 'Snowfall',
+          values: ahead(hourly.snowfall),
+          color: tint(snowDay > 0 ? snowInfo.color : 'var(--cond-blue)'),
+          step: 0.5,
+          format: snowText,
+        })}
         <StatRow
           items={[
             { label: 'On the ground', value: current.snow_depth != null ? snowText(snowDepthIn) : null },
@@ -415,13 +386,18 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
         note={stormNote(stormNow, stormNext, stormNext ? formatHour(stormNext.time, timezone) : '')}
         color={tint(stormNow.level.color)}
       >
-        <PanelChart
-          values={stormDay.map((h) => h.score)}
-          times={times}
-          timezone={timezone}
-          color={tint(stormNow.level.color)}
-          step={20}
-        />
+        {chart({
+          label: 'Storm risk',
+          values: stormAhead.map((h) => h.score),
+          color: tint(stormNow.level.color),
+          step: 25,
+          domain: [0, 100],
+          describe: (k) => {
+            const h = stormAhead[k]
+            if (!h) return 'No reading'
+            return h.level.index > 0 && h.kind ? `${h.level.label} · ${STORM_KIND_NAME[h.kind]}` : h.level.label
+          },
+        })}
         {stormDays.length > 1 && (
           <div className="web-storm-week">
             <span className="web-storm-week-title">Next {stormDays.length} days</span>
@@ -535,14 +511,14 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
         note={getHumidityNote(humidity)}
         color={tint(humInfo.color)}
       >
-        <PanelChart
-          values={nextDay(hourly.relative_humidity_2m)}
-          times={times}
-          timezone={timezone}
-          color={tint(humInfo.color)}
-          step={10}
-          format={(v) => `${Math.round(v)}%`}
-        />
+        {chart({
+          label: 'Humidity',
+          values: ahead(hourly.relative_humidity_2m),
+          color: tint(humInfo.color),
+          step: 25,
+          domain: [0, 100],
+          format: (v) => `${Math.round(v)}%`,
+        })}
         <StatRow
           items={[
             { label: 'Dew point', value: current.dew_point_2m != null ? `${toTemp(current.dew_point_2m, unit)}°${unit}` : null },
@@ -562,14 +538,22 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
         note={getWindNote(windSpeed)}
         color={tint(windInfo.color)}
       >
-        <PanelChart
-          values={nextDay(hourly.wind_speed_10m)}
-          times={times}
-          timezone={timezone}
-          color={tint(windInfo.color)}
-          step={5}
-          format={(v) => `${unitText('wind', v, units)} ${unitSuffix('wind', units)}`}
-        />
+        {chart({
+          label: 'Wind speed',
+          values: ahead(hourly.wind_speed_10m),
+          color: tint(windInfo.color),
+          step: 5,
+          format: (v) => `${unitText('wind', v, units)} ${unitSuffix('wind', units)}`,
+          describe: (k) => {
+            const v = ahead(hourly.wind_speed_10m)[k]
+            if (v == null) return 'No reading'
+            const g = ahead(hourly.wind_gusts_10m)[k]
+            const d = ahead(hourly.wind_direction_10m)[k]
+            const speed = `${unitText('wind', v, units)} ${unitSuffix('wind', units)}`
+            return [speed, d != null ? getWindDirection(d) : null, g != null && g > v + 3 ? `gusts ${unitText('wind', g, units)}` : null]
+              .filter(Boolean).join(' · ')
+          },
+        })}
         <StatRow
           items={[
             { label: 'Gusts', value: current.wind_gusts_10m != null ? `${unitText('wind', current.wind_gusts_10m, units)} ${unitSuffix('wind', units)}` : null },
@@ -589,14 +573,17 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
         note={presTrend?.note ?? 'Surface pressure at your location.'}
         color={tint(presInfo.color)}
       >
-        <PanelChart
-          values={nextDay(hourly.surface_pressure)}
-          times={times}
-          timezone={timezone}
-          color={tint(presInfo.color)}
-          step={2}
-          format={(v) => unitText('pressure', v, units)}
-        />
+        {chart({
+          label: 'Pressure',
+          values: ahead(hourly.surface_pressure),
+          color: tint(presInfo.color),
+          step: 2,
+          format: (v) => unitText('pressure', v, units),
+          describe: (k) => {
+            const v = ahead(hourly.surface_pressure)[k]
+            return v == null ? 'No reading' : `${unitText('pressure', v, units)} ${unitSuffix('pressure', units)}`
+          },
+        })}
         <StatRow
           items={[
             {
@@ -626,14 +613,13 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
         note={visMi != null ? getVisibilityNote(visMi) : 'No visibility reading available here.'}
         color={visInfo ? tint(visInfo.color) : undefined}
       >
-        <PanelChart
-          values={nextDay(hourly.visibility)}
-          times={times}
-          timezone={timezone}
-          color={visInfo ? tint(visInfo.color) : 'var(--accent)'}
-          step={METERS_PER_MILE}
-          format={(v) => `${unitText('visibility', v, units)} ${unitSuffix('visibility', units)}`}
-        />
+        {chart({
+          label: 'Visibility',
+          values: ahead(hourly.visibility),
+          color: visInfo ? tint(visInfo.color) : 'var(--accent)',
+          step: METERS_PER_MILE * 2,
+          format: (v) => `${unitText('visibility', v, units)} ${unitSuffix('visibility', units)}`,
+        })}
         <StatRow
           items={[
             { label: 'Cloud cover', value: current.cloud_cover != null ? `${Math.round(current.cloud_cover)}%` : null },
@@ -693,14 +679,17 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
         color={tint(uv.color)}
       >
         <UVScale value={uvNow} label={uv.label} color={tint(uv.color)} />
-        <PanelChart
-          values={uvSeries}
-          times={times}
-          timezone={timezone}
-          color={tint(uv.color)}
-          step={2}
-          format={(v) => Math.round(v)}
-        />
+        {chart({
+          label: 'UV index',
+          values: ahead(hourly.uv_index),
+          color: tint(uv.color),
+          step: 2,
+          format: (v) => Math.round(v),
+          describe: (k) => {
+            const v = ahead(hourly.uv_index)[k]
+            return v == null ? 'No reading' : `${Math.round(v)} · ${getUVLabel(Math.round(v)).label}`
+          },
+        })}
         <StatRow
           items={[
             {
@@ -721,51 +710,88 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
     air: <AirQualityCard airQuality={airQuality} timezone={timezone} tint={tint} />,
   }
 
+  // Each reading in the sidebar: its name, what it reads now, and its color.
+  const aqi = airQuality?.us_aqi
+  const aqiInfo = aqi != null ? getAQIInfo(aqi) : null
+  const summaries = {
+    precip: { name: 'Precipitation', Icon: CloudRain, value: `${Math.round(popNow)}%`, status: popInfo.label, color: tint(popInfo.color) },
+    snow: { name: 'Snow', Icon: Snowflake, value: snowText(snowDay), status: 'Next 24h', color: tint(snowInfo.color) },
+    storm: stormNow && { name: 'Storms', Icon: CloudLightning, value: stormNow.level.label, color: tint(stormNow.level.color) },
+    wind: { name: 'Wind', Icon: Wind, value: `${unitText('wind', windSpeed, units)} ${unitSuffix('wind', units)}`, status: windDir, color: tint(windInfo.color) },
+    humidity: { name: 'Humidity', Icon: Droplets, value: `${Math.round(humidity)}%`, status: humInfo.label, color: tint(humInfo.color) },
+    pressure: { name: 'Pressure', Icon: Gauge, value: `${unitText('pressure', pressure, units)} ${unitSuffix('pressure', units)}`, status: presTrend?.label, color: tint(presInfo.color) },
+    visibility: { name: 'Visibility', Icon: Eye, value: visMi != null ? `${unitText('visibility', current.visibility, units)} ${unitSuffix('visibility', units)}` : null, status: visInfo?.label, color: visInfo ? tint(visInfo.color) : undefined },
+    sun: { name: 'Sun', Icon: Sunset, value: formatSpan(sunNext.mins), status: sunNext.label, color: sunTint },
+    uv: { name: 'UV index', Icon: Sun, value: `${uvNow}`, status: uv.label, color: tint(uv.color) },
+    moon: { name: 'Moon', Icon: Moon, value: `${Math.round(moon.illumination * 100)}%`, status: moon.name },
+    air: { name: 'Air quality', Icon: Leaf, value: aqi != null ? `${Math.round(aqi)}` : null, status: aqiInfo?.label, color: aqiInfo ? tint(aqiInfo.color) : undefined },
+    pollen: pollen && { name: 'Pollen', Icon: Flower2, value: pollen.worst.label, color: tint(pollen.worst.color) },
+  }
+
   const sections = SECTIONS
     .map(s => ({ ...s, ids: s.cards.filter(id => panels[id]) }))
     .filter(s => s.ids.length)
+  const order = sections.flatMap(s => s.ids)
+  const selected = order.includes(picked) ? picked : order[0]
+
+  const choose = (id, focus = false) => {
+    setPicked(id)
+    try { localStorage.setItem(PICK_KEY, id) } catch { /* storage off */ }
+    if (focus) navRef.current?.querySelector(`[data-metric="${id}"]`)?.focus()
+  }
+  // Up and down step through the readings, like a list of tabs.
+  const onNavKey = (e) => {
+    const k = order.indexOf(selected)
+    const moves = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: order.length - 1 }
+    if (!(e.key in moves)) return
+    e.preventDefault()
+    choose(order[Math.max(0, Math.min(order.length - 1, moves[e.key]))], true)
+  }
 
   return (
-    <div className="web-page web-details">
-      <nav className="card web-details-nav" aria-label="Details sections" ref={navRef}>
-        {sections.map(s => (
-          <a
-            key={s.id}
-            href={`#details-${s.id}`}
-            className={`web-details-chip${active === s.id ? ' web-details-chip--active' : ''}`}
-            aria-current={active === s.id ? 'true' : undefined}
-            onClick={(e) => {
-              e.preventDefault()
-              document.getElementById(`details-${s.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }}
-          >
-            <s.icon size={15} aria-hidden="true" />
-            {s.title}
-          </a>
-        ))}
+    <div className="web-page web-dx">
+      <nav className="card web-dx-nav" aria-label="Details" ref={navRef}>
+        <div role="tablist" aria-orientation="vertical" aria-label="Readings" onKeyDown={onNavKey}>
+          {sections.map(s => (
+            <div key={s.id} className="web-dx-group" role="presentation">
+              <div className="web-dx-group-title" role="presentation">{s.title}</div>
+              {s.ids.map(id => {
+                const m = summaries[id]
+                const on = id === selected
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    id={`dx-tab-${id}`}
+                    data-metric={id}
+                    aria-selected={on}
+                    aria-controls="dx-pane"
+                    tabIndex={on ? 0 : -1}
+                    className={`web-dx-item${on ? ' is-on' : ''}`}
+                    onClick={() => choose(id)}
+                  >
+                    <span className="web-dx-item-icon" style={m?.color ? { color: m.color } : undefined}>
+                      {m && <m.Icon size={17} aria-hidden="true" />}
+                    </span>
+                    <span className="web-dx-item-name">{m?.name ?? id}</span>
+                    {m?.value != null && (
+                      <span className="web-dx-item-read">
+                        <span className="web-dx-item-value" style={m.color ? { color: m.color } : undefined}>{m.value}</span>
+                        {m.status && <span className="web-dx-item-status">{m.status}</span>}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
       </nav>
 
-      {sections.map(s => (
-        <section
-          key={s.id}
-          id={`details-${s.id}`}
-          className="web-details-section"
-          aria-labelledby={`details-${s.id}-title`}
-          ref={(el) => { sectionRefs.current[s.id] = el }}
-        >
-          <h2 className="web-details-heading" id={`details-${s.id}-title`}>
-            <s.icon size={18} aria-hidden="true" />
-            {s.title}
-          </h2>
-          <div className={`web-detail-grid web-detail-grid--${s.id}`}>
-            {s.ids.map(id => (
-              <div key={id} className={`web-detail-slot${FULL.has(id) ? ' web-detail-slot--full' : ''}`}>
-                {panels[id]}
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
+      <div className="web-dx-pane" id="dx-pane" role="tabpanel" aria-labelledby={`dx-tab-${selected}`} key={selected}>
+        {panels[selected]}
+      </div>
     </div>
   )
 }

@@ -188,7 +188,7 @@ internal class BootOverlay(
             // The clouds dim in dark mode: redrawn off this thread, swapped in when ready.
             Thread({
                 val drawn = try {
-                    BootArt.render(density, dark)
+                    BootArt.renderCached(context, density, dark)
                 } catch (e: Exception) {
                     null
                 } catch (e: OutOfMemoryError) {

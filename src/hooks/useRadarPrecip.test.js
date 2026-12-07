@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mrmsDbz, mrmsSweeps, sweepVerdict, radarVerdict, RAIN_DBZ, SNOW_DBZ, STRONG_DBZ } from './useRadarPrecip'
+import { mrmsDbz, mrmsSweeps, sweepVerdict, radarVerdict, FAINT_FLOOR_DBZ, RAIN_DBZ, SNOW_DBZ, STRONG_DBZ } from './useRadarPrecip'
 
 const px = (r, g, b, a = 255) => `${r} ${g} ${b} ${a}`
 
@@ -74,26 +74,33 @@ describe('sweepVerdict', () => {
   it('makes no call without a centre reading', () => {
     expect(sweepVerdict([null, 30, 30, 30, 30], RAIN_DBZ).verdict).toBeNull()
   })
+
+  it('says why it makes no call', () => {
+    expect(sweepVerdict([NONE, 30, NONE, NONE, NONE], RAIN_DBZ).reason).toBe('nearby')
+    expect(sweepVerdict(all(14), RAIN_DBZ)).toMatchObject({ reason: 'faint', faintDbz: 14 })
+    expect(sweepVerdict([30, NONE, NONE, NONE, 25], RAIN_DBZ).reason).toBe('edge')
+    expect(sweepVerdict([null, 30, 30, 30, 30], RAIN_DBZ).reason).toBe('unknown')
+  })
 })
 
 const obs = (...sweeps) => ({ source: 'mrms', sampledAt: 0, sweeps: sweeps.map((points, i) => ({ time: -i, points })) })
 
 describe('radarVerdict', () => {
   it('makes a call two sweeps agree on', () => {
-    expect(radarVerdict(obs(all(NONE), all(NONE)))).toEqual({ clear: true, dbz: null, trend: null })
-    expect(radarVerdict(obs(all(32), all(28)))).toEqual({ clear: false, dbz: 32, trend: null })
+    expect(radarVerdict(obs(all(NONE), all(NONE)))).toEqual({ clear: true, dbz: null, trend: null, reason: 'dry' })
+    expect(radarVerdict(obs(all(32), all(28)))).toEqual({ clear: false, dbz: 32, trend: null, reason: 'rain' })
   })
 
   it('waits a sweep on a new echo, unless it is a strong core', () => {
     const weak = radarVerdict(obs(all(25), all(NONE)))
-    expect(weak).toEqual({ clear: null, dbz: null, trend: 'starting' })
+    expect(weak).toEqual({ clear: null, dbz: null, trend: 'starting', reason: 'starting' })
     const strong = radarVerdict(obs(all(STRONG_DBZ + 5), all(NONE)))
     expect(strong.clear).toBe(false)
     expect(strong.trend).toBe('starting')
   })
 
   it('waits a sweep on an echo that has just gone', () => {
-    expect(radarVerdict(obs(all(NONE), all(30)))).toEqual({ clear: null, dbz: null, trend: 'ending' })
+    expect(radarVerdict(obs(all(NONE), all(30)))).toEqual({ clear: null, dbz: null, trend: 'ending', reason: 'ending' })
   })
 
   it('uses one sweep when there is no consecutive second', () => {
@@ -101,13 +108,54 @@ describe('radarVerdict', () => {
   })
 
   it('takes the snow threshold when told it would be snow', () => {
-    const lightSnow = obs(all(17), all(16))
+    // One point too weak to make a solid sheet, so that rule stays out of it.
+    const patchy = [17, 16, 17, 5, 17]
+    const lightSnow = obs(patchy, patchy)
     expect(radarVerdict(lightSnow).clear).toBeNull()
     expect(radarVerdict(lightSnow, { snowy: true }).clear).toBe(false)
   })
 
+  it('calls a solid sheet of light echo light rain, but not a lone speck', () => {
+    const sheet = obs([14, 13, 16, 12, 15], [15, 14, 14, 13, 16])
+    expect(radarVerdict(sheet)).toMatchObject({ clear: false, dbz: 14, reason: 'sheet' })
+    expect(radarVerdict(sheet, { sensitivity: 'light' }).clear).toBeNull()
+    const speck = [14, NONE, NONE, 12, NONE]
+    expect(radarVerdict(obs(speck, speck)).clear).toBeNull()
+    // Strong takes a lighter sheet; Balanced doesn't.
+    const thin = obs(all(11), all(11))
+    expect(radarVerdict(thin).clear).toBeNull()
+    expect(radarVerdict(thin, { sensitivity: 'strong' }).clear).toBe(false)
+  })
+
+  describe('over a forecast-only rain', () => {
+    const forecastPrecip = true
+
+    it('calls it dry with nothing overhead, even with rain nearby', () => {
+      const nearby = obs([NONE, 30, NONE, NONE, NONE], [NONE, 30, NONE, NONE, NONE])
+      expect(radarVerdict(nearby).clear).toBeNull()
+      expect(radarVerdict(nearby, { forecastPrecip })).toMatchObject({ clear: true, reason: 'nearby' })
+    })
+
+    it('calls it dry once rain has just ended overhead', () => {
+      expect(radarVerdict(obs(all(NONE), all(30)), { forecastPrecip })).toMatchObject({ clear: true, reason: 'ending' })
+    })
+
+    it('holds a faint echo to its own strength, and drops one under the floor', () => {
+      const faint = [14, NONE, NONE, NONE, NONE]
+      expect(radarVerdict(obs(faint, faint), { forecastPrecip })).toMatchObject({ clear: false, dbz: 14, reason: 'faint' })
+      const wisp = all(FAINT_FLOOR_DBZ - 2)
+      expect(radarVerdict(obs(wisp, wisp), { forecastPrecip })).toMatchObject({ clear: true, reason: 'faint' })
+    })
+
+    it('leaves the forecast alone on Light, and for a new echo', () => {
+      const nearby = obs([NONE, 30, NONE, NONE, NONE], [NONE, 30, NONE, NONE, NONE])
+      expect(radarVerdict(nearby, { forecastPrecip, sensitivity: 'light' }).clear).toBeNull()
+      expect(radarVerdict(obs(all(25), all(NONE)), { forecastPrecip }).clear).toBeNull()
+    })
+  })
+
   it("passes RainViewer's own call through, and nothing for no observation", () => {
-    expect(radarVerdict({ source: 'rainviewer', verdict: true })).toEqual({ clear: true, dbz: null, trend: null })
+    expect(radarVerdict({ source: 'rainviewer', verdict: true })).toEqual({ clear: true, dbz: null, trend: null, reason: 'dry' })
     expect(radarVerdict({ source: 'pending', sampledAt: 0 }).clear).toBeNull()
     expect(radarVerdict(null).clear).toBeNull()
   })

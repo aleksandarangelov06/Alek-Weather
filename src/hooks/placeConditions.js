@@ -1,5 +1,5 @@
 import { loadForecast } from './useWeather'
-import { radarEnhancedOn } from './useRadarPrecip'
+import { radarEnhancedOn, radarSensitivity } from './useRadarPrecip'
 import { liveWeatherCode } from '../utils/weatherCodes'
 import { weatherHeadline } from '../utils/headline'
 
@@ -55,7 +55,7 @@ export function placeKey(place) {
   return `${place.latitude.toFixed(2)},${place.longitude.toFixed(2)}`
 }
 
-const cacheKey = (place) => `${placeKey(place)}|${radarEnhancedOn() ? 'radar' : 'model'}`
+const cacheKey = (place) => `${placeKey(place)}|${radarEnhancedOn() ? `radar-${radarSensitivity()}` : 'model'}`
 
 // The cached reading for `place` if it is still fresh, else null.
 export function freshConditions(place) {

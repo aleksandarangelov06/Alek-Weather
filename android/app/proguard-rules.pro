@@ -5,6 +5,7 @@
 -keep class com.alekweather.app.MainActivity$BootBridge { *; }
 -keep class com.alekweather.app.MainActivity$ThemeBridge { *; }
 -keep class com.alekweather.app.MainActivity$HapticBridge { *; }
+-keep class com.alekweather.app.MainActivity$LocationBridge { *; }
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }

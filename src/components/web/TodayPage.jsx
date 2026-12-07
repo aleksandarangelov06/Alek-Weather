@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import {
   ArrowRight, Bookmark, CloudRain, Droplets, Eye, House, Leaf, MapPin, RefreshCw, Sun, Sunrise, Sunset, Wind,
 } from 'lucide-react'
 import { HouseFilled, UpdatedText } from '../CurrentWeather'
 import { WeatherOverview } from '../WeatherOverview'
+import { BriefingCard } from '../BriefingCard'
+import { briefingDay, placeNow } from '../../utils/briefing'
 import { PrecipNowcast } from '../PrecipNowcast'
 import { PrecipTotals } from '../PrecipTotals'
 import { StormCenterBanner } from '../StormSheet'
@@ -14,7 +16,7 @@ import { WeatherRadar } from '../WeatherRadarLazy'
 import { HourGraph } from './HomeHours'
 import { isSnowing, getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
 import {
-  getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, precipTier,
+  getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, nowcastHourlyCode, precipTier,
   SNOW_CODES, SUN_ORANGE, tempInk, tempStyle, toTemp,
 } from '../../utils/weatherCodes'
 import { formatPrecip, formatVisibility, formatWind } from '../../utils/units'
@@ -27,9 +29,6 @@ import './HomePage.css'
 
 const DAYS = 10
 const MAX_PLACES = 6
-
-// Single keys that jump to the other tabs while Home is showing.
-const SHORTCUTS = { r: 'radar', w: 'daily', d: 'details' }
 
 // "45 min", "1 hour", "2½ hours".
 function untilText(mins) {
@@ -51,28 +50,6 @@ function sunEvents(daily) {
 }
 
 const placeName = (p) => [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : null].filter(Boolean).join(', ')
-
-const editable = (el) => el instanceof HTMLElement
-  && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
-
-// R, W and D open Radar, This week and Details, while Home is the tab showing
-// and nothing else (a field, a dialog) has the keyboard.
-function useShortcuts(active, onNavigate) {
-  const nav = useRef(onNavigate)
-  useEffect(() => { nav.current = onNavigate })
-  useEffect(() => {
-    if (!active) return
-    const onKey = (e) => {
-      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-      const tab = SHORTCUTS[e.key.toLowerCase()]
-      if (!tab || editable(e.target) || document.querySelector('[aria-modal="true"]')) return
-      e.preventDefault()
-      nav.current?.(tab)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [active])
-}
 
 // One or two plain sentences on what the next twelve hours hold.
 function headline({ hourly, current }, start, liveCode, unit, units) {
@@ -223,7 +200,60 @@ function NowPanel({ weather, unit, units, colorCoding, liveCode }) {
         )}
       </p>
       {line && <p className="wh-headline">{line}</p>}
+      <NextHours weather={weather} liveCode={liveCode} unit={unit} colorCoding={colorCoding} />
     </section>
+  )
+}
+
+const NEXT_HOURS = 6
+
+// The next few hours along the foot of the reading, picked the same way as the
+// 48-hour graph: the live reading now, the nowcast's say for the hours after.
+function NextHours({ weather, liveCode, unit, colorCoding }) {
+  const { hourly, current, minutely_15: minutely, timezone } = weather
+  const start = currentHourIndex(hourly, timezone)
+  const n = Math.max(0, Math.min(NEXT_HOURS, hourly.time.length - start))
+  if (n < 2) return null
+
+  const hours = Array.from({ length: n }, (_, k) => {
+    const i = start + k
+    const time = hourly.time[i]
+    const code = k === 0
+      ? (liveCode ?? hourly.weather_code[i])
+      : nowcastHourlyCode(hourly.weather_code[i], minutely, time, current)
+    const temp = k === 0 && Number.isFinite(current.temperature_2m) ? current.temperature_2m : hourly.temperature_2m[i]
+    return {
+      time,
+      when: k === 0 ? 'Now' : hourLabel(time),
+      info: getWeatherInfo(code, hourly.is_day?.[i] === 0),
+      temp,
+      pop: hourly.precipitation_probability?.[i] ?? 0,
+    }
+  })
+
+  return (
+    <ol className="wh-next" aria-label="Next hours" style={{ '--hours': n }}>
+      {hours.map((h) => (
+        <li
+          key={h.time}
+          className="wh-next-hour"
+          aria-label={`${h.when}: ${h.info.label}, ${toTemp(h.temp, unit)}°${h.pop >= 10 ? `, ${h.pop}% chance of precipitation` : ''}`}
+        >
+          <span className="wh-next-time" aria-hidden="true">{h.when}</span>
+          <span className="wh-next-icon" aria-hidden="true"><WeatherIcon id={h.info.icon} alt="" /></span>
+          <span
+            className="wh-next-temp"
+            aria-hidden="true"
+            style={tempStyle(h.temp, colorCoding.hourly, 0.35, colorCoding.glow, colorCoding.frost)}
+          >
+            {toTemp(h.temp, unit)}°
+          </span>
+          <span className={`wh-day-chance wh-next-chance${h.pop >= 10 ? '' : ' is-none'}`} aria-hidden="true">
+            <Droplets size={11} aria-hidden="true" />{h.pop}%
+          </span>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -269,7 +299,7 @@ function DayColumns({ weather, unit, colorCoding, onOpenDay, onNavigate }) {
     <section className="card wh-panel wh-days" aria-labelledby="wh-days-title">
       <div className="wh-head">
         <h2 id="wh-days-title" className="wh-title">{n}-day forecast</h2>
-        <button type="button" className="wh-link" onClick={() => onNavigate('daily')} title="This week (W)">
+        <button type="button" className="wh-link" onClick={() => onNavigate('daily')} title="This week">
           This week
           <ArrowRight size={14} aria-hidden="true" />
         </button>
@@ -321,7 +351,7 @@ function DayColumns({ weather, unit, colorCoding, onOpenDay, onNavigate }) {
 
 function Tile({ icon: Icon, label, value, sub, color, meter, visual, onOpen }) {
   return (
-    <button type="button" className="wh-tile" onClick={onOpen} title={`${label}: more in Details (D)`}>
+    <button type="button" className="wh-tile" onClick={onOpen} title={`${label}: more in Details`}>
       <span className="wh-tile-label">
         <Icon size={14} aria-hidden="true" style={color ? { color } : undefined} />
         {label}
@@ -454,14 +484,14 @@ function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, on
 export function TodayPage(props) {
   const {
     weather, location, alerts, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
-    hasActiveAlert, onNavigate, onOpenDay, active = true,
+    hasActiveAlert, onNavigate, onOpenDay,
     stormOfferKind, stormOfferLabel, stormOfferPhase, stormOfferTint, onStormOpen,
   } = props
   const { current, hourly, daily, timezone } = weather
-  useShortcuts(active, onNavigate)
 
   const nowIso = localNow(timezone)
   const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
+  const briefingOnTomorrow = briefingDay({ daily, ...placeNow(timezone) }) === 'tomorrow'
 
   return (
     <div className="web-page wh">
@@ -481,6 +511,41 @@ export function TodayPage(props) {
       <div className="wh-hero">
         <NowPanel weather={weather} unit={unit} units={units} colorCoding={colorCoding} liveCode={liveCode} />
         <RadarPanel {...props} />
+      </div>
+
+      <BriefingCard
+        className="wh-brief"
+        hourly={hourly}
+        daily={daily}
+        current={current}
+        yesterday={weather.yesterday}
+        timezone={timezone}
+        unit={unit}
+        units={units}
+        airQuality={airQuality}
+        colorCode={colorCoding.glance}
+      />
+
+      {/* What matters most about the day, where it's seen: right under the reading. */}
+      <div className="wh-insight">
+        <WeatherOverview
+          hourly={hourly}
+          daily={daily}
+          current={current}
+          minutely={weather.minutely_15}
+          radarClear={radarClear}
+          timezone={timezone}
+          hasActiveAlert={hasActiveAlert}
+          unit={unit}
+          units={units}
+          airQuality={airQuality}
+          showConditions={false}
+          showAirQuality={false}
+          // The Briefing card above says what to wear, and covers tomorrow from sunset.
+          showClothing={false}
+          skipTomorrow={briefingOnTomorrow}
+          colorCode={colorCoding.overview}
+        />
       </div>
 
       {/* Only while rain or snow is falling or on its way; empty (and hidden) otherwise. */}
@@ -521,28 +586,10 @@ export function TodayPage(props) {
           nowIso={nowIso}
           onNavigate={onNavigate}
         />
-        <WeatherOverview
-          hourly={hourly}
-          daily={daily}
-          current={current}
-          minutely={weather.minutely_15}
-          radarClear={radarClear}
-          timezone={timezone}
-          hasActiveAlert={hasActiveAlert}
-          unit={unit}
-          units={units}
-          airQuality={airQuality}
-          showConditions={false}
-          showAirQuality={false}
-          colorCode={colorCoding.overview}
-        />
       </div>
 
       <footer className="wh-foot">
         <SourceNote current={current} minutely={weather.minutely_15} radarClear={radarClear} />
-        <p className="wh-keys" aria-label="Keyboard shortcuts: R for Radar, W for This week, D for Details">
-          <kbd>R</kbd> Radar <kbd>W</kbd> This week <kbd>D</kbd> Details
-        </p>
       </footer>
     </div>
   )

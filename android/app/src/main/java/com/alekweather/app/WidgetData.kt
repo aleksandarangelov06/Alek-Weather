@@ -98,29 +98,38 @@ object WidgetData {
         append("&timezone=auto&forecast_days=7")
     }
 
-    /** The active alert to show: the most severe, then the soonest to end. */
+    /**
+     * The active alert to show: the most severe, then the soonest to end. Its id lets a tap
+     * open that alert in the app (WidgetRenderer.alertIntent).
+     */
     private fun mostSevereAlert(lat: Double, lon: Double): JSONObject? {
         val point = "%.4f,%.4f".format(Locale.US, lat, lon)
-        val body = httpGet("${WeatherCheckWorker.NOAA_ALERTS_URL}?point=$point", nws = true)
+        // status=actual leaves out NWS test and exercise messages, as the notifications do.
+        val body = httpGet("${WeatherCheckWorker.NOAA_ALERTS_URL}?point=$point&status=actual", nws = true)
         val features = JSONObject(body).optJSONArray("features") ?: return null
+        val now = System.currentTimeMillis()
         var best: JSONObject? = null
         var bestRank = -1
+        var bestEnds = Long.MAX_VALUE
         for (i in 0 until features.length()) {
-            val props = features.optJSONObject(i)?.optJSONObject("properties") ?: continue
+            val feature = features.optJSONObject(i) ?: continue
+            val props = feature.optJSONObject("properties") ?: continue
             val event = props.optString("event")
             if (event.isEmpty()) continue
-            val rank = when (props.optString("severity")) {
-                "Extreme" -> 4
-                "Severe" -> 3
-                "Moderate" -> 2
-                "Minor" -> 1
-                else -> 0
-            }
-            if (rank > bestRank) {
+            if (props.optString("messageType").equals("Cancel", ignoreCase = true)) continue
+            val until = props.optString("ends").takeIf { it.isNotEmpty() && it != "null" }
+                ?: props.optString("expires").takeIf { it.isNotEmpty() && it != "null" }
+            // No end time sorts last among equals.
+            val ends = NotifyLogic.epochMillis(until) ?: Long.MAX_VALUE
+            if (ends <= now) continue
+            val rank = NotifyLogic.alertRank(props.optString("severity"))
+            if (rank > bestRank || (rank == bestRank && ends < bestEnds)) {
                 bestRank = rank
-                val until = props.optString("ends").takeIf { it.isNotEmpty() && it != "null" }
-                    ?: props.optString("expires").takeIf { it.isNotEmpty() && it != "null" }
-                best = JSONObject().put("event", event).putOpt("until", until)
+                bestEnds = ends
+                best = JSONObject()
+                    .put("event", event)
+                    .putOpt("until", until)
+                    .putOpt("id", feature.optString("id").ifEmpty { null })
             }
         }
         return best

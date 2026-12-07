@@ -1,13 +1,9 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import {
-  ArrowDown, ArrowUp, TreePine, Car, Footprints,
-  CloudLightning, CloudHail, CloudSnow, CloudRain, CloudDrizzle, Wind, ThermometerSun,
-  ThermometerSnowflake, CloudFog, Sun, Moon, CloudSun, Cloud, Haze,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, TreePine, Car, Footprints } from 'lucide-react'
 import { toTemp, tempInk } from '../utils/weatherCodes'
-import { formatWind } from '../utils/units'
+import { LEVEL_COLOR, MONO_INK, hazardIcon, hazardFmt } from './glanceShared'
 import {
-  todayWindow, tomorrowWindow, showsTomorrow, compareWithYesterday,
+  todayWindow, tomorrowWindow, compareWithYesterday,
   compareTomorrowWithToday, rateActivities, dayHazards, scoreLabel, scoreColor, direction,
 } from '../utils/todayOutlook'
 
@@ -16,31 +12,6 @@ const ACTIVITIES = [
   { id: 'driving',  label: 'Driving',  Icon: Car },
   { id: 'exercise', label: 'Exercise', Icon: Footprints },
 ]
-
-// The same severity palette the readings use elsewhere in the app.
-const LEVEL_COLOR = {
-  severe: 'var(--cond-red)', warning: 'var(--cond-orange)', caution: 'var(--cond-yellow)',
-  info: 'var(--cond-info)', good: 'var(--cond-green)',
-}
-
-function hazardIcon(h, night) {
-  switch (h.id) {
-    case 'storm': return CloudLightning
-    case 'ice':   return CloudHail
-    case 'snow':  return CloudSnow
-    case 'rain':  return h.level === 'info' ? CloudDrizzle : CloudRain
-    case 'wind':  return Wind
-    case 'heat':  return ThermometerSun
-    case 'cold':  return ThermometerSnowflake
-    case 'fog':   return CloudFog
-    case 'uv':    return Sun
-    case 'air':   return Haze
-    default:      return h.sky === 'clear' ? (night ? Moon : Sun) : h.sky === 'partly' ? CloudSun : Cloud
-  }
-}
-
-// The one colour everything takes with colour coding off.
-const MONO_INK = 'color-mix(in srgb, var(--text-primary) 70%, transparent)'
 
 const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 
@@ -91,11 +62,14 @@ function GlanceThermometer({ f, refF, lo, hi, mono }) {
   )
 }
 
-export const TodayCard = memo(function TodayCard({ hourly, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true }) {
+/**
+ * What At a Glance used to show (the temperature against the day before, a conditions
+ * score, activity ratings and the full list of what to expect), now the Briefing card's
+ * "More" section. The card picks the day and passes the switch's slide direction.
+ */
+export const GlanceDetails = memo(function GlanceDetails({ hourly, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true, day: wanted = 'today', slide = null }) {
   const mono = !colorCode
   const scoreInk = (score) => (mono ? MONO_INK : scoreColor(score))
-  const [picked, setPicked] = useState(null)
-  const [slide, setSlide] = useState(null)
 
   const cardRef = useRef(null)
   const [shown, setShown] = useState(() => typeof IntersectionObserver === 'undefined')
@@ -186,39 +160,17 @@ export const TodayCard = memo(function TodayCard({ hourly, daily, current, yeste
     return `${delta(r.diffF)}° ${n.cls} than ${r.ref}, ${n.text}`
   }
 
-  // ── At a Glance ──
   const tomorrowWin = tomorrowWindow(hourly, todayStr)
-  const autoDay = showsTomorrow(hourStr) && tomorrowWin ? 'tomorrow' : 'today'
-  const day = picked === 'tomorrow' && !tomorrowWin ? 'today' : picked ?? autoDay
+  const day = wanted === 'tomorrow' && tomorrowWin ? 'tomorrow' : 'today'
   const isTomorrow = day === 'tomorrow'
   const win = isTomorrow ? tomorrowWin : todayWindow(hourly, todayStr, hourStr)
   const evening = Number(hourStr) >= 18
 
   const ratings = rateActivities(hourly, win, airQuality?.hourly)
-  const hazards = dayHazards(hourly, win, {
-    aqHourly: airQuality?.hourly,
-    fmt: {
-      temp: fmtTemp,
-      wind: (mph) => formatWind(mph, units),
-      snow: (inches) => {
-        if (units?.precip === 'mm') {
-          const cm = inches * 2.54
-          return `${cm < 1 ? cm.toFixed(1) : Math.round(cm)} cm`
-        }
-        return `${inches < 1 ? inches.toFixed(1) : Math.round(inches)} in`
-      },
-    },
-  })
+  const hazards = dayHazards(hourly, win, { aqHourly: airQuality?.hourly, fmt: hazardFmt(unit, units) })
   const temp = tempStats(isTomorrow)
   // Tonight's window runs through the small hours, so its sky reads as night.
   const nightSky = !isTomorrow && evening
-
-  const todayLabel = evening ? 'Tonight' : 'Today'
-  const pick = (id) => {
-    if (id === day) return
-    setSlide(id === 'tomorrow' ? 'next' : 'prev')
-    setPicked(id)
-  }
 
   let order = 0
   const tempAt = temp ? order++ : -1
@@ -238,31 +190,7 @@ export const TodayCard = memo(function TodayCard({ hourly, daily, current, yeste
   )
 
   return (
-    <div ref={cardRef} className={`card glance-card${shown ? ' glance-card--shown' : ''}${mono ? ' glance-card--mono' : ''}`}>
-      <div className="glance-head">
-        <div className="section-label">AT A GLANCE</div>
-        <div className={`glance-switch${isTomorrow ? ' glance-switch--tomorrow' : ''}`} role="group" aria-label="Day to show">
-          <span className="glance-switch-pill" aria-hidden="true" />
-          <button
-            type="button"
-            className="glance-switch-btn"
-            onClick={() => pick('today')}
-            aria-pressed={!isTomorrow}
-          >
-            {todayLabel}
-          </button>
-          <button
-            type="button"
-            className="glance-switch-btn"
-            onClick={() => pick('tomorrow')}
-            disabled={!tomorrowWin}
-            aria-pressed={isTomorrow}
-          >
-            Tomorrow
-          </button>
-        </div>
-      </div>
-
+    <div ref={cardRef} className={`glance-card glance-details${shown ? ' glance-card--shown' : ''}${mono ? ' glance-card--mono' : ''}`}>
       <div key={day} className={`glance-pane${slide ? ` glance-pane--${slide}` : ''}`}>
         {(temp || ratings) && (
           <div className="glance-hero">

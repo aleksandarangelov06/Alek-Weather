@@ -134,7 +134,7 @@ function WeatherEngine() {
 
       <h3>What you&apos;ll notice</h3>
       <ul>
-        <li><strong>No phantom rain.</strong> If the forecast says rain but the radar shows nothing over you, you see the actual sky instead.</li>
+        <li><strong>No phantom rain.</strong> If the forecast says rain but the radar shows nothing over you, you see the actual sky instead, even with rain close by. If the radar shows only a faint echo, you see light rain at most, not the forecast&apos;s downpour.</li>
         <li><strong>No missed showers.</strong> If rain is falling on you that the forecast didn&apos;t expect, you see it, at the strength the radar measures.</li>
         <li><strong>Calmer updates.</strong> Conditions change when the weather really changes, not with every flicker on the radar.</li>
       </ul>
@@ -160,6 +160,17 @@ function WeatherEngine() {
         The engine is on by default. It&apos;s the Enhanced accuracy switch in
         Settings, under Radar. With it off, you see the forecast&apos;s own
         reading for right now.
+      </p>
+
+      <h3>Fine-tuning it</h3>
+      <p>
+        The same page shows what the forecast says right now, what the radar
+        sees, and which one the app is showing. Sensitivity sets how readily
+        the radar wins. Light only steps in for steady rain or snow, or a sky
+        with nothing nearby. Strong trusts the radar sooner, adding drizzle the
+        forecast missed and clearing rain the radar can&apos;t see. Balanced,
+        the default, sits between them. It has no effect outside the US, since
+        RainViewer can&apos;t tell how hard it&apos;s falling.
       </p>
     </>
   )

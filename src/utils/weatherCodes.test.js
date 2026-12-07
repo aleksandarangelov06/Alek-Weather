@@ -77,3 +77,16 @@ describe('liveWeatherCode with radar strength', () => {
     expect(liveWeatherCode(current, null, null)).toBe(65)
   })
 })
+
+describe('radar intensity over a confirmed code', () => {
+  const heavy = (source) => ({ weather_code: 65, weather_code_confirmed: true, weather_code_source: source, radar_dbz: 14 })
+
+  it("grades a forecast's rain by the radar", () => {
+    expect(liveWeatherCode(heavy('forecast'), null, false)).toBe(61)
+  })
+
+  it("keeps a station's or a warning's own intensity", () => {
+    expect(liveWeatherCode(heavy('station'), null, false)).toBe(65)
+    expect(liveWeatherCode(heavy('warning'), null, false)).toBe(65)
+  })
+})

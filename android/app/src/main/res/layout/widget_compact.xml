@@ -19,31 +19,38 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <include layout="@layout/widget_place" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
-
-            <ImageView
-                android:id="@+id/icon"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/wx_moon" />
-        </LinearLayout>
+        <include layout="@layout/widget_place" android:layout_width="match_parent" android:layout_height="wrap_content" />
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <TextView
-            android:id="@+id/temp"
-            style="@style/WidgetTemp"
-            android:textSize="48sp"
-            android:text="41°" />
+        <!-- The reading, with the icon at its end so the top corner stays free for refresh. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/temp"
+                style="@style/WidgetTemp"
+                android:textSize="48sp"
+                android:text="41°" />
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageView
+                android:id="@+id/icon"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/wx_moon" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/cond"

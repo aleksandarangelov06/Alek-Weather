@@ -102,24 +102,22 @@ function DailySkeleton() {
 
 function DetailsSkeleton() {
   return (
-    <>
-      <div className="web-page-head">
-        <div className="skeleton-line skeleton-web-title" />
-      </div>
-      <div className="web-detail-grid">
-        {/* Humidity, wind, pressure, visibility, UV — five panels, as rendered. */}
-        {rep(5).map((i) => (
-          <div key={i} className="card skeleton-card web-detail">
-            <div className="web-detail-head">
-              <div className="skeleton-circle skeleton-web-icon" />
-              <div className="skeleton-line skeleton-label" />
-            </div>
-            <div className="skeleton-line skeleton-web-hero" />
-            <div className="skeleton-tile skeleton-web-panel-chart" />
-          </div>
+    <div className="web-dx">
+      {/* The readings down the side, the chosen one in full: as rendered. */}
+      <div className="card skeleton-card web-dx-nav">
+        {rep(9).map((i) => (
+          <div key={i} className="skeleton-line skeleton-label skeleton-web-dx-item" />
         ))}
       </div>
-    </>
+      <div className="card skeleton-card web-detail">
+        <div className="web-detail-head">
+          <div className="skeleton-circle skeleton-web-icon" />
+          <div className="skeleton-line skeleton-label" />
+        </div>
+        <div className="skeleton-line skeleton-web-hero" />
+        <div className="skeleton-tile skeleton-web-dx-chart" />
+      </div>
+    </div>
   )
 }
 

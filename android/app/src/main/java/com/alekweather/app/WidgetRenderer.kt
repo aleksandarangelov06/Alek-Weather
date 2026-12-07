@@ -16,6 +16,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import java.time.LocalDateTime
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 object WidgetRenderer {
@@ -153,7 +154,10 @@ object WidgetRenderer {
 
         val fmt = WidgetFormat(NotifyStore(context).units)
         val label = WeatherCodes.label(snap.code)
-        v.setContentDescription(root, "${snap.place}, ${fmt.temp(snap.tempF)}, $label")
+        v.setContentDescription(
+            root,
+            "${snap.place}, ${fmt.temp(snap.tempF)}, $label" + (snap.alert?.let { ", ${it.event} in effect" } ?: ""),
+        )
 
         // What every kind shares: the place line and the current reading.
         v.setTextViewText(R.id.place, snap.place)
@@ -178,16 +182,18 @@ object WidgetRenderer {
         when (kind) {
             WidgetKind.COMPACT -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
+                alertLine(context, v, pal, snap, R.id.cond, clickable)
                 // Tall enough: the next hours along the bottom. What's left grows the reading.
                 val fit = (size.width - COMPACT_PADDING_DP) / COMPACT_HOUR_DP
                 val hours = if (extraH >= strip && fit >= MIN_HOURS) fit else 0
                 hourStrip(context, v, pal, fmt, snap, hours)
                 val room = size.height - (if (hours > 0) strip else 0)
                 val scale = minOf(size.width.toFloat() / kind.designWidth, room / (kind.designHeight * fontScale))
-                hero(v, scale, tempSp = 48f, iconDp = 36f)
+                hero(v, scale, tempSp = 48f, iconDp = 48f)
             }
             WidgetKind.NOW3 -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
+                alertLine(context, v, pal, snap, R.id.cond, clickable)
                 v.setInt(R.id.divider, "setBackgroundColor", pal.line.resolve(context))
                 dayColumns(context, v, pal, fmt, snap.days.take((DESIGN_DAYS + extraW / DAY_COL_DP).coerceAtLeast(1)))
                 hero(v, size.height / (kind.designHeight * fontScale), tempSp = 50f, iconDp = 40f)
@@ -196,6 +202,7 @@ object WidgetRenderer {
                 val detail = snap.precipNote?.full ?: fmt.hiLo(snap.hiF, snap.loF)
                 v.setTextViewText(R.id.summary, if (detail.isEmpty()) label else "$label · $detail")
                 v.ink(context, R.id.summary, pal.sub)
+                alertLine(context, v, pal, snap, R.id.summary, clickable)
                 hourCells(context, v, pal, fmt, snap.hours.take(wideHours))
                 // Tall enough for two or more rows: the coming days below the hours.
                 val rows = (extraH - DIVIDER_DP) / DAY_ROW_DP
@@ -208,6 +215,7 @@ object WidgetRenderer {
             }
             WidgetKind.DETAILS -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
+                alertLine(context, v, pal, snap, R.id.cond, clickable)
                 v.setTextViewText(R.id.updated, " · ${WidgetFormat.clockText(snap.fetchedAt)}")
                 v.setViewVisibility(R.id.updated, View.VISIBLE)
                 v.ink(context, R.id.updated, pal.sub)
@@ -218,7 +226,7 @@ object WidgetRenderer {
             WidgetKind.COMBO -> {
                 val feels = snap.feelsF?.let { "Feels ${fmt.temp(it)} · " } ?: ""
                 condition(context, v, pal, label, feels + fmt.hiLo(snap.hiF, snap.loF))
-                alert(context, v, pal, snap)
+                alert(context, v, pal, snap, clickable)
                 hourCells(context, v, pal, fmt, snap.hours.take(wideHours))
                 v.setInt(R.id.divider, "setBackgroundColor", pal.line.resolve(context))
                 // The design fits three rows under an alert; without one, its room goes to more days.
@@ -234,7 +242,12 @@ object WidgetRenderer {
     private fun buildIcon(context: Context, snap: WidgetSnapshot?, clickable: Boolean): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_icon)
         v.setInt(R.id.plate, "setBackgroundResource", AppIcon.plate(context))
-        if (clickable) v.setOnClickPendingIntent(android.R.id.background, openApp(context))
+        // Too small for words: a red dot says an alert is in effect, and a tap opens it.
+        val alert = snap?.alert
+        v.setViewVisibility(R.id.alert_dot, if (alert != null) View.VISIBLE else View.GONE)
+        if (clickable) {
+            v.setOnClickPendingIntent(android.R.id.background, if (alert != null) alertIntent(context, alert) else openApp(context))
+        }
         if (snap == null) {
             v.setImageViewResource(R.id.icon, R.drawable.wx_sun_cloud)
             v.setContentDescription(android.R.id.background, context.getString(R.string.app_name))
@@ -244,7 +257,8 @@ object WidgetRenderer {
         val fmt = WidgetFormat(NotifyStore(context).units)
         v.setContentDescription(
             android.R.id.background,
-            "${context.getString(R.string.app_name)}, ${fmt.temp(snap.tempF)}, ${WeatherCodes.label(snap.code)}",
+            "${context.getString(R.string.app_name)}, ${fmt.temp(snap.tempF)}, ${WeatherCodes.label(snap.code)}" +
+                (alert?.let { ", ${it.event} in effect" } ?: ""),
         )
         return v
     }
@@ -386,13 +400,29 @@ object WidgetRenderer {
         }
     }
 
-    private fun alert(context: Context, v: RemoteViews, pal: Palette, snap: WidgetSnapshot) {
+    /**
+     * The smaller widgets' alert: [viewId] (the condition line, or Hourly's summary) shows the
+     * alert's name in the alarm color, and a tap on it opens the alert. Without one the line
+     * keeps what [condition] put there, and taps open the app as anywhere else.
+     */
+    private fun alertLine(context: Context, v: RemoteViews, pal: Palette, snap: WidgetSnapshot, viewId: Int, clickable: Boolean) {
+        val alert = snap.alert
+        if (alert != null) {
+            v.setTextViewText(viewId, alert.event)
+            v.ink(context, viewId, pal.bad)
+        }
+        // Set either way: launchers reuse the views, click handlers included, from the last render.
+        if (clickable) v.setOnClickPendingIntent(viewId, if (alert != null) alertIntent(context, alert) else openApp(context))
+    }
+
+    private fun alert(context: Context, v: RemoteViews, pal: Palette, snap: WidgetSnapshot, clickable: Boolean) {
         val alert = snap.alert
         if (alert == null) {
             v.setViewVisibility(R.id.alert, View.GONE)
             return
         }
         v.setViewVisibility(R.id.alert, View.VISIBLE)
+        if (clickable) v.setOnClickPendingIntent(R.id.alert, alertIntent(context, alert))
         v.setInt(R.id.alert, "setBackgroundResource", pal.alert)
         v.setTextViewText(R.id.alert_title, alert.event)
         v.ink(context, R.id.alert_title, pal.alertText)
@@ -518,6 +548,29 @@ object WidgetRenderer {
     private const val ALERT_DP = 60
     /** How far the big temperature and icon grow, at most. */
     private const val MAX_HERO = 1.5f
+
+    /** Request code for the alert tap, apart from openApp's 0, so neither replaces the other. */
+    private val ALERT_REQUEST = "widget-alert".hashCode()
+
+    /**
+     * Opens the app on [alert]'s sheet, the way a tapped alert notification does
+     * (WeatherNotifier.EXTRA_OPEN, then useNotificationOpen in the page). The widget's place
+     * is the notifications' place, so the target is the same.
+     */
+    private fun alertIntent(context: Context, alert: WidgetSnapshot.Alert): PendingIntent {
+        val store = NotifyStore(context)
+        val open = JSONObject().put("kind", "alert").put("event", alert.event)
+            .putOpt("id", alert.id)
+            .putOpt("lat", store.latitude)
+            .putOpt("lon", store.longitude)
+            .putOpt("name", store.placeName)
+        val intent = Intent(context, MainActivity::class.java)
+            .putExtra(WeatherNotifier.EXTRA_OPEN, open.toString())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return PendingIntent.getActivity(
+            context, ALERT_REQUEST, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
 
     private fun openApp(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)

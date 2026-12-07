@@ -8,9 +8,9 @@ const codes = {
   51: { label: 'Light Drizzle',          icon: 'sunRain',   nightIcon: 'rain'     },
   53: { label: 'Moderate Drizzle',       icon: 'sunRain',   nightIcon: 'rain'     },
   55: { label: 'Heavy Drizzle',          icon: 'rain'                              },
-  61: { label: 'Slight Rain',            icon: 'rain'                              },
+  61: { label: 'Slight Rain',            icon: 'rainLight'                         },
   63: { label: 'Moderate Rain',          icon: 'rain'                              },
-  65: { label: 'Heavy Rain',             icon: 'rain'                              },
+  65: { label: 'Heavy Rain',             icon: 'rainHeavy'                         },
   66: { label: 'Light Freezing Rain',    icon: 'rain'                              },
   67: { label: 'Freezing Rain',          icon: 'rain'                              },
   71: { label: 'Slight Snow',            icon: 'snow'                              },
@@ -204,7 +204,9 @@ export function liveWeatherCode(current, minutely, radarClear = null) {
   if (radarClear === false) {
     const dbz = current.radar_dbz
     if (precipTier(code) > 0) {
-      if (current.weather_code_confirmed || THUNDER_CODES.has(code)) return code
+      // A station or a warning keeps its own intensity; a forecast takes the radar's.
+      const measured = current.weather_code_confirmed && current.weather_code_source !== 'forecast'
+      if (measured || THUNDER_CODES.has(code)) return code
       return codeForDbz(code, dbz)
     }
     const forecast = current.forecast_hour_code

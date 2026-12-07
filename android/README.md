@@ -35,13 +35,14 @@ The page and the native side talk through JavaScript interfaces registered in `M
 | `AndroidBars` | `BarsBridge` | `insets()`, `setBarAppearance(status, nav)` | `src/main.jsx`, the injected bar-color watcher |
 | `AndroidBoot` | `BootBridge` | `active()`, `look(theme, sky)`, `lift()` | `src/utils/bootStage.js`, `public/boot-sky.js` |
 | `AndroidTheme` | `ThemeBridge` | `systemSeed()` | `src/utils/materialTheme.js` |
-| `AndroidNotify` | `NotifyBridge` | `permission()`, `requestPermission()`, `syncSettings(json)` | `src/utils/notifications.js` |
+| `AndroidNotify` | `NotifyBridge` | `permission()`, `requestPermission()`, `syncSettings(json)`, `openSettings()`, `sendTest()`, `takeOpen()` | `src/utils/notifications.js`, `src/hooks/useNotificationOpen.js` |
 | `AndroidUpdate` | `Updater` | `currentVersion()`, `check()`, `install(url)`, `isAuto()`, `setAuto(on)`, `canInstallSilently()` | `SettingsPage.jsx`, `UpdateToast.jsx` |
 | `AndroidHaptics` | `HapticBridge` | `tap()`, `heavy()` | `src/utils/haptics.js` |
+| `AndroidLocation` | `LocationBridge` | `hasPermission()`, `lastKnown()`, `refresh()` | `src/utils/openPlace.js`, `src/hooks/useOpenPlace.js` |
 
 `AndroidBoot` is only registered while the native launch screen is up.
 
-Answers that take time come back as `CustomEvent`s on `window`: `alekupdate`, `alekupdateprogress` and `aleknotifpermission`, plus `alekback` for the back gesture.
+Answers that take time come back as `CustomEvent`s on `window`: `alekupdate`, `alekupdateprogress` and `aleknotifpermission`, plus `alekback` for the back gesture, `aleknotifyopen` when a notification is tapped while the app is running, and `aleklocation` with a fresh position for Open to: Nearest.
 
 If you add a bridge, there are two rules:
 
@@ -52,16 +53,21 @@ If you add a bridge, there are two rules:
 
 A WebView has no Notifications API. A notification is also only useful if it arrives while the app is closed, which no page script can do. So notifications are entirely native:
 
-1. Whenever its notification settings or the location change, the page calls `AndroidNotify.syncSettings` with the on/off switch, the enabled types, the coordinates and the temperature unit.
+1. Whenever its notification settings or the location change, the page calls `AndroidNotify.syncSettings` with the on/off switch, the enabled types, the coordinates, the temperature unit and the time for tomorrow's summary.
 2. `NotifyStore` keeps that in SharedPreferences (`alek_notif`), along with a record of what has already been sent.
 3. `WeatherCheckWorker` runs on WorkManager about once an hour, plus once each time the app is opened, whenever there's a network connection. It fetches Open-Meteo itself and, in the US, overlays the NWS forecast with `NwsForecast.kt`. That's a narrow Kotlin port of the merge in `src/hooks/useWeather.js`, covering just the fields the rules read.
-4. `WeatherNotifier` posts to a single "Weather" channel, with an icon that matches the weather (`res/drawable/ic_notify_*`).
+4. `WeatherNotifier` posts with an icon that matches the weather (`res/drawable/ic_notify_*`) to one of four channels, so each kind has its own sound setting: "Severe weather alerts" (high importance, pops up), "Weather alerts", "Rain, snow & storms", and "Weather tomorrow" (low, silent). Importance can't change once a channel exists, so changing one means a new channel ID. The single "weather" channel from before is deleted.
+5. A notification's tap target (`WeatherNotifier.EXTRA_OPEN`, JSON with the kind and the place) goes to `MainActivity`, which holds it until the page takes it with `takeOpen()`. The page then shows that place and opens the alert's sheet, or scrolls to the hourly or daily forecast.
+
+The decisions themselves (quiet hours, alert severity, what counts as the same rain spell, the summary's timing, the wording) are in `NotifyLogic.kt`, with no Android or org.json in it, and are covered by `app/src/test/.../NotifyLogicTest.kt` (`gradlew test`).
 
 The rules:
 
-- **Rain, snow and storms:** the worst spell of precipitation in the next 12 hours, with when it starts and how long it lasts. It sends at most one a day, unless a worse spell turns up later, which replaces it. Between 10 pm and 7 am only severe weather gets through (violent downpours, freezing rain or drizzle, and thunderstorms).
-- **Weather alerts:** each NWS alert for the location, once (up to 200 alert IDs are remembered), at any hour.
-- **Tomorrow:** a summary of tomorrow, once a day, between 5 and 10 pm local time.
+Quiet hours are 10 pm to 7 am on the phone's clock, not the place's, so traveling doesn't move them.
+
+- **Rain, snow and storms:** the worst spell of precipitation in the next 12 hours, with when it starts and how long it lasts. Each spell notifies once, and again only if it turns worse. Spells separated by two or more dry hours are separate, so an afternoon storm after morning showers still gets a notice. Anything lighter than plain rain needs at least a 40% chance. The notification leaves the tray when the spell should be over, or as soon as a check finds the next 12 hours dry. In quiet hours only severe weather gets through (violent downpours, freezing rain or drizzle, and thunderstorms); the rest notifies after 7 am if it's still on the way.
+- **Weather alerts:** each NWS alert for the location (`status=actual`, so no test messages), once. Up to 200 alert IDs are remembered. Severe and Extreme alerts go to the loud channel at any hour; lesser ones wait until 7 am. An update or cancellation names the alert it replaces in `references`, and takes over that alert's notification: an extension replaces it silently, while a new event or higher severity alerts again. Each alert notification times out at the alert's `ends` (or `expires`).
+- **Tomorrow:** a summary of tomorrow, once a day, at the time picked in Settings (6 pm by default). It leads with what to wear, using the Briefing card's rules (`OUTFITS` in `src/utils/briefing.js`, ported to `NotifyLogic.outfitText`; keep the two in step). An hourly run that finds the time within 75 minutes books a one-off run for that minute. If Doze delays it, the next hourly run sends it instead, up to 3 hours late.
 
 These rules only look at the forecast. The page's current-conditions logic (station reports, radar, the nowcast) isn't used here, and nothing notifies about what the sky is doing this minute.
 

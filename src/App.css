@@ -2932,14 +2932,8 @@ html:has(.detail-page) {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.day-temp-now {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 0;
-  border-left: 1.5px solid var(--text-tertiary);
-  pointer-events: none;
-}
+/* The hours already gone, faded: where the line brightens is now. */
+.day-temp-past { opacity: 0.32; }
 /* The high and the low: a dot on the line, the reading above or below it. */
 .day-temp-mark {
   position: absolute;
@@ -5005,6 +4999,55 @@ html.splash-lock .splash-mini-scrim {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
+/* Enhanced accuracy at work: forecast, radar, and what the app shows. */
+.radar-readout {
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--border);
+}
+.radar-readout-title {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.radar-readout-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+.radar-readout-grid dt { color: var(--text-tertiary); }
+.radar-readout-grid dd {
+  margin: 0;
+  text-align: right;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.radar-readout-grid dd.is-changed { font-weight: 700; }
+.radar-readout-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+}
+.ws-group .radar-readout { padding: 14px 22px 16px; }
+.settings-card > .radar-readout:first-child { border-top: none; }
+
+
+/* A nav row's current value, beside its chevron. */
+.settings-row-trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.settings-row-value {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
 .settings-row-info {
   padding: 0 18px 14px;
   margin: -4px 0 0;
@@ -6365,6 +6408,46 @@ button.reorder-row-action:focus-visible {
 .glance-trow-change--warmer { color: var(--cond-orange); }
 .glance-trow-change--colder { color: var(--cond-info); }
 
+/* Wide (the desktop layout): the big change and its line on the left, then Now,
+   the high and the low as columns beside them, instead of rows stretched
+   across the whole card. */
+.glance-card { container: glance / inline-size; }
+
+@container glance (min-width: 620px) {
+  .glance-temp-text {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "big rows" "sub rows";
+    align-content: center;
+    column-gap: 40px;
+  }
+  .glance-big { grid-area: big; }
+  .glance-sub { grid-area: sub; }
+  .glance-trows {
+    grid-area: rows;
+    flex-direction: row;
+    align-self: center;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .glance-trow {
+    flex: 1;
+    grid-template-columns: auto auto;
+    grid-template-areas: "name name" "value change";
+    justify-content: center;
+    column-gap: 4px;
+    row-gap: 4px;
+    padding: 2px 12px;
+  }
+  .glance-trow + .glance-trow {
+    border-left: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent);
+  }
+  .glance-trow-name { grid-area: name; justify-self: center; font-size: 12.5px; }
+  .glance-trow-value { grid-area: value; font-size: 22px; font-weight: 650; }
+  .glance-trow-change { grid-area: change; justify-self: start; font-size: 13px; }
+}
+
 .glance-thermo {
   --thermo-ink: var(--text-primary);
   position: relative;
@@ -6613,6 +6696,198 @@ button.reorder-row-action:focus-visible {
   font-size: 12.5px;
   line-height: 1.35;
   color: var(--text-secondary);
+}
+
+/* ── Briefing (BriefingCard.jsx): the day in words, at the top of the stack ── */
+.brief-card {
+  position: relative;
+  isolation: isolate;
+}
+/* A wash of the day's colour (a hazard, precipitation, or its warmth), stronger on a day that stands out. */
+.brief-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--brief-c, transparent) 9%, transparent), transparent 55%);
+}
+.brief-card--notable::before {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--brief-c, transparent) 24%, transparent), transparent 75%);
+}
+.brief-card--mono::before { display: none; }
+
+.brief-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.brief-headline {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.2px;
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+
+.brief-outfit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+.brief-outfit-icons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+.brief-outfit-icon { color: var(--accent); }
+.brief-outfit-icon--accessory { color: var(--cond-blue); }
+.brief-card--mono .brief-outfit-icon--accessory { color: var(--text-secondary); }
+.brief-outfit-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.brief-outfit-when {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+.brief-outfit-text {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+.brief-outfit-then {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* Web layout (TodayPage): a wide card, the words on the left and the day's parts on the right. */
+@media (min-width: 900px) {
+  .wh-brief .brief-pane {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas: "head parts" "outfit parts" "watch parts";
+    grid-template-rows: auto auto 1fr;
+    column-gap: 24px;
+    row-gap: 14px;
+    align-items: start;
+  }
+  .wh-brief .brief-headline { grid-area: head; }
+  .wh-brief .brief-outfit { grid-area: outfit; }
+  .wh-brief .brief-parts { grid-area: parts; align-self: stretch; }
+  .wh-brief .brief-watch { grid-area: watch; }
+  .wh-brief .brief-part { justify-content: center; }
+}
+
+.brief-parts {
+  display: grid;
+  grid-template-columns: repeat(var(--parts, 3), minmax(0, 1fr));
+  gap: 8px;
+}
+.brief-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  text-align: center;
+}
+.brief-part-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+.brief-part-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.brief-part-icon { color: var(--text-secondary); }
+.brief-part-temp {
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.brief-part-word {
+  font-size: 12.5px;
+  line-height: 1.25;
+  color: var(--text-secondary);
+}
+
+.brief-watch {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.brief-watch-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--glance-c) 12%, transparent);
+  font-size: 13.5px;
+}
+.brief-watch-icon {
+  flex-shrink: 0;
+  color: color-mix(in oklab, var(--glance-c) 82%, var(--text-primary));
+}
+.brief-watch-label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.brief-watch-when {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklab, var(--glance-c) 65%, var(--text-primary));
+}
+
+.brief-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.brief-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.brief-more-chevron { transition: transform 0.25s ease; }
+.brief-more[aria-expanded="true"] .brief-more-chevron { transform: rotate(180deg); }
+.brief-details {
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
 
 @media (prefers-reduced-motion: reduce) {

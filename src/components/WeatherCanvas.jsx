@@ -129,8 +129,31 @@ function makeFogSprite(width, height, rand, alpha, [r, g, b]) {
   return c
 }
 
-const TILT_CLAMP = 35
-const TILT_GAIN  = 0.8
+// How far the phone is rolled in the plane of the screen, from where gravity points
+// (degrees, positive with the right edge down), or null when it can't be told.
+// Raw gamma isn't that: on an upright phone it jumps to ±90 for a small roll.
+function screenRoll(e) {
+  if (e.beta == null || e.gamma == null) return null
+  const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180
+  // "Down" in the device's own x (right) and y (up the screen).
+  const dx = Math.cos(b) * Math.sin(g), dy = -Math.sin(b)
+  // Into screen axes, for a screen turned to landscape.
+  const o = (window.screen?.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180
+  const sx = dx * Math.cos(o) - dy * Math.sin(o)
+  const sDown = -(dx * Math.sin(o) + dy * Math.cos(o))
+  if (sDown <= 0) return null // upside down
+  const roll = Math.atan2(sx, sDown) * 180 / Math.PI
+  // Lying flat, gravity barely touches the screen's plane and its direction is
+  // noise: fade the roll out as the phone lowers toward the table.
+  const inPlane = Math.hypot(sx, sDown)
+  const fade = Math.min(1, Math.max(0, (inPlane - FLAT_FADE_FROM) / (FLAT_FADE_TO - FLAT_FADE_FROM)))
+  return roll * fade
+}
+
+const TILT_DEAD  = 4    // degrees of roll ignored, so a steady hand keeps the rain still
+const TILT_CLAMP = 30   // degrees of roll past the dead zone that still count
+const TILT_GAIN  = 0.4  // rain lean per degree of roll
+const FLAT_FADE_FROM = 0.25, FLAT_FADE_TO = 0.6 // in-plane share of gravity
 
 const ALPHA_STEPS = 6
 const quantFactor = (v) => Math.round(v * ALPHA_STEPS) / ALPHA_STEPS
@@ -148,12 +171,11 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
     if (!scene || !gyro || typeof window.DeviceOrientationEvent === 'undefined') return
 
     const onOrient = (e) => {
-      const landscape = Math.abs(window.orientation ?? 0) === 90
-      let deg = landscape ? (e.beta ?? 0) : (e.gamma ?? 0)
-      if (landscape && window.orientation === -90) deg = -deg
-      if (deg == null || Number.isNaN(deg)) return
-      const clamped = Math.max(-TILT_CLAMP, Math.min(TILT_CLAMP, deg))
-      t.target = clamped * Math.PI / 180 * TILT_GAIN
+      const roll = screenRoll(e)
+      if (roll == null || Number.isNaN(roll)) { t.target = 0; return }
+      const past = Math.max(0, Math.abs(roll) - TILT_DEAD)
+      const deg = Math.sign(roll) * Math.min(TILT_CLAMP, past)
+      t.target = deg * Math.PI / 180 * TILT_GAIN
     }
     window.addEventListener('deviceorientation', onOrient)
     return () => {

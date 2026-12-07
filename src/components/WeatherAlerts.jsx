@@ -274,7 +274,7 @@ function untilText(iso) {
   return `Until ${today ? time : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`}`
 }
 
-export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, onStormCenter = null }) {
+export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, onStormCenter = null, openRequest = null }) {
   const [selected, setSelected] = useState(null)
   const [asPage, setAsPage] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -311,6 +311,20 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, onS
     dismissPage()
   }
   const [mapped, setMapped] = useState(null)
+
+  // A tapped alert notification opens that alert's sheet once the alerts have loaded. Merged
+  // alerts can carry another id, so the event name is the fallback.
+  const openedFor = useRef(0)
+  useEffect(() => {
+    if (!openRequest || openedFor.current === openRequest.at || !alerts?.length) return
+    const match = alerts.find(a => a.id === openRequest.id)
+      ?? alerts.find(a => a.properties?.event === openRequest.event)
+    if (!match) return
+    openedFor.current = openRequest.at
+    // Once per tap, from outside the card (a notification or widget).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    openAlert(match.id)
+  }, [openRequest, alerts])
 
   if (!alerts || alerts.length === 0) return null
 

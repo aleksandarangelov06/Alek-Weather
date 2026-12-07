@@ -86,13 +86,23 @@ class MainActivity : AppCompatActivity() {
     /** Single worker for the update check/download so they never touch the UI thread. */
     private val updateIo = Executors.newSingleThreadExecutor()
 
-    private var notifAsked = false
+    /**
+     * Set once Android stops showing the notification prompt (a second "Don't allow").
+     * A single denial isn't enough: on 13+ the app may ask once more.
+     */
+    private var notifBlocked = false
+
+    /** A notification tap's target (see WeatherNotifier.EXTRA_OPEN), until the page takes it. */
+    @Volatile private var pendingOpen: String? = null
 
     companion object {
         const val DOMAIN = "appassets.androidplatform.net"
         const val START_URL = "https://$DOMAIN/index.html"
         const val REQ_LOCATION = 1
         const val REQ_NOTIF = 2
+
+        /** In NotifyStore.PREFS: Android will no longer show the notification prompt. */
+        const val KEY_NOTIF_BLOCKED = "blocked"
 
         /** Opening the app refreshes the widgets unless their forecast is younger than this. */
         const val WIDGET_FRESH_MS = 10 * 60 * 1000L
@@ -113,11 +123,13 @@ class MainActivity : AppCompatActivity() {
         applyEdgeToEdge()
         val bootLook = BootLook.load(this)
         val bootDark = bootLook.dark(this)
-        val bootArt = BootArt.renderAsync(resources.displayMetrics.density, bootDark)
-        WeatherNotifier.ensureChannel(this)
+        val bootArt = BootArt.renderAsync(this, resources.displayMetrics.density, bootDark)
+        WeatherNotifier.ensureChannels(this)
         AppUpdater.ensureChannel(this)
         if (AppUpdater.autoEnabled(this)) UpdateWorker.schedule(this) else UpdateWorker.cancel(this)
-        notifAsked = getSharedPreferences(NotifyStore.PREFS, MODE_PRIVATE).getBoolean("asked", false)
+        notifBlocked = getSharedPreferences(NotifyStore.PREFS, MODE_PRIVATE).getBoolean(KEY_NOTIF_BLOCKED, false)
+        // A recreated activity (rotation, theme) was already handed this intent's target.
+        if (savedInstanceState == null) takeOpenExtra(intent)
 
         val loader = WebViewAssetLoader.Builder()
             .setDomain(DOMAIN)
@@ -158,6 +170,7 @@ class MainActivity : AppCompatActivity() {
         web.addJavascriptInterface(HapticBridge(), "AndroidHaptics")
         web.addJavascriptInterface(IconBridge(), "AndroidIcon")
         web.addJavascriptInterface(QuotaBridge(), "AndroidQuota")
+        web.addJavascriptInterface(LocationBridge(), "AndroidLocation")
         if (boot != null) {
             web.addJavascriptInterface(BootBridge(), "AndroidBoot")
             root.postDelayed({ liftBoot() }, BOOT_FALLBACK_MS)
@@ -367,6 +380,29 @@ class MainActivity : AppCompatActivity() {
         fun clear() = OpenMeteoQuota.clear(this@MainActivity)
     }
 
+    /**
+     * Roughly where the phone is, for "Open to: Nearest saved place" (src/utils/openPlace.js).
+     * The position stays on the phone: the page only compares it with the saved places.
+     */
+    inner class LocationBridge {
+        @JavascriptInterface
+        fun hasPermission(): Boolean = PlaceLocator.hasPermission(this@MainActivity)
+
+        /** At once: {"lat","lon","at"} or "" (see [PlaceLocator.lastKnown]). */
+        @JavascriptInterface
+        fun lastKnown(): String = PlaceLocator.toJson(PlaceLocator.lastKnown(this@MainActivity))
+
+        /** Asks for a fresh fix; the answer arrives as an aleklocation event (null when there's none). */
+        @JavascriptInterface
+        fun refresh() {
+            runOnUiThread {
+                PlaceLocator.fresh(this@MainActivity) { loc ->
+                    emitUpdate("aleklocation", PlaceLocator.toJson(loc).ifEmpty { "null" })
+                }
+            }
+        }
+    }
+
     /** The launcher icon, for the Theme page's picker. See [AppIcon]. */
     inner class IconBridge {
         @JavascriptInterface
@@ -405,7 +441,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class NotifyBridge {
-        /** 'granted' | 'denied' | 'default', mirroring web Notification.permission. */
+        /**
+         * 'granted' | 'denied' | 'default', mirroring web Notification.permission. 'default'
+         * means asking will show the prompt; 'denied' means only system settings can help.
+         */
         @JavascriptInterface
         fun permission(): String {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -413,7 +452,7 @@ class MainActivity : AppCompatActivity() {
                     this@MainActivity, Manifest.permission.POST_NOTIFICATIONS,
                 ) == PackageManager.PERMISSION_GRANTED
                 if (granted) return "granted"
-                return if (notifAsked) "denied" else "default"
+                return if (notifBlocked && !canAskForNotifications()) "denied" else "default"
             }
             return if (NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()) {
                 "granted"
@@ -439,8 +478,6 @@ class MainActivity : AppCompatActivity() {
                     emitNotifPermission("granted")
                     return@runOnUiThread
                 }
-                notifAsked = true
-                getSharedPreferences(NotifyStore.PREFS, MODE_PRIVATE).edit().putBoolean("asked", true).apply()
                 ActivityCompat.requestPermissions(
                     this@MainActivity,
                     arrayOf(Manifest.permission.POST_NOTIFICATIONS),
@@ -475,6 +512,11 @@ class MainActivity : AppCompatActivity() {
                 placeName = obj.optString("name").takeIf { it.isNotEmpty() && it != "null" } ?: store.placeName,
                 windUnit = units?.optString("wind")?.ifEmpty { null },
                 pressureUnit = units?.optString("pressure")?.ifEmpty { null },
+                summaryAt = if (obj.has("summaryAt") && !obj.isNull("summaryAt")) {
+                    obj.optInt("summaryAt", store.summaryAt)
+                } else {
+                    store.summaryAt
+                },
             )
             val after = listOf(store.latitude, store.longitude, store.placeName, store.unit, store.units.wind, store.units.pressure)
             if (before != after) {
@@ -485,10 +527,63 @@ class MainActivity : AppCompatActivity() {
             if (enabled && lat != null && lon != null) {
                 WeatherCheckWorker.schedule(applicationContext)
                 WeatherCheckWorker.checkNow(applicationContext)
+                // A new summary time may be within the hour.
+                WeatherCheckWorker.planSummary(applicationContext, store)
             } else {
                 WeatherCheckWorker.cancel(applicationContext)
             }
         }
+
+        /** Alek Weather's page in system notification settings (channels, sounds, the master switch). */
+        @JavascriptInterface
+        fun openSettings() {
+            runOnUiThread {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                try {
+                    startActivity(intent)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
+                    )
+                }
+            }
+        }
+
+        /** Posts a sample notification; false when notifications are off. */
+        @JavascriptInterface
+        fun sendTest(): Boolean = WeatherNotifier.postTest(applicationContext)
+
+        /** The target of the notification that opened the app, once; "" when there is none. */
+        @JavascriptInterface
+        fun takeOpen(): String {
+            val open = pendingOpen ?: return ""
+            pendingOpen = null
+            return open
+        }
+    }
+
+    /** On 13+, whether Android would still show the notification prompt. */
+    private fun canAskForNotifications(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS)
+
+    private fun setNotifBlocked(blocked: Boolean) {
+        notifBlocked = blocked
+        getSharedPreferences(NotifyStore.PREFS, MODE_PRIVATE).edit().putBoolean(KEY_NOTIF_BLOCKED, blocked).apply()
+    }
+
+    private fun takeOpenExtra(intent: Intent?) {
+        val open = intent?.getStringExtra(WeatherNotifier.EXTRA_OPEN) ?: return
+        intent.removeExtra(WeatherNotifier.EXTRA_OPEN)
+        pendingOpen = open
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeOpenExtra(intent)
+        // The page pulls the target with takeOpen; a page still loading pulls it on mount.
+        if (pendingOpen != null && pageReady) emitUpdate("aleknotifyopen", "null")
     }
 
     /** Handles the `#rrggbb` and `rgb()`/`rgba()` forms the page produces. */
@@ -546,7 +641,18 @@ class MainActivity : AppCompatActivity() {
 
         if (requestCode == REQ_NOTIF) {
             val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-            emitNotifPermission(if (ok) "granted" else "denied")
+            when {
+                ok -> {
+                    setNotifBlocked(false)
+                    emitNotifPermission("granted")
+                }
+                // The first "Don't allow": Android will show the prompt once more.
+                canAskForNotifications() -> emitNotifPermission("default")
+                else -> {
+                    setNotifBlocked(true)
+                    emitNotifPermission("denied")
+                }
+            }
             return
         }
 

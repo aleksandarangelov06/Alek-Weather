@@ -114,34 +114,110 @@ async function sampleMrms(lat, lon) {
   return mrmsSweeps(data?.samples, pts.length)
 }
 
-export function sweepVerdict(points, threshold) {
+// How readily the radar overrides the forecast (Settings > Radar > Sensitivity).
+// rain/snow: the echo, in dBZ, that counts as precipitation falling here.
+// strong: the echo that counts on a single new sweep, before a second confirms it.
+// clearGap: how far under the rain/snow level a nearby echo may be while the
+// spot is still called dry. Higher clears a forecast more readily.
+export const RADAR_SENSITIVITY_KEY = 'alek-weather-radar-sensitivity'
+// How readily the radar overrides the forecast (Settings > Radar > Enhanced accuracy).
+// rain/snow: the echo, in dBZ, that counts as precipitation falling here.
+// strong: the echo that counts on a single new sweep, before a second confirms it.
+// clearGap: how far under the rain/snow level a nearby echo may be while the
+// spot is still called dry. Higher clears a forecast more readily.
+// overheadWins: when the radar can't call it, what it does see over the spot
+// still beats a forecast (see radarVerdict's forecastPrecip).
+// sheet: an echo at least this strong over the spot and every point around it
+// is light rain or snow, though under the rain/snow level: one weak reading can
+// be noise, a solid sheet of them is drizzle reaching the ground.
+export const RADAR_SENSITIVITY = {
+  light:    { rain: 25, snow: 20, strong: 40, clearGap: -10, overheadWins: false, sheet: Infinity },
+  balanced: { rain: RAIN_DBZ, snow: SNOW_DBZ, strong: STRONG_DBZ, clearGap: 0, overheadWins: true, sheet: 12 },
+  strong:   { rain: 15, snow: 10, strong: 30, clearGap: 10, overheadWins: true, sheet: 10 },
+}
+
+// Under this a faint echo over the spot is haze, clutter or rain drying up on
+// the way down: nothing reaching the ground.
+export const FAINT_FLOOR_DBZ = 10
+
+export function radarSensitivity() {
+  try {
+    const v = localStorage.getItem(RADAR_SENSITIVITY_KEY)
+    return Object.hasOwn(RADAR_SENSITIVITY, v ?? '') ? v : 'balanced'
+  } catch { return 'balanced' }
+}
+
+// One sweep over the spot (points[0]) and four neighbours 1.5 km out.
+// verdict: true dry, false precipitating, null can't call it, and then why:
+// 'nearby' (nothing overhead, rain close by), 'faint' (an echo overhead too weak
+// to count; faintDbz is its strength), 'edge' (a real echo overhead, little
+// around it) or 'unknown' (overhead unreadable). A false verdict says 'rain', or
+// 'sheet' when it is a solid sheet of light echo under the threshold.
+export function sweepVerdict(points, threshold, clearThreshold = threshold, sheetThreshold = Infinity) {
   const centre = points[0]
-  if (centre == null) return { verdict: null, dbz: null }
+  if (centre == null) return { verdict: null, dbz: null, reason: 'unknown' }
   const known = points.filter(v => v != null)
   const sorted = [...known].sort((a, b) => a - b)
   const median = sorted.length >= 3 ? sorted[Math.floor(sorted.length / 2)] : centre
   const dbz = Number.isFinite(median) ? median : null
-  const nearby = known.some(v => v >= threshold)
-  if (centre === -Infinity && !nearby) return { verdict: true, dbz: null }
-  if (centre !== -Infinity && dbz != null && dbz >= threshold) return { verdict: false, dbz }
-  return { verdict: null, dbz }
+  const nearby = known.some(v => v >= clearThreshold)
+  if (centre === -Infinity && !nearby) return { verdict: true, dbz: null, reason: 'dry' }
+  if (centre !== -Infinity && dbz != null && dbz >= threshold) return { verdict: false, dbz, reason: 'rain' }
+  if (known.length >= 4 && known.every(v => v >= sheetThreshold)) return { verdict: false, dbz, reason: 'sheet' }
+  if (centre === -Infinity) return { verdict: null, dbz, reason: 'nearby' }
+  // A real echo over the spot with little around it: the rim of a cell.
+  if (centre >= threshold) return { verdict: null, dbz, reason: 'edge' }
+  return { verdict: null, dbz, reason: 'faint', faintDbz: centre }
 }
 
-export function radarVerdict(obs, { snowy = false } = {}) {
-  const none = { clear: null, dbz: null, trend: null }
+// The radar's call for right now from the newest sweep and, when there is one,
+// the sweep before it. reason says why when clear is null: 'nearby', 'faint',
+// 'edge', 'starting' (a new echo, not yet confirmed), 'ending' (rain just
+// stopped) or 'unknown'.
+//
+// forecastPrecip: the app is showing precipitation only because a forecast says
+// so (not a station or a warning). Then, at levels where overheadWins, what the
+// radar sees overhead beats it even when it can't make a full call: nothing
+// overhead is dry, and a faint echo is precipitation only as heavy as the echo.
+export function radarVerdict(obs, { snowy = false, sensitivity = radarSensitivity(), forecastPrecip = false } = {}) {
+  const none = { clear: null, dbz: null, trend: null, reason: null }
   if (!obs) return none
-  if (obs.source !== 'mrms') return { ...none, clear: obs.verdict ?? null }
-  const threshold = snowy ? SNOW_DBZ : RAIN_DBZ
-  const [newest, prev] = (obs.sweeps ?? []).map(s => sweepVerdict(s.points, threshold))
-  if (!newest) return none
-  const out = (clear, trend = null) => ({ clear, dbz: clear === false ? newest.dbz : null, trend })
-  if (!prev || newest.verdict === prev.verdict) return out(newest.verdict)
-  if (newest.verdict === false) {
-    return out(newest.dbz >= STRONG_DBZ ? false : null, prev.verdict === true ? 'starting' : null)
+  if (obs.source !== 'mrms') {
+    const clear = obs.verdict ?? null
+    return { ...none, clear, reason: clear === true ? 'dry' : clear === false ? 'rain' : 'edge' }
   }
-  if (prev.verdict === false) return out(null, 'ending')
-  // Clear now after a weak or unknown sweep: nothing was falling either time.
-  return out(newest.verdict)
+  const level = RADAR_SENSITIVITY[sensitivity] ?? RADAR_SENSITIVITY.balanced
+  const threshold = snowy ? level.snow : level.rain
+  const sheet = Math.min(level.sheet, threshold)
+  const [newest, prev] = (obs.sweeps ?? []).map(s => sweepVerdict(s.points, threshold, threshold + level.clearGap, sheet))
+  if (!newest) return none
+
+  let clear, trend = null, reason
+  if (!prev || newest.verdict === prev.verdict) {
+    // reason: the newest sweep's, so a sheet stays a sheet beside one of rain.
+    clear = newest.verdict; reason = newest.reason
+  } else if (newest.verdict === false) {
+    clear = newest.dbz >= level.strong ? false : null
+    trend = prev.verdict === true ? 'starting' : null
+    reason = clear === false ? newest.reason : 'starting'
+  } else if (prev.verdict === false) {
+    clear = null; trend = 'ending'; reason = 'ending'
+  } else {
+    // Clear now after a weak or unknown sweep: nothing was falling either time.
+    clear = newest.verdict; reason = newest.reason
+  }
+
+  let dbz = clear === false ? newest.dbz : null
+  if (clear === null && forecastPrecip && level.overheadWins) {
+    // Rain that just ended is judged by what the newest sweep sees overhead.
+    const overhead = reason === 'ending' ? newest.reason : reason
+    if (overhead === 'dry' || overhead === 'nearby') clear = true
+    else if (overhead === 'faint') {
+      if (newest.faintDbz < FAINT_FLOOR_DBZ) clear = true
+      else { clear = false; dbz = newest.faintDbz }
+    }
+  }
+  return { clear, dbz, trend, reason }
 }
 
 async function sampleRainViewer(lat, lon, isCancelled) {

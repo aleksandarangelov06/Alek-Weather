@@ -6,14 +6,14 @@ That check exists because forecast models are often wrong about right now. Open-
 
 [Web app](https://aleksandarangelov06.github.io/Alek-Weather/) · [Android APK](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) · [Releases](https://github.com/aleksandarangelov06/Alek-Weather/releases)
 
-Current release: web 4.0.4 Beta, Android 2.4 Beta.
+Current release: web 4.0.6 Beta, Android 2.6 Beta.
 
 ## What it does
 
 The main screen shows the current conditions with a stack of cards under them. By default, from the top:
 
-- **Weather insight**: notes on the rest of today and tomorrow, a conditions summary, the air quality and what to wear.
-- **At a glance**: today's (or tomorrow's) low, high and current temperature, how it compares with yesterday, ratings for being outdoors, driving and exercise, and anything to watch out for.
+- **Briefing**: the day in words. A headline about what's different (rain and when, colder or warmer than the day before), what to wear when you head out, the morning, afternoon and evening, and anything to watch out for. It covers today until sunset, then tomorrow. **More** opens the comparison with the day before, ratings for being outdoors, driving and exercise, and the full list of what to expect. On a wide screen it sits under the current conditions (and the radar, in the web layout).
+- **Weather insight**: notes on the rest of today and tomorrow, a conditions summary and the air quality.
 - **Precipitation**: the next hour in 15-minute steps. It also says when rain or snow has just started or stopped.
 - **Hourly forecast**: a timeline you can switch between temperature, feels like, chance of rain, wind, humidity and UV.
 - **7-day forecast**: tap a day to see its hours.
@@ -61,8 +61,8 @@ Behind the forecast there's an animated sky that matches the weather (rain, snow
 
 The APK is the same web app in a native shell, with its own copy of the build. It doesn't load the website. It adds a few things the web can't do:
 
-- Notifications for rain, snow and storms on the way, NWS alerts, and a summary of tomorrow, all for your Home place (or your first saved place if there's no Home). The forecast is checked about once an hour in the background, even with the app closed. Ordinary rain, snow and the summary stay quiet overnight (the summary comes between 5 and 10 pm), but severe weather and alerts come through whenever they're issued.
-- Home-screen widgets for the same place: Compact (2×2), Now + 3-day and Hourly (4×2), Details & conditions (4×3), and a Big combo (4×4) with any active NWS alert on top. Each one can be Sky (follows the weather like the app's background), Material You (your wallpaper's colors on Android 12 and later, in light, dark or following the system) or Frosted glass, picked when you add it and changed later by holding it. They refresh about every 30 minutes and whenever you open the app.
+- Notifications for rain, snow and storms on the way, NWS alerts, and a summary of tomorrow, all for your Home place (or your first saved place if there's no Home). The forecast is checked about once an hour in the background, even with the app closed. Between 10 pm and 7 am on your phone's clock, only severe weather and severe alerts come through. The summary arrives at a time you pick, and each kind has its own sound in system settings. Tapping a notification opens that alert, or the forecast it was about.
+- Home-screen widgets for the same place: Compact (2×2), Now + 3-day and Hourly (4×2), Details & conditions (4×3), and a Big combo (4×4) with any active NWS alert on top. On the smaller widgets an alert replaces the condition line in red, and the Weather icon widget gets a red dot; tapping the alert opens it in the app. Each one can be Sky (follows the weather like the app's background), Material You (your wallpaper's colors on Android 12 and later, in light, dark or following the system) or Frosted glass, picked when you add it and changed later by holding it. They refresh about every 30 minutes and whenever you open the app.
 - Updates from GitHub, automatically. Every few hours the app checks for a newer release in the background and downloads it. On Android 12 and later it installs itself when you're not using the app; on older versions a notification lets you install it. You can turn this off, or check any time, in Settings > App updates.
 - Haptics on presses, which you can turn off under Settings > Touch.
 - Android's predictive back gesture, a native launch screen, and status and navigation bars that match the sky.
@@ -121,7 +121,8 @@ On a phone, Settings is laid out like this. The Web style has the same options, 
   - Precipitation: on, off, or auto (only when it's raining or about to be).
   - Radar: timeline, Enhanced accuracy and source.
 - **Touch** (Android app): haptics.
-- **Notifications** (Android app): an on/off switch, then rain, snow and storms; weather alerts; and tomorrow's weather.
+- **Places**: Open to Home, or to the nearest saved place: the one within about 15 miles, and Home anywhere else. It checks again after the app has been away 15 minutes. In the Android app it uses the phone's last known position, and notifications and widgets follow the place it last opened to. In a browser (the desktop site) it opens to the place it opened to last time, then moves within a few seconds if the browser's location says otherwise. Either way the position is only compared with your saved places, never sent anywhere.
+- **Notifications** (Android app): an on/off switch, then rain, snow and storms; weather alerts; tomorrow's weather and its time; a test notification; and a link to system notification settings.
 - **Other**
   - App updates in the Android app, and an APK download link when you're in a browser on an Android phone.
   - Add to Home Screen, where the browser supports it.
@@ -196,7 +197,7 @@ A few things that aren't obvious from the file names:
 - parsing NWS data
 - reading dBZ out of MRMS colors, using real colors from the calibration
 - the radar's two-sweep logic, wet-bulb rain or snow, and intensity from radar strength
-- the At a glance comparisons and activity ratings
+- the Briefing's headline, outfit and parts of the day, and its comparisons and activity ratings
 - which US radar region a location falls in
 
 ## Building the Android app

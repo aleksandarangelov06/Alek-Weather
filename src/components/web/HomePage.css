@@ -210,7 +210,6 @@
 .wh-now {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   padding: 26px 28px;
 }
 
@@ -276,10 +275,53 @@
   color: var(--text-primary);
 }
 
+/* The next hours, pinned to the foot of the reading when the radar beside it
+   makes the card taller than its text. */
+.wh-next {
+  display: grid;
+  grid-template-columns: repeat(var(--hours, 6), minmax(0, 1fr));
+  gap: 4px;
+  margin: auto 0 0;
+  padding: 24px 0 0;
+  list-style: none;
+}
+
+.wh-next-hour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.wh-next-time {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.wh-next-hour:first-child .wh-next-time { color: var(--text-primary); }
+
+.wh-next-icon {
+  display: flex;
+  font-size: 36px;
+}
+
+.wh-next-temp {
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
 /* The radar fills its panel: no card of its own inside this one, no header,
    the map edge to edge and taller than the phone's. */
 .wh-radar {
   --wh-map-h: 340px;
+  --wh-map-min: 280px;
+  display: flex;
+  flex-direction: column;
   padding: 0;
   overflow: hidden;
 }
@@ -308,8 +350,21 @@
   display: none;
 }
 
+/* The map takes whatever height the reading beside it leaves, so the two
+   cards end level instead of one of them trailing empty space. */
+.wh .wh-radar .radar-card:not(.radar-expanded),
+.wh .wh-radar .radar-card:not(.radar-expanded) .radar-map-stage,
+.wh .wh-radar .radar-card:not(.radar-expanded) .radar-map-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .wh .wh-radar .radar-card:not(.radar-expanded) .radar-map {
-  height: var(--wh-map-h);
+  flex: 1;
+  height: auto;
+  min-height: var(--wh-map-min);
 }
 
 .wh .wh-radar .radar-controls {
@@ -322,8 +377,7 @@
 }
 
 .wh-radar .radar-map-tap::after {
-  content: 'Open radar  (R)';
-  white-space: pre;
+  content: 'Open radar';
   position: absolute;
   top: 12px;
   right: 12px;
@@ -606,15 +660,19 @@
 
 .wh-lower {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--wh-gap);
   align-items: start;
 }
 
+/* Six tiles: one row of six when there's room, else two even rows of three. */
 .wh-tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+}
+@media (min-width: 1280px) {
+  .wh-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 .wh-tile {
@@ -723,8 +781,40 @@
   fill: var(--text-primary);
 }
 
-.wh-lower > .card--insight {
-  padding: 18px 20px;
+/* ── Insight: the day's lead insight in one strong line, under the reading ── */
+
+.wh-insight:empty { display: none; }
+
+.wh-insight > .card--insight {
+  --insight-c: var(--text-tertiary);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 22px;
+  box-shadow: inset 4px 0 0 var(--insight-c);
+}
+.wh-insight > .card--insight:has(.overview-severe) { --insight-c: var(--cond-red); }
+.wh-insight > .card--insight:has(.overview-warning) { --insight-c: var(--cond-orange); }
+.wh-insight > .card--insight:has(.overview-info) { --insight-c: var(--cond-info); }
+.wh-insight > .card--insight:has(.overview-good) { --insight-c: var(--cond-green); }
+
+/* Nothing to say: no empty card with only its heading. */
+.wh-insight > .card--insight:not(:has(.overview-item)) { display: none; }
+
+.wh-insight .section-label {
+  flex: none;
+  margin: 0;
+  padding-right: 16px;
+  border-right: 1px solid var(--web-line);
+}
+.wh-insight .overview-list { flex: 1; min-width: 0; }
+.wh-insight .overview-item { gap: 12px; padding: 0; border: 0; }
+.wh-insight .overview-item-icon { width: 22px; height: 22px; }
+.wh-insight .overview-text {
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 1.45;
+  color: var(--text-primary);
 }
 
 /* ── Foot ── */
@@ -739,35 +829,6 @@
 
 .wh-foot .source-note {
   margin: 0;
-}
-
-.wh-keys {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-.wh-keys kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  margin-left: 6px;
-  padding: 0 5px;
-  border: 1px solid var(--web-line);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--text-secondary);
-}
-
-.wh-keys kbd:first-child {
-  margin-left: 0;
 }
 
 .sky-lvl-slight .wh-foot,
@@ -810,7 +871,7 @@
   .wh-lower {
     grid-template-columns: minmax(0, 1fr);
   }
-  .wh-radar { --wh-map-h: 300px; }
+  .wh-radar { --wh-map-h: 300px; --wh-map-min: 300px; }
 }
 
 @media (max-width: 720px) {

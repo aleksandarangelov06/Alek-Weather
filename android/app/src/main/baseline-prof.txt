@@ -1,0 +1,14 @@
+# Baseline profile: code Android compiles ahead of time instead of interpreting it on the
+# first launches. Release builds package it (AGP reads src/main/baseline-prof.txt), and
+# profileinstaller hands it to Android for an APK that wasn't installed from Play.
+#
+# The app's own code is small and nearly all of it runs at launch (MainActivity, the boot
+# screen and its art, the launch prefetch, the bridges), so all of it goes in. R8 renames
+# classes but keeps them in this package, so the wildcard still matches after shrinking.
+HSPLcom/alekweather/app/**;->**(**)**
+Lcom/alekweather/app/**;
+
+# The asset loader serves every page request at launch. (appcompat, activity, core and
+# work ship profiles of their own, which the build merges in.)
+HSPLandroidx/webkit/**;->**(**)**
+Landroidx/webkit/**;

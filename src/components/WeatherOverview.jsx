@@ -6,6 +6,7 @@ import { getWeatherInfo, liveWeatherCode, nowcastHourlyCode, precipTier, tempInk
 import { formatWind, unitSuffix, unitValue } from '../utils/units'
 import { LINE_ICON_FOR_ID } from '../utils/iconSet'
 import { getMoonInfo } from '../utils/moon'
+import { outfitFor } from '../utils/briefing'
 
 const lucideForCode = (code, isNight) =>
   LINE_ICON_FOR_ID[getWeatherInfo(code, isNight).icon] ?? Thermometer
@@ -44,6 +45,9 @@ const MODERATE_CODES = new Set([63, 73, 81, 55])
 const LIGHT_CODES    = new Set([51, 53, 61, 71, 77, 80, 85])
 const FOG_CODES      = new Set([45, 48])
 const SNOW_CODES     = new Set([71, 73, 75, 77, 85, 86])
+// Clothing advice counts precipitation this many hours out, at this chance or more.
+const WET_SOON_HOURS = 6
+const WET_SOON_POP   = 40
 
 function classify(code) {
   if (SEVERE_CODES.has(code))   return 'severe'
@@ -108,6 +112,11 @@ function hashStr(s) {
 const COMPASS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW']
 const compassDir = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]
 
+const OUTFIT_ICONS = {
+  tank: TankTop, shorts: Shorts, shirt: Shirt, longsleeve: LongSleeve, hoodie: Hoodie,
+  jacket: Jacket, coat: Coat, parka: Parka, beanie: Beanie, mitten: Mitten,
+}
+
 const tempWord = (f) =>
   f >= 88 ? 'Hot'
   : f >= 80 ? 'Warm'
@@ -132,7 +141,7 @@ function timeDesc(slotIndex, currentMinute, hourlyTimes, start, timezone) {
   return `around ${fmtClock(slotHour)}`
 }
 
-export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, current, minutely, radarClear = null, timezone, hasActiveAlert, unit, units, airQuality = null, showInsight = true, showConditions = true, showAirQuality = true, showClothing = true, colorCode = true }) {
+export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, current, minutely, radarClear = null, timezone, hasActiveAlert, unit, units, airQuality = null, showInsight = true, showConditions = true, showAirQuality = true, showClothing = true, skipTomorrow = false, colorCode = true }) {
   const now = new Date()
   const currentMinute = parseInt(
     now.toLocaleString('en-CA', { minute: '2-digit', timeZone: timezone }),
@@ -1194,7 +1203,8 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       }
     }
 
-    if (!tempPatternActive && daily.temperature_2m_max?.[1] != null) {
+    // skipTomorrow: the Briefing card is showing tomorrow, so these would say it twice.
+    if (!skipTomorrow && !tempPatternActive && daily.temperature_2m_max?.[1] != null) {
       const dF = daily.temperature_2m_max[1] - daily.temperature_2m_max[0]
       const deg = Math.round(unit === 'C' ? dF * 5 / 9 : dF)
       if (Math.abs(deg) >= (unit === 'C' ? 4 : 7)) {
@@ -1209,7 +1219,7 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
       }
     }
 
-    if (baseIdx === 1 && daily?.weather_code?.[1] != null) {
+    if (!skipTomorrow && baseIdx === 1 && daily?.weather_code?.[1] != null) {
       const tomorrowArc = (() => {
         const dateStr = daily.time?.[1]
         if (!dateStr || !hourly?.time || !hourly.weather_code) return null
@@ -1418,6 +1428,27 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     deduped[0]
   const visible = lead ? [lead] : []
 
+  // Today's chance of precipitation: the daily figure, or the hourly forecast for
+  // the rest of today when that runs higher, so a line never undersells rain the
+  // insight above it calls for.
+  const todayChance = (() => {
+    let p = daily?.precipitation_probability_max?.[0]
+    for (let i = 0; i < codes.length && slotDateStr(i) === todayStr; i++) {
+      const h = probAt(i)
+      if (h != null && (p == null || h > p)) p = h
+    }
+    return p
+  })()
+
+  // The code of precipitation falling now, or likely within the next few hours.
+  const wetCodeSoon = (() => {
+    for (let i = 0; i < Math.min(WET_SOON_HOURS, codes.length); i++) {
+      if (precipTier(codes[i]) === 0) continue
+      if (i === 0 ? precipNow : (probAt(i) ?? 0) >= WET_SOON_POP) return codes[i]
+    }
+    return null
+  })()
+
   const detailLine = (() => {
     const currentHour = parseInt(currentHourStr, 10)
     const showLow = current?.is_day === 0 || currentHour >= 20
@@ -1465,7 +1496,7 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     }
 
     let precipPhraseTxt = ''
-    const p = daily?.precipitation_probability_max?.[0]
+    const p = todayChance
     if (p != null) {
       const dCode = daily?.weather_code?.[0]
       if (p >= 20) {
@@ -1481,26 +1512,16 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     const feels = current?.apparent_temperature ?? current?.temperature_2m
     if (feels == null) return null
 
-    let advice, Icon, Accessory = null
-    if (feels >= 100)     { advice = 'Stay cool, drink water'; Icon = TankTop }
-    else if (feels >= 90) { advice = 'T-shirt and shorts';     Icon = Shorts }
-    else if (feels >= 80) { advice = 'T-shirt weather';        Icon = Shirt }
-    else if (feels >= 70) { advice = 'Light clothes';          Icon = Shirt }
-    else if (feels >= 60) { advice = 'Light layers';           Icon = LongSleeve }
-    else if (feels >= 50) { advice = 'Light jacket';           Icon = Hoodie }
-    else if (feels >= 40) { advice = 'Warm jacket';            Icon = Jacket }
-    else if (feels >= 30) { advice = 'Coat and layers';        Icon = Coat }
-    else if (feels >= 20) { advice = 'Heavy layers';           Icon = Parka }
-    else if (feels >= 10) { advice = 'Heavy layers, hat and gloves';       Icon = Beanie }
-    else                  { advice = 'Warmest layers, limit time outside'; Icon = Mitten }
+    // The same bands as the Briefing card's outfit (utils/briefing.js).
+    const outfit = outfitFor(feels)
+    let advice = outfit.text, Accessory = null
+    const Icon = OUTFIT_ICONS[outfit.item]
 
-    const p = daily?.precipitation_probability_max?.[0]
-    const dCode = daily?.weather_code?.[0]
-    if (p != null) {
-      if (p >= 40) {
-        if (dCode != null && SNOW_CODES.has(dCode)) { advice += ', wear boots';       Accessory = Boot }
-        else                                        { advice += ', bring an umbrella'; Accessory = RainUmbrella }
-      }
+    // Falling now or due soon decides it, and says which kind; otherwise today's chance.
+    const wetCode = wetCodeSoon ?? (todayChance != null && todayChance >= 40 ? daily?.weather_code?.[0] ?? -1 : null)
+    if (wetCode != null) {
+      if (SNOW_CODES.has(wetCode)) { advice += ', wear boots';       Accessory = Boot }
+      else                         { advice += ', bring an umbrella'; Accessory = RainUmbrella }
     }
     return { text: advice, Icon, Accessory, feels }
   })()
