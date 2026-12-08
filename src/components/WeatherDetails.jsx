@@ -7,14 +7,13 @@ import { WindTurbine } from './WindTurbine'
 import { getWindDirection, getUVLabel, formatTime, formatHour, toTemp, sunColor, SUN_ORANGE, MOON_TINT } from '../utils/weatherCodes'
 import {
   getAQIInfo, getAQINote, getHumidityInfo, getHumidityNote, getPrecipInfo, getPressureInfo, getPressureTrend,
-  getStormInfo,
   getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
 } from '../utils/conditions'
 import { formatPrecip, formatUnitDelta, unitSuffix, unitText, unitValue } from '../utils/units'
 import { coverAsPage, coverFrom, useCoverHistory } from '../utils/detailCover'
 import { DetailCover } from './DetailCover'
 import { POLLENS, aqiDriver, pollenLevel, pollutantReadings } from '../utils/airQuality'
-import { STORM_KIND_NAME, stormHours, stormNote, stormPeak } from '../utils/stormRisk'
+import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormNote, stormPartColor, stormParts, stormPeak } from '../utils/stormRisk'
 import { Sparkline } from './web/Sparkline'
 import { smoothPath, useMeasure } from './web/chartUtils'
 import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../utils/sunTimes'
@@ -81,25 +80,37 @@ function StormIcon({ kind, quiet, isDay = true, size }) {
   return <CloudLightning size={size} />
 }
 
-function StormHourlyChart({ hours, timezone, ink }) {
+// Minimal is one level, so its bars all sit at the same stub: a longer bar always means a higher level.
+const stormBarPct = (h) => (h.level.index > 0 ? Math.max(h.score, 3) : 3)
+
+function StormHourlyChart({ hours, timezone, ink, fromNow = true, label = 'Storm risk over the next 24 hours' }) {
   if (hours.length < 2) return null
+  const last = hours.length - 1
+  const name = (h, i) => (i === 0 && fromNow ? 'Now' : formatHour(h.time, timezone))
+  // A label every six hours, and one on the last hour so the right edge has a time too;
+  // any label too close to the next one is dropped.
+  const marks = new Set([0])
+  for (let i = 6; i <= last; i += 6) if (last - i >= 4) marks.add(i)
+  if (last - Math.max(...marks) >= 4) marks.add(last)
   return (
-    <div className="storm-chart" role="img" aria-label="Storm risk over the next 24 hours">
+    <div className="storm-chart" role="img" aria-label={label}>
       <div className="storm-chart-bars">
         {hours.map((h, i) => (
           <div
             key={h.time}
             className="storm-chart-col"
-            title={`${i === 0 ? 'Now' : formatHour(h.time, timezone)}: ${h.level.label}${h.level.index > 0 ? `, ${STORM_KIND_NAME[h.kind].toLowerCase()}` : ''}`}
+            title={`${name(h, i)}: ${h.level.label}${h.level.index > 0 ? `, ${STORM_KIND_NAME[h.kind].toLowerCase()}` : ''}`}
           >
             {h.thunderCode && <CloudLightning size={11} className="storm-chart-bolt" style={{ color: ink('var(--cond-orange)') }} />}
-            <span className="storm-chart-bar" style={{ height: `${Math.max(h.score, 3)}%`, background: ink(h.level.color) }} />
+            <span className="storm-chart-bar" style={{ height: `${stormBarPct(h)}%`, background: ink(h.level.color) }} />
           </div>
         ))}
       </div>
       <div className="storm-chart-axis">
         {hours.map((h, i) => (
-          <span key={h.time}>{i % 6 === 0 ? (i === 0 ? 'Now' : formatHour(h.time, timezone)) : ''}</span>
+          <span key={h.time} className={i === last ? 'storm-chart-axis-end' : undefined}>
+            {marks.has(i) ? name(h, i) : ''}
+          </span>
         ))}
       </div>
     </div>
@@ -237,6 +248,8 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   // The tapped tile's box, which the cover grows out of (see coverFrom).
   const [from, setFrom] = useState(() => coverFrom(null))
   const [asPage, setAsPage] = useState(false)
+  // The day opened in the Storms view's week list, to show its hours.
+  const [stormDayOpen, setStormDayOpen] = useState(null)
   const cardRef = useRef(null)
   const closeTimer = useRef(null)
 
@@ -444,6 +457,12 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const thunderDays = stormWeek.filter(d => d.thunder)
   const stormiestDay = stormWeek.reduce((best, d) => (!best || d.peak.score > best.peak.score ? d : best), null)
   const stormGust = current.wind_gusts_10m ?? hourly?.wind_gusts_10m?.[hStart] ?? null
+  const stormDayQuiet = !stormNext || stormNext.level.index === 0
+  const stormDayEnd = stormDay[stormDay.length - 1]
+  // The first hour above Minimal this week, for the aside when the next 24 hours are quiet.
+  const stormWeekEnd = stormWeek[stormWeek.length - 1]?.date
+  const stormNextActive = stormAll.find(h => h.level.index > 0 && h.time.slice(0, 10) <= stormWeekEnd) ?? null
+  const weekIcons = stormWeek.some(d => d.peak.level.index > 0 || d.thunder)
   const aqiPeakDay = aqiPeak ? weekDay(aqiPeak[0].slice(0, 10)) : null
 
   const cardDefs = {
@@ -591,35 +610,57 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
                 </div>
               </div>
             </div>
-            {/* The three things the level is made of, as they stand now. */}
+            {/* The three things the level is made of, as they stand now. Each stays uncoloured
+                until it is big enough to lift the level past Minimal by itself. */}
             <DetailStats items={[
-              { label: 'Rain', value: `${Math.round(popNow)}%`, color: popInfo.color },
+              { label: 'Rain', value: `${Math.round(popNow)}%`, color: stormPartColor(stormNow.parts.wet) },
               {
                 label: 'Gusts',
                 value: stormGust != null
                   ? <>{unitText('wind', stormGust, units)}<span className="detail-stat-unit"> {unitSuffix('wind', units)}</span></>
                   : null,
-                color: stormGust != null ? getWindInfo(stormGust).color : undefined,
+                color: stormGust != null ? stormPartColor(stormParts({ gust: stormGust }).wind) : undefined,
               },
               {
                 label: 'Energy',
                 value: stormNow.cape != null
                   ? <>{Math.round(stormNow.cape).toLocaleString('en-US')}<span className="detail-stat-unit"> J/kg</span></>
                   : null,
-                color: stormNow.cape != null ? getStormInfo(stormNow.cape).color : undefined,
+                color: stormNow.cape != null ? stormPartColor(stormParts({ cape: stormNow.cape }).thunder) : undefined,
               },
             ]} />
+            <p className="storm-stats-note">
+              Risk rises past Minimal with a {STORM_THRESHOLDS.pop}% chance of rain,
+              gusts of {unitText('wind', STORM_THRESHOLDS.gustMph, units)} {unitSuffix('wind', units)},
+              or {STORM_THRESHOLDS.cape} J/kg of energy.
+            </p>
             {stormDay.length > 1 && (
               <div className="detail-section">
                 <div className="detail-section-label">
                   Next 24 hours
                   <span className="detail-section-aside">
-                    {stormNext && stormNext.level.index > 0
-                      ? <>Peak <span style={{ color: stormNext.level.color, fontWeight: 600 }}>{stormNext.level.label}</span> {at(stormNext.time)}</>
-                      : 'All quiet'}
+                    {!stormDayQuiet
+                      ? <>Peak <span style={{ color: ink(stormNext.level.color), fontWeight: 600 }}>{stormNext.level.label}</span> {at(stormNext.time)}</>
+                      : stormNextActive
+                        ? <>Next <span style={{ color: ink(stormNextActive.level.color), fontWeight: 600 }}>{stormNextActive.level.label}</span> {weekDay(stormNextActive.time.slice(0, 10))} {formatHour(stormNextActive.time, timezone)}</>
+                        : 'Quiet all week'}
                   </span>
                 </div>
-                <StormHourlyChart hours={stormDay} timezone={timezone} ink={ink} />
+                {stormDayQuiet ? (
+                  // Nothing to chart: one quiet strip instead of 24 identical stubs.
+                  <div className="storm-quiet">
+                    <span className="storm-quiet-strip" style={{ background: ink(stormNow.level.color) }} />
+                    <div className="storm-quiet-axis">
+                      <span>Now</span>
+                      <span>
+                        Quiet through {formatHour(stormDayEnd.time, timezone)}
+                        {stormDayEnd.time.slice(0, 10) === todayStr ? '' : ' tomorrow'}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <StormHourlyChart hours={stormDay} timezone={timezone} ink={ink} />
+                )}
               </div>
             )}
             {stormWeek.length > 1 && (
@@ -628,25 +669,51 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
                   This week
                   <span className="detail-section-aside">
                     {thunderDays.length ? `Thunder ${thunderDays.map(d => weekDay(d.date)).join(', ')}`
-                      : stormiestDay.peak.level.index > 0 ? `Stormiest ${weekDay(stormiestDay.date)}`
-                      : 'A quiet week'}
+                      : stormiestDay.peak.level.index > 0
+                        ? <><span style={{ color: ink(stormiestDay.peak.level.color), fontWeight: 600 }}>{stormiestDay.peak.level.label}</span> risk {weekDay(stormiestDay.date)}</>
+                        : 'A quiet week'}
                   </span>
                 </div>
-                <div className="storm-week">
+                <div className={`storm-week${weekIcons ? '' : ' storm-week--plain'}`}>
                   {stormWeek.map(d => {
                     const { level, kind } = d.peak
+                    const dayHours = stormAll.filter(h => h.time.startsWith(d.date))
+                    const canOpen = dayHours.length > 1
+                    const open = canOpen && stormDayOpen === d.date
                     return (
-                      <div key={d.date} className="storm-week-row">
-                        <span className="storm-week-day">{weekDay(d.date)}</span>
-                        <span className="storm-week-icon" style={{ color: ink(level.color) }}>
-                          {(level.index > 0 || d.thunder) && (
-                            <StormIcon kind={d.thunder ? 'thunder' : kind} size={15} />
+                      <div key={d.date} className="storm-week-item">
+                        <button
+                          type="button"
+                          className={`storm-week-row${open ? ' storm-week-row--open' : ''}`}
+                          aria-expanded={canOpen ? open : undefined}
+                          disabled={!canOpen}
+                          onClick={() => setStormDayOpen(open ? null : d.date)}
+                        >
+                          <span className="storm-week-day">{weekDay(d.date)}</span>
+                          {weekIcons && (
+                            <span className="storm-week-icon" style={{ color: ink(level.color) }}>
+                              {(level.index > 0 || d.thunder) && (
+                                <StormIcon kind={d.thunder ? 'thunder' : kind} size={15} />
+                              )}
+                            </span>
                           )}
-                        </span>
-                        <span className="storm-week-track">
-                          <span className="storm-week-fill" style={{ width: `${Math.max(d.peak.score, 3)}%`, background: ink(level.color) }} />
-                        </span>
-                        <span className="storm-week-lbl">{level.label}</span>
+                          <span className="storm-week-track">
+                            <span className="storm-week-fill" style={{ width: `${stormBarPct(d.peak)}%`, background: ink(level.color) }} />
+                          </span>
+                          <span className="storm-week-lbl" style={{ color: ink(level.color) }}>
+                            {level.label}
+                            {canOpen && <ChevronDown size={12} className="storm-week-chevron" aria-hidden="true" />}
+                          </span>
+                        </button>
+                        {open && (
+                          <div className="storm-week-hours">
+                            <StormHourlyChart
+                              hours={dayHours} timezone={timezone} ink={ink}
+                              fromNow={d.date === todayStr}
+                              label={`Storm risk by hour, ${weekDay(d.date)}`}
+                            />
+                          </div>
+                        )}
                       </div>
                     )
                   })}

@@ -6,7 +6,7 @@ That check exists because forecast models are often wrong about right now. Open-
 
 [Web app](https://aleksandarangelov06.github.io/Alek-Weather/) · [Android APK](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) · [Releases](https://github.com/aleksandarangelov06/Alek-Weather/releases)
 
-Current release: web 4.0.7 Beta, Android 2.7 Beta.
+Current release: web 4.0.8 Beta, Android 2.8 Beta.
 
 ## What it does
 

@@ -25,7 +25,6 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
-import java.util.Collections
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -39,24 +38,12 @@ internal class BootOverlay(
 ) : FrameLayout(context), SurfaceHolder.Callback {
 
     private companion object {
-        const val BEAT = 500f
-        const val POPPED = 150f
-        const val LEAVING = 425f
-        const val GONE = 525f
-        const val ROUNDS = 4
-
-        // The glyphs' own loops (index.html's keyframes).
-        const val SPIN_MS = 10_000f
-        const val BREATHE_MS = 2800f
-        const val DRIFT_MS = 3600f
-        const val BOLT_MS = 700f
-
-        // The name rising in, the sky fading in, and the exit. The exit is quicker than
-        // #boot's 0.45s on the web: here it's the last thing between a tap and the app.
-        const val NAME_DELAY_MS = 120f
-        const val NAME_MS = 600f
+        // A clean launch screen: the logo and the name, still, from the first frame
+        // (index.html's #boot). The sky fades in when its look arrives; the exit is quick,
+        // as it's the last thing between a tap and the app.
         const val SKY_FADE_MS = 400L
-        const val FADE_MS = 300f
+        const val FADE_MS = 200f
+        const val SWELL = 0.04f
 
         const val NAME = "Alek Weather"
 
@@ -68,13 +55,7 @@ internal class BootOverlay(
         val TEXT_LIGHT = Color.rgb(0x1A, 0x1A, 0x2E)
         val TEXT_DARK = Color.rgb(0xE6, 0xED, 0xF3)
 
-        val POP = PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
-        val OUT = PathInterpolator(0.4f, 0f, 1f, 1f)
-        val EASE = PathInterpolator(0.42f, 0f, 0.58f, 1f)
-        val EASE_IN = PathInterpolator(0.42f, 0f, 1f, 1f)
-        val EASE_OUT = PathInterpolator(0f, 0f, 0.58f, 1f)
         val SKY_EASE = PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
-        val RISE = PathInterpolator(0.16f, 1f, 0.3f, 1f)
         val LIFT = PathInterpolator(0.4f, 0f, 0.2f, 1f)
     }
 
@@ -83,20 +64,16 @@ internal class BootOverlay(
     /** The system animation scale; 0 is animations off, which a page sees as prefers-reduced-motion. */
     private val animScale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
 
-    /** Reduced motion, as on the page: the slides cross-fade, nothing inside them moves. */
+    /** Reduced motion, as on the page: the exit is a plain fade, without the swell. */
     private val still = animScale == 0f
 
     private val stagePx = px(BootArt.STAGE_DP)
-    private val glyphInsetPx = px(BootArt.GLYPH_INSET_DP)
-    private val glyphPx = px(BootArt.GLYPH_DP)
     private val layerLeft = FloatArray(BootArt.LAYERS.size) { px(BootArt.LAYERS[it].left) }
     private val layerTop = FloatArray(BootArt.LAYERS.size) { px(BootArt.LAYERS[it].top) }
-    private val layerBox = FloatArray(BootArt.LAYERS.size) { px(BootArt.LAYERS[it].size) }
 
-    /** Room around the stage for the pop's overshoot, the exit's swell and the falling drops. */
+    /** Room around the stage for the exit's swell. */
     private val marginPx = px(24f)
     private val gapPx = px(22f)
-    private val risePx = 8f * density
     private val shadowPadPx = px(12f)
 
     private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -111,7 +88,6 @@ internal class BootOverlay(
     private val surfaceWidth = ceil(max(stagePx, nameWidth + 2f * shadowPadPx) + 2f * marginPx).toInt()
     private val surfaceHeight = ceil(marginPx + stagePx + gapPx + nameHeight + marginPx).toInt()
 
-    private val order = sequence(BootArt.SLIDES)
     private val sky = SkyView(context)
     private val surface = SurfaceView(context)
 
@@ -247,31 +223,16 @@ internal class BootOverlay(
         }
     }
 
-    private fun sequence(count: Int): IntArray {
-        val seq = ArrayList<Int>(count * ROUNDS)
-        repeat(ROUNDS) {
-            val round = (0 until count).shuffled().toMutableList()
-            if (seq.isNotEmpty() && round[0] == seq.last()) Collections.swap(round, 0, 1)
-            seq.addAll(round)
-        }
-        val n = seq.size
-        if (seq[n - 1] == seq[0]) Collections.swap(seq, n - 1, n - 2)
-        return seq.toIntArray()
-    }
-
     private fun alpha(f: Float) = (f * 255f).roundToInt().coerceIn(0, 255)
 
-    /** Draws the stage and the name, every frame, on the overlay's own thread. */
+    /** Draws the logo and the name on the overlay's own thread: each frame, so a new look or art shows at once. */
     private inner class Drawer : Choreographer.FrameCallback {
         private var choreographer: Choreographer? = null
         private var looping = false
-        private var start = 0L
         private var liftAt = 0L
         private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
         private var nameCache: Bitmap? = null
         private var nameDrawn = -1
-        private var slideAlpha = 0f
-        private var slideScale = 1f
 
         fun wake() {
             if (released || looping) return
@@ -283,8 +244,6 @@ internal class BootOverlay(
         override fun doFrame(frameTimeNanos: Long) {
             looping = false
             if (released) return
-            if (start == 0L) start = frameTimeNanos
-            val t = (frameTimeNanos - start) / 1_000_000f
 
             var fade = 1f
             var swell = 1f
@@ -295,7 +254,7 @@ internal class BootOverlay(
                 val p = LIFT.getInterpolation(x)
                 fade = 1f - p
                 // The stage swells a touch as it goes.
-                if (!still) swell = 1f + 0.08f * p
+                if (!still) swell = 1f + SWELL * p
             }
 
             val drew = synchronized(lock) {
@@ -306,7 +265,7 @@ internal class BootOverlay(
                     null
                 } ?: return@synchronized false
                 try {
-                    draw(canvas, t, fade, swell)
+                    draw(canvas, fade, swell)
                 } finally {
                     try {
                         h.unlockCanvasAndPost(canvas)
@@ -324,7 +283,7 @@ internal class BootOverlay(
             }
         }
 
-        private fun draw(canvas: Canvas, t: Float, fade: Float, swell: Float) {
+        private fun draw(canvas: Canvas, fade: Float, swell: Float) {
             canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
             if (fade <= 0f) return
             val width = canvas.width.toFloat()
@@ -334,156 +293,30 @@ internal class BootOverlay(
             val stageTop = marginPx
             canvas.save()
             if (swell != 1f) canvas.scale(swell, swell, stageLeft + stagePx / 2f, stageTop + stagePx / 2f)
-            drawSlides(canvas, t, stageLeft, stageTop)
+            drawLogo(canvas, stageLeft, stageTop)
             canvas.restore()
-            drawName(canvas, t, width)
+            drawName(canvas, width)
             if (faded) canvas.restore()
         }
 
-        private fun drawSlides(canvas: Canvas, t: Float, stageLeft: Float, stageTop: Float) {
-            val layers = BootArt.LAYERS
+        // The logo slide (BootArt's slide 0) fills the stage, each layer at rest.
+        private fun drawLogo(canvas: Canvas, stageLeft: Float, stageTop: Float) {
             val drawn = art
-            for (s in 0 until BootArt.SLIDES) {
-                slide(s, t)
-                if (slideAlpha <= 0f) continue
-                val inset = if (s == 0) 0f else glyphInsetPx
-                val size = if (s == 0) stagePx else glyphPx
-                val left = stageLeft + inset
-                val top = stageTop + inset
-                val grouped = slideAlpha < 1f
-                if (grouped) {
-                    val pad = size * 0.3f
-                    canvas.saveLayerAlpha(left - pad, top - pad, left + size + pad, top + size + pad, alpha(slideAlpha))
-                }
+            bitmapPaint.alpha = 255
+            for (i in BootArt.LAYERS.indices) {
+                if (BootArt.LAYERS[i].slide != 0) continue
+                val d = drawn[i] ?: continue
                 canvas.save()
-                if (slideScale != 1f) canvas.scale(slideScale, slideScale, left + size / 2f, top + size / 2f)
-                for (i in layers.indices) {
-                    if (layers[i].slide != s) continue
-                    val d = drawn[i] ?: continue
-                    drawLayer(canvas, i, d, t, left, top)
-                }
+                canvas.translate(stageLeft + layerLeft[i], stageTop + layerTop[i])
+                canvas.drawBitmap(d.bitmap, d.left, d.top, bitmapPaint)
                 canvas.restore()
-                if (grouped) canvas.restore()
             }
         }
 
-        private fun slide(s: Int, t: Float) {
-            val total = order.size * BEAT
-            val time = t % total
-            var a = 0f
-            var scale = 0.6f
-            for (i in order.indices) {
-                if (order[i] != s) continue
-                var local = time - i * BEAT
-                if (local < 0f) {
-                    if (t < total) continue
-                    local += total
-                }
-                if (local >= GONE) continue
-                when {
-                    local < POPPED -> {
-                        val p = (if (still) EASE_OUT else POP).getInterpolation(local / POPPED)
-                        a = p
-                        scale = 0.4f + 0.6f * p
-                    }
-                    local < LEAVING -> {
-                        a = 1f
-                        scale = 1f
-                    }
-                    else -> {
-                        val p = (if (still) EASE_IN else OUT).getInterpolation((local - LEAVING) / (GONE - LEAVING))
-                        a = 1f - p
-                        scale = 1f - 0.4f * p
-                    }
-                }
-                break
-            }
-            slideAlpha = a.coerceIn(0f, 1f)
-            slideScale = if (still) 1f else scale
-        }
-
-        private fun drawLayer(canvas: Canvas, i: Int, d: BootArt.Drawn, t: Float, slideLeft: Float, slideTop: Float) {
-            val layer = BootArt.LAYERS[i]
-            val box = layerBox[i]
-            var dx = 0f
-            var dy = 0f
-            var turn = 0f
-            var scale = 1f
-            var a = 1f
-            if (!still) {
-                when (layer.motion) {
-                    BootArt.Motion.SPIN -> turn = 360f * (t % SPIN_MS) / SPIN_MS
-                    BootArt.Motion.BREATHE -> {
-                        val u = (t % BREATHE_MS) / BREATHE_MS
-                        val p = if (u < 0.5f) EASE.getInterpolation(u * 2f) else 1f - EASE.getInterpolation(u * 2f - 1f)
-                        scale = 1f + 0.06f * p
-                    }
-                    BootArt.Motion.DRIFT -> {
-                        val u = (t % DRIFT_MS) / DRIFT_MS
-                        val back = (t / DRIFT_MS).toInt() % 2 == 1
-                        val p = EASE.getInterpolation(if (back) 1f - u else u)
-                        dx = (-0.03f + 0.06f * p) * box
-                        dy = -0.015f * p * box
-                    }
-                    BootArt.Motion.DROP -> {
-                        val u = ((t + layer.leadMs) % layer.fallMs) / layer.fallMs
-                        dy = (-0.06f + 0.22f * u) * box
-                        a = when {
-                            u < 0.2f -> u / 0.2f
-                            u < 0.55f -> 1f
-                            else -> 1f - (u - 0.55f) / 0.45f
-                        }
-                    }
-                    BootArt.Motion.FLAKE -> {
-                        val u = ((t + layer.leadMs) % layer.fallMs) / layer.fallMs
-                        if (u < 0.5f) {
-                            val p = EASE.getInterpolation(u * 2f)
-                            dx = 0.035f * p * box
-                            dy = (-0.10f + 0.14f * p) * box
-                        } else {
-                            val p = EASE.getInterpolation(u * 2f - 1f)
-                            dx = (0.035f - 0.055f * p) * box
-                            dy = (0.04f + 0.14f * p) * box
-                        }
-                        a = when {
-                            u < 0.25f -> EASE.getInterpolation(u * 4f)
-                            u < 0.75f -> 1f
-                            else -> 1f - EASE.getInterpolation((u - 0.75f) * 4f)
-                        }
-                    }
-                    BootArt.Motion.BOLT -> a = bolt((t % BOLT_MS) / BOLT_MS)
-                    BootArt.Motion.STILL -> Unit
-                }
-            }
-            if (a <= 0f) return
-            canvas.save()
-            canvas.translate(slideLeft + layerLeft[i] + dx, slideTop + layerTop[i] + dy)
-            if (turn != 0f) canvas.rotate(turn, box / 2f, box / 2f)
-            if (scale != 1f) canvas.scale(scale, scale, box / 2f, box / 2f)
-            bitmapPaint.alpha = alpha(a)
-            canvas.drawBitmap(d.bitmap, d.left, d.top, bitmapPaint)
-            canvas.restore()
-        }
-
-        // Two quick strikes, then a hold.
-        private fun bolt(u: Float): Float = when {
-            u < 0.30f -> 1f
-            u < 0.34f -> 1f - 0.85f * (u - 0.30f) / 0.04f
-            u < 0.38f -> 0.15f + 0.85f * (u - 0.34f) / 0.04f
-            u < 0.42f -> 1f - 0.85f * (u - 0.38f) / 0.04f
-            u < 0.46f -> 0.15f + 0.85f * (u - 0.42f) / 0.04f
-            else -> 1f
-        }
-
-        // The name rises in a beat after the stage starts.
-        private fun drawName(canvas: Canvas, t: Float, width: Float) {
-            val x = ((t - NAME_DELAY_MS) / NAME_MS).coerceIn(0f, 1f)
-            if (x <= 0f) return
-            val p = RISE.getInterpolation(x)
-            val dy = if (still) 0f else risePx * (1f - p)
+        private fun drawName(canvas: Canvas, width: Float) {
             val bitmap = nameBitmap()
-            bitmapPaint.alpha = alpha(p)
-            canvas.drawBitmap(bitmap, (width - bitmap.width) / 2f, marginPx + stagePx + gapPx - shadowPadPx + dy, bitmapPaint)
+            bitmapPaint.alpha = 255
+            canvas.drawBitmap(bitmap, (width - bitmap.width) / 2f, marginPx + stagePx + gapPx - shadowPadPx, bitmapPaint)
         }
 
         // The name, set once per look rather than every frame.

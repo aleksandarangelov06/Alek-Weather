@@ -63,6 +63,7 @@
     return true
   }
 
+  // Only LoadingScreen's copy of the stage cycles; the launch screen (#boot) shows the
+  // logo still.
   window.alekBootCycle = start
-  if (!document.documentElement.hasAttribute('data-native-boot')) start(document.querySelector('#boot .boot-stage'))
 })()

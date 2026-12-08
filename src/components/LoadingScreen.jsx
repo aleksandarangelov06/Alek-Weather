@@ -66,6 +66,10 @@ const SWAP_MS = 2400        // a new line this often
 const SLOW_AFTER_MS = 7000  // when it switches to SLOW_LINES
 const SLOW_SWAP_MS = 3600   // and how often those change (slower: less fidgety)
 const RECENT = 4            // lines not reused until this many others have shown
+const ROLL_MS = 700         // one line rolling up into place
+const ROLL_EASE = 'cubic-bezier(0.45, 0, 0.15, 1)'
+const FADE_OUT_MS = 200     // reduced motion: the line fades out, then in with the new text
+const FADE_IN_MS = 300
 
 function linePool() {
   const hour = new Date().getHours()
@@ -78,23 +82,72 @@ function pickFresh(pool, recent) {
   return from[Math.floor(Math.random() * from.length)]
 }
 
-function useLoadingLines() {
-  const [first] = useState(() => pickFresh(linePool(), []))
-  const [lines, setLines] = useState(() => [{ id: 0, text: first, out: false }])
+function lineEl(text) {
+  const el = document.createElement('span')
+  el.className = 'loading-cycle-line'
+  el.textContent = text
+  return el
+}
+
+// The lines roll through a masked window like a ticker: the next one is added below the
+// current one and the whole reel slides up one line, as one movement. Driven with the
+// Web Animations API straight on the DOM, so a swap never waits on a React render.
+function useLoadingTicker(reelRef) {
   const [slow, setSlow] = useState(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const reel = reelRef.current
+    if (!reel) return
     const started = performance.now()
     const pool = linePool()
+    const first = pickFresh(pool, [])
     const recent = [first]
     const recentSlow = []
-    let id = 0
+    const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     let timer = 0
-    const show = (text) => {
-      id += 1
-      const next = { id, text, out: false }
-      setLines((current) => [{ ...current[current.length - 1], out: true }, next])
+    let anim = null
+    reel.replaceChildren(lineEl(first))
+
+    // Ends any swap still running, leaving just the newest line.
+    const settle = () => {
+      anim?.cancel()
+      anim = null
+      while (reel.childElementCount > 1) reel.firstElementChild.remove()
     }
+
+    const roll = (text) => {
+      const prev = reel.lastElementChild
+      const next = lineEl(text)
+      reel.appendChild(next)
+      const distance = next.offsetTop - prev.offsetTop
+      const run = reel.animate(
+        [{ transform: 'none' }, { transform: `translateY(${-distance}px)` }],
+        { duration: ROLL_MS, easing: ROLL_EASE, fill: 'forwards' },
+      )
+      anim = run
+      // Dropping the old line and the reel's offset in the same task: no frame between.
+      run.finished.then(() => { if (anim === run) settle() }, () => {})
+    }
+
+    const fade = (text) => {
+      const line = reel.lastElementChild
+      const out = line.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_OUT_MS, easing: 'ease-in', fill: 'forwards' })
+      anim = out
+      out.finished.then(() => {
+        if (anim !== out) return
+        line.textContent = text
+        out.cancel()
+        anim = line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_IN_MS, easing: 'ease-out' })
+      }, () => {})
+    }
+
+    const show = (text) => {
+      settle()
+      if (typeof reel.animate !== 'function') reel.lastElementChild.textContent = text
+      else if (still) fade(text)
+      else roll(text)
+    }
+
     const tick = () => {
       const elapsed = performance.now() - started
       if (elapsed >= SLOW_AFTER_MS - 50) {
@@ -114,16 +167,22 @@ function useLoadingLines() {
       timer = setTimeout(tick, Math.min(SWAP_MS, SLOW_AFTER_MS - (performance.now() - started)))
     }
     timer = setTimeout(tick, Math.min(SWAP_MS, SLOW_AFTER_MS))
-    return () => clearTimeout(timer)
-  }, [first])
+    return () => {
+      clearTimeout(timer)
+      anim?.cancel()
+      anim = null
+      reel.replaceChildren()
+    }
+  }, [reelRef])
 
-  return { lines, slow }
+  return slow
 }
 
 export function LoadingScreen() {
   const hostRef = useRef(null)
   const stageRef = useRef(null)
-  const { lines, slow } = useLoadingLines()
+  const reelRef = useRef(null)
+  const slow = useLoadingTicker(reelRef)
 
   // Going: the stage stays a moment, fading, as the forecast's icon flies out of it.
   // A layout cleanup, so it moves while still on screen, before the page paints.
@@ -174,14 +233,8 @@ export function LoadingScreen() {
       <div ref={hostRef} className="loading-cycle-host" />
       <div className="loading-cycle-text" aria-hidden="true">
         <p className="loading-cycle-headline">
-          {lines.map((line) => (
-            <span
-              key={line.id}
-              className={`loading-cycle-line${line.out ? ' loading-cycle-line--out' : line.id > 0 ? ' loading-cycle-line--in' : ''}`}
-            >
-              {line.text}
-            </span>
-          ))}
+          {/* Filled and animated by useLoadingTicker; React leaves its children alone. */}
+          <span ref={reelRef} className="loading-cycle-reel" />
         </p>
       </div>
       <span className="loading-cycle-sr">

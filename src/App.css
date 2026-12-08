@@ -2486,13 +2486,15 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: clamp(13px, 9cqi, 17px);
+  font-size: clamp(12px, 7cqi, 17px);
   font-weight: 300;
   line-height: 1.2;
   white-space: nowrap;
 }
 
-@container (min-width: 130px) {
+/* Side by side only once both columns fit: below this the times column squeezed the
+   label, value and "until sunset" into clipped fragments. */
+@container (min-width: 190px) {
   .sun-body {
     flex-direction: row;
     align-items: stretch;
@@ -3300,6 +3302,39 @@ html:has(.detail-page) {
   font-size: 11px;
   color: var(--text-tertiary);
 }
+/* The last hour's label ends flush with the chart, spilling left over the empty columns. */
+.storm-chart-axis span.storm-chart-axis-end {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The next 24 hours when every one is Minimal: one strip, not a chart of identical stubs. */
+.storm-quiet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.storm-quiet-strip {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  opacity: 0.7;
+}
+.storm-quiet-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+/* What it takes to lift the level, under Rain / Gusts / Energy. */
+.storm-stats-note {
+  margin: -6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+}
 .sky-active .storm-chart-bars {
   --storm-grid: rgba(255, 255, 255, 0.1);
   border-bottom-color: rgba(255, 255, 255, 0.15);
@@ -3312,20 +3347,48 @@ html:has(.detail-page) {
 }
 .storm-week-row {
   display: grid;
-  grid-template-columns: 46px 16px minmax(0, 1fr) 68px;
+  grid-template-columns: 46px 16px minmax(0, 1fr) 84px;
   align-items: center;
   gap: 10px;
+  width: 100%;
   height: 30px;
   padding: 0 12px;
+  border: none;
   border-radius: 10px;
   background: var(--hover-subtle);
+  font: inherit;
   font-size: 13.5px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
 }
-.storm-week-row:first-child {
+.storm-week-row:disabled { cursor: default; }
+/* No day has an icon: drop the empty column so the bars start right after the day. */
+.storm-week--plain .storm-week-row {
+  grid-template-columns: 46px minmax(0, 1fr) 84px;
+}
+.storm-week-item:first-child .storm-week-row {
   background: var(--accent-light);
 }
+.storm-week-row:not(:disabled):hover { background: var(--hover-medium); }
 .sky-active .storm-week-row { background: rgba(255, 255, 255, 0.07); }
-.sky-active .storm-week-row:first-child { background: rgba(255, 255, 255, 0.16); }
+.sky-active .storm-week-item:first-child .storm-week-row { background: rgba(255, 255, 255, 0.16); }
+.sky-active .storm-week-row:not(:disabled):hover { background: rgba(255, 255, 255, 0.12); }
+.storm-week-chevron {
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: transform 0.2s ease;
+}
+.storm-week-row--open .storm-week-chevron { transform: rotate(180deg); }
+/* A day's hours, opened from its row. */
+.storm-week-hours {
+  margin-top: 5px;
+  padding: 10px 12px 8px;
+  border-radius: 10px;
+  background: var(--hover-subtle);
+}
+.sky-active .storm-week-hours { background: rgba(255, 255, 255, 0.07); }
 .storm-week-day {
   color: var(--text-primary);
   font-weight: 500;
@@ -10015,13 +10078,21 @@ button.reorder-row-action:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  animation: loadingTextIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
+  animation: loadingTextIn 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.15s backwards;
 }
 
+/* The ticker's window: one line tall, with a band above and below where the mask fades
+   lines in and out as they roll through. The negative margin keeps the layout as if
+   the bands weren't there; the side padding keeps the sky text-shadow from being cut. */
 .loading-cycle-headline {
-  margin: 0;
-  display: grid;
-  justify-items: center;
+  --roll-band: 0.5em;
+  box-sizing: content-box;
+  height: 1.25em;
+  margin: calc(-1 * var(--roll-band)) -16px;
+  padding: var(--roll-band) 16px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--roll-band), #000 calc(100% - var(--roll-band)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--roll-band), #000 calc(100% - var(--roll-band)), transparent);
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 600;
@@ -10031,16 +10102,17 @@ button.reorder-row-action:focus-visible {
   white-space: nowrap;
 }
 
+/* The lines stacked one under the next, a band apart, so the incoming line starts fully
+   hidden below the window. Its own layer keeps the roll smooth while the forecast loads. */
+.loading-cycle-reel {
+  display: grid;
+  justify-items: center;
+  row-gap: var(--roll-band);
+  will-change: transform;
+}
+
 .loading-cycle-line {
-  grid-area: 1 / 1;
-}
-
-.loading-cycle-line--in {
-  animation: loadingLineIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.08s backwards;
-}
-
-.loading-cycle-line--out {
-  animation: loadingLineOut 0.28s cubic-bezier(0.4, 0, 1, 1) forwards;
+  display: block;
 }
 
 .app.sky-active .loading-cycle {
@@ -10070,23 +10142,12 @@ button.reorder-row-action:focus-visible {
 @keyframes loadingTextIn {
   from { opacity: 0; transform: translateY(6px); }
 }
-@keyframes loadingLineIn {
-  from { opacity: 0; transform: translateY(0.65em); }
-}
-@keyframes loadingLineOut {
-  to { opacity: 0; transform: translateY(-0.65em); }
-}
 @keyframes loadingFadeIn {
   from { opacity: 0; }
 }
-@keyframes loadingFadeOut {
-  to { opacity: 0; }
-}
-/* Reduced motion: the headline and its lines cross-fade in place. */
+/* Reduced motion: the headline fades in; its lines cross-fade in place (LoadingScreen.jsx). */
 @media (prefers-reduced-motion: reduce) {
-  .loading-cycle-text,
-  .loading-cycle-line--in { animation-name: loadingFadeIn; }
-  .loading-cycle-line--out { animation-name: loadingFadeOut; }
+  .loading-cycle-text { animation-name: loadingFadeIn; }
 }
 
 [data-icon-motion="off"] .loading-cycle .boot-slide svg {
@@ -11845,7 +11906,7 @@ a.apk-download-btn {
   .weather-content :is(.glance-acts, .glance-alerts, .alert-row, .detail-card:not(.detail-expand-tile--active), .aqi-pollutant, .hourly-tl-pill, .card--daily .daily-low, .card--daily .daily-high),
   .weather-content :is(.weather-left, .sortable-block) > .card.card--insight:not(.current-card),
   .weather-right > .card:is(.reorder-row, .reorder-removed, .reorder-btn),
-  .detail-page :is(.day-cond-cell, .day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .alert-page-action, .alert-page-panel),
+  .detail-page :is(.day-cond-cell, .day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .storm-week-hours, .alert-page-action, .alert-page-panel),
   .detail-page--details :is(:is(.detail-chart, .aqi-scale):not(.detail-section *), .detail-section:not(.hour-section):not(:has(.storm-week)))
 ) {
   --text-primary: #1a1a2e; --temp-light: 1;
@@ -11884,7 +11945,7 @@ a.apk-download-btn {
     .weather-content :is(.glance-acts, .glance-alerts, .alert-row, .detail-card:not(.detail-expand-tile--active), .aqi-pollutant, .hourly-tl-pill, .card--daily .daily-low, .card--daily .daily-high),
     .weather-content :is(.weather-left, .sortable-block) > .card.card--insight:not(.current-card),
     .weather-right > .card:is(.reorder-row, .reorder-removed, .reorder-btn),
-    .detail-page :is(.day-cond-cell, .day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .alert-page-action, .alert-page-panel),
+    .detail-page :is(.day-cond-cell, .day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .storm-week-hours, .alert-page-action, .alert-page-panel),
     .detail-page--details :is(:is(.detail-chart, .aqi-scale):not(.detail-section *), .detail-section:not(.hour-section):not(:has(.storm-week)))
   ) {
     --text-primary: #1a1a2e; --temp-light: 1;

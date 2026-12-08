@@ -73,7 +73,7 @@ import {
 } from './utils/openPlace'
 import { syncNotificationSettings, notificationPlace, notificationTargetPlace, samePlace } from './utils/notifications'
 import { liftNativeBoot, rememberBootLook } from './utils/bootStage'
-import { bootGlyphRect, flyHeroIcon } from './utils/iconHandoff'
+import { popHeroIcon } from './utils/iconHandoff'
 import { armPageTransition } from './utils/pageTransition'
 import { installTactilePress } from './utils/tactilePress'
 import { haptic, setHapticsEnabled, HAPTICS_KEY } from './utils/haptics'
@@ -222,11 +222,13 @@ const INITIAL_CITY = LAUNCH.place
 const HAS_SAVED_CITY = !!INITIAL_CITY
 
 // Launch boot screen timing (see the #boot effect in App), in ms since page start.
-const BOOT_MIN_MS = 700
-const BOOT_MAX_MS = 8000
+// Kept short: the launch screen is a still logo, so it gets out of the way fast and,
+// when the forecast is slow, hands the wait to LoadingScreen rather than sit there.
+const BOOT_MIN_MS = 350
+const BOOT_MAX_MS = 1200    // from mount: longest it waits for the forecast
 const BOOT_PREP_MS = 150
-const BOOT_FADE_MS = 450
-const BOOT_DONE_MS = 600
+const BOOT_FADE_MS = 220    // index.html's #boot transition
+const BOOT_DONE_MS = 300
 const BOOT_SKY_KEY = 'alek-weather-boot-sky'
 
 const BLOCK_ORDER_KEY = 'alek-weather-block-order'
@@ -648,11 +650,10 @@ function App() {
     const ric = window.requestIdleCallback
     let t, idle
     const lift = () => {
-      const glyph = bootGlyphRect()
       boot.classList.add('boot--out')
       root.dataset.boot = 'lifting'
-      // The forecast's icon takes over from the launch glyph, from where it is.
-      flyHeroIcon(glyph)
+      // The forecast's icon pops in as the launch screen fades.
+      popHeroIcon()
       liftNativeBoot()
       setTimeout(() => {
         boot.remove()

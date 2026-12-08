@@ -1,5 +1,5 @@
 import {
-  CloudLightning, CloudRain, Droplets, Eye, Flower2, Gauge, History, Leaf, Moon, Snowflake,
+  CloudLightning, CloudRain, CloudSun, Droplets, Eye, Flower2, Gauge, History, Leaf, Moon, Snowflake,
   Sun, Sunrise, Sunset, TrendingDown, TrendingUp, Minus, Wind,
 } from 'lucide-react'
 import { AirQualityCard } from './AirQualityCard'
@@ -10,12 +10,12 @@ import { WindTurbine } from '../WindTurbine'
 import { formatHour, getUVLabel, getWindDirection, sunColor, toTemp, SUN_ORANGE, MOON_TINT } from '../../utils/weatherCodes'
 import {
   getAQIInfo, getHumidityInfo, getHumidityNote, getPollenInfo, getPrecipInfo,
-  getPressureInfo, getPressureTrend, getSnowInfo, getStormInfo,
+  getPressureInfo, getPressureTrend, getSnowInfo,
   getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
 } from '../../utils/conditions'
 import { getMoonInfo } from '../../utils/moon'
 import { DetailedMoon } from '../DetailedMoon'
-import { STORM_KIND_NAME, stormHours, stormNote, stormPeak } from '../../utils/stormRisk'
+import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormNote, stormPartColor, stormParts, stormPeak } from '../../utils/stormRisk'
 import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../../utils/sunTimes'
 import { DetailChart } from './DetailChart'
 import { currentHourIndex, METERS_PER_MILE, weekdayLabel } from './webData'
@@ -172,6 +172,8 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     if (focus.id) setPicked(focus.id)
   }
   const navRef = useRef(null)
+  // The day picked in the Storms card, whose hours its chart shows; null for the next 48 hours.
+  const [stormPick, setStormPick] = useState(null)
   // Today's high against the stored normals, if this place has any yet.
   const glance = useClimateGlance({
     latitude: weather.latitude, longitude: weather.longitude, timezone, high: daily.temperature_2m_max?.[0], unit,
@@ -314,6 +316,21 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     return peak ? { date, peak, name: weekdayLabel(date, timezone) } : null
   }).filter(Boolean)
   const stormWorst = stormDays.reduce((best, d) => (!best || d.peak.score > best.peak.score ? d : best), null)
+  // The chart's window: a picked day's hours (indices into stormAll), or the next 48 hours.
+  const stormPickIdx = stormPick
+    ? stormAll.flatMap((h, i) => (h.time.startsWith(stormPick) ? [i] : []))
+    : []
+  const stormView = stormPickIdx.length > 1 ? stormPickIdx : null
+  const stormSeries = stormView ? stormView.map((i) => stormAll[i]) : stormAhead
+  const stormSeriesNight = stormView ? stormView.map((i) => hourly.is_day?.[hStart + i] === 0) : aheadNight
+  const stormStartsNow = !stormView || stormView[0] === 0
+  const stormSeriesQuiet = stormSeries.every((h) => h.level.index === 0)
+  const stormSeriesEnd = stormSeries[stormSeries.length - 1]
+  // The first hour above Minimal in the forecast, for the quiet panel.
+  const stormNextActive = stormAll.find((h) => h.level.index > 0) ?? null
+  const stormWhen = (h) => `${weekdayLabel(h.time.slice(0, 10), timezone)} ${formatHour(h.time, timezone)}`
+  const stormPickName = stormView ? weekdayLabel(stormPick, timezone) : null
+  const stormEnergyColor = stormNow?.cape != null ? stormPartColor(stormParts({ cape: stormNow.cape }).thunder) : undefined
 
   const metricSnow = units.precip === 'mm'
   const snowNumber = (inches) => (metricSnow ? inches * 2.54 : inches).toFixed(1)
@@ -405,42 +422,90 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
         note={stormNote(stormNow, stormNext, stormNext ? formatHour(stormNext.time, timezone) : '')}
         color={tint(stormNow.level.color)}
       >
-        {chart({
-          label: 'Storm risk',
-          values: stormAhead.map((h) => h.score),
-          color: tint(stormNow.level.color),
-          step: 25,
-          domain: [0, 100],
-          describe: (k) => {
-            const h = stormAhead[k]
-            if (!h) return 'No reading'
-            return h.level.index > 0 && h.kind ? `${h.level.label} · ${STORM_KIND_NAME[h.kind]}` : h.level.label
-          },
-        })}
+        <div className="web-storm-scope">
+          <span className="web-storm-scope-title">
+            {stormView ? (stormPickName === 'Today' ? 'Rest of today' : stormPickName) : `Next ${stormSeries.length} hours`}
+          </span>
+          {stormView && (
+            <button type="button" className="web-storm-scope-reset" onClick={() => setStormPick(null)}>
+              Show next {stormAhead.length} hours
+            </button>
+          )}
+        </div>
+        {stormSeriesQuiet ? (
+          // Every hour Minimal: a quiet panel, not a flat line along the floor of an empty chart.
+          <div className="web-storm-quiet">
+            <span className="web-storm-quiet-icon" style={{ color: tint(stormNow.level.color) }}>
+              <CloudSun size={26} aria-hidden="true" />
+            </span>
+            <span className="web-storm-quiet-head">
+              {stormView
+                ? `Quiet all ${stormPickName === 'Today' ? 'of the rest of today' : `day ${stormPickName}`}`
+                : `Quiet through ${stormWhen(stormSeriesEnd)}`}
+            </span>
+            <span className="web-storm-quiet-sub">
+              {stormNextActive
+                ? <>Next above Minimal: <span style={{ color: tint(stormNextActive.level.color), fontWeight: 650 }}>{stormNextActive.level.label}</span> {stormWhen(stormNextActive)}</>
+                : 'Nothing above Minimal anywhere in the forecast.'}
+            </span>
+            <span className="web-storm-quiet-strip" style={{ background: tint(stormNow.level.color) }} aria-hidden="true" />
+          </div>
+        ) : (
+          <DetailChart
+            label="Storm risk"
+            times={stormSeries.map((h) => h.time)}
+            night={stormSeriesNight}
+            timezone={timezone}
+            startsNow={stormStartsNow}
+            // Minimal is one level, so it sits on the floor: the line only rises for a higher level.
+            values={stormSeries.map((h) => (h.level.index > 0 ? h.score : 0))}
+            color={tint(stormNow.level.color)}
+            step={25}
+            domain={[0, 100]}
+            describe={(k) => {
+              const h = stormSeries[k]
+              if (!h) return 'No reading'
+              return h.level.index > 0 && h.kind ? `${h.level.label} · ${STORM_KIND_NAME[h.kind]}` : h.level.label
+            }}
+          />
+        )}
         {stormDays.length > 1 && (
           <div className="web-storm-week">
-            <span className="web-storm-week-title">Next {stormDays.length} days</span>
+            <span className="web-storm-week-title">Next {stormDays.length} days · click a day for its hours</span>
             <ol className="web-storm-days" aria-label="Peak storm risk for each day">
-              {stormDays.map(({ date, peak, name }) => (
-                <li
-                  key={date}
-                  className="web-storm-day"
-                  title={`${name}: ${peak.level.label}${peak.kind ? `, ${STORM_KIND_NAME[peak.kind].toLowerCase()}` : ''}`}
-                  aria-label={`${name}: ${peak.level.label}`}
-                >
-                  <span className="web-storm-day-col" aria-hidden="true">
-                    <span
-                      className="web-storm-day-bar"
-                      style={{
-                        height: `${Math.max(8, Math.min(100, peak.score))}%`,
-                        background: tint(peak.level.color),
-                        opacity: peak.level.index === 0 ? 0.35 : 1,
-                      }}
-                    />
-                  </span>
-                  <span className="web-storm-day-name" aria-hidden="true">{name}</span>
-                </li>
-              ))}
+              {stormDays.map(({ date, peak, name }) => {
+                const on = stormView != null && stormPick === date
+                const hours = stormAll.filter((h) => h.time.startsWith(date)).length
+                return (
+                  <li key={date}>
+                    <button
+                      type="button"
+                      className={`web-storm-day${on ? ' is-on' : ''}`}
+                      aria-pressed={on}
+                      disabled={hours < 2}
+                      onClick={() => setStormPick(on ? null : date)}
+                      title={`${name}: ${peak.level.label}${peak.level.index > 0 && peak.kind ? `, ${STORM_KIND_NAME[peak.kind].toLowerCase()}` : ''}`}
+                      aria-label={`${name}: ${peak.level.label}. Show its hours.`}
+                    >
+                      <span className="web-storm-day-col" aria-hidden="true">
+                        <span
+                          className="web-storm-day-bar"
+                          style={{
+                            // Minimal days share one stub, so a taller bar always means a higher level.
+                            height: `${peak.level.index > 0 ? Math.max(8, Math.min(100, peak.score)) : 8}%`,
+                            background: tint(peak.level.color),
+                            opacity: peak.level.index === 0 ? 0.35 : 1,
+                          }}
+                        />
+                      </span>
+                      <span className="web-storm-day-name" aria-hidden="true">{name}</span>
+                      <span className="web-storm-day-level" style={{ color: tint(peak.level.color) }} aria-hidden="true">
+                        {peak.level.label}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
             </ol>
           </div>
         )}
@@ -463,10 +528,16 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
             {
               label: 'Storm energy',
               value: stormNow.cape != null ? `${Math.round(stormNow.cape).toLocaleString('en-US')} J/kg` : null,
-              color: stormNow.cape != null ? tint(getStormInfo(stormNow.cape).color) : undefined,
+              // Plain until it is enough to lift the level past Minimal by itself.
+              color: stormEnergyColor ? tint(stormEnergyColor) : undefined,
             },
           ]}
         />
+        <p className="web-storm-note">
+          Risk rises past Minimal with a {STORM_THRESHOLDS.pop}% chance of rain,
+          gusts of {unitText('wind', STORM_THRESHOLDS.gustMph, units)} {unitSuffix('wind', units)},
+          or {STORM_THRESHOLDS.cape} J/kg of energy.
+        </p>
       </Panel>
     ) : null,
 

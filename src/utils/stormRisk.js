@@ -37,6 +37,15 @@ export function stormLevel(score) {
   return { index, ...LEVELS[index] }
 }
 
+// A part scoring this much lifts the level past Minimal on its own (see STORM_THRESHOLDS).
+const PART_COUNTS = 20
+
+// What one part needs to reach PART_COUNTS: rain chance (%), gusts (mph) and CAPE (J/kg).
+export const STORM_THRESHOLDS = { pop: 50, gustMph: 40, cape: 300 }
+
+// The colour of one part, or undefined while it is too small to count toward the level.
+export const stormPartColor = (score) => (score >= PART_COUNTS ? stormLevel(score).color : undefined)
+
 export function stormParts({ cape, code, pop, gust, severe = false }) {
   const p = Number.isFinite(pop) ? pop : 0
   const thunderCode = THUNDER_CODES.has(code)

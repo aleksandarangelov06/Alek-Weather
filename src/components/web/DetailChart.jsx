@@ -53,7 +53,8 @@ function tickStep(min, max, step) {
  * when given, writes the tooltip's reading for hour k instead. `domain` fixes
  * the scale (0 to 100 for percentages); otherwise it fits the values.
  */
-export function DetailChart({ values, times, night, timezone, color = 'var(--accent)', step = 5, domain, format, describe, label }) {
+// `startsNow` is false for a window that starts later (a picked day): its first hour gets a time, not "Now".
+export function DetailChart({ values, times, night, timezone, color = 'var(--accent)', step = 5, domain, format, describe, label, startsNow = true }) {
   const [ref, { width, height }] = useBox()
   const H = Math.max(MIN_H, Math.round(height))
   const AXIS_Y = H - 8
@@ -111,7 +112,7 @@ export function DetailChart({ values, times, night, timezone, color = 'var(--acc
     pick(moves[e.key])
   }
 
-  const when = (k) => (k === 0 ? 'Now' : `${weekdayLabel(times[k].slice(0, 10), timezone)} ${hourLabel(times[k])}`)
+  const when = (k) => (k === 0 && startsNow ? 'Now' : `${weekdayLabel(times[k].slice(0, 10), timezone)} ${hourLabel(times[k])}`)
   const reading = (k) => {
     if (describe) return describe(k)
     const v = values[k]
@@ -130,7 +131,7 @@ export function DetailChart({ values, times, night, timezone, color = 'var(--acc
       className="web-dx-chart"
       tabIndex={0}
       role="group"
-      aria-label={`${label ?? 'Reading'} over the next ${n} hours. Use the left and right arrow keys to read each hour.`}
+      aria-label={`${label ?? 'Reading'} ${startsNow ? `over the next ${n} hours` : `for ${weekdayLabel(times[0].slice(0, 10), timezone)}`}. Use the left and right arrow keys to read each hour.`}
       onPointerMove={onPointerMove}
       onPointerLeave={() => { if (!keyed) setCursor(null) }}
       onKeyDown={onKeyDown}
@@ -184,17 +185,17 @@ export function DetailChart({ values, times, night, timezone, color = 'var(--acc
             )
           })}
 
-          {finite(values[0]) && <circle className="web-dx-now" cx={x(0)} cy={y(values[0])} r="4" style={{ stroke: color }} />}
+          {startsNow && finite(values[0]) && <circle className="web-dx-now" cx={x(0)} cy={y(values[0])} r="4" style={{ stroke: color }} />}
 
           {times.slice(0, n).map((t, k) => (k === 0 || hourOf(k) % every === 0 ? (
             <text
               key={`x${k}`}
-              className={`web-dx-hour${k === 0 ? ' web-dx-hour--now' : ''}`}
+              className={`web-dx-hour${k === 0 && startsNow ? ' web-dx-hour--now' : ''}`}
               x={x(k)}
               y={AXIS_Y}
               textAnchor={k === 0 ? 'start' : k === n - 1 ? 'end' : 'middle'}
             >
-              {k === 0 ? 'Now' : hourLabel(t)}
+              {k === 0 && startsNow ? 'Now' : hourLabel(t)}
             </text>
           ) : null))}
 

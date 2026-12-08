@@ -30,7 +30,7 @@
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         background: var(--boot-bg); color: var(--boot-text);
         font-family: 'Google Sans', 'Product Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.45s;
+        transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.22s;
         will-change: opacity;
       }
       @media (prefers-color-scheme: dark) {
@@ -100,8 +100,13 @@
         margin: 22px 0 0; font-size: 24px; font-weight: 500; letter-spacing: -0.01em;
         animation: boot-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.12s backwards;
       }
+      /* The launch screen is clean: the logo and the name, still, from the first frame.
+         Only LoadingScreen's copy of this stage cycles through the weather. */
+      #boot .boot-slide:not(.boot-slide--logo) { display: none; }
+      #boot .boot-slide, #boot .boot-stage svg, #boot .boot-name { animation: none; }
       /* On the way out the stage swells a touch as the screen fades. */
-      #boot.boot--out .boot-stage { transform: scale(1.08); }
+      #boot .boot-stage { transition-duration: 0.22s; }
+      #boot.boot--out .boot-stage { transform: scale(1.04); }
 
       @keyframes boot-slide {
         0%   { opacity: 0; transform: scale(0.4); animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); }
