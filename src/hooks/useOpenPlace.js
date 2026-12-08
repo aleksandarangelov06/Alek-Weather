@@ -21,7 +21,8 @@ const SWITCH_WINDOW_MS = 20 * 1000
  */
 export function useOpenPlace({ openTo, home, cities, location, launch, fetchWeather, busy }) {
   const [autoPlace, setAutoPlace] = useState(() => (openTo === 'nearest' && launch.byFix ? launch.place : loadAutoPlace()))
-  const anchor = useRef({ place: launch.place, until: launch.at + SWITCH_WINDOW_MS })
+  // A place opened from a link stays put: the window to move off it is already shut.
+  const anchor = useRef({ place: launch.place, until: launch.linked ? 0 : launch.at + SWITCH_WINDOW_MS })
 
   useEffect(() => { saveAutoPlace(autoPlace) }, [autoPlace])
 

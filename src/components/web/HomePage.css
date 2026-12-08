@@ -145,6 +145,10 @@
   color: inherit;
 }
 
+/* Says so when a refresh fails. Kept in the page while empty, so screen readers hear it
+   when it fills (a region that was display: none often goes unannounced). */
+.wh-refresh-note { font-weight: 600; }
+
 .wh-places {
   grid-column: 1 / -1;
   display: flex;
@@ -319,7 +323,12 @@
    the map edge to edge and taller than the phone's. */
 .wh-radar {
   --wh-map-h: 340px;
-  --wh-map-min: 280px;
+  --wh-map-min: 180px;
+  /* Beside the reading, the reading sets the row's height: the radar's own size
+     doesn't count (size containment), so the reading never stretches into a gap
+     above its hours. The radar stretches to match, never shorter than this. */
+  contain: size;
+  min-height: 380px;
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -822,13 +831,14 @@
 .wh-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 8px 20px;
 }
 
 .wh-foot .source-note {
   margin: 0;
+  text-align: center;
 }
 
 .sky-lvl-slight .wh-foot,
@@ -871,7 +881,8 @@
   .wh-lower {
     grid-template-columns: minmax(0, 1fr);
   }
-  .wh-radar { --wh-map-h: 300px; --wh-map-min: 300px; }
+  /* Stacked, nothing sits beside it: the radar sizes itself again. */
+  .wh-radar { --wh-map-h: 300px; --wh-map-min: 300px; contain: none; min-height: 0; }
 }
 
 @media (max-width: 720px) {

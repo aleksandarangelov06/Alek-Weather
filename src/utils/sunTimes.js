@@ -21,6 +21,22 @@ function halfArc(latDeg, dec, alt) {
   return (Math.acos(c) / RAD) * 4 // degrees of hour angle → minutes
 }
 
+/**
+ * The sun's altitude in degrees through a day, as a function of minutes after local
+ * midnight. Shifted so 0 is sunrise and sunset (the disc's top edge, with refraction),
+ * so it crosses zero at the forecast's own times. `noon` is solar noon in minutes.
+ */
+export function sunAltitude(dateIso, latitude, noon) {
+  const dec = declination(dateIso)
+  const phi = latitude * RAD
+  const a = Math.sin(phi) * Math.sin(dec)
+  const b = Math.cos(phi) * Math.cos(dec)
+  return (minute) => {
+    const h = ((minute - noon) / 4) * RAD
+    return Math.asin(Math.max(-1, Math.min(1, a + b * Math.cos(h)))) / RAD - SUNRISE_ALT
+  }
+}
+
 export function sunTimes(sunriseIso, sunsetIso, latitude) {
   const rise = isoMinutes(sunriseIso)
   const set = isoMinutes(sunsetIso)

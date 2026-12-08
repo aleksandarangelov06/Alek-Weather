@@ -734,31 +734,40 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
 
     const smoke = (() => {
       if (!showAirQuality || !airQuality) return null
-      const SMOKE_PM = 25   // elevated particulates (upper-moderate AQI and up)
-      const POOR_PM  = 35   // "poor" rather than "reduced" air quality
-      const HEAVY_PM = 55   // unhealthy — worth a warning
-      let peakPm = airQuality.pm2_5 ?? 0
-      let smokyDays = 0
+      // On the US AQI, the same scale the air quality tile and outlook chart show.
+      const REDUCED_AQI = 80   // upper Moderate
+      const POOR_AQI    = 101  // Unhealthy for Sensitive Groups
+      const HEAVY_AQI   = 151  // Unhealthy; worth a warning
+      const nowAqi = airQuality.us_aqi ?? 0
+      let peakAqi = nowAqi
+      const smokyDates = []
       const aq = airQuality.hourly
-      if (aq?.time && aq?.pm2_5) {
+      if (aq?.time && aq?.us_aqi) {
+        // Only hours from now on: earlier hours today have already passed.
+        const nowKey = `${todayStr}T${String(patternHour % 24).padStart(2, '0')}`
         const perDay = new Map()
         for (let j = 0; j < aq.time.length; j++) {
-          const v = aq.pm2_5[j]
-          if (v == null) continue
+          const v = aq.us_aqi[j]
+          if (v == null || aq.time[j].slice(0, 13) < nowKey) continue
           const d = aq.time[j].slice(0, 10)
           if (v > (perDay.get(d) ?? 0)) perDay.set(d, v)
-          if (v > peakPm) peakPm = v
+          if (v > peakAqi) peakAqi = v
         }
-        for (const v of perDay.values()) if (v >= SMOKE_PM) smokyDays++
+        for (const [d, v] of perDay) if (v >= REDUCED_AQI) smokyDates.push(d)
       }
-      const smokyNow = (airQuality.pm2_5 ?? 0) >= SMOKE_PM
-      if (!smokyNow && smokyDays === 0) return null
-      const when = smokyDays >= 3 ? 'at times through the week'
-        : smokyDays === 2 ? 'over the next couple of days'
-        : smokyNow ? 'right now' : 'today'
-      const quality = peakPm >= POOR_PM ? 'poor air quality' : 'reduced air quality'
+      const smokyNow = nowAqi >= REDUCED_AQI
+      if (!smokyNow && smokyDates.length === 0) return null
+      const tomorrowStr = new Date(new Date(`${todayStr}T12:00:00`).getTime() + 864e5)
+        .toLocaleDateString('en-CA')
+      const dayWord = (d) => d === todayStr ? 'today' : d === tomorrowStr ? 'tomorrow'
+        : new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
+      const when = smokyDates.length >= 3 ? 'at times through the week'
+        : smokyDates.length === 2 ? `${dayWord(smokyDates[0])} and ${dayWord(smokyDates[1])}`
+        : smokyDates.length === 1 ? dayWord(smokyDates[0])
+        : 'right now'
+      const quality = peakAqi >= POOR_AQI ? 'poor air quality' : 'reduced air quality'
       return {
-        heavy: peakPm >= HEAVY_PM,
+        heavy: peakAqi >= HEAVY_AQI,
         quality,
         when,
         // Standalone sentence; the heat-wave line composes its own phrasing.
@@ -1102,7 +1111,7 @@ export const WeatherOverview = memo(function WeatherOverview({ hourly, daily, cu
     const icon = lucideForCode(codes[0], !isDayNow)
     if (first === -1) return { level: 'good', dedupeKey: 'calm', icon, text: vary('dry-all', [
       `No rain in the forecast for the next ${n - 1} days.`,
-      `Dry weather holds through ${weekday(n - 1)}.`,
+      `Dry weather holds through ${n - 1 >= 7 ? 'next ' : ''}${weekday(n - 1)}.`,
       'A long dry stretch, with no rain in sight.',
     ]) }
     if (first < 4) return null

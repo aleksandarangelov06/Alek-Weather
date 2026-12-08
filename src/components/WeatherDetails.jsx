@@ -1,7 +1,10 @@
 import { memo, useState, useRef, useEffect } from 'react'
-import { Droplets, Eye, Gauge, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, Navigation2, CloudRain, CloudLightning, CloudMoon, CloudSnow, CloudSun, Wind } from 'lucide-react'
+import { Droplets, Eye, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, Navigation2, CloudRain, CloudLightning, CloudMoon, CloudSnow, CloudSun, History, SunMoon, Wind } from 'lucide-react'
+import { ClimateView } from './ClimateView'
+import { useClimateGlance } from '../utils/climate'
+import { DEFAULT_TILE_ORDER } from '../utils/detailTiles'
 import { WindTurbine } from './WindTurbine'
-import { getWindDirection, getUVLabel, formatTime, formatHour, toTemp, sunColor, SUN_ORANGE } from '../utils/weatherCodes'
+import { getWindDirection, getUVLabel, formatTime, formatHour, toTemp, sunColor, SUN_ORANGE, MOON_TINT } from '../utils/weatherCodes'
 import {
   getAQIInfo, getAQINote, getHumidityInfo, getHumidityNote, getPrecipInfo, getPressureInfo, getPressureTrend,
   getStormInfo,
@@ -10,11 +13,14 @@ import {
 import { formatPrecip, formatUnitDelta, unitSuffix, unitText, unitValue } from '../utils/units'
 import { coverAsPage, coverFrom, useCoverHistory } from '../utils/detailCover'
 import { DetailCover } from './DetailCover'
-import { POLLENS, POLLUTANTS, aqiDriver, pollenLevel } from '../utils/airQuality'
+import { POLLENS, aqiDriver, pollenLevel, pollutantReadings } from '../utils/airQuality'
 import { STORM_KIND_NAME, stormHours, stormNote, stormPeak } from '../utils/stormRisk'
 import { Sparkline } from './web/Sparkline'
 import { smoothPath, useMeasure } from './web/chartUtils'
 import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../utils/sunTimes'
+import { getMoonInfo } from '../utils/moon'
+import { DetailedMoon } from './DetailedMoon'
+import { SunPath } from './SunPath'
 
 const METERS_PER_MILE = 1609.34
 
@@ -175,17 +181,15 @@ function AqiOutlookChart({ series, dayName, ink }) {
   )
 }
 
-export function SunDial({ progress, wide = false, sunFill }) {
+export function SunDial({ progress, sunFill }) {
   const t = Math.min(1, Math.max(0, progress))
-  const g = wide
-    ? { w: 480, h: 92, pad: 12, base: 84, peak: -16, r: 8 }
-    : { w: 64,  h: 27, pad: 3,  base: 22, peak: -6,  r: 3.5 }
+  const g = { w: 64, h: 27, pad: 3, base: 22, peak: -6, r: 3.5 }
   const x = (1 - t) ** 2 * g.pad  + 2 * (1 - t) * t * (g.w / 2) + t ** 2 * (g.w - g.pad)
   const y = (1 - t) ** 2 * g.base + 2 * (1 - t) * t * g.peak    + t ** 2 * g.base
   const isUp = progress >= 0 && progress <= 1
   return (
     <svg
-      className={`sun-dial${wide ? ' sun-dial--wide' : ''}`}
+      className="sun-dial"
       viewBox={`0 0 ${g.w} ${g.h}`}
       aria-hidden="true"
     >
@@ -196,11 +200,11 @@ export function SunDial({ progress, wide = false, sunFill }) {
   )
 }
 
-function DetailCard({ icon, label, value, sub, color, onClick, isExpanded, content }) {
+function DetailCard({ icon, label, value, sub, color, onClick, isExpanded, content, className = '' }) {
   const expandable = Boolean(onClick)
   return (
     <div
-      className={`detail-card${expandable ? ' detail-expand-tile' : ''}${isExpanded ? ' detail-expand-tile--active' : ''}`}
+      className={`detail-card${expandable ? ' detail-expand-tile' : ''}${isExpanded ? ' detail-expand-tile--active' : ''}${className ? ` ${className}` : ''}`}
       onClick={onClick}
       role={expandable ? 'button' : undefined}
       aria-expanded={expandable ? isExpanded : undefined}
@@ -223,11 +227,11 @@ function DetailCard({ icon, label, value, sub, color, onClick, isExpanded, conte
   )
 }
 
-const TILE_ORDER = ['precip', 'storm', 'humidity', 'wind', 'pressure', 'visibility', 'sun', 'aqi']
 
 const COVER_OUT_MS = 400
 
-export const WeatherDetails = memo(function WeatherDetails({ latitude, current, daily, hourly, timezone, unit, units, airQuality, colorCoding = true }) {
+// `order` is the tiles' order, set in Settings > Tiles > Details (see utils/detailTiles).
+export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude, current, daily, hourly, timezone, unit, units, airQuality, colorCoding = true, order = DEFAULT_TILE_ORDER }) {
   const [expanded, setExpanded] = useState(null)
   const [closing, setClosing] = useState(false)
   // The tapped tile's box, which the cover grows out of (see coverFrom).
@@ -254,6 +258,9 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   }
 
   useEffect(() => () => clearTimeout(closeTimer.current), [])
+
+  // Today's high against the stored normals, if this place has any yet (opening the tile loads them).
+  const climate = useClimateGlance({ latitude, longitude, timezone, high: daily.temperature_2m_max?.[0], unit })
 
   useEffect(() => {
     if (!expanded) return
@@ -293,10 +300,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   })()
   const aqiPeak = aqiSeries.reduce((best, p) => (!best || p[1] > best[1] ? p : best), null)
 
-  const pollutants = POLLUTANTS
-    .map(p => ({ ...p, value: airQuality?.[p.key] }))
-    .filter(p => p.value != null)
-    .map(p => ({ ...p, ratio: Math.min(p.value / p.full, 1) }))
+  const pollutants = pollutantReadings(airQuality)
 
   // Pollen, only where it's published (Europe), highest first, top three.
   const pollen = POLLENS
@@ -336,7 +340,12 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
   const uvHigh = uvCurrent > 7
 
   const sunTint = (p) => colorCoding ? sunColor(p) : 'var(--text-primary)'
+  const sunUp = sunProgress >= 0 && sunProgress <= 1
+  const moonTint = colorCoding ? MOON_TINT : 'var(--text-primary)'
   const sunBase = colorCoding ? SUN_ORANGE : 'var(--text-primary)'
+  // The Sun & Moon tile and its opened view follow the sky: the sun's colour by day (orange low, yellow
+  // high), the moon's after sunset.
+  const skyTint = sunUp ? sunTint(sunProgress) : moonTint
 
   // Wind
   const windSpeeds = hourly?.wind_speed_10m ? sliceNext(hourly.wind_speed_10m, TIMELINE_HOURS) : []
@@ -377,6 +386,14 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
     : nowMin < sun.set ? { mins: sun.set - nowMin, label: 'until sunset' }
     : { mins: 1440 - nowMin + riseTomorrow, label: 'until sunrise' }
   const dayLen = sun.set - sun.rise
+  const moon = getMoonInfo()
+  const moonAge = Math.round(moon.phase * 29.53)
+  const moonDate = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: timezone })
+  const moonDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`)
+  const moonNote = moon.name === 'Full Moon' ? 'Full moon tonight.'
+    : moon.name === 'New Moon' ? 'New moon, the darkest skies of the month.'
+    : moon.waxing ? `Waxing, full moon ${moonDays(moon.daysToFull)}.`
+    : `Waning, new moon ${moonDays(moon.daysToNew)}.`
   const sunNote = sun.goldenEvening != null && nowMin >= sun.goldenEvening && nowMin < sun.set
     ? 'Golden hour: the low, warm light lasts until sunset.'
     : sun.goldenMorning != null && nowMin >= sun.rise && nowMin < sun.goldenMorning
@@ -468,26 +485,30 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
       color: visInfo.color,
     },
     sun: {
-      icon: uvHigh ? <AlertTriangle size={19} /> : <Sun size={19} />, label: 'Sun & UV',
-      color: uv.color,
+      icon: <SunMoon size={19} />, label: 'Sun & Moon',
+      color: skyTint,
       content: (
         <div className="sun-body">
           <div className="sun-main">
-            <div className="detail-icon" style={{ color: uvHigh ? uv.color : sunTint(sunProgress) }}>
-              {uvHigh ? <AlertTriangle size={19} /> : <Sun size={19} />}
+            {/* The sun while it's up, the moon from sunset to sunrise; each turns into the other. */}
+            <div className="detail-icon" style={{ color: skyTint }}>
+              <span className={`sun-tile-icon${sunUp ? '' : ' sun-tile-icon--night'}`}>
+                <Sun size={19} className="sun-tile-glyph sun-tile-glyph--sun" />
+                <Moon size={19} className="sun-tile-glyph sun-tile-glyph--moon" />
+              </span>
             </div>
-            <div className="detail-label">Sun</div>
-            <div className="detail-value" style={{ color: uv.color }}>UV {Math.round(uvCurrent)}</div>
+            <div className="detail-label">Sun &amp; Moon</div>
+            <div className="detail-value" style={{ color: skyTint }}>{formatSpan(sunNext.mins)}</div>
             <div className="detail-sub detail-sub--expand">
-              <span style={{ color: uv.color, fontWeight: 600 }}>{uv.label}</span>
+              <span>{sunNext.label}</span>
               {expanded === 'sun' ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
             </div>
           </div>
-          <div className="sun-times" style={{ color: sunBase }}>
+          <div className="sun-times" style={{ color: skyTint }}>
             <span className="sun-time">
               <Sunrise size={13} className="sun-time-icon" />{sunrise}
             </span>
-            <SunDial progress={sunProgress} sunFill={sunTint(sunProgress)} />
+            <SunDial progress={sunProgress} sunFill={skyTint} />
             <span className="sun-time">
               <Sunset size={13} className="sun-time-icon" />{sunset}
             </span>
@@ -495,11 +516,22 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
         </div>
       ),
     },
+    uv: {
+      icon: uvHigh ? <AlertTriangle size={19} /> : <Sun size={19} />, label: 'UV Index',
+      value: Math.round(uvCurrent),
+      sub: <span style={{ color: uv.color, fontWeight: 600 }}>{uv.label}</span>,
+      color: uv.color,
+    },
     aqi: airQuality ? {
       icon: aqiBad ? <AlertTriangle size={19} /> : <Leaf size={19} />, label: 'Air Quality',
       value: airQuality.us_aqi,
       sub: aqiInfo?.label,
       color: aqiInfo?.color,
+    } : null,
+    averages: latitude != null && longitude != null ? {
+      icon: <History size={19} />, label: 'Averages',
+      value: climate?.value ?? '30 yrs',
+      sub: climate?.note ?? 'Compare with past years',
     } : null,
   }
 
@@ -796,16 +828,16 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
               <div className="detail-section-label">Sun</div>
               <DetailSummary
                 value={formatSpan(sunNext.mins)}
-                label={sunNext.label} color={sunBase}
+                label={sunNext.label} color={skyTint}
                 note={sunNote}
               />
-              <div className="sun-dial-wrap" style={{ color: sunBase }}>
-                <SunDial progress={sunProgress} sunFill={sunTint(sunProgress)} wide />
+              <div className="sun-dial-wrap" style={{ color: skyTint }}>
+                <SunPath dateIso={daily.sunrise[0]} latitude={latitude} rise={sun.rise} set={sun.set} now={nowMin} mono={!colorCoding} />
               </div>
               <div className="sun-cover-times">
-                <span className="sun-cover-time"><Sunrise size={14} style={{ color: sunBase }} aria-hidden="true" />{sunrise}</span>
+                <span className="sun-cover-time"><Sunrise size={14} style={{ color: skyTint }} aria-hidden="true" />{sunrise}</span>
                 <span className="sun-cover-daylight">{formatSpan(dayLen)} of daylight</span>
-                <span className="sun-cover-time"><Sunset size={14} style={{ color: sunBase }} aria-hidden="true" />{sunset}</span>
+                <span className="sun-cover-time"><Sunset size={14} style={{ color: skyTint }} aria-hidden="true" />{sunset}</span>
               </div>
               <DetailStats items={[
                 { label: 'First light', value: sun.dawn != null ? formatMinutes(sun.dawn) : null },
@@ -815,7 +847,30 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
             </div>
 
             <div className="detail-section">
-              <div className="detail-section-label">UV index</div>
+              <div className="detail-section-label">Moon</div>
+              <div className="moon-cover-main">
+                <DetailedMoon phase={moon.phase} south={(latitude ?? 0) < 0} size={104} className="moon-cover-art" />
+                <div className="detail-summary-text">
+                  <div className="detail-summary-label">{moon.name}</div>
+                  <div className="moon-cover-pct">
+                    <span className="moon-cover-pct-val">{Math.round(moon.illumination * 100)}%</span> illuminated
+                  </div>
+                  <div className="detail-summary-note">{moonNote}</div>
+                </div>
+              </div>
+              <DetailStats items={[
+                { label: 'Next full moon', value: `${moonDate(moon.nextFull)}, ${moonDays(moon.daysToFull)}` },
+                { label: 'Next new moon', value: `${moonDate(moon.nextNew)}, ${moonDays(moon.daysToNew)}` },
+                { label: 'Moon age', value: `${moonAge} ${moonAge === 1 ? 'day' : 'days'}` },
+              ]} />
+            </div>
+          </>
+        )
+
+      case 'uv':
+        return (
+          <>
+            <div className="detail-section">
               <DetailSummary
                 value={Math.round(uvCurrent)}
                 label={uv.label} color={uv.color}
@@ -894,7 +949,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
                       <span className="aqi-poll-track">
                         <span
                           className="aqi-poll-fill"
-                          style={{ width: `${Math.max(p.ratio * 100, 2)}%`, background: ink(getAQIInfo(p.ratio * 150).color) }}
+                          style={{ width: `${Math.max(p.ratio * 100, 2)}%`, background: ink(getAQIInfo(p.aqi).color) }}
                         />
                       </span>
                       <span className="aqi-poll-desc">{p.desc}</span>
@@ -924,6 +979,20 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
           </>
         ) : null
 
+      case 'averages':
+        return (
+          <ClimateView
+            latitude={latitude}
+            longitude={longitude}
+            timezone={timezone}
+            daily={daily}
+            hourly={hourly}
+            unit={unit}
+            units={units}
+            colorCoding={colorCoding}
+          />
+        )
+
       default:
         return null
     }
@@ -935,7 +1004,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, current, 
     <div className={`card card--details${colorCoding ? '' : ' card--details--mono'}`} ref={cardRef}>
       <div className="section-label">DETAILS</div>
       <div className="details-grid">
-        {TILE_ORDER
+        {order
           .filter(key => cardDefs[key] != null)
           .map(key => (
             <DetailCard

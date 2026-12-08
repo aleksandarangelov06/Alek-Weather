@@ -163,7 +163,54 @@ describe('buildBriefing', () => {
       todayStr: TODAY, nowHour: 15, day: 'today',
     })
     expect(b.parts.map(p => p.id)).toEqual(['afternoon', 'evening'])
-    expect(b.headline).toBe('Sunny and mild. About like yesterday.')
+    expect(b.headline).toBe('Sunny and mild right now.')
+  })
+
+  it('once the day is under way, says what it is like outside now, not the passed high', () => {
+    const today = (fn) => (t, i, prev) => (t.startsWith(TODAY) ? fn(hourOf(t)) : prev)
+    const b = buildBriefing({
+      hourly: makeHourly({
+        temperature_2m: today(h => (h < 12 ? 66 : h < 18 ? 48 : 34)),
+        apparent_temperature: today(h => (h < 12 ? 64 : h < 18 ? 35 : 22)),
+        wind_gusts_10m: today(h => (h >= 12 && h < 18 ? 35 : 15)),
+      }),
+      daily: makeDaily({ highs: [66, 50] }), yesterday: { max: 55 },
+      todayStr: TODAY, nowHour: 15, day: 'today',
+    })
+    expect(b.headline).toBe('Cold and windy right now, feels like 35°. Even colder by 6 PM.')
+    expect(b.toneF).toBe(48)
+  })
+
+  it('says when the wind eases, and uses the current reading when there is one', () => {
+    const b = buildBriefing({
+      hourly: makeHourly({ wind_gusts_10m: (t, i, prev) => (t.startsWith(TODAY) && hourOf(t) < 17 ? 40 : prev) }),
+      daily: makeDaily(), yesterday: { max: 68 },
+      current: { temperature_2m: 68, apparent_temperature: 68, wind_gusts_10m: 40 },
+      todayStr: TODAY, nowHour: 13, day: 'today',
+    })
+    expect(b.headline).toBe('Mild and windy right now. Wind easing by 5 PM.')
+  })
+
+  it('compares with this time yesterday when nothing else changes', () => {
+    const YESTERDAY = '2026-11-06'
+    const b = buildBriefing({
+      hourly: makeHourly({ temperature_2m: (t, i, prev) => (t.startsWith(YESTERDAY) ? 52 : prev) }, [YESTERDAY, TODAY, TOMORROW]),
+      daily: makeDaily(), yesterday: { max: 55 },
+      todayStr: TODAY, nowHour: 15, day: 'today',
+    })
+    expect(b.headline).toBe('Sunny and mild right now. Much warmer than this time yesterday.')
+  })
+
+  it('puts rain later today after the conditions now', () => {
+    const b = buildBriefing({
+      hourly: makeHourly({
+        weather_code: on(TODAY, 17, 20, 63),
+        precipitation_probability: on(TODAY, 17, 20, 80),
+      }),
+      daily: makeDaily(), yesterday: { max: 68 },
+      todayStr: TODAY, nowHour: 13, day: 'today',
+    })
+    expect(b.headline).toBe('Sunny and mild right now. Rain from about 5 to 8 PM.')
   })
 
   it('keeps rain and the all-clear out of the watch-out lines', () => {

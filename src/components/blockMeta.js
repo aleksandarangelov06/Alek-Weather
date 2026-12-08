@@ -6,7 +6,7 @@ const BLOCK_META = {
   nowcast:  { label: 'Precipitation',   Icon: Umbrella },
   totals:   { label: 'Rain & snow',     Icon: CloudSnow },
   hourly:   { label: 'Hourly forecast', Icon: Clock },
-  daily:    { label: '7-day forecast',  Icon: CalendarDays },
+  daily:    { label: 'Daily forecast',  Icon: CalendarDays },
   details:  { label: 'Details',         Icon: LayoutGrid },
   radar:    { label: 'Radar',           Icon: RadarIcon },
 }

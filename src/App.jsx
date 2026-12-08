@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useReducer, useMemo } from 'react'
+import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef, useCallback, useReducer, useMemo } from 'react'
 import {
   Search, MapPin, MapPinOff, AlertCircle, HelpCircle, ArrowLeft, Building2, X, Navigation, Bookmark,
   ArrowUpDown, Check, Plus,
@@ -44,6 +44,8 @@ import { SlidersIcon } from './components/SlidersIcon'
 import { MAX_CARD_TRANSPARENCY, IOS_FULL_CLARITY_AT } from './utils/appearance'
 import { loadWebShell, loadedWebShell } from './components/web/webShellChunk'
 import { TABS as WEB_TABS, useWebTab } from './components/web/tabs'
+import { placeFromUrl, tabFromUrl, writeUrl } from './utils/pageUrl'
+import { loadHiddenTiles, loadTileOrder, saveHiddenTiles, saveTileOrder } from './utils/detailTiles'
 import { SplashCities } from './components/SplashCities'
 import { LoadingScreen } from './components/LoadingScreen'
 import { liveWeatherCode, getWeatherInfo, toTemp } from './utils/weatherCodes'
@@ -71,6 +73,7 @@ import {
 } from './utils/openPlace'
 import { syncNotificationSettings, notificationPlace, notificationTargetPlace, samePlace } from './utils/notifications'
 import { liftNativeBoot, rememberBootLook } from './utils/bootStage'
+import { bootGlyphRect, flyHeroIcon } from './utils/iconHandoff'
 import { armPageTransition } from './utils/pageTransition'
 import { installTactilePress } from './utils/tactilePress'
 import { haptic, setHapticsEnabled, HAPTICS_KEY } from './utils/haptics'
@@ -198,7 +201,10 @@ function loadJSON(key) {
 // the boot screen and the cached reading are already the right place's. The Android app
 // knows the phone's last position at once; a browser only after a moment, so there it opens
 // to the place it opened to last time. Either way useOpenPlace checks a fresh position next.
+// A link to a place (?place=…&lat=…&lon=…) beats all of that, and nothing moves it off.
 const LAUNCH = (() => {
+  const linked = placeFromUrl()
+  if (linked) return { place: linked, byFix: false, at: Date.now(), linked: true }
   try {
     const home = JSON.parse(localStorage.getItem('alek-weather-home'))
     const cities = JSON.parse(localStorage.getItem('alek-weather-saved')) ?? []
@@ -318,9 +324,9 @@ function App() {
   // The same, for the magnifier's sweep and the search overlay.
   const [searchSweeping, setSearchSweeping] = useState(false)
   const searchOpenTimer = useRef(null)
-  const [subView, setSubView] = useState(null) // null | 'colorcoding' | 'radar' | 'accuracy' | 'effects' | 'units' | 'theme' | 'notifications'
+  const [subView, setSubView] = useState(null) // null | 'colorcoding' | 'radar' | 'accuracy' | 'effects' | 'units' | 'theme' | 'notifications' | 'detailtiles'
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_MQ).matches)
-  const [webTab, setWebTab] = useWebTab()
+  const [webTab, storeWebTab] = useWebTab()
   const [webPage, setWebPage] = useState(null)
   const [help, setHelp] = useState(null) // { article } while the Help page is open
   const [stormOpen, setStormOpen] = useState(false)
@@ -331,6 +337,14 @@ function App() {
   const webLayout = platformTheme === 'web'
   const navPageUp = webLayout && webPage != null
   if (!webLayout && webPage != null) setWebPage(null)
+
+  // A tab the person picks goes in the browser history, so Back steps through the tabs.
+  // `replace` is for the app's own moves (back to Home on a new place), which don't.
+  const setWebTab = useCallback((id, { replace = false } = {}) => {
+    storeWebTab(id)
+    if (webLayout && !replace) writeUrl({ tab: id }, { push: true })
+  }, [storeWebTab, webLayout])
+  useEffect(() => { writeUrl({ tab: webLayout ? webTab : null }) }, [webLayout, webTab])
 
   const web = webLayout ? loadedWebShell() : null
   const [, webShellLanded] = useReducer((n) => n + 1, 0)
@@ -373,6 +387,19 @@ function App() {
   const endReorder = useCoverHistory(reordering, () => setReordering(false))
 
   // A row dropped onto another (see ReorderList).
+  // The Details card's tiles, in the order set in Settings > Tiles > Details.
+  const [tileOrder, setTileOrder] = useState(loadTileOrder)
+  const changeTileOrder = useCallback((next) => {
+    setTileOrder(next)
+    saveTileOrder(next)
+  }, [])
+  const [hiddenTiles, setHiddenTiles] = useState(loadHiddenTiles)
+  const changeHiddenTiles = useCallback((next) => {
+    setHiddenTiles(next)
+    saveHiddenTiles(next)
+  }, [])
+  const shownTiles = useMemo(() => tileOrder.filter((id) => !hiddenTiles.includes(id)), [tileOrder, hiddenTiles])
+
   const moveBlock = (id, overId) => {
     setBlockOrder(prev => {
       const next = arrayMove(prev, prev.indexOf(id), prev.indexOf(overId))
@@ -429,6 +456,26 @@ function App() {
   const setHomeCurrent = useCallback(() => setHome(location), [setHome, location])
   const goHome = useCallback(() => { if (home) fetchWeather(home) }, [home, fetchWeather])
   const refreshCurrent = useCallback(() => fetchWeather(location), [fetchWeather, location])
+
+  // The Web style's refresh: the page stays up and the new reading slides in under it.
+  // A failure is noted against the reading it left showing, so any newer one clears it.
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshFailedOn, setRefreshFailedOn] = useState(null)
+  const refreshInPlace = useCallback(async () => {
+    if (!location || refreshing) return
+    setRefreshing(true)
+    const ok = await fetchWeather(location, { silent: true })
+    setRefreshing(false)
+    setRefreshFailedOn(ok === false ? lastUpdated : null)
+  }, [fetchWeather, location, refreshing, lastUpdated])
+  const refreshFailed = refreshFailedOn != null && refreshFailedOn === lastUpdated
+
+  // The address names the place on show, so a link or a reload opens on it. Kept while
+  // a place is loading or failed to load, so a retry still has it.
+  useEffect(() => {
+    if (location) writeUrl({ place: location })
+    else if (!loading && !error) writeUrl({ place: null })
+  }, [location, loading, error])
 
   const [openTo, storeOpenTo] = usePersistentSetting(OPEN_TO_KEY, (raw) => (raw === 'nearest' ? 'nearest' : 'home'))
   const changeOpenTo = async (next) => {
@@ -601,8 +648,11 @@ function App() {
     const ric = window.requestIdleCallback
     let t, idle
     const lift = () => {
+      const glyph = bootGlyphRect()
       boot.classList.add('boot--out')
       root.dataset.boot = 'lifting'
+      // The forecast's icon takes over from the launch glyph, from where it is.
+      flyHeroIcon(glyph)
       liftNativeBoot()
       setTimeout(() => {
         boot.remove()
@@ -637,7 +687,7 @@ function App() {
   const landFirstPick = () => {
     if (!firstPickRef.current || weather) return
     firstPickRef.current = false
-    if (webTab !== 'today') setWebTab('today')
+    if (webTab !== 'today') setWebTab('today', { replace: true })
   }
 
   useEffect(() => {
@@ -1052,7 +1102,7 @@ function App() {
           // closeNavPage, which is declared further down.
           if (webPage != null) { setWebPage(null); setSubView(null) }
           landFirstPick()
-          if (webLayout) setWebTab('today')
+          if (webLayout) setWebTab('today', { replace: true })
           addRecent(place)
           selectCity(place)
         }
@@ -1202,16 +1252,43 @@ function App() {
     let docked = null
     let lastP = -1
 
-    const measure = () => {
-      headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0
+    const spaceUnit = space?.querySelector('.header-now-unit')
+    const heroUnit = heroTemp.querySelector('.current-temp-unit')
+    // The flying reading wears the hero's own look (ink, glow, spacing, where the unit
+    // sits), so the hand-off between the two is invisible. Spacing and offsets go over
+    // in em, so they shrink with it on the way up.
+    const copyLook = () => {
       const cs = getComputedStyle(heroTemp)
+      const size = parseFloat(cs.fontSize) || 1
+      const ls = cs.letterSpacing === 'normal' ? '' : `${parseFloat(cs.letterSpacing) / size}em`
       for (const el of [flyTemp, space]) {
         if (!el) continue
         el.style.fontFamily = cs.fontFamily
         el.style.fontWeight = cs.fontWeight
+        el.style.letterSpacing = ls
       }
+      flyTemp.style.color = cs.color
+      // The glow is in px and the flying copy is scaled up to the hero's size: shrink it to match.
+      const k = size / (parseFloat(getComputedStyle(flyTemp).fontSize) || size)
+      flyTemp.style.textShadow = cs.textShadow === 'none'
+        ? ''
+        : cs.textShadow.replace(/(-?[\d.]+)px/g, (_, n) => `${n / k}px`)
+      if (heroUnit) {
+        const us = getComputedStyle(heroUnit)
+        const uSize = parseFloat(us.fontSize) || 1
+        for (const el of [flyUnit, spaceUnit]) {
+          if (!el) continue
+          el.style.top = `${(parseFloat(us.top) || 0) / uSize}em`
+          el.style.marginLeft = `${(parseFloat(us.marginLeft) || 0) / uSize}em`
+        }
+      }
+    }
+
+    const measure = () => {
+      headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0
+      copyLook()
+      const cs = getComputedStyle(heroTemp)
       tempRatio = parseFloat(cs.fontSize) / (parseFloat(getComputedStyle(flyTemp).fontSize) || 1)
-      const heroUnit = heroTemp.querySelector('.current-temp-unit')
       if (heroUnit && flyUnit) {
         const heroShare = parseFloat(getComputedStyle(heroUnit).fontSize) / parseFloat(cs.fontSize)
         const pillShare = parseFloat(getComputedStyle(flyUnit).fontSize) / parseFloat(getComputedStyle(flyTemp).fontSize)
@@ -1221,37 +1298,27 @@ function App() {
 
     const apply = () => {
       raf = 0
+      // Every read comes before any write, so a frame never forces a second layout.
       const r = heroTemp.getBoundingClientRect()
       const p = r.height === 0
         ? 0
         : Math.min(1, Math.max(0, (headerBottom + DOCK_LEAD_PX - r.top) / (DOCK_LEAD_PX + r.height / 2)))
       if (p === lastP) return
+      // Taking off: the hero's ink may have changed with a new reading since the last flight.
+      if (lastP <= 0 && p > 0) copyLook()
       lastP = p
-      const lift = Math.min(1, p / 0.08)
-      heroTemp.style.opacity = String(1 - lift)
-      if (heroIcon) heroIcon.style.opacity = String(1 - lift)
-      fly.style.opacity = String(lift)
-      // The glass arrives around the reading as it lands.
-      const glass = Math.min(1, Math.max(0, (p - 0.55) / 0.4))
-      pill.style.opacity = String(glass)
-
-      if (reduce || p === 0 || p === 1) {
-        flyTemp.style.transform = ''
-        flyIcon.style.transform = ''
-        if (flyUnit) flyUnit.style.transform = ''
-        if (!reduce) pill.style.scale = p === 1 ? '' : '0.9'
-      } else {
-        const e = p * p * (3 - 2 * p)
+      const flying = !reduce && p > 0 && p < 1
+      const e = p * p * (3 - 2 * p)
+      let tempT = '', unitT = '', iconT = ''
+      if (flying) {
         const box = fly.getBoundingClientRect()
-
         range.selectNodeContents(heroTemp)
         const ht = range.getBoundingClientRect()
         const tx = box.left + flyTemp.offsetLeft
         const ty = box.top + flyTemp.offsetTop + flyTemp.offsetHeight / 2
         const ts = tempRatio + (1 - tempRatio) * e
-        if (flyUnit) flyUnit.style.transform = `scale(${unitFrom + (1 - unitFrom) * e})`
-        flyTemp.style.transform =
-          `translate(${(ht.left - tx) * (1 - e)}px, ${(ht.top + ht.height / 2 - ty) * (1 - e)}px) scale(${ts})`
+        unitT = `scale(${unitFrom + (1 - unitFrom) * e})`
+        tempT = `translate(${(ht.left - tx) * (1 - e)}px, ${(ht.top + ht.height / 2 - ty) * (1 - e)}px) scale(${ts})`
 
         // The icon: centre onto centre, the glyph's own size onto the pill's.
         const glyph = heroIcon?.firstElementChild
@@ -1261,11 +1328,24 @@ function App() {
           const iy = box.top + flyIcon.offsetTop + flyIcon.offsetHeight / 2
           const k = hi.height / (flyIcon.offsetHeight || 1)
           const is = k + (1 - k) * e
-          flyIcon.style.transform =
-            `translate(${(hi.left + hi.width / 2 - ix) * (1 - e)}px, ${(hi.top + hi.height / 2 - iy) * (1 - e)}px) scale(${is})`
+          iconT = `translate(${(hi.left + hi.width / 2 - ix) * (1 - e)}px, ${(hi.top + hi.height / 2 - iy) * (1 - e)}px) scale(${is})`
         }
-        pill.style.scale = String(0.9 + 0.1 * glass)
       }
+
+      // A clean swap, not a cross-fade: two copies half-visible at once show every
+      // pixel the flying one trails the scroll by, and a 60 Hz frame trails twice as far.
+      // Reduced motion keeps the soft fade: there the copy waits in the pill, clear of the hero.
+      const lift = reduce ? Math.min(1, p / 0.08) : p > 0 ? 1 : 0
+      heroTemp.style.opacity = String(1 - lift)
+      if (heroIcon) heroIcon.style.opacity = String(1 - lift)
+      fly.style.opacity = String(lift)
+      // The glass arrives around the reading as it lands.
+      const glass = Math.min(1, Math.max(0, (p - 0.55) / 0.4))
+      pill.style.opacity = String(glass)
+      flyTemp.style.transform = tempT
+      flyIcon.style.transform = iconT
+      if (flyUnit) flyUnit.style.transform = unitT
+      if (!reduce) pill.style.scale = flying ? String(0.9 + 0.1 * glass) : p === 1 ? '' : '0.9'
 
       const nowIn = p > 0.6
       if (nowIn !== docked) {
@@ -1344,6 +1424,16 @@ function App() {
   )
 
   const liveCode = weather ? liveWeatherCode(weather.current, weather.minutely_15, radarClear) : null
+
+  // The browser tab reads "48° Cloudy · College Park · Alek Weather".
+  const tabTemp = weather?.current?.temperature_2m
+  const tabCond = weather ? getWeatherInfo(liveCode, !weather.current.is_day, weather.current.severe_storm).label : null
+  const tabPlace = location?.name
+  useEffect(() => {
+    document.title = weather && tabPlace && Number.isFinite(tabTemp)
+      ? `${toTemp(tabTemp, unit)}° ${tabCond} · ${tabPlace} · Alek Weather`
+      : 'Alek Weather'
+  }, [weather, tabTemp, tabCond, tabPlace, unit])
   const { state: brandEvent, alerts: stormAlerts } = useStormCenter({ weather, alerts, liveCode, placeKey })
   const [stormPageOpen, setStormPageOpen] = useStormView(brandEvent, placeKey)
   const stormMode = webLayout && !!brandEvent && !!weather && stormPageOpen
@@ -1475,7 +1565,7 @@ function App() {
     overview: <WeatherOverview hourly={weather.hourly} daily={weather.daily} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} timezone={weather.timezone} hasActiveAlert={hasActiveAlert} unit={unit} units={units} airQuality={airQuality} colorCode={colorCoding.overview} showClothing={!briefingShown} skipTomorrow={briefingShown && briefingOnTomorrow} />,
     hourly:  <HourlyForecast hourly={weather.hourly} daily={weather.daily} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.hourly} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />,
     daily:   <DailyForecast daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.daily} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} yesterday={weather.yesterday} airQuality={airQuality} />,
-    details: <WeatherDetails latitude={weather.latitude} current={weather.current} daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding.details} />,
+    details: <WeatherDetails latitude={weather.latitude} longitude={weather.longitude} current={weather.current} daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding.details} order={shownTiles} />,
     radar:   <WeatherRadar location={location} timezone={weather.timezone} mode={radarMode} source={radarSource} sky={weatherAnimations ? skyC : ''} rainFx={weatherAnimations && webLayout} snow={isSnowing(weather.current)} />,
     nowcast: <PrecipNowcast minutely={weather.minutely_15} currentTime={weather.current.time} mode={nowcastMode} current={weather.current} radarClear={radarClear} radarTrend={radarTrend} />,
     totals:  <PrecipTotals hourly={weather.hourly} timezone={weather.timezone} units={units} liveCode={liveCode} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />,
@@ -1523,6 +1613,46 @@ function App() {
   const navPages = [
     { id: 'settings', label: 'Settings', onSelect: () => openNavPage('settings') },
   ]
+
+  // Back and Forward. An entry further back may name a place since left (a search's entry
+  // is made before the pick), so the address is put back on the place on show. In the Web
+  // style, an entry that isn't an overlay's is a tab: Back steps to it.
+  const onHistoryStep = useEffectEvent(() => {
+    if (location) writeUrl({ place: location })
+    if (!webLayout || history.state?.overlay) return
+    const id = tabFromUrl() ?? 'today'
+    if (id === webTab) return
+    closeNavPage()
+    storeWebTab(id)
+  })
+  useEffect(() => {
+    window.addEventListener('popstate', onHistoryStep)
+    return () => window.removeEventListener('popstate', onHistoryStep)
+  }, [])
+
+  // 1 to 4 pick a tab and R refreshes, with a forecast up and nothing open over it.
+  const shortcutsOn = webLayout && headerTabs && !!weather
+  const onShortcut = useEffectEvent((e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+    const el = e.target
+    if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+    if (searchOpen || help || exploreOpen || stormOpen || document.querySelector('[aria-modal="true"]')) return
+    const n = /^[1-9]$/.test(e.key) ? Number(e.key) : 0
+    if (n) {
+      const t = navTabs[n - 1]
+      if (!t || t.disabled) return
+      e.preventDefault()
+      handleNavTab(t.id)
+    } else if (e.key.toLowerCase() === 'r' && !loading && !navPageUp) {
+      e.preventDefault()
+      refreshInPlace()
+    }
+  })
+  useEffect(() => {
+    if (!shortcutsOn) return
+    document.addEventListener('keydown', onShortcut)
+    return () => document.removeEventListener('keydown', onShortcut)
+  }, [shortcutsOn])
   const navOwnsCorners = webLayout && showNav
 
   useEffect(() => {
@@ -1609,6 +1739,10 @@ function App() {
     onNotifySummaryAtChange: setNotifySummaryAt,
     openTo: canOpenToNearest() ? openTo : null,
     onOpenToChange: changeOpenTo,
+    detailTileOrder: tileOrder,
+    onDetailTileOrderChange: changeTileOrder,
+    detailTilesHidden: hiddenTiles,
+    onDetailTilesHiddenChange: changeHiddenTiles,
   }
 
   const weatherPanel = weather && !loading && !navPageUp && (webLayout ? web && (
@@ -1624,7 +1758,8 @@ function App() {
       radarClear={radarClear}
       radarTrend={radarTrend}
       lastUpdated={lastUpdated}
-      loading={loading}
+      loading={refreshing}
+      refreshFailed={refreshFailed}
       colorCoding={colorCoding}
       weatherAnimations={weatherAnimations}
       nowcastMode={nowcastMode}
@@ -1642,7 +1777,7 @@ function App() {
       onGoHome={goHome}
       onSetHome={setHomeCurrent}
       onUnsetHome={unsetHome}
-      onRefresh={refreshCurrent}
+      onRefresh={refreshInPlace}
       stormKind={stormMode ? brandEvent.kind : null}
       stormLabel={stormMode ? brandEvent.label : null}
       stormPhase={stormMode ? brandEvent.mode : null}
@@ -1772,9 +1907,12 @@ function App() {
           bgRef={skyBgRef}
         />
       )}
+      {/* Weather effects off: a still wash in the sky's colors instead of a flat page. */}
+      {weather && !weatherAnimations && <div className="calm-wash" data-sky={skyC} aria-hidden="true" />}
     <div
       className={`app${weatherAnimations && levelC ? ` ${levelC}` : ''}${!weatherAnimations ? ' no-effects' : ''}${weather && weatherAnimations ? ' sky-active' : ''}${weather && weatherAnimations && skyToneLight ? ' sky-tone-light' : ''}${headerTabs ? ' app--web-tabs' : ''}${radarPageUp ? ' app--web-radar' : ''}${webSplash ? ' app--web-splash' : ''}${webSplash && splashPhase === 'exit' ? ' app--web-splash-exit' : ''}${webLayout && splashPhase !== 'visible' ? ' app--revealed' : ''}${!webLayout && splashPhase === 'visible' ? ' app--splash-cover' : ''}${!webLayout && splashPhase === 'exit' ? ' app--splash-exit' : ''}${splashPhase === 'enter' ? ' app--splash-enter' : ''}${!webLayout && (splashPhase === 'exit' || splashPhase === 'enter' || (splashPhase === 'visible' && weather)) ? ' app--splash-handoff' : ''}${headerOnSplash ? ' app--on-splash' : ''}`}
       style={weather && weatherAnimations ? SKY_CARD_VARS[skyC] : undefined}
+      data-sky={weather && !weatherAnimations ? skyC : undefined}
     >
       <header ref={headerRef} className={`app-header${!weather && !showNav ? ' app-header--no-city' : ''}${showNav ? ' app-header--tabs' : ''}${placeInHeader ? ' app-header--float' : ''}${placeInHeader && scrolledDown ? ' app-header--scrolled' : ''}`}>
         <button
@@ -1855,6 +1993,7 @@ function App() {
               <web.WebTabs
                 tabs={navTabs} active={navActive} onChange={handleNavTab}
                 pages={navPages}
+                shortcuts={shortcutsOn}
                 brand={
                   <span
                     className={`web-brand${navActive === 'home' ? ' web-brand--active web-tab--active' : ' web-brand--search'}`}
@@ -2081,7 +2220,7 @@ function App() {
       {searchOpen && (
         <>
           <div ref={searchBackdropRef} className={`search-backdrop${searchClosing ? ' closing' : ''}`} onClick={closeSearch} />
-          <div ref={searchOverlayRef} className={`search-overlay${searchClosing ? ' closing' : ''}${!webLayout ? ' search-overlay--sheet' : ''}`}>
+          <div ref={searchOverlayRef} className={`search-overlay${searchClosing ? ' closing' : ''}${!webLayout ? ' search-overlay--sheet' : ''}${splashOwnsSky ? ' search-overlay--sky' : ''}`}>
             {!webLayout ? (
               <SearchSheet
                 barRef={searchAreaRef}
@@ -2181,6 +2320,7 @@ function App() {
           onUnitsOpen={() => openSubView('units')}
           onThemeOpen={() => openSubView('theme')}
           onNotificationsOpen={() => openSubView('notifications')}
+          onDetailTilesOpen={() => openSubView('detailtiles')}
           onSubViewBack={closeSubView}
           {...settingsProps}
           closing={settingsClosing}

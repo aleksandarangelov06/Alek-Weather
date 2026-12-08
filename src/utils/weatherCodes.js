@@ -354,6 +354,8 @@ export function tempStyle(fahrenheit, colorCoding, scale = 1, glow = true, frost
 
 export const SUN_YELLOW = '#eab308'
 export const SUN_ORANGE = '#f97316'
+// The moon's colour in the Sun views, from sunset to sunrise: a soft moonlit indigo.
+export const MOON_TINT = '#818cf8'
 
 export function sunColor(progress) {
   const p = Math.max(0, Math.min(1, progress))
@@ -363,6 +365,10 @@ export function sunColor(progress) {
   const c = orange.map((ch, i) => Math.round(ch + alt * (yellow[i] - ch)))
   return `rgb(${c[0]},${c[1]},${c[2]})`
 }
+
+// Days of the forecast shown at full strength. Past this the models drift apart and
+// (in the US) the NWS forecast no longer checks them, so the lists draw them lighter.
+export const FIRM_DAYS = 7
 
 export function formatDay(dateString) {
   const date = new Date(dateString + 'T12:00:00')

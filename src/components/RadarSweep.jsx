@@ -15,12 +15,31 @@ const FADE_MS = 450
 const BEAM_PX = 512
 const BEAM_RGB = '59, 130, 246'
 
+// How far out the beam reaches, as a share of the rotor's radius. The rotor spans
+// twice the map's diagonal, so the map's corners sit about halfway out (0.5) when
+// the location is centred: the beam is gone by then instead of cut off by the edge.
+const FADE_STOPS = [[0, 1], [0.16, 1], [0.3, 0.62], [0.42, 0.24], [0.54, 0]]
+
+function fadeOut(ctx, c) {
+  const g = ctx.createRadialGradient(c, c, 0, c, c, c)
+  for (const [at, a] of FADE_STOPS) g.addColorStop(at, `rgba(0, 0, 0, ${a})`)
+  ctx.globalCompositeOperation = 'destination-in'
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, BEAM_PX, BEAM_PX)
+  ctx.globalCompositeOperation = 'source-over'
+}
+
 function drawBeam(canvas) {
   const ctx = canvas?.getContext('2d')
   if (!ctx) return
   const c = BEAM_PX / 2
-  const TOP = -Math.PI / 2
   ctx.clearRect(0, 0, BEAM_PX, BEAM_PX)
+  drawTrail(ctx, c)
+  fadeOut(ctx, c)
+}
+
+function drawTrail(ctx, c) {
+  const TOP = -Math.PI / 2
   if (ctx.createConicGradient) {
     const g = ctx.createConicGradient(TOP, c, c)
     g.addColorStop(0, `rgba(${BEAM_RGB}, 0)`)

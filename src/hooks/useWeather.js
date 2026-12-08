@@ -558,7 +558,7 @@ const PARAMS = [
   'wind_speed_unit=mph',
   'precipitation_unit=inch',
   'timezone=auto',
-  'forecast_days=7',
+  'forecast_days=10',
   'past_days=1',
 ].join('&')
 
@@ -1029,23 +1029,29 @@ export function useWeather(initialCity = null) {
         setLoading(false)
       }
 
-      const aqiResult = await aqiPending
-      if (aqiResult.status === 'fulfilled' && aqiResult.value.ok) {
+      // Not awaited: the caller hears the reading is up without waiting on air quality.
+      aqiPending.then(async (aqiResult) => {
+        if (aqiResult.status !== 'fulfilled' || !aqiResult.value.ok) return
         try {
           const aqiData = await aqiResult.value.json()
           if (fetchIdRef.current === fetchId && aqiData.current?.us_aqi != null)
             setAirQuality({ ...aqiData.current, hourly: aqiData.hourly ?? null })
         } catch { /* a garbled air quality reply just leaves the tile empty */ }
-      }
+      })
+      return true
 
     } catch (e) {
       console.error('Weather fetch failed:', e)
-      if (!silent && fetchIdRef.current === fetchId) {
+      if (fetchIdRef.current !== fetchId) return undefined
+      if (!silent) {
         failedLocRef.current = loc
         setError(e?.status === 429
           ? 'quota:The forecast service has hit its request limit for now. Please try again later.'
           : 'Failed to fetch weather data. Please try again.')
       }
+      // Resolves true once the reading is up, false if it failed, and undefined if a newer
+      // load took over or a silent one was skipped.
+      return false
     } finally {
       if (!silent && fetchIdRef.current === fetchId) setLoading(false)
     }

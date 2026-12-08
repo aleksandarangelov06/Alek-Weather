@@ -1520,6 +1520,12 @@
   position: relative;
 }
 
+/* Days past FIRM_DAYS (weatherCodes.js): less certain, so drawn a little lighter. */
+.web-board-day--far > *,
+.web-day--far > .web-day-row > * {
+  opacity: 0.62;
+}
+
 .web-board-cols {
   display: grid;
   grid-template-columns: repeat(var(--board-n, 7), minmax(0, 1fr));
@@ -2794,11 +2800,6 @@
 .web-sun-arc {
   color: var(--text-primary);
   margin: auto 0;
-}
-
-.web-sun-arc .sun-dial--wide {
-  width: 100%;
-  height: auto;
 }
 
 .web-sun-times {
@@ -4436,6 +4437,118 @@
   flex: 1;
   min-height: 320px;
   border-radius: 0;
+}
+
+/* ── Liquid loading: a gradient pool sloshing in the bottom of each placeholder card ── */
+
+.web-shell.loading-screen {
+  --liquid-a: var(--accent);
+  --liquid-b: color-mix(in srgb, var(--accent) 45%, #22d3ee);
+  --liquid-c: color-mix(in srgb, var(--accent) 45%, #a78bfa);
+  --liquid-flow: linear-gradient(110deg, var(--liquid-a), var(--liquid-b), var(--liquid-c), var(--liquid-a));
+  /* One wave, repeated along the surface; the solid layer under it fills the rest. */
+  --liquid-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24' preserveAspectRatio='none'%3E%3Cpath d='M0 12Q30 0 60 12T120 12T180 12T240 12V24H0Z'/%3E%3C/svg%3E");
+}
+
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar) {
+  --liquid-lag: 0s;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.web-shell.loading-screen .skeleton-card:nth-child(2n) { --liquid-lag: 1.7s; }
+.web-shell.loading-screen .skeleton-card:nth-child(3n) { --liquid-lag: 3.1s; }
+
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before,
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 70%;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--liquid-flow);
+  background-size: 300% 100%;
+  -webkit-mask: var(--liquid-wave) 0 0 / 240px 24px repeat-x, linear-gradient(#000 0 0) 0 23px / 100% 100% no-repeat;
+  mask: var(--liquid-wave) 0 0 / 240px 24px repeat-x, linear-gradient(#000 0 0) 0 23px / 100% 100% no-repeat;
+}
+
+/* The far wave: fainter, a little higher, rolling the other way. */
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before {
+  opacity: 0.16;
+  animation:
+    liquid-wave-back 5.2s linear infinite,
+    liquid-flow 9s ease-in-out infinite alternate,
+    liquid-bob-back 4.6s ease-in-out infinite alternate;
+  animation-delay: calc(var(--liquid-lag) * -1);
+}
+
+/* The near wave, with a soft shine along its surface. */
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after {
+  opacity: 0.3;
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.45), transparent 28px),
+    var(--liquid-flow);
+  background-size: 100% 100%, 300% 100%;
+  animation:
+    liquid-wave-front 3.4s linear infinite,
+    liquid-flow-front 7s ease-in-out infinite alternate,
+    liquid-bob-front 3.8s ease-in-out infinite alternate;
+  animation-delay: calc(var(--liquid-lag) * -1);
+}
+
+/* The placeholder bars catch the same colours as they shimmer. */
+.web-shell.loading-screen :is(.skeleton-line, .skeleton-circle, .skeleton-tile) {
+  background: linear-gradient(
+    100deg,
+    var(--border) 0 30%,
+    color-mix(in srgb, var(--liquid-a) 35%, var(--border)) 42%,
+    color-mix(in srgb, var(--liquid-b) 35%, var(--border)) 50%,
+    color-mix(in srgb, var(--liquid-c) 35%, var(--border)) 58%,
+    var(--border) 70% 100%
+  );
+  background-size: 250% 100%;
+  animation: liquid-sheen 2.2s ease-in-out infinite;
+}
+
+@keyframes liquid-wave-front {
+  from { -webkit-mask-position: 0 0, 0 23px; mask-position: 0 0, 0 23px; }
+  to   { -webkit-mask-position: 240px 0, 0 23px; mask-position: 240px 0, 0 23px; }
+}
+@keyframes liquid-wave-back {
+  from { -webkit-mask-position: 120px 0, 0 23px; mask-position: 120px 0, 0 23px; }
+  to   { -webkit-mask-position: -120px 0, 0 23px; mask-position: -120px 0, 0 23px; }
+}
+@keyframes liquid-flow {
+  from { background-position: 0% 0; }
+  to   { background-position: 100% 0; }
+}
+@keyframes liquid-flow-front {
+  from { background-position: 0 0, 100% 0; }
+  to   { background-position: 0 0, 0% 0; }
+}
+/* The pool fills to between about a third and two-fifths of the card. */
+@keyframes liquid-bob-front {
+  from { transform: translateY(55%); }
+  to   { transform: translateY(46%); }
+}
+@keyframes liquid-bob-back {
+  from { transform: translateY(44%); }
+  to   { transform: translateY(52%); }
+}
+@keyframes liquid-sheen {
+  from { background-position: 100% 0; }
+  to   { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before,
+  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after,
+  .web-shell.loading-screen :is(.skeleton-line, .skeleton-circle, .skeleton-tile) {
+    animation: none;
+  }
+  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before { transform: translateY(48%); }
+  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after { transform: translateY(52%); }
 }
 
 /* Sets Home and Settings apart from the forecast pages between them. */

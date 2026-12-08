@@ -52,6 +52,13 @@ export function WebLayout(props) {
     props.onNavigate('daily')
   }
 
+  // A tile picked on Home opens Details on its own reading.
+  const [detailFocus, setDetailFocus] = useState({ n: 0, id: null })
+  const openDetail = (id) => {
+    setDetailFocus((f) => ({ n: f.n + 1, id }))
+    props.onNavigate('details')
+  }
+
   const panel = (id, render) => (id === tab || (id !== 'radar' && visited.has(id))) && (
     <Panel key={id} id={id} active={id === tab} render={render} />
   )
@@ -60,7 +67,7 @@ export function WebLayout(props) {
     <div className="web-shell">
       {panel('today', () => (stormKind
         ? <StormCenterPage {...props} active={tab === 'today'} />
-        : <TodayPage {...props} onOpenDay={openDay} />))}
+        : <TodayPage {...props} onOpenDay={openDay} onOpenDetail={openDetail} />))}
       {panel('daily', () => (
         <DailyPage
           key={dayFocus.n}
@@ -79,6 +86,7 @@ export function WebLayout(props) {
           units={units}
           airQuality={airQuality}
           colorCoding={colorCoding}
+          focus={detailFocus}
         />
       ))}
       {panel('radar', () => (

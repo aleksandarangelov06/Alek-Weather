@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 export function WebTabs({
   tabs, active, onChange, pages = [], brand = null,
-  idPrefix = 'web-tab', controls, label = 'Forecast pages', className = '',
+  idPrefix = 'web-tab', controls, label = 'Forecast pages', className = '', shortcuts = false,
 }) {
   const listRef = useRef(null)
   const btnRefs = useRef({})
@@ -61,18 +61,18 @@ export function WebTabs({
     return () => list.removeEventListener('wheel', onWheel)
   }, [])
 
+  const usable = tabs.filter((t) => !t.disabled)
   const move = (delta) => {
-    const usable = tabs.filter((t) => !t.disabled)
     if (!usable.length) return
     const i = usable.findIndex((t) => t.id === active)
     onChange(usable[(i + delta + usable.length) % usable.length].id)
   }
 
   const handleKeyDown = (e) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); move(1) }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1) }
-    else if (e.key === 'Home') { e.preventDefault(); onChange(tabs[0].id) }
-    else if (e.key === 'End') { e.preventDefault(); onChange(tabs[tabs.length - 1].id) }
+    const go = { ArrowRight: () => move(1), ArrowLeft: () => move(-1) }[e.key]
+    const edge = e.key === 'Home' ? usable[0] : e.key === 'End' ? usable[usable.length - 1] : null
+    if (go) { e.preventDefault(); go() }
+    else if (edge) { e.preventDefault(); onChange(edge.id) }
   }
 
   return (
@@ -92,7 +92,7 @@ export function WebTabs({
               aria-hidden="true"
             />
           )}
-          {tabs.map((t) => (
+          {tabs.map((t, i) => (
             <button
               key={t.id}
               ref={(el) => { btnRefs.current[t.id] = el }}
@@ -104,6 +104,7 @@ export function WebTabs({
               aria-controls={controls ?? `web-panel-${t.id}`}
               disabled={t.disabled}
               tabIndex={t.id === active ? 0 : -1}
+              aria-keyshortcuts={shortcuts ? String(i + 1) : undefined}
               onClick={() => onChange(t.id)}
             >
               {t.label}

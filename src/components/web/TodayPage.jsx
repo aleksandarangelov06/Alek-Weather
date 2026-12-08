@@ -88,7 +88,7 @@ function headline({ hourly, current }, start, liveCode, unit, units) {
 }
 
 function PlaceBar({
-  location, weather, places, home, onPlaceSelect, lastUpdated, loading, onRefresh,
+  location, weather, places, home, onPlaceSelect, lastUpdated, loading, onRefresh, refreshFailed,
   saved, onSave, onRemove, isHome, onSetHome, onUnsetHome,
 }) {
   const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: weather.timezone })
@@ -115,10 +115,14 @@ function PlaceBar({
             onClick={onRefresh}
             disabled={loading}
             aria-label="Refresh weather"
-            title="Refresh"
+            aria-keyshortcuts="R"
+            title="Refresh (R)"
           >
             <RefreshCw size={13} />
           </button>
+          <span className="wh-refresh-note" role="status">
+            {refreshFailed && !loading ? 'Couldn’t refresh. Showing the last reading.' : ''}
+          </span>
         </p>
       </div>
 
@@ -372,10 +376,10 @@ function Tile({ icon: Icon, label, value, sub, color, meter, visual, onOpen }) {
   )
 }
 
-function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, onNavigate }) {
+function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, onOpenDetail }) {
   const { current, daily } = weather
   const tint = (c) => (colorCoding.details ? c : undefined)
-  const open = () => onNavigate('details')
+  const open = (id) => () => onOpenDetail(id)
 
   const rain = daily.precipitation_probability_max?.[0]
   const rainSum = daily.precipitation_sum?.[0]
@@ -405,7 +409,7 @@ function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, on
         sub={rainSum >= 0.01 ? `${formatPrecip(rainSum, units)} expected today` : 'Chance today'}
         color={tint(rain != null ? getPrecipInfo(rain).color : null)}
         meter={rain ?? 0}
-        onOpen={open}
+        onOpen={open('precip')}
       />
       <Tile
         icon={Wind}
@@ -425,7 +429,7 @@ function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, on
             </svg>
           </span>
         )}
-        onOpen={open}
+        onOpen={open('wind')}
       />
       <Tile
         icon={Droplets}
@@ -434,7 +438,7 @@ function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, on
         sub={current.dew_point_2m != null ? `Dew point ${toTemp(current.dew_point_2m, unit)}°` : null}
         color={tint(humidity != null ? getHumidityInfo(humidity).color : null)}
         meter={humidity ?? 0}
-        onOpen={open}
+        onOpen={open('humidity')}
       />
       <Tile
         icon={Sun}
@@ -443,7 +447,7 @@ function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, on
         sub={uv.label}
         color={tint(uv.color)}
         meter={(uvIndex / 11) * 100}
-        onOpen={open}
+        onOpen={open('uv')}
       />
       {aqi != null ? (
         <Tile
@@ -453,7 +457,7 @@ function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, on
           sub={getAQIInfo(aqi).label}
           color={tint(getAQIInfo(aqi).color)}
           meter={(aqi / 300) * 100}
-          onOpen={open}
+          onOpen={open('air')}
         />
       ) : (
         <Tile
@@ -463,7 +467,7 @@ function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, on
           sub={visMi != null ? getVisibilityInfo(visMi).label : null}
           color={tint(visMi != null ? getVisibilityInfo(visMi).color : null)}
           meter={visMi != null ? (visMi / 10) * 100 : null}
-          onOpen={open}
+          onOpen={open('visibility')}
         />
       )}
       <Tile
@@ -475,7 +479,7 @@ function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, on
           : 'Today'}
         color={tint(SUN_ORANGE)}
         meter={dayFrac}
-        onOpen={open}
+        onOpen={open('sun')}
       />
     </section>
   )
@@ -484,7 +488,7 @@ function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, on
 export function TodayPage(props) {
   const {
     weather, location, alerts, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
-    hasActiveAlert, onNavigate, onOpenDay,
+    hasActiveAlert, onNavigate, onOpenDay, onOpenDetail,
     stormOfferKind, stormOfferLabel, stormOfferPhase, stormOfferTint, onStormOpen,
   } = props
   const { current, hourly, daily, timezone } = weather
@@ -584,7 +588,7 @@ export function TodayPage(props) {
           airQuality={airQuality}
           colorCoding={colorCoding}
           nowIso={nowIso}
-          onNavigate={onNavigate}
+          onOpenDetail={onOpenDetail ?? (() => onNavigate('details'))}
         />
       </div>
 

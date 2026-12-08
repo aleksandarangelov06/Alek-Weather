@@ -6,7 +6,7 @@ That check exists because forecast models are often wrong about right now. Open-
 
 [Web app](https://aleksandarangelov06.github.io/Alek-Weather/) · [Android APK](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) · [Releases](https://github.com/aleksandarangelov06/Alek-Weather/releases)
 
-Current release: web 4.0.6 Beta, Android 2.6 Beta.
+Current release: web 4.0.7 Beta, Android 2.7 Beta.
 
 ## What it does
 
@@ -17,12 +17,14 @@ The main screen shows the current conditions with a stack of cards under them. B
 - **Precipitation**: the next hour in 15-minute steps. It also says when rain or snow has just started or stopped.
 - **Hourly forecast**: a timeline you can switch between temperature, feels like, chance of rain, wind, humidity and UV.
 - **7-day forecast**: tap a day to see its hours.
-- **Details**: tiles for precipitation, storms, humidity, wind, pressure, visibility, sun & UV, and air quality.
+- **Details**: tiles for precipitation, storms, humidity, wind, pressure, visibility, sun & moon, UV index, air quality, and averages.
 - **Radar**: tap to open it full screen.
 
-The order is yours. Tap "Reorder cards" at the bottom of the forecast to drag them around or hide the first two.
+The order is yours. Tap "Reorder cards" at the bottom of the forecast to drag them around or hide the first two. The tiles inside Details can be put in any order too, under Settings > Tiles > Details.
 
 Each Details tile opens into a full page with more behind it: today's rain total and the peak over the next day, a storm risk level worked out from rain chance, gusts and CAPE, dew point, the pressure trend, the lowest visibility ahead, first light, golden hour and last light, and the AQI broken down by pollutant.
+
+**Averages** compares today with the last 30 years. The Temperature view draws today's forecast hour by hour over the range temperatures usually fall in on this date, with the average high and low and the warmest and coldest the date has been. The Precipitation view says how often it's wet this time of year and how much a typical day gets. Both end with monthly averages. The numbers come from ERA5 reanalysis through Open-Meteo's archive, and each date's normals use the 3 days either side of it. In the web layout, it's under Details > Past years.
 
 ### Places and alerts
 
@@ -76,6 +78,8 @@ The web app is a PWA. Once it's installed, the app itself loads without a connec
 A slow NWS, radar or air quality service can't hold the forecast up for long. Air quality never holds it: its tile fills in when it lands. Once Open-Meteo has answered, the forecast waits at most 2.5 seconds more for the NWS and at most 3.5 seconds from the start for the radar. On a launch with no recent forecast saved, while the launch screen is up, those waits are 1 and 1.5 seconds, so the app opens sooner. Either one that answers later is added when it arrives.
 
 Open-Meteo is free, but each internet connection gets about 600 requests a minute, 5,000 an hour and 10,000 a day. When that runs out (it can happen on shared Wi-Fi), the app stops asking, keeps showing what it has and tries again later. Settings > About > Help has the details.
+
+Averages cost more. The first time they're opened for a place, they take about 30 requests for today's normals, which are kept on the device for a week, and then about 120 for the monthly averages, kept for a year. Places within about 10 km of each other share them. Nothing loads until the Averages page is opened, and it paces itself: when fewer than 150 of the minute's 600 requests are left, it waits for the next minute so forecasts still get through.
 
 ## How "right now" is decided
 

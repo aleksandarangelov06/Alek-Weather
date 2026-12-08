@@ -1,0 +1,174 @@
+/* Averages: today and the months against past years (ClimateView.jsx). Uses only the
+   app's shared tokens, so it sits in any style's Details page. */
+
+.clim {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: var(--text-primary);
+}
+
+.clim-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--hover-subtle, rgba(127, 127, 127, 0.12));
+}
+.clim-tab {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.clim-tab.is-on {
+  background: var(--card-bg, rgba(255, 255, 255, 0.9));
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.clim-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.clim-pane { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+.clim-headline {
+  margin: 4px 0 0;
+  font-family: var(--font-display, inherit);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.clim-sub {
+  margin: -4px 0 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.clim-chart { width: 100%; min-width: 0; }
+.clim-chart svg { display: block; overflow: visible; }
+
+.clim-grid { stroke: var(--text-tertiary); stroke-opacity: 0.25; stroke-width: 1; }
+.clim-axis { font-size: 11px; font-weight: 500; fill: var(--text-tertiary); }
+.clim-band { opacity: 0.75; }
+.clim-mid {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-opacity: 0.45;
+  stroke-width: 1.25;
+  stroke-dasharray: 3 4;
+}
+.clim-today {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.clim-peak circle { fill: var(--card-bg, #fff); stroke: var(--text-primary); stroke-width: 2.5; }
+.clim-peak-label { font-size: 11.5px; font-weight: 600; fill: var(--text-secondary); }
+.clim-peak-value { font-size: 20px; font-weight: 700; fill: var(--text-primary); }
+
+.clim-month rect { opacity: 0.55; transition: opacity 0.2s ease; }
+.clim-month.is-now rect { opacity: 1; }
+.clim-month.is-now .clim-month-letter { font-weight: 800; fill: var(--text-primary); }
+.clim-bar-value { font-size: 9.5px; font-weight: 600; fill: var(--text-secondary); }
+.clim-month:not(.is-now) .clim-bar-value { opacity: 0.75; }
+.clim-precip-bar { fill: var(--accent); }
+
+.clim-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.clim-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.clim-key { display: inline-block; width: 16px; height: 0; border-top: 2.75px solid var(--text-primary); border-radius: 2px; }
+.clim-key--band {
+  height: 10px;
+  border: 0;
+  border-radius: 3px;
+  background: linear-gradient(0deg, #4fa3e0, #f2b134, #e0533f);
+  opacity: 0.75;
+}
+.clim-key--mid { border-top: 1.25px dashed var(--text-primary); opacity: 0.6; }
+
+.clim-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 2px 0 0;
+}
+.clim-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--hover-subtle, rgba(127, 127, 127, 0.1));
+}
+.clim-stat dt { font-size: 11.5px; font-weight: 600; color: var(--text-tertiary); }
+.clim-stat dd { margin: 0; font-size: 18px; font-weight: 700; }
+.clim-stat dd.clim-stat-sub { font-size: 11.5px; font-weight: 500; color: var(--text-secondary); }
+
+.clim-summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.clim-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.clim-section-aside { font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+.clim-wait {
+  margin: 0;
+  padding: 18px 4px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.clim-wait--failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.clim-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.clim-retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.clim-source {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clim-tab, .clim-month rect { transition: none; }
+}

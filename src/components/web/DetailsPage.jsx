@@ -1,17 +1,20 @@
 import {
-  CloudLightning, CloudRain, Droplets, Eye, Flower2, Gauge, Leaf, Moon, Snowflake,
+  CloudLightning, CloudRain, Droplets, Eye, Flower2, Gauge, History, Leaf, Moon, Snowflake,
   Sun, Sunrise, Sunset, TrendingDown, TrendingUp, Minus, Wind,
 } from 'lucide-react'
 import { AirQualityCard } from './AirQualityCard'
-import { SunDial } from '../WeatherDetails'
+import { ClimateView } from '../ClimateView'
+import { useClimateGlance } from '../../utils/climate'
+import { SunPath } from '../SunPath'
 import { WindTurbine } from '../WindTurbine'
-import { formatHour, getUVLabel, getWindDirection, sunColor, toTemp, SUN_ORANGE } from '../../utils/weatherCodes'
+import { formatHour, getUVLabel, getWindDirection, sunColor, toTemp, SUN_ORANGE, MOON_TINT } from '../../utils/weatherCodes'
 import {
   getAQIInfo, getHumidityInfo, getHumidityNote, getPollenInfo, getPrecipInfo,
   getPressureInfo, getPressureTrend, getSnowInfo, getStormInfo,
   getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
 } from '../../utils/conditions'
 import { getMoonInfo } from '../../utils/moon'
+import { DetailedMoon } from '../DetailedMoon'
 import { STORM_KIND_NAME, stormHours, stormNote, stormPeak } from '../../utils/stormRisk'
 import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../../utils/sunTimes'
 import { DetailChart } from './DetailChart'
@@ -24,6 +27,7 @@ const SECTIONS = [
   { id: 'atmosphere', title: 'Wind & atmosphere', icon: Wind,      cards: ['wind', 'humidity', 'pressure', 'visibility'] },
   { id: 'sky',        title: 'Sun, UV & moon',    icon: Sun,       cards: ['sun', 'uv', 'moon'] },
   { id: 'air',        title: 'Air quality',       icon: Leaf,      cards: ['air', 'pollen'] },
+  { id: 'past',       title: 'Past years',        icon: History,   cards: ['averages'] },
 ]
 
 // The reading on show, kept between visits.
@@ -152,14 +156,26 @@ function StatRow({ items }) {
   )
 }
 
-export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
+// `focus` ({ n, id }) is a reading picked from elsewhere, such as a tile on Home: each new
+// `n` shows that reading, whatever was picked here last.
+export function DetailsPage({ weather, unit, units, airQuality, colorCoding, focus = null }) {
   const { current, daily, hourly, timezone } = weather
   const mono = !colorCoding.details
   const tint = (c) => (mono ? 'var(--text-primary)' : c)
   const [picked, setPicked] = useState(() => {
+    if (focus?.id) return focus.id
     try { return localStorage.getItem(PICK_KEY) } catch { return null }
   })
+  const [focusN, setFocusN] = useState(focus?.n ?? 0)
+  if (focus && focus.n !== focusN) {
+    setFocusN(focus.n)
+    if (focus.id) setPicked(focus.id)
+  }
   const navRef = useRef(null)
+  // Today's high against the stored normals, if this place has any yet.
+  const glance = useClimateGlance({
+    latitude: weather.latitude, longitude: weather.longitude, timezone, high: daily.temperature_2m_max?.[0], unit,
+  })
 
   const hStart = currentHourIndex(hourly, timezone)
   const nextDay = (arr) => (arr ?? []).slice(hStart, hStart + 24)
@@ -234,7 +250,10 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
     if (set <= rise) return 0
     return (nowMinutes - rise) / (set - rise)
   })()
-  const sunTint = mono ? 'var(--text-primary)' : sunColor(sunProgress)
+  // The Sun card follows the sky: the sun's colour by day (orange low, yellow high),
+  // the moon's after sunset.
+  const sunAbove = sunProgress >= 0 && sunProgress <= 1
+  const skyTint = mono ? 'var(--text-primary)' : sunAbove ? sunColor(sunProgress) : MOON_TINT
 
   const sun = sunTimes(daily.sunrise[0], daily.sunset[0], weather.latitude)
   const nowMin = (() => {
@@ -301,7 +320,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
   const snowText = (inches) => `${snowNumber(inches)} ${metricSnow ? 'cm' : 'in'}`
   const snowSeries = nextDay(hourly.snowfall)
   const snowDay = snowSeries.reduce((sum, v) => sum + (v ?? 0), 0)
-  const snowWeek = (daily.snowfall_sum ?? []).reduce((sum, v) => sum + (v ?? 0), 0)
+  const snowWeek = (daily.snowfall_sum ?? []).slice(0, 7).reduce((sum, v) => sum + (v ?? 0), 0)
   const snowDepthIn = current.snow_depth != null ? current.snow_depth * 12 : 0
   const snowInfo = getSnowInfo(snowDay)
   const snowStart = firstHour(snowSeries, (v) => v > 0)
@@ -459,7 +478,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
         </div>
         <div className="web-moon-main">
           <div className="web-moon-art">
-            <MoonGlyph phase={moon.phase} south={weather.latitude < 0} size={104} />
+            <DetailedMoon phase={moon.phase} south={weather.latitude < 0} size={112} className="web-moon-glyph" />
           </div>
           <div className="web-moon-copy">
             <div className="web-moon-name">{moon.name}</div>
@@ -631,7 +650,13 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
     sun: (
       <div className="card web-detail">
         <div className="web-detail-head">
-          <span className="web-detail-head-icon" style={{ color: sunTint }}><Sun size={18} /></span>
+          <span className="web-detail-head-icon" style={{ color: skyTint }}>
+            {/* The sun while it's up, the moon from sunset to sunrise (as on the phone tile). */}
+            <span className={`sun-tile-icon${sunAbove ? '' : ' sun-tile-icon--night'}`}>
+              <Sun size={18} className="sun-tile-glyph sun-tile-glyph--sun" />
+              <Moon size={18} className="sun-tile-glyph sun-tile-glyph--moon" />
+            </span>
+          </span>
           <span className="section-label">SUN</span>
         </div>
         <div className="web-detail-hero">
@@ -639,16 +664,16 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
           <span className="web-detail-status">{sunNext.label}</span>
         </div>
         <p className="web-detail-note">{sunNote}</p>
-        <div className="web-sun-arc">
-          <SunDial progress={sunProgress} sunFill={sunTint} wide />
+        <div className="web-sun-arc" style={mono ? undefined : { color: skyTint }}>
+          <SunPath dateIso={daily.sunrise[0]} latitude={weather.latitude} rise={sun.rise} set={sun.set} now={nowMin} mono={mono} />
           <div className="web-sun-times">
             <span className="web-sun-time">
-              <Sunrise size={15} style={{ color: mono ? undefined : SUN_ORANGE }} aria-hidden="true" />
+              <Sunrise size={15} style={{ color: mono ? undefined : skyTint }} aria-hidden="true" />
               {formatMinutes(sun.rise)}
             </span>
             <span className="web-sun-daylight">{formatSpan(dayLen)} of daylight</span>
             <span className="web-sun-time">
-              <Sunset size={15} style={{ color: mono ? undefined : SUN_ORANGE }} aria-hidden="true" />
+              <Sunset size={15} style={{ color: mono ? undefined : skyTint }} aria-hidden="true" />
               {formatMinutes(sun.set)}
             </span>
           </div>
@@ -708,6 +733,22 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
 
     // Everything the old Air Quality tab showed, as one full-width card.
     air: <AirQualityCard airQuality={airQuality} timezone={timezone} tint={tint} />,
+
+    // Today and the months against the last 30 years. Loads the first time it's shown.
+    averages: (
+      <section className="card web-dx-clim" aria-label="Averages">
+        <ClimateView
+          latitude={weather.latitude}
+          longitude={weather.longitude}
+          timezone={timezone}
+          daily={daily}
+          hourly={hourly}
+          unit={unit}
+          units={units}
+          colorCoding={!mono}
+        />
+      </section>
+    ),
   }
 
   // Each reading in the sidebar: its name, what it reads now, and its color.
@@ -721,11 +762,12 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding }) {
     humidity: { name: 'Humidity', Icon: Droplets, value: `${Math.round(humidity)}%`, status: humInfo.label, color: tint(humInfo.color) },
     pressure: { name: 'Pressure', Icon: Gauge, value: `${unitText('pressure', pressure, units)} ${unitSuffix('pressure', units)}`, status: presTrend?.label, color: tint(presInfo.color) },
     visibility: { name: 'Visibility', Icon: Eye, value: visMi != null ? `${unitText('visibility', current.visibility, units)} ${unitSuffix('visibility', units)}` : null, status: visInfo?.label, color: visInfo ? tint(visInfo.color) : undefined },
-    sun: { name: 'Sun', Icon: Sunset, value: formatSpan(sunNext.mins), status: sunNext.label, color: sunTint },
+    sun: { name: 'Sun', Icon: Sunset, value: formatSpan(sunNext.mins), status: sunNext.label, color: skyTint },
     uv: { name: 'UV index', Icon: Sun, value: `${uvNow}`, status: uv.label, color: tint(uv.color) },
     moon: { name: 'Moon', Icon: Moon, value: `${Math.round(moon.illumination * 100)}%`, status: moon.name },
     air: { name: 'Air quality', Icon: Leaf, value: aqi != null ? `${Math.round(aqi)}` : null, status: aqiInfo?.label, color: aqiInfo ? tint(aqiInfo.color) : undefined },
     pollen: pollen && { name: 'Pollen', Icon: Flower2, value: pollen.worst.label, color: tint(pollen.worst.color) },
+    averages: { name: 'Averages', Icon: History, value: glance?.value ?? null, status: glance?.note ?? 'Past 30 years' },
   }
 
   const sections = SECTIONS

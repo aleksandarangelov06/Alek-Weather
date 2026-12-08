@@ -52,7 +52,10 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
   const isTomorrow = day === 'tomorrow'
   const win = isTomorrow ? tomorrowWin : todayWindow(hourly, todayStr, hourStr)
   const hazards = dayHazards(hourly, win, { aqHourly: airQuality?.hourly, fmt: hazardFmt(unit, units) })
-  const brief = buildBriefing({ hourly, daily, yesterday, todayStr, nowHour: Number(hourStr), day, hazards })
+  const brief = buildBriefing({
+    hourly, daily, yesterday, current, todayStr, nowHour: Number(hourStr), day, hazards,
+    fmt: (f) => `${toTemp(f, unit)}°`,
+  })
 
   const pick = (id) => {
     if (id === day) return

@@ -11,8 +11,8 @@
   --bg: #f0f2f5;
   --card-bg: #ffffff;
   --text-primary: #1a1a2e; --temp-light: 1;
-  --text-secondary: #64748b;
-  --text-tertiary: #94a3b8;
+  --text-secondary: #56657a;
+  --text-tertiary: #6e7a8d;
   --accent: #3b82f6;
   --accent-light: rgba(59, 130, 246, 0.1);
   --border: rgba(0, 0, 0, 0.06);
@@ -38,7 +38,15 @@
   --cond-info:   #3b82f6;
 }
 
+/* Android detail pages sit on the deep sky color, outside any card: give them
+   the sky cards' light accent so brand-colored values stay readable. */
+:root[data-shell="mobile"][data-platform="android"] .app.sky-active .detail-page {
+  --accent: color-mix(in srgb, var(--md-primary) 45%, #fff);
+  --accent-light: color-mix(in srgb, var(--md-primary) 22%, transparent);
+}
+
 .sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest,
+:root[data-shell="mobile"][data-platform="android"] .app.sky-active .detail-page,
 :root[data-shell="mobile"][data-platform="android"] .app.sky-active .card:not(.current-card):not(.settings-card):not(.settings-inline):not(.settings-pill):not(.radar-expanded):not(.card--details--mono) {
   --daily-bar-bg: rgba(255, 255, 255, 0.22);
   --graph-line: rgba(255, 255, 255, 0.9);
@@ -219,6 +227,42 @@
     --wi-CECDFF: #a3a2ca;
     --wi-B7B6FA: #9190c6;
   }
+}
+
+/* Dark mode dims the clouds for a black page, but over a dark sky they sink
+   into it: bring back the light set's clouds there, and lift the deep blue
+   raindrops, which all but vanish on navy. */
+[data-theme="dark"] .app.sky-active {
+  --wi-FCFBFE: #FCFBFE;
+  --wi-E8E8E9: #E9E2FF;
+  --wi-DED7FA: #DED7FA;
+  --wi-EAE0FF: #EAE0FF;
+  --wi-D5D4DA: #E0D3FF;
+  --wi-D2D2D2: #D1C8FF;
+  --wi-F2F0FF: #F2F0FF;
+  --wi-E9E2FF: #E9E2FF;
+  --wi-E0D3FF: #E0D3FF;
+  --wi-D1C8FF: #D1C8FF;
+  --wi-CECDFF: #CECDFF;
+  --wi-B7B6FA: #B7B6FA;
+}
+[data-theme="dark"] .app.sky-active .wi-part--drops .wi-mote { fill: #7f97ff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .app.sky-active {
+    --wi-FCFBFE: #FCFBFE;
+    --wi-E8E8E9: #E9E2FF;
+    --wi-DED7FA: #DED7FA;
+    --wi-EAE0FF: #EAE0FF;
+    --wi-D5D4DA: #E0D3FF;
+    --wi-D2D2D2: #D1C8FF;
+    --wi-F2F0FF: #F2F0FF;
+    --wi-E9E2FF: #E9E2FF;
+    --wi-E0D3FF: #E0D3FF;
+    --wi-D1C8FF: #D1C8FF;
+    --wi-CECDFF: #CECDFF;
+    --wi-B7B6FA: #B7B6FA;
+  }
+  :root:not([data-theme="light"]) .app.sky-active .wi-part--drops .wi-mote { fill: #7f97ff; }
 }
 
 /* ── Base ── */
@@ -2136,6 +2180,11 @@ body {
   font-weight: 500;
 }
 
+/* Days past FIRM_DAYS (weatherCodes.js): less certain, so drawn a little lighter. */
+.daily-row--far > * {
+  opacity: 0.62;
+}
+
 .daily-icon {
   grid-area: icon;
   position: relative;
@@ -2282,7 +2331,6 @@ body {
   font-size: 13.5px;
   font-weight: 700;
   letter-spacing: 0.2px;
-  text-transform: uppercase;
   color: var(--text-primary);
 }
 :root[data-shell="mobile"] .daily-range-inner {
@@ -2378,6 +2426,17 @@ body {
   user-select: none;
 }
 
+/* The last tile stretches over whatever its row has left, so the grid ends flush however
+   many tiles show (Air Quality and Storms come and go) and whichever comes last (the order
+   is set in Settings). Two columns: a last tile in an odd position has a row to itself. */
+.details-grid > .detail-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 768px) {
+  .details-grid > .detail-card:last-child:nth-child(odd) { grid-column: auto; }
+  .details-grid > .detail-card:last-child:nth-child(4n + 1) { grid-column: 1 / -1; }
+  .details-grid > .detail-card:last-child:nth-child(4n + 2) { grid-column: span 3; }
+  .details-grid > .detail-card:last-child:nth-child(4n + 3) { grid-column: span 2; }
+}
+
 
 .sun-body {
   display: flex;
@@ -2389,6 +2448,30 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+/* The Sun & Moon tile's icon: the sun while it's up, the moon from sunset to sunrise,
+   each turning into the other. Both are drawn, stacked, so the change can animate. */
+.sun-tile-icon {
+  display: inline-grid;
+  vertical-align: top;
+}
+.sun-tile-glyph {
+  grid-area: 1 / 1;
+  transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0, 0, 1);
+}
+.sun-tile-glyph--moon,
+.sun-tile-icon--night .sun-tile-glyph--sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+.sun-tile-icon--night .sun-tile-glyph--sun { transform: rotate(90deg) scale(0.4); }
+.sun-tile-icon--night .sun-tile-glyph--moon {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sun-tile-glyph { transition: opacity 0.3s ease; transform: none !important; }
 }
 
 .sun-times {
@@ -2456,20 +2539,40 @@ body {
   flex-shrink: 0;
 }
 
-.sun-dial.sun-dial--wide {
-  max-width: 100%;
-  aspect-ratio: 480 / 92;
-}
-
-.sun-dial--wide .sun-dial-arc {
-  stroke-width: 3;
-  opacity: 0.5;
-}
-
 .sun-dial-wrap {
   display: flex;
   justify-content: center;
 }
+
+/* The sun's path through the day (SunPath): solid and warm above the horizon,
+   faint and dashed below it, where the sun spends the night. */
+.sun-path {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 480 / 124;
+  overflow: visible;
+}
+.sun-path-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.sun-path-line--day { stroke-width: 3; }
+.sun-path-line--night {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  opacity: 0.3;
+}
+.sun-path-horizon {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.3;
+  vector-effect: non-scaling-stroke;
+}
+.sun-path-sun--down { opacity: 0.35; }
 
 :root[data-shell="mobile"] .card--details .detail-cover-body.detail-cover-body--sun { gap: 14px; }
 .detail-cover-body.detail-cover-body--sun .detail-section { gap: 8px; }
@@ -2482,8 +2585,6 @@ body {
 .detail-cover-body.detail-cover-body--sun .detail-stat { padding: 6px 9px; gap: 2px; }
 .detail-cover-body.detail-cover-body--sun .detail-stat-label { font-size: 9.5px; letter-spacing: 0.4px; }
 .detail-cover-body.detail-cover-body--sun .detail-stat-value { font-size: 14px; }
-/* A shallower arc: same shape, less height. */
-.detail-cover-body.detail-cover-body--sun .sun-dial.sun-dial--wide { max-width: 78%; }
 .detail-cover-body.detail-cover-body--sun .sun-cover-times { margin-top: -2px; font-size: 12.5px; }
 .detail-cover-body.detail-cover-body--sun .sun-cover-daylight { font-size: 11.5px; }
 .detail-cover-body.detail-cover-body--sun .detail-chart-axis { margin-top: 2px; font-size: 10.5px; }
@@ -2496,7 +2597,7 @@ body {
 .detail-cover-body.detail-cover-body--sun .uv-tl-val { font-size: 18px; }
 .detail-cover-body.detail-cover-body--sun .uv-tl-lbl { font-size: 9.5px; }
 
-/* Sunrise · daylight · sunset, under the arc in the Sun & UV cover. */
+/* Sunrise · daylight · sunset, under the arc in the Sun & Moon cover. */
 .sun-cover-times {
   display: flex;
   align-items: center;
@@ -3046,7 +3147,7 @@ html:has(.detail-page) {
   gap: 20px;
 }
 
-/* Two sections back to back (the Sun & UV cover) get a hairline between. */
+/* Two sections back to back (the Sun & Moon cover) get a hairline between. */
 .detail-section + .detail-section {
   padding-top: 18px;
   border-top: 1px solid var(--bar-track-bg);
@@ -3315,6 +3416,25 @@ html:has(.detail-page) {
   font-size: clamp(13px, 3.7vw, 15px);
   line-height: 1.4;
   color: var(--text-secondary);
+}
+
+/* ── Expanded detail: the moon, in the Sun & Moon view ── */
+.moon-cover-main {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.moon-cover-art {
+  flex: 0 0 auto;
+  filter: drop-shadow(0 0 14px rgba(241, 235, 217, 0.22));
+}
+.moon-cover-pct {
+  font-size: clamp(13px, 3.7vw, 15px);
+  color: var(--text-secondary);
+}
+.moon-cover-pct-val {
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 /* ── Expanded detail: secondary stats ── */
@@ -3932,6 +4052,111 @@ html:has(.detail-page) {
   pointer-events: none;
 }
 
+/* ── Calm wash: weather effects off ──
+   A still gradient in the current sky's color that fades into the page, so the
+   screen keeps a sense of the weather with no motion and no canvas. Light-theme
+   tints stay pale enough for the dark text on top; a soft glow marks the sun. */
+.calm-wash {
+  --calm: #e3e8ee;
+  --calm-glow: transparent;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 45% at 85% 0%, var(--calm-glow), transparent 70%),
+    linear-gradient(180deg, var(--calm) 0%, color-mix(in srgb, var(--calm) 45%, var(--bg)) 38%, var(--bg) 72%);
+}
+.calm-wash[data-sky="sky-clear-day"]      { --calm: #d4e9fa; --calm-glow: rgb(255 196 92 / 0.22); }
+.calm-wash[data-sky="sky-partly-day"]     { --calm: #dbe7f3; --calm-glow: rgb(255 204 112 / 0.14); }
+.calm-wash[data-sky="sky-clear-night"]    { --calm: #dadef0; }
+.calm-wash[data-sky="sky-partly-night"]   { --calm: #dfe2ec; }
+.calm-wash[data-sky="sky-overcast-day"]   { --calm: #e0e5e9; }
+.calm-wash[data-sky="sky-overcast-night"] { --calm: #dde1e7; }
+.calm-wash[data-sky="sky-fog"]            { --calm: #e6e9eb; }
+.calm-wash[data-sky="sky-rain-day"]       { --calm: #d6e0e8; }
+.calm-wash[data-sky="sky-rain-night"]     { --calm: #d8dde5; }
+.calm-wash[data-sky="sky-snow-day"]       { --calm: #e3eef7; }
+.calm-wash[data-sky="sky-snow-night"]     { --calm: #dfe5ee; }
+.calm-wash[data-sky="sky-storm"]          { --calm: #e0dcef; }
+
+[data-theme="dark"] .calm-wash[data-sky="sky-clear-day"]      { --calm: #10304f; --calm-glow: rgb(255 180 70 / 0.10); }
+[data-theme="dark"] .calm-wash[data-sky="sky-partly-day"]     { --calm: #172d42; --calm-glow: rgb(255 190 90 / 0.06); }
+[data-theme="dark"] .calm-wash[data-sky="sky-clear-night"]    { --calm: #12173a; }
+[data-theme="dark"] .calm-wash[data-sky="sky-partly-night"]   { --calm: #151b2b; }
+[data-theme="dark"] .calm-wash[data-sky="sky-overcast-day"]   { --calm: #1e262c; }
+[data-theme="dark"] .calm-wash[data-sky="sky-overcast-night"] { --calm: #161c21; }
+[data-theme="dark"] .calm-wash[data-sky="sky-fog"]            { --calm: #232a2f; }
+[data-theme="dark"] .calm-wash[data-sky="sky-rain-day"]       { --calm: #16242e; }
+[data-theme="dark"] .calm-wash[data-sky="sky-rain-night"]     { --calm: #111a21; }
+[data-theme="dark"] .calm-wash[data-sky="sky-snow-day"]       { --calm: #1f2c36; }
+[data-theme="dark"] .calm-wash[data-sky="sky-snow-night"]     { --calm: #19222b; }
+[data-theme="dark"] .calm-wash[data-sky="sky-storm"]          { --calm: #1c1733; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .calm-wash[data-sky="sky-clear-day"]      { --calm: #10304f; --calm-glow: rgb(255 180 70 / 0.10); }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-partly-day"]     { --calm: #172d42; --calm-glow: rgb(255 190 90 / 0.06); }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-clear-night"]    { --calm: #12173a; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-partly-night"]   { --calm: #151b2b; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-overcast-day"]   { --calm: #1e262c; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-overcast-night"] { --calm: #161c21; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-fog"]            { --calm: #232a2f; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-rain-day"]       { --calm: #16242e; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-rain-night"]     { --calm: #111a21; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-snow-day"]       { --calm: #1f2c36; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-snow-night"]     { --calm: #19222b; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-storm"]          { --calm: #1c1733; }
+}
+
+/* Light theme, effects off: text takes a deep ink in the sky's hue instead of
+   near-black, and the icon clouds get a deeper lavender so they hold their
+   shape against the pale wash. */
+.app.no-effects                               { --calm-ink: #263a5a; }
+.app.no-effects[data-sky="sky-clear-day"]      { --calm-ink: #1b3f72; }
+.app.no-effects[data-sky="sky-partly-day"]     { --calm-ink: #213f68; }
+.app.no-effects[data-sky="sky-clear-night"]    { --calm-ink: #282e6e; }
+.app.no-effects[data-sky="sky-partly-night"]   { --calm-ink: #2b3463; }
+.app.no-effects[data-sky="sky-overcast-day"]   { --calm-ink: #2b3f55; }
+.app.no-effects[data-sky="sky-overcast-night"] { --calm-ink: #2a3454; }
+.app.no-effects[data-sky="sky-fog"]            { --calm-ink: #33434f; }
+.app.no-effects[data-sky="sky-rain-day"]       { --calm-ink: #1c3d5a; }
+.app.no-effects[data-sky="sky-rain-night"]     { --calm-ink: #233252; }
+.app.no-effects[data-sky="sky-snow-day"]       { --calm-ink: #1f4870; }
+.app.no-effects[data-sky="sky-snow-night"]     { --calm-ink: #283a5e; }
+.app.no-effects[data-sky="sky-storm"]          { --calm-ink: #3a2a6e; }
+
+[data-theme="light"] .app.no-effects {
+  --text-primary: var(--calm-ink);
+  --wi-FCFBFE: #F3F0FF;
+  --wi-E8E8E9: #D3CAF8;
+  --wi-DED7FA: #AFA2E6;
+  --wi-EAE0FF: #CABEF4;
+  --wi-D5D4DA: #BEB0EF;
+  --wi-D2D2D2: #B2A5EA;
+  --wi-F2F0FF: #E9E4FF;
+  --wi-E9E2FF: #D3CAF8;
+  --wi-E0D3FF: #BEB0EF;
+  --wi-D1C8FF: #B2A5EA;
+  --wi-CECDFF: #B5B2F2;
+  --wi-B7B6FA: #9C99EC;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .app.no-effects {
+    --text-primary: var(--calm-ink);
+    --wi-FCFBFE: #F3F0FF;
+    --wi-E8E8E9: #D3CAF8;
+    --wi-DED7FA: #AFA2E6;
+    --wi-EAE0FF: #CABEF4;
+    --wi-D5D4DA: #BEB0EF;
+    --wi-D2D2D2: #B2A5EA;
+    --wi-F2F0FF: #E9E4FF;
+    --wi-E9E2FF: #D3CAF8;
+    --wi-E0D3FF: #BEB0EF;
+    --wi-D1C8FF: #B2A5EA;
+    --wi-CECDFF: #B5B2F2;
+    --wi-B7B6FA: #9C99EC;
+  }
+}
+
 .sky-layer {
   position: fixed;
   inset: 0;
@@ -4405,6 +4630,20 @@ html.splash-lock .splash-mini-scrim {
   :root:not([data-theme="light"]) .splash-mini {
     --splash-mini-surface: linear-gradient(var(--ios-frost-sheen, transparent), var(--ios-frost-sheen, transparent)), var(--ios-frost, rgba(255, 255, 255, 0.08));
     --splash-mini-border: rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* Over a light-tone sky in the light theme, the 55% glass picks up the sky's blue
+   and the dark text sinks into it: near-white glass, as the main screen's
+   light-sky cards use, keeps that text readable on any sky. */
+:root[data-theme="light"][data-splash-sky="light"]:not([data-platform="android"]) .splash-mini {
+  --splash-mini-surface: rgba(255, 255, 255, 0.86);
+  --splash-mini-border: rgba(255, 255, 255, 0.7);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme])[data-splash-sky="light"]:not([data-platform="android"]) .splash-mini {
+    --splash-mini-surface: rgba(255, 255, 255, 0.86);
+    --splash-mini-border: rgba(255, 255, 255, 0.7);
   }
 }
 
@@ -5663,6 +5902,80 @@ html.splash-lock .splash-mini-scrim {
   font-family: var(--font);
   justify-content: space-between;
 }
+.about-row:disabled { cursor: default; opacity: 0.45; }
+
+/* Settings > Tiles > Details: the tiles two by two, like the Details card, each with a
+   badge on its corner to hide it (or, under Hidden, to bring it back). */
+.reorder-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+.card.reorder-tile {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--text-primary);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  animation: reorder-row-in 0.22s cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+.reorder-tile-handle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 84px;
+  padding: 16px 14px 14px;
+  border-radius: inherit;
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.reorder-tile-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.reorder-tile-label {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.reorder-tile-badge {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 22px;
+  height: 22px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.card.reorder-tile.reorder-tile--dragging {
+  z-index: 10;
+  scale: 1.04;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+.card.reorder-tile.reorder-tile--dragging .reorder-tile-handle { cursor: grabbing; }
+/* Under Hidden: the whole tile is the button that brings it back. */
+button.card.reorder-tile--hidden {
+  text-align: left;
+  border: 1px dashed var(--border);
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button.card.reorder-tile--hidden .reorder-tile-handle { cursor: pointer; }
+button.card.reorder-tile--hidden .reorder-tile-label,
+button.card.reorder-tile--hidden .reorder-row-icon { opacity: 0.6; }
+button.card.reorder-tile--hidden:active { transform: scale(0.97); }
+button.card.reorder-tile--hidden:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .card.reorder-tile { animation: none; }
+}
 
 .about-chevron {
   color: var(--text-tertiary);
@@ -6179,7 +6492,8 @@ button.reorder-row-action:focus-visible {
   width: 100%;
   height: 100%;
 }
-/* The leading edge: a bright line from the location out to the rim. */
+/* The leading edge: a bright line from the location, fading out on the way to the
+   rim along with the trail (FADE_STOPS in RadarSweep.jsx; the line is the radius). */
 .radar-sweep-rotor::after {
   content: '';
   position: absolute;
@@ -6188,7 +6502,12 @@ button.reorder-row-action:focus-visible {
   width: 2px;
   height: 50%;
   border-radius: 1px;
-  background: linear-gradient(to top, rgba(var(--sweep), 0.35), rgba(var(--sweep), 0.95));
+  background: linear-gradient(to top,
+    rgba(var(--sweep), 0.95) 0%,
+    rgba(var(--sweep), 0.95) 16%,
+    rgba(var(--sweep), 0.6) 30%,
+    rgba(var(--sweep), 0.22) 42%,
+    rgba(var(--sweep), 0) 54%);
 }
 
 .radar-sweep-dot {
@@ -9683,6 +10002,15 @@ button.reorder-row-action:focus-visible {
   height: 136px;
 }
 
+/* The stage, kept a moment after the loading screen goes (iconHandoff.js). */
+.loading-cycle.loading-ghost {
+  position: fixed;
+  z-index: 5;
+  display: block;
+  min-height: 0;
+  pointer-events: none;
+}
+
 .loading-cycle-text {
   display: flex;
   flex-direction: column;
@@ -10080,6 +10408,17 @@ button.reorder-row-action:focus-visible {
   backdrop-filter: blur(var(--ios-glass-blur)) saturate(180%);
   border-bottom: 0.5px solid color-mix(in srgb, var(--ios-glass-rim) var(--ios-glass-edge), transparent);
 }
+/* With no sky behind it in the light theme, the thin glass over the dimming
+   backdrop reads as flat gray and the text sinks into it: keep the full-screen
+   search a light page instead. */
+:root[data-theme="light"][data-platform="ios"] .app:not(.sky-active) .search-overlay--sheet:not(.search-overlay--sky)::before {
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme])[data-platform="ios"] .app:not(.sky-active) .search-overlay--sheet:not(.search-overlay--sky)::before {
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+  }
+}
 :root[data-platform="ios"] .app .search-overlay .search-bar {
   background: color-mix(in srgb, var(--ios-tile-tint) var(--ios-tile-alpha), transparent);
   border-color: transparent;
@@ -10200,7 +10539,9 @@ button.reorder-row-action:focus-visible {
   --ss-press: color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
 
-.sky-active :is(.search-overlay--sheet, .detail-page) {
+/* --sky: the splash's sky is behind it, before the app itself is sky-active. */
+.sky-active :is(.search-overlay--sheet, .detail-page),
+.search-overlay--sheet.search-overlay--sky {
   --text-primary: #fff; --temp-light: 0;
   --text-secondary: rgba(255, 255, 255, 0.78);
   --text-tertiary: rgba(255, 255, 255, 0.55);
@@ -10399,7 +10740,8 @@ button.reorder-row-action:focus-visible {
 }
 
 /* The accent blue sinks into a blue sky panel; lift the place tiles to white. */
-.sky-active .search-overlay--sheet .ss-tile--place {
+.sky-active .search-overlay--sheet .ss-tile--place,
+.search-overlay--sheet.search-overlay--sky .ss-tile--place {
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
 }
@@ -11315,8 +11657,8 @@ button.reorder-row-action:focus-visible {
   --glass-tint: 0;
   --glass-rim: rgba(255, 255, 255, 0.6);
   --text-primary: #1a1a2e; --temp-light: 1;
-  --text-secondary: #64748b;
-  --text-tertiary: #7b8798;
+  --text-secondary: #56657a;
+  --text-tertiary: #6e7a8d;
   --accent: #3b82f6;
   --accent-light: rgba(59, 130, 246, 0.1);
   --border: rgba(0, 0, 0, 0.06);
@@ -11356,8 +11698,8 @@ button.reorder-row-action:focus-visible {
     --glass-tint: 0;
     --glass-rim: rgba(255, 255, 255, 0.6);
     --text-primary: #1a1a2e; --temp-light: 1;
-    --text-secondary: #64748b;
-    --text-tertiary: #7b8798;
+    --text-secondary: #56657a;
+    --text-tertiary: #6e7a8d;
     --accent: #3b82f6;
     --accent-light: rgba(59, 130, 246, 0.1);
     --border: rgba(0, 0, 0, 0.06);
@@ -11507,8 +11849,8 @@ a.apk-download-btn {
   .detail-page--details :is(:is(.detail-chart, .aqi-scale):not(.detail-section *), .detail-section:not(.hour-section):not(:has(.storm-week)))
 ) {
   --text-primary: #1a1a2e; --temp-light: 1;
-  --text-secondary: #64748b;
-  --text-tertiary: #7b8798;
+  --text-secondary: #56657a;
+  --text-tertiary: #6e7a8d;
   --accent: #3b82f6;
   --accent-light: rgba(59, 130, 246, 0.1);
   --border: rgba(0, 0, 0, 0.06);
@@ -11546,8 +11888,8 @@ a.apk-download-btn {
     .detail-page--details :is(:is(.detail-chart, .aqi-scale):not(.detail-section *), .detail-section:not(.hour-section):not(:has(.storm-week)))
   ) {
     --text-primary: #1a1a2e; --temp-light: 1;
-    --text-secondary: #64748b;
-    --text-tertiary: #7b8798;
+    --text-secondary: #56657a;
+    --text-tertiary: #6e7a8d;
     --accent: #3b82f6;
     --accent-light: rgba(59, 130, 246, 0.1);
     --border: rgba(0, 0, 0, 0.06);

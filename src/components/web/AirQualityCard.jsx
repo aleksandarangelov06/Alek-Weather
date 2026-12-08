@@ -2,7 +2,7 @@ import { Leaf, Wind } from 'lucide-react'
 import { getAQIInfo, getAQINote } from '../../utils/conditions'
 import { smoothPath, useMeasure } from './chartUtils'
 import { weekdayLabel } from './webData'
-import { POLLUTANTS, aqiDriver } from '../../utils/airQuality'
+import { aqiDriver, pollutantReadings } from '../../utils/airQuality'
 
 const BANDS = [
   { to: 50,  label: 'Good',      color: 'var(--cond-green)'  },
@@ -189,11 +189,9 @@ export function AirQualityCard({ airQuality, timezone, tint = (c) => c }) {
       <div className="web-aqi-section">
         <div className="section-label">POLLUTANTS</div>
         <div className="web-poll-grid">
-          {POLLUTANTS.map((p) => {
-            const value = airQuality[p.key]
-            if (value == null) return null
-            const ratio = Math.min(value / p.full, 1)
-            const barInfo = getAQIInfo(ratio * 150)
+          {pollutantReadings(airQuality).map((p) => {
+            const { value, ratio } = p
+            const barInfo = getAQIInfo(p.aqi)
             return (
               <div key={p.key} className="web-poll">
                 <div className="web-poll-top">

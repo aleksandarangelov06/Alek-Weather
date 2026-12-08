@@ -1,6 +1,6 @@
-import { memo, useState, useRef, useCallback, useEffect } from 'react'
-import { Droplet, ArrowUp, ArrowDown, Equal, TreePine, Car, Footprints } from 'lucide-react'
-import { getWeatherInfo, formatDay, formatHour, getUVLabel, liveWeatherCode, nowcastHourlyCode, toTemp, tempInk, tempStyle } from '../utils/weatherCodes'
+import { memo, useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
+import { Droplet, ArrowUp, ArrowDown, Equal, TreePine, Car, Footprints, ChevronDown } from 'lucide-react'
+import { FIRM_DAYS, getWeatherInfo, formatDay, formatHour, getUVLabel, liveWeatherCode, nowcastHourlyCode, toTemp, tempInk, tempStyle } from '../utils/weatherCodes'
 import { WeatherIcon } from './WeatherIcon'
 import { formatPrecip, formatWind } from '../utils/units'
 import { coverAsPage, coverFrom, useCoverHistory } from '../utils/detailCover'
@@ -69,8 +69,19 @@ function coverTitle(date) {
   return `${name}, ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 }
 
+// Whether the days past FIRM_DAYS are showing; kept between visits like the Briefing's More.
+const MORE_KEY = 'alek-weather-daily-more'
+
 export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezone, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null, yesterday = null, airQuality = null }) {
   const [expanded, setExpanded] = useState(null)
+  const [more, setMore] = useState(() => localStorage.getItem(MORE_KEY) === 'open')
+  const toggleMore = () => {
+    setMore(open => {
+      localStorage.setItem(MORE_KEY, open ? 'closed' : 'open')
+      return !open
+    })
+  }
+  const hasMore = (daily?.time?.length ?? 0) > FIRM_DAYS
   const [closing, setClosing] = useState(false)
   // The tapped row's box, which the cover grows out of (see coverFrom).
   const [from, setFrom] = useState(() => coverFrom(null))
@@ -212,8 +223,23 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
     hourStr = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone }).replace(/^24$/, '00')
   }
 
+  // The current hour's slot when the open day is today, so the hours open on now.
+  const nowSlot = expanded && expanded === todayStr
+    ? openHours.findIndex(h => h.time === `${todayStr}T${hourStr}:00`)
+    : -1
+
   const openWin = di !== -1 ? dayWindow(hourly, expanded, todayStr, hourStr) : null
   const openRatings = openWin ? rateActivities(hourly, openWin, airQuality?.hourly) : null
+
+  // On opening today, scroll the hours so the current hour sits where 12 AM would.
+  // offsetLeft, not the bounding box: the cover may still be scaling in.
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el || nowSlot <= 0) return
+    const items = el.querySelectorAll('.hourly-item')
+    if (!items[nowSlot]) return
+    el.scrollTo({ left: items[nowSlot].offsetLeft - items[0].offsetLeft, behavior: 'instant' })
+  }, [expanded, hoursReady, nowSlot > 0]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const neighbours = di === -1 ? [] : [
     di > 0
@@ -258,9 +284,10 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
 
   return (
     <div className="card card--daily" ref={cardRef}>
-      <div className="section-label">7-DAY FORECAST</div>
+      <div className="section-label">DAILY FORECAST</div>
       <div className="daily-list">
         {daily.time.map((date, i) => {
+          if (i >= FIRM_DAYS && !more) return null
           const info = getWeatherInfo(daily.weather_code[i])
           const high = toTemp(maxTemps[i], unit)
           const low = toTemp(minTemps[i], unit)
@@ -277,7 +304,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
           return (
             <div
               key={date}
-              className={`daily-row daily-row--expand${isExpanded ? ' daily-row--active' : ''}`}
+              className={`daily-row daily-row--expand${isExpanded ? ' daily-row--active' : ''}${i >= FIRM_DAYS ? ' daily-row--far' : ''}`}
               onClick={(e) => openDay(date, e)}
               role="button"
               aria-expanded={isExpanded}
@@ -310,6 +337,12 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
           )
         })}
       </div>
+      {hasMore && (
+        <button type="button" className="brief-more" onClick={toggleMore} aria-expanded={more}>
+          <span>{more ? 'Less' : 'More'}</span>
+          <ChevronDown size={16} className="brief-more-chevron" aria-hidden="true" />
+        </button>
+      )}
 
       {expanded && di !== -1 && (
         <DetailCover

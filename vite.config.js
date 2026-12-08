@@ -11,7 +11,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://tilecache.rainviewer.com https://mapservices.weather.noaa.gov https://cdn.jsdelivr.net https://mesonet.agron.iastate.edu",
-  "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://air-quality-api.open-meteo.com https://api.weather.gov https://api.rainviewer.com https://api.bigdatacloud.net https://api-bdc.io https://mesonet.agron.iastate.edu https://mapservices.weather.noaa.gov https://tiles.openfreemap.org",
+  "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://air-quality-api.open-meteo.com https://archive-api.open-meteo.com https://api.weather.gov https://api.rainviewer.com https://api.bigdatacloud.net https://api-bdc.io https://mesonet.agron.iastate.edu https://mapservices.weather.noaa.gov https://tiles.openfreemap.org",
   // MapLibre's tile worker is bundled as a same-origin asset, so 'self' covers it.
   "worker-src 'self'",
   "manifest-src 'self'",
@@ -46,7 +46,7 @@ export default defineConfig({
       manifest: {
         name: 'Alek Weather',
         short_name: 'Alek Weather',
-        description: 'Real-time weather forecasts',
+        description: 'Forecasts checked against live station reports, NWS alerts and NOAA radar.',
         theme_color: '#f0f2f5',
         background_color: '#f0f2f5',
         display: 'standalone',

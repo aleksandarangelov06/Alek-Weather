@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cloneBootStage, startBootCycle } from '../utils/bootStage'
+import { handOffLoadingStage } from '../utils/iconHandoff'
 
 const LINES = [
   'Inspecting the sky',
@@ -121,22 +122,30 @@ function useLoadingLines() {
 
 export function LoadingScreen() {
   const hostRef = useRef(null)
+  const stageRef = useRef(null)
   const { lines, slow } = useLoadingLines()
+
+  // Going: the stage stays a moment, fading, as the forecast's icon flies out of it.
+  // A layout cleanup, so it moves while still on screen, before the page paints.
+  useLayoutEffect(() => () => {
+    const stage = stageRef.current
+    if (stage && handOffLoadingStage(stage)) stageRef.current = null
+  }, [])
 
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
     const root = document.documentElement
-    let stage = null
     let raf = 0
     let watch = null
     const place = () => {
       raf = requestAnimationFrame(() => {
         raf = requestAnimationFrame(() => {
-          stage = cloneBootStage()
+          const stage = cloneBootStage()
           if (!stage) return
           host.appendChild(stage)
           startBootCycle(stage)
+          stageRef.current = stage
         })
       })
     }
@@ -154,7 +163,9 @@ export function LoadingScreen() {
     return () => {
       watch?.disconnect()
       cancelAnimationFrame(raf)
-      stage?.remove()
+      // Unless it was handed off above, which removes it itself.
+      stageRef.current?.remove()
+      stageRef.current = null
     }
   }, [])
 

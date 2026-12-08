@@ -1,17 +1,20 @@
 import { DndContext, closestCenter, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy, useSortable, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import { SortableContext, rectSortingStrategy, verticalListSortingStrategy, useSortable, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { ReorderRowView } from './ReorderRowView'
 
-// The list is one column, so a dragged row only ever moves up or down.
+// A list is one column, so a dragged row only ever moves up or down. A grid (`tile`
+// rows, laid out by the caller) moves every way.
 const lockToVertical = ({ transform }) => ({ ...transform, x: 0 })
 
-function SortableRow({ id, onRemove }) {
+function SortableRow({ id, onRemove, meta, variant }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id })
   return (
     <ReorderRowView
       id={id}
       onRemove={onRemove}
+      meta={meta}
+      variant={variant}
       rowRef={setNodeRef}
       handleRef={setActivatorNodeRef}
       handleProps={{ ...attributes, ...listeners }}
@@ -21,7 +24,8 @@ function SortableRow({ id, onRemove }) {
   )
 }
 
-export function ReorderList({ blocks, removable, onRemove, onMove }) {
+export function ReorderList({ blocks, removable = [], onRemove, onMove, meta, variant = 'row' }) {
+  const grid = variant === 'tile'
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
@@ -31,10 +35,10 @@ export function ReorderList({ blocks, removable, onRemove, onMove }) {
     if (over && active.id !== over.id) onMove(active.id, over.id)
   }
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[lockToVertical]} onDragEnd={handleDragEnd}>
-      <SortableContext items={blocks} strategy={verticalListSortingStrategy}>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={grid ? [] : [lockToVertical]} onDragEnd={handleDragEnd}>
+      <SortableContext items={blocks} strategy={grid ? rectSortingStrategy : verticalListSortingStrategy}>
         {blocks.map(id => (
-          <SortableRow key={id} id={id} onRemove={removable.includes(id) ? onRemove : null} />
+          <SortableRow key={id} id={id} meta={meta} variant={variant} onRemove={removable.includes(id) ? onRemove : null} />
         ))}
       </SortableContext>
     </DndContext>

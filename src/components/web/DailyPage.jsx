@@ -8,6 +8,7 @@ import { WeatherIcon } from '../WeatherIcon'
 import {
   formatHour, formatTime, getUVLabel, getWeatherInfo, nowcastHourlyCode,
   tempInk, tempStyle, toTemp,
+  FIRM_DAYS,
 } from '../../utils/weatherCodes'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import { formatPrecip, formatWind } from '../../utils/units'
@@ -241,7 +242,7 @@ function WeekBoard({ daily, timezone, unit, colorCoding, selected, onSelect }) {
               aria-selected={isSel}
               aria-controls="web-dayview"
               tabIndex={isSel ? 0 : -1}
-              className={`web-board-day${isSel ? ' web-board-day--sel' : ''}`}
+              className={`web-board-day${isSel ? ' web-board-day--sel' : ''}${i >= FIRM_DAYS ? ' web-board-day--far' : ''}`}
               onClick={() => onSelect(i)}
               title={`${longDate(date)} · ${info.label}`}
             >
@@ -638,7 +639,7 @@ export function DailyPage({ weather, unit, units, colorCoding, airQuality = null
           const isOpen = open === i
 
           return (
-            <div key={date} className={`web-day${isOpen ? ' web-day--open' : ''}`}>
+            <div key={date} className={`web-day${isOpen ? ' web-day--open' : ''}${i >= FIRM_DAYS ? ' web-day--far' : ''}`}>
               <button
                 className="web-day-row"
                 onClick={() => setOpen(isOpen ? null : i)}

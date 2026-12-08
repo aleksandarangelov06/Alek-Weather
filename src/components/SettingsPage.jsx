@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import {
   ArrowLeft, ChevronRight, ChevronDown, X, Info, LifeBuoy, AlertTriangle,
-  Palette, Flame, Thermometer, CloudRain, Radar as RadarIcon, Crosshair, Bell, Database, RefreshCw, Trash2, MapPin,
+  Palette, Flame, Thermometer, CloudRain, Radar as RadarIcon, Crosshair, Bell, Database, RefreshCw, Trash2, MapPin, Plus,
 } from 'lucide-react'
 import { APP_VERSION_LABEL, ANDROID_VERSION_LABEL, IS_ANDROID_APP } from '../utils/version'
 import { APK_URL, isAndroidWeb } from '../utils/apk'
@@ -11,6 +11,9 @@ import { MAX_CARD_TRANSPARENCY } from '../utils/appearance'
 import { systemSeed, SYSTEM_SEED } from '../utils/materialTheme'
 import { APP_ICONS, canChooseAppIcon, currentAppIcon, setAppIcon } from '../utils/appIcons'
 import { WeatherIcon } from './WeatherIcon'
+import { ReorderList } from './ReorderListLazy'
+import { tileMeta } from './detailTileMeta'
+import { DEFAULT_TILE_ORDER, isDefaultTileOrder, moveTile } from '../utils/detailTiles'
 import { armPageTransition } from '../utils/pageTransition'
 import { haptic } from '../utils/haptics'
 import { SUMMARY_TIMES, summaryTimeLabel, openNotificationSettings, sendTestNotification } from '../utils/notifications'
@@ -434,7 +437,7 @@ function NotificationsView({ notifyEnabled, notifyTypes, permission, summaryAt, 
 
 const COLOR_CODING_TILES = [
   { key: 'hourly',   label: 'Hourly Forecast'  },
-  { key: 'daily',    label: '7-Day Forecast'   },
+  { key: 'daily',    label: 'Daily Forecast'   },
   { key: 'overview', label: 'Weather Overview' },
   { key: 'details',  label: 'Weather Details'  },
   { key: 'glance',   label: 'Briefing'         },
@@ -442,6 +445,68 @@ const COLOR_CODING_TILES = [
 
 // Whether any colour coding is on: what the one switch for all of it shows.
 const anyColorCoding = (colorCoding) => COLOR_CODING_TILES.some(({ key }) => colorCoding[key])
+
+// Settings > Tiles > Details: which tiles the Details card shows, and in what order. Laid
+// out two by two like the card itself.
+function DetailTilesView({ order, hidden, onChange, onHiddenChange }) {
+  const shown = order.filter((id) => !hidden.includes(id))
+  const off = order.filter((id) => hidden.includes(id))
+  const untouched = isDefaultTileOrder(order) && !hidden.length
+  return (
+    <>
+      <p className="color-coding-desc">Drag the tiles into the order you want. Tap − to hide one, and + to bring it back.</p>
+      <div className="reorder-grid">
+        <ReorderList
+          variant="tile"
+          blocks={shown}
+          meta={tileMeta}
+          // The card always keeps one tile.
+          removable={shown.length > 1 ? shown : []}
+          onRemove={(id) => onHiddenChange([...hidden, id])}
+          onMove={(id, overId) => onChange(moveTile(order, id, overId))}
+        />
+      </div>
+      {off.length > 0 && (
+        <>
+          <div className="settings-group-label">Hidden</div>
+          <div className="reorder-grid">
+            {off.map((id) => {
+              const { label, Icon } = tileMeta(id)
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="card reorder-tile reorder-tile--hidden"
+                  onClick={() => onHiddenChange(hidden.filter((h) => h !== id))}
+                  aria-label={`Show ${label}`}
+                >
+                  <span className="reorder-tile-handle">
+                    <Icon size={22} className="reorder-row-icon" aria-hidden="true" />
+                    <span className="reorder-tile-label">{label}</span>
+                  </span>
+                  <span className="reorder-row-action reorder-row-action--add reorder-tile-badge" aria-hidden="true">
+                    <Plus size={14} strokeWidth={3} />
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+      <p className="color-coding-desc">Air Quality and Storms only show when there's something to report. The last tile on the card stretches to fill its row.</p>
+      <div className="card settings-card">
+        <button
+          type="button"
+          className="settings-row about-row"
+          onClick={() => { onChange([...DEFAULT_TILE_ORDER]); onHiddenChange([]) }}
+          disabled={untouched}
+        >
+          <div className="settings-row-label">Reset to the original tiles</div>
+        </button>
+      </div>
+    </>
+  )
+}
 
 function ColorCodingView({ colorCoding, onToggle, onSetAll, onBack }) {
   const tiles = COLOR_CODING_TILES
@@ -985,7 +1050,7 @@ function accuracyViewProps(bodyProps) {
   }
 }
 
-function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, unit, onUnitChange, onUnitGroupChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, weatherAnimations, onWeatherAnimationsChange, haptics, onHapticsChange, installPrompt, onInstall, openTo, onOpenToChange }) {
+function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, unit, onUnitChange, onUnitGroupChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, platformTheme, weatherAnimations, onWeatherAnimationsChange, haptics, onHapticsChange, installPrompt, onInstall, openTo, onOpenToChange }) {
   const changeUnitSystem = (value) => {
     onUnitChange(value)
     for (const group of UNIT_GROUP_KEYS) onUnitGroupChange(group, UNIT_SYSTEMS[value][group])
@@ -1070,6 +1135,13 @@ function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, u
           <div className="settings-row-label">Radar</div>
           <ChevronRight size={16} className="about-chevron" />
         </button>
+        {/* The Web style lays Details out as its own page, with no tiles to order. */}
+        {onDetailTilesOpen && platformTheme !== 'web' && (
+          <button className="settings-row about-row" onClick={onDetailTilesOpen}>
+            <div className="settings-row-label">Details</div>
+            <ChevronRight size={16} className="about-chevron" />
+          </button>
+        )}
       </div>
 
       {openTo && (
@@ -1119,7 +1191,7 @@ function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, u
   )
 }
 
-const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', accuracy: 'Enhanced Accuracy', effects: 'Weather Effects', units: 'Units', theme: 'Theme', notifications: 'Notifications' }
+const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', accuracy: 'Enhanced Accuracy', effects: 'Weather Effects', units: 'Units', theme: 'Theme', notifications: 'Notifications', detailtiles: 'Details' }
 
 const WEB_SECTION_KEY = 'alek-weather-web-settings-section'
 
@@ -1477,7 +1549,7 @@ function WebSettings({
   )
 }
 
-export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onAccuracyOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onSubViewBack, colorCoding, onColorCodingToggle, ...bodyProps }) {
+export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onAccuracyOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSubViewBack, colorCoding, onColorCodingToggle, ...bodyProps }) {
   const [peeking, setPeeking] = useState(false)
   useEffect(() => {
     if (!peeking) return
@@ -1536,7 +1608,16 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   }, [subView]) // eslint-disable-line react-hooks/exhaustive-deps
 
   let body
-  if (subView === 'colorcoding') {
+  if (subView === 'detailtiles') {
+    body = (
+      <DetailTilesView
+        order={bodyProps.detailTileOrder}
+        hidden={bodyProps.detailTilesHidden}
+        onChange={bodyProps.onDetailTileOrderChange}
+        onHiddenChange={bodyProps.onDetailTilesHiddenChange}
+      />
+    )
+  } else if (subView === 'colorcoding') {
     body = <ColorCodingView colorCoding={colorCoding} onToggle={onColorCodingToggle} onSetAll={bodyProps.onColorCodingAll} />
   } else if (subView === 'theme') {
     body = <ThemeView {...themeViewProps(bodyProps)} onPeekChange={setPeeking} />
@@ -1569,7 +1650,7 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
       />
     )
   } else {
-    body = <SettingsBody {...bodyProps} colorCoding={colorCoding} onColorCodingOpen={onColorCodingOpen} onRadarOpen={onRadarOpen} onWeatherEffectsOpen={onWeatherEffectsOpen} onUnitsOpen={onUnitsOpen} onThemeOpen={onThemeOpen} onNotificationsOpen={onNotificationsOpen} />
+    body = <SettingsBody {...bodyProps} colorCoding={colorCoding} onColorCodingOpen={onColorCodingOpen} onRadarOpen={onRadarOpen} onWeatherEffectsOpen={onWeatherEffectsOpen} onUnitsOpen={onUnitsOpen} onThemeOpen={onThemeOpen} onNotificationsOpen={onNotificationsOpen} onDetailTilesOpen={onDetailTilesOpen} />
   }
 
   // The web app's Settings tab: its own desktop layout (see WebSettings).
