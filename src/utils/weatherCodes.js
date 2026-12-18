@@ -8,19 +8,21 @@ const codes = {
   51: { label: 'Light Drizzle',          icon: 'sunRain',   nightIcon: 'rain'     },
   53: { label: 'Moderate Drizzle',       icon: 'sunRain',   nightIcon: 'rain'     },
   55: { label: 'Heavy Drizzle',          icon: 'rain'                              },
-  61: { label: 'Slight Rain',            icon: 'rainLight'                         },
+  56: { label: 'Light Freezing Drizzle', icon: 'rain'                              },
+  57: { label: 'Freezing Drizzle',       icon: 'rain'                              },
+  61: { label: 'Light Rain',             icon: 'rainLight'                         },
   63: { label: 'Moderate Rain',          icon: 'rain'                              },
   65: { label: 'Heavy Rain',             icon: 'rainHeavy'                         },
   66: { label: 'Light Freezing Rain',    icon: 'rain'                              },
   67: { label: 'Freezing Rain',          icon: 'rain'                              },
-  71: { label: 'Slight Snow',            icon: 'snow'                              },
+  71: { label: 'Light Snow',             icon: 'snow'                              },
   73: { label: 'Moderate Snow',          icon: 'snowflake'                         },
   75: { label: 'Heavy Snow',             icon: 'snowflake'                         },
   77: { label: 'Snow Grains',            icon: 'snow'                              },
-  80: { label: 'Slight Showers',         icon: 'sunRain',   nightIcon: 'rain'     },
+  80: { label: 'Light Showers',          icon: 'sunRain',   nightIcon: 'rain'     },
   81: { label: 'Moderate Showers',       icon: 'rain'                              },
   82: { label: 'Violent Showers',        icon: 'storm'                             },
-  85: { label: 'Slight Snow Showers',    icon: 'snow'                              },
+  85: { label: 'Light Snow Showers',     icon: 'snow'                              },
   86: { label: 'Heavy Snow Showers',     icon: 'snowflake'                         },
   95: { label: 'Thunderstorm',           icon: 'storm'                             },
   96: { label: 'Heavy Thunderstorm',     icon: 'stormStrong'                       },
@@ -35,13 +37,13 @@ export function getWeatherInfo(code, isNight = false, severe = false) {
   return { label, icon }
 }
 
-export const RAIN_CODES = new Set([51, 53, 55, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99])
+export const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99])
 export const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86])
 export const THUNDER_CODES = new Set([95, 96, 99])
 
 // 0 none · 1 light · 2 moderate · 3 heavy · 4 severe
 const PRECIP_TIER = {
-  51: 1, 53: 2, 55: 2, 61: 1, 63: 2, 65: 3, 66: 1, 67: 2, 71: 1, 73: 2, 75: 3, 77: 1,
+  51: 1, 53: 2, 55: 2, 56: 1, 57: 2, 61: 1, 63: 2, 65: 3, 66: 1, 67: 2, 71: 1, 73: 2, 75: 3, 77: 1,
   80: 1, 81: 2, 82: 4, 85: 1, 86: 3, 95: 4, 96: 4, 99: 4,
 }
 export function precipTier(code) { return PRECIP_TIER[code] ?? 0 }

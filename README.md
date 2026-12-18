@@ -48,7 +48,7 @@ The same screen has the timeline setting (observed and forecast on one scrubber,
 
 ### Looks
 
-There are three styles: iOS, with frosted-glass cards; Android, using Material You colors; and Web, a desktop and tablet layout with Home, This week, Details and Radar tabs. Web isn't offered on phones because its header doesn't fit.
+There are three styles: iOS, with frosted-glass cards; Android, using Material You colors; and Web, a desktop and tablet layout built around Home, a full-window radar map with the forecast beside it. During a storm a Storm Center tab appears next to Home. Web isn't offered on phones because its header doesn't fit.
 
 Each style has light and dark themes. On Android 12 and later, the Android app can also take its colors from your wallpaper.
 

@@ -1,10 +1,11 @@
 // The page's address: which place is showing (?place=…&lat=…&lon=…) and, in the Web
-// style, which tab (#week, #details, #radar; Home has none). So a link opens on the same
+// style, which tab (#week, #details; Home has none). So a link opens on the same
 // place and tab, Back steps between tabs, and a second browser tab doesn't just inherit
 // the first one's.
 
-const TAB_HASH = { today: '', daily: 'week', details: 'details', radar: 'radar' }
-const HASH_TAB = Object.fromEntries(Object.entries(TAB_HASH).map(([tab, hash]) => [hash, tab]))
+const TAB_HASH = { today: '' }
+// Old links to the Radar, This week and Details tabs open Home, which holds them all now.
+const HASH_TAB = { '': 'today', radar: 'today', week: 'today', details: 'today' }
 const PLACE_KEYS = ['place', 'region', 'cc', 'lat', 'lon']
 
 /** The tab named in the address, or null when there's none or it isn't a tab's. */

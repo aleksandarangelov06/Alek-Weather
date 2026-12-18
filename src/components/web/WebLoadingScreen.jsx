@@ -1,5 +1,3 @@
-import { useMediaQuery } from './useMediaQuery'
-import { BOARD_MQ } from './DailyPage'
 import './HomePage.css'
 
 const rep = (n) => Array.from({ length: n }, (_, i) => i)
@@ -44,91 +42,12 @@ function TodaySkeleton() {
   )
 }
 
-function DailySkeleton() {
-  const board = useMediaQuery(BOARD_MQ)
-  if (board) {
-    return (
-      <>
-        <div className="card skeleton-card web-chart-card web-board-card">
-          <div className="web-page-head">
-            <div className="skeleton-line skeleton-web-title" />
-          </div>
-          <div className="web-board">
-            <div className="web-board-cols">
-              {rep(7).map((i) => (
-                <div key={i} className="web-board-day skeleton-web-board-day">
-                  <div className="skeleton-line skeleton-web-xs" />
-                  <div className="skeleton-circle skeleton-web-day-icon" />
-                  <div className="skeleton-line skeleton-web-xs" />
-                  <div className="skeleton-tile skeleton-web-board-plot" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="card skeleton-card web-dayview">
-          <div className="skeleton-line skeleton-web-hero" />
-          <div className="skeleton-tile skeleton-web-panel-chart" />
-        </div>
-      </>
-    )
-  }
-  return (
-    <>
-      <div className="card skeleton-card web-chart-card">
-        <div className="web-page-head">
-          <div className="skeleton-line skeleton-web-title" />
-        </div>
-        <div className="skeleton-tile skeleton-web-chart" />
-      </div>
-
-      <div className="card skeleton-card web-days-card">
-        {rep(7).map((i) => (
-          <div key={i} className="web-day">
-            <div className="web-day-row skeleton-web-day-row">
-              <div className="skeleton-line skeleton-web-md" />
-              <div className="skeleton-circle skeleton-web-day-icon" />
-              <div className="skeleton-line skeleton-web-sm" />
-              <div className="skeleton-line skeleton-web-xs" />
-              <div className="skeleton-line skeleton-web-bar" />
-              <div className="skeleton-line skeleton-web-xs" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </>
-  )
-}
-
-function DetailsSkeleton() {
-  return (
-    <div className="web-dx">
-      {/* The readings down the side, the chosen one in full: as rendered. */}
-      <div className="card skeleton-card web-dx-nav">
-        {rep(9).map((i) => (
-          <div key={i} className="skeleton-line skeleton-label skeleton-web-dx-item" />
-        ))}
-      </div>
-      <div className="card skeleton-card web-detail">
-        <div className="web-detail-head">
-          <div className="skeleton-circle skeleton-web-icon" />
-          <div className="skeleton-line skeleton-label" />
-        </div>
-        <div className="skeleton-line skeleton-web-hero" />
-        <div className="skeleton-tile skeleton-web-dx-chart" />
-      </div>
-    </div>
-  )
-}
-
 function RadarSkeleton() {
   return <div className="skeleton-tile skeleton-web-radar" />
 }
 
 const PAGES = {
   today: TodaySkeleton,
-  daily: DailySkeleton,
-  details: DetailsSkeleton,
   radar: RadarSkeleton,
 }
 

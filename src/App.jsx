@@ -37,13 +37,14 @@ import { preloadParts } from './components/lazyPart'
 import { StormCenterBanner, StormSheet } from './components/StormSheet'
 import { ExplorePage } from './components/ExplorePageLazy'
 import { isStormAlert, sortAlerts, stormTint } from './utils/stormCenter'
+import { resolveStyle } from './utils/alertStyle'
 import { useStormCenter, useStormView } from './hooks/useStormCenter'
 import { preloadSettings } from './components/settingsChunk'
 import { BuildingsIcon, GearIcon, SearchIcon } from './components/headerGlyphs'
 import { SlidersIcon } from './components/SlidersIcon'
 import { MAX_CARD_TRANSPARENCY, IOS_FULL_CLARITY_AT } from './utils/appearance'
 import { loadWebShell, loadedWebShell } from './components/web/webShellChunk'
-import { TABS as WEB_TABS, useWebTab } from './components/web/tabs'
+import { STORM_TAB, TABS as WEB_TABS, useWebTab } from './components/web/tabs'
 import { placeFromUrl, tabFromUrl, writeUrl } from './utils/pageUrl'
 import { loadHiddenTiles, loadTileOrder, saveHiddenTiles, saveTileOrder } from './utils/detailTiles'
 import { SplashCities } from './components/SplashCities'
@@ -330,6 +331,8 @@ function App() {
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_MQ).matches)
   const [webTab, storeWebTab] = useWebTab()
   const [webPage, setWebPage] = useState(null)
+  // Counts clicks on the Alek Weather mark while Home is up: each resets Home's view.
+  const [homeReset, setHomeReset] = useState(0)
   const [help, setHelp] = useState(null) // { article } while the Help page is open
   const [stormOpen, setStormOpen] = useState(false)
   const stormGoTo = useRef(null)
@@ -1442,6 +1445,8 @@ function App() {
   const phoneStorm = !webLayout && !!brandEvent && !!weather
   const stormBannerTint = brandEvent ? stormTint(sortAlerts(stormAlerts).find(isStormAlert), brandEvent.kind) : null
   const phoneStormTint = phoneStorm ? stormBannerTint : null
+  // The most pressing alert in effect here, for the Alek Weather mark's glow.
+  const topAlert = webLayout ? sortAlerts(stormAlerts)[0] ?? null : null
 
   const openWebSearch = () => {
     if (webSplash) { if (splashSaved) closeSplashSaved() }
@@ -1583,26 +1588,32 @@ function App() {
   const showNav = headerTabs || webSplash
   const titleIsButton = splashPhase === 'done' && !!weather && !showNav && !placeInHeader
 
-  const radarPageUp = webLayout && !!weather && !navPageUp && webTab === 'radar' && (headerTabs || splashPhase === 'exit')
+  // Home is the radar map too (but not while the Storm Center stands in for it).
+  const radarPageUp = webLayout && !!weather && !navPageUp && webTab === 'today' && !stormMode && (headerTabs || splashPhase === 'exit')
   const tabsDisabled = !weather && !navCity && !forecastFailed
-  const stormTabKind = stormMode ? brandEvent.kind : null
-  const stormTabLabel = stormMode ? brandEvent.label : null
-  const navTabs = useMemo(() => WEB_TABS.map((t) => {
-    if (tabsDisabled) return { ...t, disabled: true }
-    if (t.id === 'today' && stormTabKind) {
-      return { ...t, label: 'Storm Center', title: stormTabLabel, className: `web-tab--event web-tab--${stormTabKind}` }
-    }
-    return t
-  }), [tabsDisabled, stormTabKind, stormTabLabel])
+  // While a storm is on, the Storm Center gets its own tab to the right of Home.
+  const stormTabKind = webLayout && brandEvent && weather ? brandEvent.kind : null
+  const stormTabLabel = stormTabKind ? brandEvent.label : null
+  const navTabs = useMemo(() => {
+    const tabs = stormTabKind
+      ? [...WEB_TABS, { id: STORM_TAB, label: 'Storm Center', title: stormTabLabel, className: `web-tab--event web-tab--${stormTabKind}` }]
+      : WEB_TABS
+    return tabsDisabled ? tabs.map((t) => ({ ...t, disabled: true })) : tabs
+  }, [tabsDisabled, stormTabKind, stormTabLabel])
   const navActive = navPageUp ? webPage
-    : webSplash && splashPhase === 'visible' && !loading && !splashHold ? 'home' : webTab
+    : webSplash && splashPhase === 'visible' && !loading && !splashHold ? 'home'
+    : stormMode ? STORM_TAB : webTab
   const handleNavTab = (id) => {
     const fromPage = navPageUp
     closeNavPage()
     firstPickRef.current = false
-    // The Storm Center tab stands in for Home: clicking it goes to the regular
-    // Home page, and the banner there opens the Storm Center again.
-    if (id === 'today' && stormMode) setStormPageOpen(false)
+    // The Storm Center tab is Home's other view, not a tab of its own in the address.
+    if (id === STORM_TAB) {
+      if (!stormMode) setStormPageOpen(true)
+      if (webTab !== 'today') setWebTab('today')
+      return
+    }
+    if (stormMode) setStormPageOpen(false)
     setWebTab(id)
     if (!weather && !loading && navCity && ((webSplash && splashPhase === 'visible') || fromPage)) {
       handleSplashCitySelect(navCity)
@@ -1661,13 +1672,11 @@ function App() {
     const root = document.documentElement
     const ro = new ResizeObserver(() => {
       const gutter = Math.max(0, Math.round(window.innerWidth - root.getBoundingClientRect().width))
-      root.style.setProperty('--scrollbar-half', `${gutter / 2}px`)
       if (gutter > 0) root.style.setProperty('--scrollbar-w', `${gutter}px`)
     })
     ro.observe(root)
     return () => {
       ro.disconnect()
-      root.style.removeProperty('--scrollbar-half')
       root.style.removeProperty('--scrollbar-w')
     }
   }, [webLayout])
@@ -1789,6 +1798,7 @@ function App() {
       stormOfferPhase={stormOffer ? brandEvent.mode : null}
       stormOfferTint={stormOffer ? stormBannerTint : null}
       onStormOpen={() => setStormPageOpen(true)}
+      homeReset={homeReset}
     />
   ) : (
     <>
@@ -1997,27 +2007,19 @@ function App() {
                 shortcuts={shortcutsOn}
                 brand={
                   <span
-                    className={`web-brand${navActive === 'home' ? ' web-brand--active web-tab--active' : ' web-brand--search'}`}
+                    className={`web-brand web-brand--search${navActive === 'home' ? ' web-brand--active web-tab--active' : ''}`}
                     onClick={openWebSearch}
                     role="button"
                     tabIndex={0}
                     aria-current={navActive === 'home' ? 'page' : undefined}
                     onKeyDown={pressOnKey(openWebSearch)}
-                    aria-label={navActive === 'home' ? 'Alek Weather, search for a place' : 'Search for a place'}
-                    title={navActive === 'home' ? undefined : 'Search'}
+                    aria-label="Search for a place"
                   >
                     <span className="web-tab-pill web-brand-pill" aria-hidden="true" />
                     <span className="web-brand-logo" aria-hidden="true">
-                      {/* The splash logos minus their sun/moon glow and the cloud's lavender tint. */}
-                      <img src={`${import.meta.env.BASE_URL}logo-light-header.svg`} alt="" className="web-brand-img web-brand-img--light" />
-                      <img src={`${import.meta.env.BASE_URL}logo-dark-header.svg`} alt="" className="web-brand-img web-brand-img--dark" />
                       <Search size={22} strokeWidth={2.3} className="web-brand-glyph" />
                     </span>
                     <span className="web-brand-name" aria-hidden="true">
-                      <span className="web-brand-words">
-                        <span className="web-brand-first">Alek</span>
-                        <span className="web-brand-last">Weather</span>
-                      </span>
                       <span className="web-brand-search-word">Search</span>
                     </span>
                   </span>
@@ -2027,6 +2029,38 @@ function App() {
             </div>
           )}
         </div>
+        {showNav && web && (
+          <web.WebBrandMark onClick={radarPageUp ? () => setHomeReset((n) => n + 1) : () => handleNavTab('today')} disabled={tabsDisabled}
+            sky={skyC ? skyC.slice(4) : null}
+            night={weather ? !weather.current.is_day : null}
+            animate={weatherAnimations}
+            alertColor={topAlert ? resolveStyle(topAlert.properties).color : null}
+            alertName={topAlert?.properties?.event ?? null}
+            alertUrgent={!!topAlert && /warning$/i.test((topAlert.properties?.event ?? '').trim())}
+          />
+        )}
+        {headerTabs && weather && location && web && (
+          <web.WebPlaceCard
+            location={location}
+            weather={weather}
+            liveCode={liveCode}
+            unit={unit}
+            places={cities}
+            recents={recents}
+            home={home}
+            onPlaceSelect={(city) => { closeNavPage(); addRecent(city); fetchWeather(city) }}
+            lastUpdated={lastUpdated}
+            loading={refreshing}
+            onRefresh={refreshInPlace}
+            refreshFailed={refreshFailed}
+            saved={isSaved(location)}
+            onSave={saveCurrent}
+            onRemove={removeCurrent}
+            isHome={isHome(location)}
+            onSetHome={setHomeCurrent}
+            onUnsetHome={unsetHome}
+          />
+        )}
         <button
           className={`settings-btn${settingsOpening ? ' is-opening' : ''}${navOwnsCorners ? ' header-btn--gone' : ''}`}
           style={{ '--cog-spin-ms': `${SETTINGS_OPEN_MS}ms` }}
@@ -2049,7 +2083,7 @@ function App() {
               </div>
             </div>
           )}
-          {loading && !navPageUp && (webLayout ? web && <web.WebLoadingScreen tab={webTab} /> : <LoadingScreen />)}
+          {loading && !navPageUp && (webLayout ? web && <web.WebLoadingScreen tab="radar" /> : <LoadingScreen />)}
           {error && !loading && !navPageUp && (
             error.startsWith('geo:') ? (
               <div className="location-error-card">

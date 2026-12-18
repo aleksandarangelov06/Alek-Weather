@@ -1,11 +1,7 @@
 import { memo, useEffect, useState } from 'react'
 import { loadWeatherRadar } from '../radarChunk'
-import { TodayPage } from './TodayPage'
+import { MapHome } from './MapHome'
 import { StormCenterPage } from './StormCenterPage'
-import { DailyPage } from './DailyPage'
-import { DetailsPage } from './DetailsPage'
-import { RadarPage } from './RadarPage'
-import { isSnowing } from '../../utils/conditions'
 
 const Panel = memo(function Panel({ id, active, render }) {
   const [entering, setEntering] = useState(active)
@@ -30,68 +26,39 @@ const Panel = memo(function Panel({ id, active, render }) {
 }, (prev, next) => !prev.active && !next.active)
 
 export function WebLayout(props) {
-  const {
-    weather, location, airQuality, radarMode, radarSource, unit, units, colorCoding, tab, stormKind,
-  } = props
+  const { stormKind, onStormClose } = props
 
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 1500))
     const cancel = window.cancelIdleCallback ?? clearTimeout
-    const id = idle(() => { loadWeatherRadar().catch(() => { /* the tab retries on open */ }) })
+    const id = idle(() => { loadWeatherRadar().catch(() => { /* the map retries on open */ }) })
     return () => cancel(id)
   }, [])
 
-  const [visited, setVisited] = useState(() => new Set([tab]))
-  if (tab !== 'radar' && !visited.has(tab)) setVisited(new Set(visited).add(tab))
-
-  // A day picked on Home opens This week on that day: the page is rebuilt
-  // (`n` is its key) so it starts there rather than where it was left.
-  const [dayFocus, setDayFocus] = useState({ n: 0, day: 0 })
-  const openDay = (day) => {
-    setDayFocus((f) => ({ n: f.n + 1, day }))
-    props.onNavigate('daily')
+  // The Storm Center sits over Home rather than replacing it, so the map keeps its
+  // place, zoom and open card while you look at the storm.
+  const storm = !!stormKind
+  // A link in the Storm Center to a forecast card goes back to Home with that card open.
+  const [homeOpen, setHomeOpen] = useState(null) // { id, n }
+  const openOnHome = (id) => {
+    setHomeOpen((o) => ({ id, n: (o?.n ?? 0) + 1 }))
+    onStormClose?.()
   }
-
-  // A tile picked on Home opens Details on its own reading.
-  const [detailFocus, setDetailFocus] = useState({ n: 0, id: null })
-  const openDetail = (id) => {
-    setDetailFocus((f) => ({ n: f.n + 1, id }))
-    props.onNavigate('details')
-  }
-
-  const panel = (id, render) => (id === tab || (id !== 'radar' && visited.has(id))) && (
-    <Panel key={id} id={id} active={id === tab} render={render} />
-  )
 
   return (
     <div className="web-shell">
-      {panel('today', () => (stormKind
-        ? <StormCenterPage {...props} active={tab === 'today'} />
-        : <TodayPage {...props} onOpenDay={openDay} onOpenDetail={openDetail} />))}
-      {panel('daily', () => (
-        <DailyPage
-          key={dayFocus.n}
-          initialDay={dayFocus.day}
-          weather={weather}
-          unit={unit}
-          units={units}
-          colorCoding={colorCoding}
-          airQuality={airQuality}
+      <Panel
+        id="today"
+        active={!storm}
+        render={() => <MapHome {...props} active={!storm} openRequest={homeOpen} />}
+      />
+      {storm && (
+        <Panel
+          id="storm"
+          active
+          render={() => <StormCenterPage {...props} active onNavigate={openOnHome} />}
         />
-      ))}
-      {panel('details', () => (
-        <DetailsPage
-          weather={weather}
-          unit={unit}
-          units={units}
-          airQuality={airQuality}
-          colorCoding={colorCoding}
-          focus={detailFocus}
-        />
-      ))}
-      {panel('radar', () => (
-        <RadarPage location={location} timezone={weather.timezone} radarMode={radarMode} radarSource={radarSource} weatherAnimations={props.weatherAnimations} snow={isSnowing(weather.current)} />
-      ))}
+      )}
     </div>
   )
 }

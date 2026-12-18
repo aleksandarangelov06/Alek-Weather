@@ -87,7 +87,7 @@ function headline({ hourly, current }, start, liveCode, unit, units) {
   return out.join(' ')
 }
 
-function PlaceBar({
+export function PlaceBar({
   location, weather, places, home, onPlaceSelect, lastUpdated, loading, onRefresh, refreshFailed,
   saved, onSave, onRemove, isHome, onSetHome, onUnsetHome,
 }) {
@@ -175,7 +175,9 @@ function PlaceBar({
   )
 }
 
-function NowPanel({ weather, unit, units, colorCoding, liveCode }) {
+// `aside`, when given, sits to the right of the reading (the Home map's overlay
+// puts the day's insight there).
+export function NowPanel({ weather, unit, units, colorCoding, liveCode, aside = null }) {
   const { current, daily, hourly, timezone } = weather
   const info = getWeatherInfo(liveCode, !current.is_day, current.severe_storm)
   const hi = daily.temperature_2m_max?.[0]
@@ -185,8 +187,8 @@ function NowPanel({ weather, unit, units, colorCoding, liveCode }) {
   )
   const line = headline(weather, currentHourIndex(hourly, timezone), liveCode, unit, units)
 
-  return (
-    <section className="card wh-panel wh-now" aria-label="Current conditions">
+  const main = (
+    <>
       <div className="wh-reading">
         <span className="wh-reading-icon"><WeatherIcon id={info.icon} alt="" /></span>
         <span
@@ -203,6 +205,17 @@ function NowPanel({ weather, unit, units, colorCoding, liveCode }) {
           <span>High {dayTemp(hi)} · Low {dayTemp(lo)}</span>
         )}
       </p>
+    </>
+  )
+
+  return (
+    <section className="card wh-panel wh-now" aria-label="Current conditions">
+      {aside ? (
+        <div className="wh-now-top">
+          <div className="wh-now-main">{main}</div>
+          <div className="wh-now-aside">{aside}</div>
+        </div>
+      ) : main}
       {line && <p className="wh-headline">{line}</p>}
       <NextHours weather={weather} liveCode={liveCode} unit={unit} colorCoding={colorCoding} />
     </section>
@@ -271,7 +284,7 @@ function RadarPanel({ location, weather, radarMode, radarSource, weatherAnimatio
         source={radarSource}
         rainFx={weatherAnimations}
         snow={isSnowing(weather.current)}
-        onOpen={() => onNavigate('radar')}
+        onOpen={() => onNavigate('today')}
       />
     </section>
   )
@@ -376,7 +389,7 @@ function Tile({ icon: Icon, label, value, sub, color, meter, visual, onOpen }) {
   )
 }
 
-function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, onOpenDetail }) {
+export function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, onOpenDetail }) {
   const { current, daily } = weather
   const tint = (c) => (colorCoding.details ? c : undefined)
   const open = (id) => () => onOpenDetail(id)

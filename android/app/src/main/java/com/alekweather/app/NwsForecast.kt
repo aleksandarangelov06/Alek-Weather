@@ -177,16 +177,19 @@ object NwsForecast {
     /** Fallback for an icon the table doesn't know: cloud, never precipitation. */
     private const val OVERCAST = 3
 
-    /** How bad a WMO code is, for finding the worst hour of a day. */
-    private fun wmoSeverity(code: Int): Int = when {
-        code >= 95 -> 8 // thunderstorm
-        code >= 85 -> 7 // snow showers
-        code >= 80 -> 6 // rain showers
-        code >= 71 -> 5 // snow
-        code >= 65 -> 4 // heavy rain
-        code >= 61 -> 3 // moderate rain
-        code >= 51 -> 2 // drizzle
-        code >= 45 -> 1 // fog
+    /**
+     * How bad a WMO code is, for finding the worst hour of a day, by what the code means
+     * rather than its number. Mirrors wmoSeverity in useWeather.js.
+     */
+    private fun wmoSeverity(code: Int): Int = when (code) {
+        95, 96, 99 -> 8 // thunderstorm
+        75, 86 -> 7 // heavy snow, blizzard
+        56, 57, 66, 67 -> 6 // freezing rain or drizzle
+        65, 82 -> 5 // heavy rain
+        71, 73, 77, 85 -> 4 // snow, sleet
+        61, 63, 80, 81 -> 3 // rain, showers
+        51, 53, 55 -> 2 // drizzle
+        45, 48 -> 1 // fog
         else -> 0
     }
 
@@ -201,20 +204,22 @@ object NwsForecast {
         "drizzle" to 51,
         "rain" to 61,
         "rain_showers" to 80,
-        "rain_showers_hi" to 82,
+        // The _hi icons mean high cloud cover, not heavier weather.
+        "rain_showers_hi" to 80,
         "tsra_sct" to 95, "tsra" to 95,
-        "tsra_hi" to 96,
+        "tsra_hi" to 95,
         "snow" to 71,
-        "snow_showers" to 85, "snow_showers_hi" to 86,
+        "snow_showers" to 85, "snow_showers_hi" to 85,
         "fzra" to 67, "sleet" to 77, "blizzard" to 75,
         "tornado" to 99, "hurricane" to 99,
     )
 
     /** Most severe first. Mirrors NWS_ICON_PRIORITY in useWeather.js. */
     private val ICON_PRIORITY = listOf(
-        "tornado", "hurricane", "tsra_hi", "tsra", "tsra_sct",
-        "blizzard", "rain_showers_hi", "snow_showers_hi",
-        "rain", "rain_showers", "snow", "snow_showers", "fzra", "sleet",
+        "tornado", "hurricane", "tsra", "tsra_sct", "tsra_hi",
+        "blizzard",
+        "rain", "rain_showers", "rain_showers_hi",
+        "snow", "snow_showers", "snow_showers_hi", "fzra", "sleet",
         "drizzle", "ice_fog", "fog", "haze", "dust", "smoke",
         "ovc", "wind_ovc", "bkn", "wind_bkn", "sct", "wind_sct",
         "few", "wind_few", "skc", "wind_skc", "hot", "cold",

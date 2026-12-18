@@ -1,4 +1,4 @@
-const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86])
+import { SNOW_CODES } from './weatherCodes'
 export function isSnowing(current) {
   if (!current) return false
   if (SNOW_CODES.has(current.weather_code)) return true

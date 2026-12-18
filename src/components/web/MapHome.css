@@ -1,0 +1,1201 @@
+/* The Home map: the radar fills the window, and the forecast, the layers and
+   any opened tile float over it, all in one frosted glass. The tokens sit on
+   the whole tabbed app, so the place card in the tab bar matches. */
+
+.app--web-tabs,
+.wm {
+  --wm-gutter: max(clamp(14px, 3.4vw, 48px), var(--sa-left, 0px));
+  --wm-top: calc(var(--web-header-h, 88px) + 2px);
+  --wm-dock-w: 352px;
+  --wm-dock-gap: 12px;
+  --wm-radius: 20px;
+  --wm-rim: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  --wm-hover: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --wm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wm {
+  position: relative;
+  /* Dragging the map or clicking through the dock shouldn't paint the page blue. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* The opened views are reading, so their text can still be copied. */
+.wm-overlay-body {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.wm--dock-closed { --wm-dock-w: 0px; --wm-dock-gap: 0px; }
+
+/* Every card on the map wears the tab bar's glass (.aw-glass, in WebApp.css):
+   the layers panel, the dock, the pop-up, the overlay, the radar's controls. */
+.wm-card,
+.wm-layers-bar > button,
+.wm-dock-toggle { color: var(--text-primary); }
+.wm-card {
+  border-radius: var(--wm-radius);
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+/* The small uppercase label each card opens with. */
+.wm-kicker,
+.wm-tile-head,
+.wm-layers-kicker,
+.wm-pop-head {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+/* Zoom and locate move to the bottom right, clear of the layers card, in the
+   same glass as the rest. */
+.wm .radar-fill .radar-map-tools {
+  top: auto;
+  bottom: 20px;
+  right: var(--wm-gutter);
+  translate: none;
+  z-index: 740;
+}
+
+/* The radar's own controls make room for the dock on their left. */
+.wm .radar-fill .radar-controls {
+  left: calc(var(--wm-gutter) + var(--wm-dock-w) + var(--wm-dock-gap) + 40px);
+  right: calc(var(--wm-gutter) + 64px);
+  translate: none;
+  width: auto;
+  max-width: 1040px;
+  margin-inline: auto;
+  transition: left 0.28s var(--wm-ease);
+}
+
+/* ---- The dock ---------------------------------------------------------- */
+
+.wm-dock {
+  position: absolute;
+  z-index: 750;
+  top: var(--wm-top);
+  bottom: var(--wm-gutter);
+  left: var(--wm-gutter);
+  width: var(--wm-dock-w);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* The map stays draggable in the gaps between the cards. */
+  pointer-events: none;
+  padding-bottom: 4px;
+  animation: wm-dock-in 0.42s var(--wm-ease) both;
+}
+.wm-dock::-webkit-scrollbar { display: none; }
+.wm-dock > * {
+  pointer-events: auto;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+@keyframes wm-dock-in {
+  from { opacity: 0; transform: translateX(-16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* A small handle beside the dock folds it away; folded, it shows the reading. */
+.wm-dock-toggle {
+  position: absolute;
+  z-index: 750;
+  top: var(--wm-top);
+  left: calc(var(--wm-gutter) + var(--wm-dock-w) + 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: left 0.28s var(--wm-ease), color 0.15s, scale 0.15s;
+}
+.wm-dock-toggle:hover { color: var(--text-primary); }
+.wm-dock-toggle:active { scale: 0.94; }
+.wm-dock-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Folded: a column of the dock's cards down the left edge. */
+.wm-rail {
+  position: absolute;
+  z-index: 750;
+  top: var(--wm-top);
+  left: var(--wm-gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 999px;
+  animation: wm-dock-in 0.3s var(--wm-ease) both;
+}
+.wm-rail-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, scale 0.15s;
+}
+.wm-rail-btn:hover { background: var(--wm-hover); color: var(--text-primary); }
+.wm-rail-btn:active { scale: 0.92; }
+.wm-rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wm-rail-btn.is-on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.wm-rail-sep {
+  height: 1px;
+  margin: 3px 8px;
+  background: var(--wm-rim);
+}
+
+/* ---- Cards on the dock --------------------------------------------------- */
+
+.wm-tile {
+  position: relative;
+  padding: 10px 14px 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.wm-tile:hover { border-color: color-mix(in srgb, var(--text-primary) 22%, transparent); }
+
+.wm-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: calc(100% + 12px);
+  margin: 0 -6px 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wm-tile-head svg:first-child { color: var(--accent); }
+.wm-tile-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.wm-tile-grow {
+  margin-left: auto;
+  opacity: 0.45;
+  transition: opacity 0.15s, scale 0.15s;
+}
+.wm-tile:hover .wm-tile-grow,
+.wm-tile-head:focus-visible .wm-tile-grow { opacity: 1; scale: 1.1; }
+
+.wm-card-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% + 12px);
+  margin: 8px -6px -6px;
+  padding: 7px 6px;
+  border: 0;
+  border-top: 1px solid var(--wm-rim);
+  border-radius: 0 0 12px 12px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.wm-card-link > svg:last-child { margin-left: auto; }
+.wm-card-link:hover { background: var(--wm-hover); }
+
+/* Right now: the reading on one line with its words beside it. */
+.wm-tile--now .wh-now {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.wm-tile--now .wh-reading { grid-row: 1 / span 2; gap: 6px; }
+.wm-tile--now .wh-reading-icon { font-size: 46px; }
+.wm-tile--now .wh-reading-icon :is(.weather-icon, img) { width: 46px; height: 46px; }
+.wm-tile--now .wh-reading-temp { font-size: 52px; letter-spacing: -1.5px; }
+.wm-tile--now .wh-cond {
+  margin: 0;
+  align-self: end;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.wm-tile--now .wh-temps {
+  align-self: start;
+  margin: 3px 0 0;
+  gap: 2px 10px;
+  font-size: 12.5px;
+}
+.wm-tile--now .wh-headline {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--wm-rim);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.wm-tile--now .wh-next {
+  grid-column: 1 / -1;
+  padding: 12px 0 0;
+  gap: 2px;
+}
+.wm-tile--now .wh-next-hour { gap: 3px; }
+.wm-tile--now .wh-next-time { font-size: 11.5px; }
+.wm-tile--now .wh-next-icon { font-size: 26px; }
+.wm-tile--now .wh-next-icon :is(.weather-icon, img) { width: 26px; height: 26px; }
+.wm-tile--now .wh-next-temp { font-size: 14px; }
+.wm-tile--now .wh-next-chance { font-size: 11px; }
+
+.wm-tile-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The next three days side by side, each a column: name, icon, the plot's
+   room, rain. The temperature plot is one drawing laid over all three, at the
+   place the columns leave for it (the rows above it have fixed heights). */
+.wm-days-wrap {
+  --wm-day-pad: 8px;
+  --wm-day-gap: 6px;
+  --wm-day-name-h: 20px;
+  --wm-day-icon-h: 60px;
+  position: relative;
+  margin: 0 -4px;
+}
+.wm-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+}
+.wm-days li { padding: 0 2px; }
+.wm-days button {
+  width: 100%;
+  display: grid;
+  grid-template-rows: var(--wm-day-name-h) var(--wm-day-icon-h) var(--wm-plot-h) auto;
+  justify-items: center;
+  align-items: center;
+  row-gap: var(--wm-day-gap);
+  padding: var(--wm-day-pad) 4px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.wm-days button:hover { background: var(--wm-hover); }
+/* Today sits on a soft fill of its own, a little stronger on hover. */
+.wm-days button.is-today { background: color-mix(in srgb, var(--text-primary) 9%, transparent); }
+.wm-days button.is-today:hover { background: color-mix(in srgb, var(--text-primary) 14%, transparent); }
+.wm-day-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: var(--wm-day-name-h);
+  white-space: nowrap;
+}
+.wm-day-icon {
+  /* The icon draws at 1em, so the size is the font size. */
+  display: grid;
+  place-items: center;
+  font-size: 58px;
+  line-height: 1;
+}
+.wm-day-icon :is(.weather-icon, img) { display: block; overflow: visible; }
+.wm-days-plot {
+  position: absolute;
+  left: 0;
+  top: calc(var(--wm-day-pad) + var(--wm-day-name-h) + var(--wm-day-icon-h) + var(--wm-day-gap) * 2);
+  overflow: visible;
+  pointer-events: none;
+}
+.wm-days-temp {
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 650;
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+}
+.wm-days-temp--low { font-size: 13.5px; font-weight: 550; }
+.wm-day-chance {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cond-blue, #4aa3ff);
+}
+.wm-day-chance.is-low { color: var(--text-secondary); }
+
+/* Conditions: the six readings as small cells, three across. */
+.wm-details .wh-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.wm-details .wh-tile {
+  min-height: 0;
+  gap: 4px;
+  padding: 8px 9px 9px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  translate: none;
+}
+.wm .wm-details .wh-tile:hover { background: color-mix(in srgb, var(--text-primary) 10%, transparent) !important; }
+.wm-details .wh-tile-label {
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wm-details .wh-tile-label svg { flex-shrink: 0; }
+.wm-details .wh-tile-value { font-size: 17px; }
+.wm-details :is(.wh-tile-sub, .wh-compass) { display: none; }
+.wm-details .wh-meter { height: 3px; margin-top: 2px; }
+
+.wm-precip-slot:empty { display: none; }
+.wm-precip-slot > * { margin: 0; }
+
+/* ---- Layers ------------------------------------------------------------ */
+
+.wm-layers {
+  position: absolute;
+  z-index: 760;
+  top: var(--wm-top);
+  right: var(--wm-gutter);
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.wm-layers > * { pointer-events: auto; }
+
+.wm-layers-bar {
+  display: flex;
+  gap: 8px;
+}
+.wm-layers-bar > button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: scale 0.15s;
+}
+.wm-layers-bar > button:active { scale: 0.95; }
+.wm-layers-btn.is-open { color: var(--accent); }
+
+.wm-count { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.wm-count svg { transition: color 0.15s; }
+.wm-count.is-on svg { color: #f5b82e; }
+.wm-count.is-on { color: var(--text-primary); }
+
+.wm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wm-layers-body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: calc(100vh - var(--wm-top) - 230px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  animation: wm-pop-in 0.22s var(--wm-ease) both;
+  transform-origin: top right;
+}
+
+.wm-layers-kicker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 10px 4px 4px;
+}
+.wm-layers-kicker:first-child { margin-top: 0; }
+
+.wm-layers-note {
+  margin: 0 4px 4px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.wm-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+.wm-toggle:hover { background: var(--wm-hover); }
+.wm-toggle.is-on { color: var(--text-primary); }
+.wm-toggle-label { flex: 1; }
+.wm-toggle-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+}
+
+.wm-switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-primary) 18%, transparent);
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+.wm-switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: translate 0.2s var(--wm-ease);
+}
+.wm-toggle.is-on .wm-switch { background: var(--accent); }
+.wm-toggle.is-on .wm-switch i { translate: 14px 0; }
+
+.wm-seg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+.wm-seg button {
+  padding: 6px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.wm-seg button.is-on {
+  background: var(--sky-card, var(--card-bg));
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+.wm-legend {
+  list-style: none;
+  margin: 8px 4px 2px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.wm-legend li { display: flex; align-items: center; gap: 5px; }
+.wm-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+/* The alert key: one type per row, under the Alerts switch. */
+.wm-legend--alerts {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 2px 12px 2px 14px;
+  font-size: 13px;
+}
+.wm-legend--alerts li { gap: 9px; min-width: 0; }
+.wm-legend--alerts i { flex-shrink: 0; opacity: 0.85; }
+.wm-legend--alerts span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wm-legend-more {
+  align-self: flex-start;
+  margin: 2px 0 0 8px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wm-legend-more:hover { background: var(--wm-hover); }
+.wm-legend-hint { margin-top: 2px; font-size: 12px; }
+
+.wm-site-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text-primary);
+}
+.wm-site-pick > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+}
+.wm-site-pick small {
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-chip-x {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.wm-chip-x:hover {
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-primary);
+}
+
+/* ---- Radar site labels (Leaflet markers) -------------------------------- */
+
+.wm-site { width: 0 !important; height: 0 !important; }
+.wm-site span {
+  position: absolute;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--text-primary);
+  font: 650 11.5px/1.35 var(--font);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: scale 0.15s;
+}
+/* The cards' glass (.aw-glass), with a shadow sized for a small pill. */
+.wm .wm-site span.aw-glass {
+  box-shadow: inset 0 1px 0 var(--tabs-rim), 0 1px 3px rgba(0, 0, 0, 0.22), 0 4px 10px -4px rgba(0, 0, 0, 0.3);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  backdrop-filter: blur(12px) saturate(170%);
+}
+.wm-site:hover span { scale: 1.08; }
+.wm .wm-site.is-on span.aw-glass {
+  background: var(--accent, #2f6fed);
+  border-color: rgba(255, 255, 255, 0.7);
+  color: #fff;
+  scale: 1.12;
+}
+.wm-sites--small .wm-site span {
+  padding: 1px 5px;
+  font-size: 9px;
+}
+
+.wm-tip.leaflet-tooltip {
+  background: rgba(14, 20, 32, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.wm-tip.leaflet-tooltip-top::before { display: none; }
+
+/* ---- Alerts at a clicked spot -------------------------------------------- */
+
+.wm-pop {
+  position: absolute;
+  z-index: 770;
+  width: 280px;
+  translate: -50% calc(-100% - 14px);
+  padding: 10px;
+  animation: wm-pop-in 0.2s var(--wm-ease) both;
+  transform-origin: bottom center;
+}
+.wm-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 6px 6px;
+}
+.wm-pop-note {
+  margin: 0 6px 6px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+.wm-pop-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.wm-pop-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wm-pop-list button:hover { background: var(--wm-hover); }
+.wm-pop-list i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--alert-color);
+  flex-shrink: 0;
+}
+.wm-pop-list span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+.wm-pop-list small {
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes wm-pop-in {
+  from { opacity: 0; scale: 0.94; }
+  to   { opacity: 1; scale: 1; }
+}
+
+/* ---- The overlay a tile opens into ----------------------------------------- */
+
+.wm-overlay {
+  position: absolute;
+  z-index: 800;
+  top: var(--wm-top);
+  bottom: var(--wm-gutter);
+  left: calc(var(--wm-gutter) + var(--wm-dock-w) + var(--wm-dock-gap));
+  width: min(620px, calc(100% - var(--wm-dock-w) - var(--wm-dock-gap) - var(--wm-gutter) * 2 - 12px));
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 24px;
+  overflow: hidden;
+  transform-origin: left center;
+  animation: wm-overlay-in 0.3s var(--wm-ease) both;
+}
+.wm-overlay--wide {
+  width: min(1120px, calc(100% - var(--wm-dock-w) - var(--wm-dock-gap) - var(--wm-gutter) * 2 - 12px));
+}
+.wm--dock-closed .wm-overlay { left: calc(var(--wm-gutter) + 60px); }
+.wm-overlay.is-closing {
+  animation: wm-overlay-out 0.16s ease-in both;
+  pointer-events: none;
+}
+
+@keyframes wm-overlay-in {
+  from { opacity: 0; transform: translateX(-18px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes wm-overlay-out {
+  to { opacity: 0; transform: translateX(-12px) scale(0.98); }
+}
+
+.wm-overlay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 10px 22px;
+  border-bottom: 1px solid var(--wm-rim);
+}
+.wm-overlay-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.wm-overlay-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, scale 0.15s;
+}
+.wm-overlay-close:hover {
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  color: var(--text-primary);
+}
+.wm-overlay-close:active { scale: 0.92; }
+
+.wm-overlay-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px 22px;
+  scrollbar-width: thin;
+}
+/* The overlay has its own entrance. The pages' rise (WebApp.css, web-page-in
+   and the reveal's web-card-reveal) would push their cards past the bottom
+   for a moment and flash a scrollbar, so in here nothing inside moves in. */
+.wm .wm-overlay-body .web-page,
+.wm .wm-overlay-body .web-page .card { animation: none !important; }
+
+/* The overlay and the dock's cards are the cards: what's inside them sits
+   straight on their glass, with no surface, rim or shadow of its own. */
+.wm :is(.wm-overlay-body, .wm-tile) :is(.card, .wh-panel, .wh-tile) {
+  background: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.wm :is(.wm-overlay-body, .wm-tile) .card::before,
+.wm :is(.wm-overlay-body, .wm-tile) .card::after { display: none; }
+.wm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* Right now, opened: the day's insight to the right of the reading. */
+.wh-now-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px 32px;
+  align-items: start;
+}
+.wh-now-main { min-width: 0; }
+.wh-now-aside {
+  justify-self: end;
+  width: min(100%, 290px);
+  padding-top: 6px;
+}
+
+.wm-insight > .card--insight {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 !important;
+}
+.wm-insight .section-label {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+}
+.wm-insight .overview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wm-insight .overview-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+/* Each line's icon in a soft disc of its own color. */
+.wm-insight .overview-item-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 8px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.wm-insight .overview-text {
+  padding-top: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+
+/* Too narrow for the two side by side: the insight goes under the reading. */
+@media (max-width: 700px) {
+  .wh-now-top { grid-template-columns: minmax(0, 1fr); }
+  .wh-now-aside { justify-self: stretch; width: auto; padding-top: 0; }
+}
+
+/* ---- Briefing, opened: one screen, no scrolling ----------------------------
+   The day and the switch across the top; the words, what to wear and the
+   morning to evening on the left; the thermometer, the score and the
+   activities on the right. Nothing inside gets a box of its own. */
+
+.wm-overlay-body { container-type: inline-size; }
+
+.wm-brief.brief-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-areas: "head head" "pane details";
+  align-items: start;
+  gap: 18px 40px;
+  padding: 4px 6px 0 !important;
+}
+.wm-brief .glance-head { grid-area: head; margin: 0; }
+.wm-brief .brief-pane { grid-area: pane; gap: 22px; }
+.wm-brief .brief-details {
+  grid-area: details;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.wm-brief .glance-pane { gap: 22px; }
+
+.wm-brief .brief-headline {
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -0.4px;
+}
+
+.wm-brief :is(.brief-outfit, .brief-part, .glance-acts, .glance-alerts, .brief-watch-item, .glance-alert--severe) {
+  background: none;
+}
+.wm-brief .brief-outfit { padding: 0; gap: 14px; }
+.wm-brief .brief-outfit-text { font-size: 16px; }
+
+/* Morning, afternoon, evening: three even columns, ruled apart. */
+.wm-brief .brief-parts {
+  gap: 0;
+  padding: 14px 0;
+  border-block: 1px solid var(--wm-rim);
+}
+.wm-brief .brief-part { padding: 2px 4px; gap: 6px; }
+.wm-brief .brief-part + .brief-part { border-left: 1px solid var(--wm-rim); border-radius: 0; }
+.wm-brief .brief-part-temp { font-size: 21px; }
+
+.wm-brief .brief-watch { gap: 2px; }
+.wm-brief .brief-watch-item { padding: 6px 0; }
+
+.wm-brief .glance-hero { padding: 0; gap: 24px; }
+.wm-brief .glance-acts { padding: 16px 0 0; border-top: 1px solid var(--wm-rim); border-radius: 0; }
+.wm-brief .glance-alerts { padding: 0; border-radius: 0; }
+.wm-brief .glance-alert--severe { margin: 0; padding-inline: 0; border-radius: 0; }
+
+/* A narrow overlay: one column, the details under the day. */
+@container (max-width: 720px) {
+  .wm-brief.brief-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "head" "pane" "details";
+  }
+}
+
+.wm-stack > .card,
+.wm-stack .wh-precip > * { margin: 0; }
+
+@media (max-width: 1100px) {
+  .wm:not(.wm--dock-closed) { --wm-dock-w: 318px; }
+  .wm-layers { width: 230px; }
+}
+
+/* Short windows: the dock's cards tighten up so more of them fit. */
+@media (max-height: 820px) {
+  .wm-tile--now .wh-next { display: none; }
+  .wm-tile-text { -webkit-line-clamp: 2; }
+}
+
+@media (max-width: 860px) {
+  /* Too narrow for the dock beside an overlay: the overlay takes the width. */
+  .wm-overlay,
+  .wm-overlay--wide {
+    left: var(--wm-gutter);
+    right: var(--wm-gutter);
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-dock,
+  .wm-dock-toggle,
+  .wm-rail,
+  .wm-overlay,
+  .wm-layers-body,
+  .wm-pop { animation: none; }
+}
+
+/* ---- Details in the overlay: fit it, don't scroll it --------------------------
+   The page sizes itself to the window; in here it takes the overlay's height
+   instead, the list scrolls on its own if it must, and the reading's chart
+   gives up height so the right side always fits. */
+@media (min-width: 861px) {
+  .wm-overlay-body:has(> .web-dx) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 16px;
+  }
+  .wm-overlay-body > .web-dx {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+  .wm-overlay-body .web-dx-pane { overflow-x: hidden; }
+  .wm-overlay-body .web-dx-pane > .card {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 20px 4px;
+  }
+  .wm-overlay-body .web-dx-pane .web-detail-value { font-size: clamp(38px, 3.6vw, 52px); }
+  .wm-overlay-body .web-dx-chart {
+    min-height: 120px;
+    margin-top: 12px;
+  }
+  .wm-overlay-body .web-dx-pane .web-detail-stats {
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+}
+
+/* ---- The 48-hour view ------------------------------------------------------- */
+
+/* The sky every few hours, above the graph and lined up with its hours. */
+.wh-graph-icons {
+  position: relative;
+  height: 30px;
+  margin-bottom: 2px;
+}
+.wh-graph-icons > span {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  line-height: 1;
+}
+.wh-graph-icons > span.is-now { translate: -2px 0; }
+.wh-graph-icons :is(.weather-icon, img) { display: block; overflow: visible; }
+
+/* Sunrise and sunset, under the hours. */
+.wh-graph-suns {
+  position: relative;
+  height: 20px;
+  margin-top: -4px;
+}
+.wh-graph-suns > span {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+.wh-graph-suns svg { color: var(--cond-orange, #f59e0b); }
+
+/* The second graph: its switch and key, then the graph. */
+.wm-hours-metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 14px 0 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--wm-rim);
+}
+.wm-hours-metric .wm-seg {
+  grid-template-columns: repeat(4, auto);
+  min-width: 0;
+}
+.wm-hours-metric .wm-seg button { padding: 6px 14px; }
+.wm-hours-key i {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2.5px solid var(--graph-line);
+}
+.wm-hours-key i.wm-key-dash { border-top: 2px dashed color-mix(in srgb, var(--graph-line) 60%, transparent); }
+.wm-hours-key i.wm-key-bar {
+  width: 8px;
+  height: 11px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--web-precip);
+}
+.wm-hours-key i.wm-key-arrow {
+  width: 0;
+  height: 0;
+  border: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 10px solid var(--text-secondary);
+}
+
+.wm-m-graph { touch-action: pan-y; }
+.wm-m-bar { fill: var(--web-precip); }
+.wm-m-bar.is-snow { fill: #a9defb; }
+.wm-m-line {
+  fill: none;
+  stroke: var(--graph-line);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wm-m-dash {
+  fill: none;
+  stroke: color-mix(in srgb, var(--graph-line) 60%, transparent);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+  stroke-linecap: round;
+}
+.wm-m-area { fill: color-mix(in srgb, var(--graph-line) 14%, transparent); }
+.wm-m-arrow { fill: var(--text-secondary); }
+.wm-m-empty {
+  font-family: var(--font);
+  font-size: 13px;
+  fill: var(--text-tertiary);
+}
+/* The picked hour's reading, beside the cursor. */
+.wm-m-read {
+  position: absolute;
+  top: 4px;
+  margin-left: 10px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--wh-surface, var(--card-bg));
+  border: 1px solid var(--wm-rim);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wm-m-read.is-flip { translate: calc(-100% - 20px) 0; }
+
+/* The hours worth knowing. */
+.wm-hl {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.wm-hl :is(button, div) {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "icon label" "icon value" "icon when";
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--wm-rim);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+}
+.wm-hl button { cursor: pointer; transition: background 0.15s; }
+.wm-hl button:hover { background: var(--wm-hover); }
+.wm-hl-icon { grid-area: icon; color: var(--text-secondary); }
+.wm-hl-label {
+  grid-area: label;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.wm-hl-value { grid-area: value; font-size: 17px; font-weight: 650; }
+.wm-hl-when { grid-area: when; font-size: 12.5px; color: var(--text-secondary); }

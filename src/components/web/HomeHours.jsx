@@ -1,16 +1,13 @@
 import { useId, useState } from 'react'
+import { Sunrise, Sunset } from 'lucide-react'
 import { WeatherIcon } from '../WeatherIcon'
-import {
-  getWeatherInfo, getWindDirection, liveWeatherCode, nowcastHourlyCode, tempInk, toTemp,
-} from '../../utils/weatherCodes'
+import { getWeatherInfo, getWindDirection, tempInk, toTemp } from '../../utils/weatherCodes'
 import { formatPrecip, formatWind } from '../../utils/units'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
-import { currentHourIndex, hourLabel, weekdayLabel } from './webData'
+import { hourLabel, weekdayLabel } from './webData'
+import { PAD_L, PAD_R, buildHours, formatClock, hoursFrom, whenLabel } from './hoursData'
 
-const HOURS = 48
 const H = 236
-const PAD_L = 34
-const PAD_R = 14
 const PLOT_TOP = 30     // room for the day names above the curve
 const TEMP_BOTTOM = 148
 const BAR_TOP = 162
@@ -20,37 +17,20 @@ const AXIS_Y = 220
 // The next 48 hours as one chart that fits the page: the temperature as a line,
 // the chance of precipitation as bars under it, night shaded. Pointing at it (or
 // arrow keys, once it has focus) picks an hour and shows that hour in full.
-export function HourGraph({ weather, unit, units, colorCoding, radarClear }) {
-  const { hourly, current, timezone } = weather
-  const minutely = weather.minutely_15
+export function HourGraph({
+  weather, unit, units, colorCoding, radarClear, icons = false, sun = false, cursor: heldCursor, onCursor,
+}) {
+  const { timezone } = weather
   const [ref, width] = useMeasure()
-  const [cursor, setCursor] = useState(null)
+  // The hour picked, here or (with onCursor) shared with a graph beside it.
+  const [ownCursor, setOwnCursor] = useState(null)
+  const cursor = onCursor ? heldCursor ?? null : ownCursor
+  const setCursor = onCursor ?? setOwnCursor
   const [keyed, setKeyed] = useState(false)
   const gradId = useId().replace(/:/g, '')
 
-  const start = currentHourIndex(hourly, timezone)
-  const n = Math.max(0, Math.min(HOURS, hourly.time.length - start))
-  const hours = []
-  for (let k = 0; k < n; k++) {
-    const i = start + k
-    const time = hourly.time[i]
-    const code = k === 0
-      ? (liveWeatherCode(current, minutely, radarClear) ?? hourly.weather_code[i])
-      : nowcastHourlyCode(hourly.weather_code[i], minutely, time, current)
-    hours.push({
-      k,
-      time,
-      code,
-      night: hourly.is_day?.[i] === 0,
-      temp: k === 0 && Number.isFinite(current.temperature_2m) ? current.temperature_2m : hourly.temperature_2m[i],
-      feels: k === 0 && Number.isFinite(current.apparent_temperature) ? current.apparent_temperature : hourly.apparent_temperature?.[i],
-      pop: hourly.precipitation_probability?.[i] ?? 0,
-      amount: hourly.precipitation?.[i] ?? 0,
-      wind: k === 0 && Number.isFinite(current.wind_speed_10m) ? current.wind_speed_10m : hourly.wind_speed_10m?.[i],
-      gust: hourly.wind_gusts_10m?.[i],
-      dir: hourly.wind_direction_10m?.[i],
-    })
-  }
+  const hours = buildHours(weather, radarClear)
+  const n = hours.length
   if (n < 2) return null
 
   const plotW = Math.max(1, width - PAD_L - PAD_R)
@@ -99,7 +79,19 @@ export function HourGraph({ weather, unit, units, colorCoding, radarClear }) {
     pick(moves[e.key])
   }
 
-  const when = (h) => (h.k === 0 ? 'Now' : `${weekdayLabel(h.time.slice(0, 10), timezone)} ${hourLabel(h.time)}`)
+  const when = (h) => whenLabel(h, timezone)
+
+  // Sunrise and sunset inside the window, for the marks under the axis.
+  const suns = []
+  if (sun) {
+    const { sunrise = [], sunset = [] } = weather.daily ?? {}
+    for (const [list, kind] of [[sunrise, 'rise'], [sunset, 'set']]) {
+      for (const iso of list) {
+        const k = iso ? hoursFrom(hours[0].time, iso) : NaN
+        if (k > 0.5 && k < n - 1.5) suns.push({ kind, k, label: formatClock(iso) })
+      }
+    }
+  }
   const describe = (h) => {
     const info = getWeatherInfo(h.code, h.night)
     return [
@@ -126,6 +118,15 @@ export function HourGraph({ weather, unit, units, colorCoding, radarClear }) {
       onFocus={() => { if (cursor == null) { setKeyed(true); setCursor(0) } }}
       onBlur={() => { setCursor(null); setKeyed(false) }}
     >
+      {icons && width > 0 && (
+        <div className="wh-graph-icons" aria-hidden="true">
+          {hours.map((h) => (h.k === 0 || hourOf(h) % every === 0 ? (
+            <span key={h.k} className={h.k === 0 ? 'is-now' : undefined} style={{ left: `${x(h.k)}px` }}>
+              <WeatherIcon id={getWeatherInfo(h.code, h.night).icon} alt="" />
+            </span>
+          ) : null))}
+        </div>
+      )}
       {width > 0 && (
         <svg width={width} height={H} aria-hidden="true">
           <defs>
@@ -223,6 +224,17 @@ export function HourGraph({ weather, unit, units, colorCoding, radarClear }) {
         </svg>
       )}
 
+      {suns.length > 0 && width > 0 && (
+        <div className="wh-graph-suns" aria-hidden="true">
+          {suns.map((m) => (
+            <span key={`${m.kind}${m.k}`} style={{ left: `${PAD_L + m.k * step}px` }}>
+              {m.kind === 'rise' ? <Sunrise size={13} /> : <Sunset size={13} />}
+              {m.label}
+            </span>
+          ))}
+        </div>
+      )}
+
       {at && (
         <div
           className={`wh-tip${flip ? ' wh-tip--flip' : ''}`}
@@ -239,6 +251,7 @@ export function HourGraph({ weather, unit, units, colorCoding, radarClear }) {
             {at.feels != null && (<><dt>Feels like</dt><dd>{toTemp(at.feels, unit)}°</dd></>)}
             <dt>Precipitation</dt>
             <dd>{at.pop}%{at.amount >= 0.01 ? ` · ${formatPrecip(at.amount, units)}` : ''}</dd>
+            {at.snow >= 0.01 && (<><dt>Snow</dt><dd>{formatPrecip(at.snow, units)}</dd></>)}
             {at.wind != null && (
               <>
                 <dt>Wind</dt>
@@ -249,6 +262,8 @@ export function HourGraph({ weather, unit, units, colorCoding, radarClear }) {
                 </dd>
               </>
             )}
+            {at.humidity != null && (<><dt>Humidity</dt><dd>{Math.round(at.humidity)}%</dd></>)}
+            {!at.night && at.uv != null && at.uv >= 1 && (<><dt>UV index</dt><dd>{Math.round(at.uv)}</dd></>)}
           </dl>
         </div>
       )}

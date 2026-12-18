@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { assertOpenMeteoQuota, noteOpenMeteo429 } from '../utils/openMeteoQuota'
+import { SNOW_CODES } from '../utils/weatherCodes'
 import { createRain, classifyMask, MASK_PX, PHASE_COLS, PHASE_ROWS } from '../utils/radarRainCore'
 
 const PHASE_URL = 'https://api.open-meteo.com/v1/forecast'
 const PHASE_PAD = 0.5              // fetch this much beyond each edge of the view, so a pan rarely leaves it
 const PHASE_MAX_AGE = 30 * 60 * 1000
 const PHASE_RETRY_MS = 2 * 60 * 1000 // after a failed fetch, wait this long before the next
-const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86])
 const FREEZING_RAIN_CODES = new Set([56, 57, 66, 67])
 
 function snowScore(tempF, code) {

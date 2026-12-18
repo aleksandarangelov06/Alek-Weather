@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { niceBounds, smoothPath } from './chartUtils'
 import { hourLabel, weekdayLabel } from './webData'
 
-const MIN_H = 200
+const MIN_H = 120 // the CSS sets the real floor; this only guards a box not laid out yet
 const PAD_L = 48
 const PAD_R = 12
 const TOP = 28

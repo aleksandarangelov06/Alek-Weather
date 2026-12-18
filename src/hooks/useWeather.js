@@ -71,7 +71,7 @@ const NWS_ICON_TO_WMO = {
   drizzle: 51,
   rain: 61,
   rain_showers: 80,
-  rain_showers_hi: 80,
+  rain_showers_hi: 80,  // _hi is high cloud cover, not heavier showers
   tsra_sct: 95, tsra: 95,
   tsra_hi: 95,
   snow: 71,
@@ -260,17 +260,20 @@ function inNWSForecastDay(slotTime, date) {
   return hour < NWS_DAY_START_HOUR && slotTime.startsWith(nextDate(date))
 }
 
-// WMO code severity for finding the worst condition in a day.
+// WMO code severity for finding the worst condition in a day, by what the code means
+// rather than its number. Keep in step with wmoSeverity in NwsForecast.kt.
+const WMO_SEVERITY = [
+  [8, [95, 96, 99]],         // thunderstorm
+  [7, [75, 86]],             // heavy snow, blizzard
+  [6, [56, 57, 66, 67]],     // freezing rain or drizzle
+  [5, [65, 82]],             // heavy rain
+  [4, [71, 73, 77, 85]],     // snow, sleet
+  [3, [61, 63, 80, 81]],     // rain, showers
+  [2, [51, 53, 55]],         // drizzle
+  [1, [45, 48]],             // fog
+]
 function wmoSeverity(code) {
-  if (code >= 95) return 8  // thunderstorm
-  if (code >= 85) return 7  // snow showers
-  if (code >= 80) return 6  // rain showers
-  if (code >= 71) return 5  // snow
-  if (code >= 65) return 4  // heavy rain
-  if (code >= 61) return 3  // moderate rain
-  if (code >= 51) return 2  // drizzle
-  if (code >= 45) return 1  // fog
-  return 0
+  return WMO_SEVERITY.find(([, codes]) => codes.includes(code))?.[0] ?? 0
 }
 
 function alignDailyWithHourly(daily, hourly, minutely, current, timezone, nwsDailyMerged, codeHorizon) {

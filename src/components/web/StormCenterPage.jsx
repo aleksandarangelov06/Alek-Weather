@@ -1120,7 +1120,8 @@ export function StormCenterPage({
   const dialScore = Math.max(storm.threat.score, stormScore ?? 0)
   const dialLevel = dialScore > storm.threat.score && ahead && outlook ? outlook.level : stormLevel(dialScore)
   const tint = stormTint(storm.alerts.find(isStormAlert), event?.kind)
-  const onOpenRadar = () => onNavigate('radar')
+  // The radar lives on the Home map, behind the Storm Center.
+  const onOpenRadar = () => onStormClose?.()
   const info = getWeatherInfo(liveCode ?? current.weather_code, !current.is_day, current.severe_storm)
   const place = [location.name, location.admin1 && location.admin1 !== location.name ? location.admin1 : null]
     .filter(Boolean).join(', ')

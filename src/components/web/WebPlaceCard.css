@@ -1,0 +1,498 @@
+/* The place card at the top left of the tab bar, in the same glass as the
+   map's cards (MapHome.css holds the shared tokens, switches and rows). */
+
+.wp {
+  position: absolute;
+  z-index: 8;
+  left: max(clamp(14px, 3.4vw, 48px), var(--sa-left, 0px));
+  top: var(--wp-top, 16px);
+  height: var(--wp-h, 52px);
+  max-width: var(--wp-room, 320px);
+  display: flex;
+  animation: web-tabs-in 0.28s ease both;
+}
+
+.wp-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 14px 0 7px;
+  border-radius: 999px;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: scale 0.15s, border-color 0.15s;
+}
+.wp-card:hover { border-color: color-mix(in srgb, var(--text-primary) 22%, transparent); }
+.wp-card:active { scale: 0.97; }
+.wp-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wp-pin {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: calc(var(--wp-h, 52px) - 16px);
+  height: calc(var(--wp-h, 52px) - 16px);
+  max-width: 38px;
+  max-height: 38px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+
+.wp-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.wp-name {
+  font-size: 14.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wp-meta {
+  display: flex;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wp-dot { opacity: 0.7; }
+
+.wp-now {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--wm-rim);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.wp-now .weather-icon,
+.wp-now img { width: 28px; height: 28px; font-size: 28px; }
+
+.wp-chev {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  transition: rotate 0.2s var(--wm-ease);
+}
+.wp.is-open .wp-chev { rotate: 180deg; }
+
+/* Less room beside the tabs: the name alone, then the pin alone. */
+.wp--name :is(.wp-meta, .wp-now) { display: none; }
+/* On Home with the forecast cards open, Right now sits just below: the
+   reading there is enough. Folded, or on another page, the card shows it. */
+.app--web-radar:has(.wm:not(.wm--dock-closed)) .wp-now { display: none; }
+.wp--icon :is(.wp-text, .wp-now, .wp-chev) { display: none; }
+.wp--icon .wp-card { padding: 0 7px; }
+
+/* ---- The menu ---------------------------------------------------------- */
+
+.wp-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 290px;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: var(--wm-radius);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: calc(100vh - var(--wp-top, 16px) - var(--wp-h, 52px) - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  color: var(--text-primary);
+  animation: wm-pop-in 0.2s var(--wm-ease) both;
+  transform-origin: top left;
+}
+
+.wp-kicker {
+  margin: 10px 4px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.wp-kicker:first-child { margin-top: 0; }
+
+.wp-where {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 4px 6px;
+}
+.wp-where b { font-size: 16px; font-weight: 650; }
+.wp-where small { font-size: 12px; color: var(--text-secondary); }
+
+.wp-row:disabled { cursor: default; opacity: 0.7; }
+.wp-key {
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  border: 1px solid var(--wm-rim);
+  font: 600 11px/1.4 var(--font, system-ui);
+  text-align: center;
+  color: var(--text-tertiary);
+}
+.wp-spin { animation: wp-spin 0.9s linear infinite; }
+@keyframes wp-spin { to { rotate: 360deg; } }
+
+.wp-note {
+  margin: 2px 8px 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.wp-places {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wp-places .wm-toggle-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .wp,
+  .wp-menu { animation: none; }
+  .wp-spin { animation: none; }
+}
+
+/* ---- Alek Weather, at the top right ---------------------------------------- */
+
+.wb {
+  position: absolute;
+  z-index: 8;
+  right: max(clamp(14px, 3.4vw, 48px), var(--sa-right, 0px));
+  top: var(--wp-top, 16px);
+  height: var(--wp-h, 52px);
+  max-width: var(--wp-room, 260px);
+  display: flex;
+  animation: web-tabs-in 0.28s ease both;
+}
+.wb--none { visibility: hidden; }
+
+.wb-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 18px 0 8px;
+  border-radius: 999px;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+  transition: scale 0.15s, border-color 0.15s;
+}
+.wb-card:hover { border-color: color-mix(in srgb, var(--text-primary) 22%, transparent); }
+.wb-card:active { scale: 0.97; }
+.wb-card:disabled { cursor: default; scale: none; }
+.wb-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wb-logo {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: calc(var(--wp-h, 52px) - 14px);
+  height: calc(var(--wp-h, 52px) - 14px);
+  max-width: 40px;
+  max-height: 40px;
+  /* The logo's cloud weighs it low and the name's caps sit high: nudged
+     toward each other, the two center on the pill together. */
+  translate: 0 -1.5px;
+}
+.wb-logo { position: relative; }
+.wb-logo img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+/* A warm halo behind the logo, lit on hover. */
+.wb-logo::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 150%;
+  height: 150%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, #ffc533 42%, transparent) 0%, transparent 68%);
+  opacity: 0;
+  scale: 0.5;
+  transition: opacity 0.3s ease, scale 0.45s cubic-bezier(0.34, 1.5, 0.64, 1);
+  pointer-events: none;
+}
+.wb-img--moon { display: none; }
+[data-theme="dark"] .wb:not(.wb--day) .wb-img--sun { display: none; }
+[data-theme="dark"] .wb:not(.wb--day) .wb-img--moon { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .wb:not(.wb--day) .wb-img--sun { display: none; }
+  :root:not([data-theme="light"]) .wb:not(.wb--day) .wb-img--moon { display: block; }
+}
+/* With a forecast: the sun by day, the moon by night, whatever the theme. */
+.wb--night .wb-img--sun { display: none; }
+.wb--night .wb-img--moon { display: block; }
+
+/* Hover: the logo hops up on a spring and settles a little raised, the halo
+   comes up behind it and the name leans in. */
+@media (hover: hover) and (pointer: fine) {
+  .wb-card:not(:disabled):hover .wb-logo img { animation: wb-hop 0.65s cubic-bezier(0.3, 0.7, 0.4, 1) both; }
+  .wb-card:not(:disabled):hover .wb-logo::before { opacity: 1; scale: 1; }
+  .wb-card:not(:disabled):hover .wb-name { translate: 2px 1.5px; }
+}
+.wb-name { transition: translate 0.35s cubic-bezier(0.34, 1.5, 0.64, 1); }
+@keyframes wb-hop {
+  0%   { translate: 0 0;     rotate: 0deg;   scale: 1; }
+  30%  { translate: 0 -5px;  rotate: -12deg; scale: 1.14; }
+  55%  { translate: 0 1px;   rotate: 5deg;   scale: 0.97; }
+  75%  { translate: 0 -2.5px; rotate: -2deg; scale: 1.08; }
+  100% { translate: 0 -1.5px; rotate: 0deg;  scale: 1.06; }
+}
+/* A click: one full turn, the way back to the start. */
+.wb-card .wb-logo.is-spin img,
+.wb-card:not(:disabled):hover .wb-logo.is-spin img { animation: wb-spin 0.7s cubic-bezier(0.45, 0, 0.2, 1) both; }
+@keyframes wb-spin {
+  0%   { rotate: 0deg;   scale: 1.06; }
+  40%  { scale: 0.86; }
+  100% { rotate: 360deg; scale: 1.06; }
+}
+
+.wb-name {
+  font-family: var(--font-display), var(--font);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  translate: 0 1.5px;
+}
+.wb-name b { font-weight: 800; }
+
+.wb-card { position: relative; isolation: isolate; overflow: hidden; }
+
+.wb--logo .wb-name { display: none; }
+.wb--logo .wb-card { padding: 0 7px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wb { animation: none; }
+  .wb-fx, .wb-fx i, .wb-fx::before, .wb-card::after,
+  .wb-logo img,
+  .wb-logo.is-spin img { animation: none !important; }
+  .wb-logo::before, .wb-name { transition: none; }
+  .wb-logo img { transition: none; }
+}
+
+/* ---- The logo's weather -------------------------------------------------------
+   Drawn over the logo box (38px or so): the sun at about 38% 38% of it and the
+   cloud across its lower right, as in the logo files. */
+.wb-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wb-fx i { position: absolute; display: block; }
+
+/* Sun: a slow wheel of light round the sun and a warm breath behind it. */
+.wb--sun .wb-fx::before {
+  content: '';
+  position: absolute;
+  left: 38%;
+  top: 38%;
+  width: 120%;
+  height: 120%;
+  translate: -50% -50%;
+  z-index: -1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, color-mix(in srgb, #ffc533 38%, transparent) 0 22%, transparent 58%),
+    repeating-conic-gradient(color-mix(in srgb, #ffd54a 30%, transparent) 0 6deg, transparent 6deg 30deg);
+  -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%);
+  mask: radial-gradient(circle, #000 30%, transparent 70%);
+  animation: wb-turn 16s linear infinite, wb-breathe 4s ease-in-out infinite;
+}
+@keyframes wb-turn { to { rotate: 360deg; } }
+@keyframes wb-breathe {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+
+/* Clear or partly cloudy at night: stars twinkling round the moon. */
+.wb--stars .wb-fx i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.9);
+  animation: wb-twinkle 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.7s);
+}
+.wb--stars .wb-fx i:nth-child(1) { left: 74%; top: 6%; }
+.wb--stars .wb-fx i:nth-child(2) { left: 90%; top: 30%; width: 2px; height: 2px; }
+.wb--stars .wb-fx i:nth-child(3) { left: 2%;  top: 70%; width: 2px; height: 2px; }
+.wb--stars .wb-fx i:nth-child(4) { left: 60%; top: -6%; }
+@keyframes wb-twinkle {
+  0%, 100% { opacity: 0.15; scale: 0.6; }
+  50%      { opacity: 1;    scale: 1.15; }
+}
+
+/* Overcast: the logo drifts and a second cloud slides by behind it. */
+.wb--cloud .wb-img { animation: wb-drift 7s ease-in-out infinite; }
+@keyframes wb-drift {
+  0%, 100% { translate: -1.5px 0; }
+  50%      { translate: 1.5px 0; }
+}
+.wb--cloud .wb-fx i {
+  left: 0;
+  top: 18%;
+  width: 70%;
+  height: 34%;
+  z-index: -1;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, #dfe6f0 55%, transparent), transparent 70%);
+  animation: wb-pass 9s linear infinite;
+}
+@keyframes wb-pass {
+  0%   { translate: -90% 0; opacity: 0; }
+  20%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { translate: 120% 0; opacity: 0; }
+}
+
+/* Fog: two bands of haze sliding across, one each way. */
+.wb--fog .wb-fx { inset: 0 -40%; }
+.wb--fog .wb-fx i {
+  left: 0;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, #e6ebf0 70%, transparent) 30%, color-mix(in srgb, #e6ebf0 70%, transparent) 70%, transparent);
+  animation: wb-haze 5s ease-in-out infinite alternate;
+}
+.wb--fog .wb-fx i:nth-child(1) { top: 62%; }
+.wb--fog .wb-fx i:nth-child(2) { top: 80%; animation-direction: alternate-reverse; animation-duration: 6.5s; }
+@keyframes wb-haze {
+  from { translate: -18% 0; opacity: 0.55; }
+  to   { translate: 18% 0;  opacity: 0.95; }
+}
+
+/* Rain: drops falling from under the cloud. */
+.wb--rain .wb-fx i,
+.wb--storm .wb-fx i {
+  left: calc(36% + var(--i) * 9%);
+  top: 74%;
+  width: 1.6px;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, transparent, #7cb7ff);
+  animation: wb-fall 0.9s linear infinite;
+  animation-delay: calc(var(--i) * -0.29s);
+}
+@keyframes wb-fall {
+  0%   { translate: 0 -4px; opacity: 0; }
+  20%  { opacity: 1; }
+  100% { translate: -3px 22px; opacity: 0; }
+}
+
+/* Snow: flakes drifting down and swaying. */
+.wb--snow .wb-fx i {
+  left: calc(34% + var(--i) * 10%);
+  top: 72%;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 3px rgba(255, 255, 255, 0.8);
+  animation: wb-flake 2.6s linear infinite;
+  animation-delay: calc(var(--i) * -0.45s);
+}
+@keyframes wb-flake {
+  0%   { translate: 0 -2px;    opacity: 0; }
+  15%  { opacity: 1; }
+  50%  { translate: 3px 9px; }
+  100% { translate: -2px 22px; opacity: 0; }
+}
+
+/* Thunderstorm: harder, slanted rain, and now and then lightning lights the
+   pill and shakes the logo. */
+.wb--storm .wb-fx i {
+  animation-duration: 0.6s;
+  rotate: 14deg;
+}
+.wb--storm .wb-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 15% 40%, rgba(255, 244, 200, 0.55), rgba(190, 200, 255, 0.18) 60%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: wb-lightning 6s linear infinite;
+}
+@keyframes wb-lightning {
+  0%, 70%, 75%, 100% { opacity: 0; }
+  71%                { opacity: 1; }
+  72.5%              { opacity: 0.2; }
+  73.5%              { opacity: 0.9; }
+}
+.wb--storm .wb-img { animation: wb-shake 6s linear infinite; }
+@keyframes wb-shake {
+  0%, 70%, 75%, 100% { translate: 0 0; }
+  71%   { translate: -1px 0; }
+  72.5% { translate: 1px 0; }
+  73.5% { translate: -1px 0; }
+}
+
+/* ---- An alert in effect: the pill glows the alert's color ------------------- */
+/* :root and the doubled classes outrank the shared glass rules (WebApp.css). */
+:root .wb.wb--alert .wb-card.aw-glass {
+  border-color: color-mix(in srgb, var(--wb-alert) 70%, transparent);
+  background:
+    radial-gradient(ellipse at 22% 50%, color-mix(in srgb, var(--wb-alert) 22%, transparent), transparent 75%),
+    linear-gradient(180deg, var(--tabs-sheen), transparent 70%),
+    var(--glass-tint, var(--card-bg));
+}
+/* The glow sits outside the pill, so it lives on the wrapper (the card clips). */
+.wb--alert::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--wb-alert) 45%, transparent),
+              0 0 18px 2px color-mix(in srgb, var(--wb-alert) 55%, transparent);
+  pointer-events: none;
+  animation: wb-alert-glow 3s ease-in-out infinite;
+}
+.wb--urgent::before { animation-duration: 1.6s; }
+@keyframes wb-alert-glow {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb--alert::before { animation: none; opacity: 0.8; }
+}

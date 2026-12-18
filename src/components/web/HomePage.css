@@ -795,17 +795,11 @@
 .wh-insight:empty { display: none; }
 
 .wh-insight > .card--insight {
-  --insight-c: var(--text-tertiary);
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 16px 22px;
-  box-shadow: inset 4px 0 0 var(--insight-c);
 }
-.wh-insight > .card--insight:has(.overview-severe) { --insight-c: var(--cond-red); }
-.wh-insight > .card--insight:has(.overview-warning) { --insight-c: var(--cond-orange); }
-.wh-insight > .card--insight:has(.overview-info) { --insight-c: var(--cond-info); }
-.wh-insight > .card--insight:has(.overview-good) { --insight-c: var(--cond-green); }
 
 /* Nothing to say: no empty card with only its heading. */
 .wh-insight > .card--insight:not(:has(.overview-item)) { display: none; }

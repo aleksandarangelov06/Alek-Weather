@@ -283,8 +283,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         if (high.isNaN() || low.isNaN()) return
         val avg = (high + low) / 2
 
-        // Compare tomorrow with days 2-4, the same window WeatherOverview uses.
-        val compareCount = minOf(3, highs.length() - 2)
+        // Compare tomorrow with up to the next 4 days, as WeatherOverview does.
+        val compareCount = minOf(4, highs.length() - 2)
         var weekContext = ""
         if (compareCount >= 2) {
             var sum = 0.0
@@ -295,7 +295,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
                 diff > 3 -> ", warmer than the rest of the week"
                 diff < -8 -> ", notably cooler than the rest of the week"
                 diff < -3 -> ", cooler than the rest of the week"
-                else -> ", about the same as the rest of the week"
+                else -> ""
             }
         }
 
@@ -314,11 +314,15 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         }
 
         // Wind only earns a mention when it is the thing you would have noticed.
+        // The same bands as windWord in src/utils/briefing.js.
         val wind = daily.optJSONArray("wind_speed_10m_max")?.optDouble(1, Double.NaN) ?: Double.NaN
+        val gust = daily.optJSONArray("wind_gusts_10m_max")?.optDouble(1, Double.NaN) ?: Double.NaN
+        val sustained = if (wind.isNaN()) 0.0 else wind
+        val gusts = if (gust.isNaN()) 0.0 else gust
         val windNote = when {
-            wind.isNaN() -> ""
-            wind >= WINDY_MPH -> ", windy"
-            wind >= BREEZY_MPH -> ", breezy"
+            gusts >= 45 || sustained >= 30 -> ", very windy"
+            gusts >= 30 || sustained >= 20 -> ", windy"
+            gusts >= 22 || sustained >= 14 -> ", breezy"
             else -> ""
         }
 
@@ -405,7 +409,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         append("?latitude=").append(lat)
         append("&longitude=").append(lon)
         append("&hourly=weather_code,precipitation_probability,apparent_temperature")
-        append("&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max")
+        append("&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max")
         append("&temperature_unit=fahrenheit&wind_speed_unit=mph")
         append("&timezone=auto&forecast_days=7")
     }
@@ -446,10 +450,10 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             99 to Precip(100, "Severe Thunderstorms", R.drawable.ic_notify_storm),
             96 to Precip(98, "Heavy Thunderstorms", R.drawable.ic_notify_storm),
             95 to Precip(95, "Thunderstorms", R.drawable.ic_notify_storm),
-            67 to Precip(90, "Heavy Freezing Rain", R.drawable.ic_notify_ice),
-            66 to Precip(85, "Freezing Rain", R.drawable.ic_notify_ice),
+            67 to Precip(90, "Freezing Rain", R.drawable.ic_notify_ice),
+            66 to Precip(85, "Light Freezing Rain", R.drawable.ic_notify_ice),
             57 to Precip(80, "Freezing Drizzle", R.drawable.ic_notify_ice),
-            56 to Precip(75, "Freezing Drizzle", R.drawable.ic_notify_ice),
+            56 to Precip(75, "Light Freezing Drizzle", R.drawable.ic_notify_ice),
             82 to Precip(70, "Violent Downpours", R.drawable.ic_notify_rain),
             75 to Precip(65, "Heavy Snow", R.drawable.ic_notify_snow),
             86 to Precip(63, "Heavy Snow Showers", R.drawable.ic_notify_snow),
@@ -480,10 +484,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         /** One notification for precipitation, replaced as the forecast changes. */
         private const val RAIN_TAG = "rain-forecast"
-
-        /** Sustained wind (mph) that gets a mention in tomorrow's summary. */
-        private const val BREEZY_MPH = 20
-        private const val WINDY_MPH = 30
 
         private const val PERIODIC_WORK = "weather-check"
         private const val ONE_SHOT_WORK = "weather-check-now"

@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { Sun, Moon, Cloud, CloudMoon, CloudSun, CloudFog, CloudRain, CloudSnow, CloudLightning, Droplets, Sunset, Thermometer, Shirt, Wind, Snowflake } from 'lucide-react'
 import { TankTop, Shorts, LongSleeve, Hoodie, Jacket, Coat, Parka, Beanie, Mitten, Boot, RainUmbrella } from './clothingGlyphs'
 import { WindTurbine } from './WindTurbine'
-import { getWeatherInfo, liveWeatherCode, nowcastHourlyCode, precipTier, tempInk } from '../utils/weatherCodes'
+import { SNOW_CODES, getWeatherInfo, liveWeatherCode, nowcastHourlyCode, precipTier, tempInk } from '../utils/weatherCodes'
 import { formatWind, unitSuffix, unitValue } from '../utils/units'
 import { LINE_ICON_FOR_ID } from '../utils/iconSet'
 import { getMoonInfo } from '../utils/moon'
@@ -39,12 +39,11 @@ const insightColor = (item) =>
     : LEVEL_COLOR[item.level] ?? 'var(--text-tertiary)'
 
 const SEVERE_CODES   = new Set([95, 96, 99, 82])
-const ICE_CODES      = new Set([66, 67]) // freezing rain/drizzle — hazardous at any intensity
+const ICE_CODES      = new Set([56, 57, 66, 67]) // freezing rain/drizzle — hazardous at any intensity
 const HEAVY_CODES    = new Set([65, 75, 86])
 const MODERATE_CODES = new Set([63, 73, 81, 55])
 const LIGHT_CODES    = new Set([51, 53, 61, 71, 77, 80, 85])
 const FOG_CODES      = new Set([45, 48])
-const SNOW_CODES     = new Set([71, 73, 75, 77, 85, 86])
 // Clothing advice counts precipitation this many hours out, at this chance or more.
 const WET_SOON_HOURS = 6
 const WET_SOON_POP   = 40
@@ -78,7 +77,7 @@ const worstCodeOf = (list) => list.reduce(
 
 function precipPhrase(cat, code) {
   if (cat === 'severe')   return [95, 96, 99].includes(code) ? 'a thunderstorm' : 'violent showers'
-  if (cat === 'ice')      return 'freezing rain'
+  if (cat === 'ice')      return code === 56 || code === 57 ? 'freezing drizzle' : 'freezing rain'
   if (cat === 'heavy')    return SNOW_CODES.has(code) ? 'heavy snow' : 'heavy rain'
   if (cat === 'moderate') return SNOW_CODES.has(code) ? 'moderate snow' : 'rain'
   if (cat === 'light')    return SNOW_CODES.has(code) ? 'light snow' : 'showers'

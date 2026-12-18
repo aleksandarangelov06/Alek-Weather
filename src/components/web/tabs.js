@@ -4,11 +4,11 @@ import { tabFromUrl } from '../../utils/pageUrl'
 const TAB_KEY = 'alek-weather-web-tab'
 
 export const TABS = [
-  { id: 'today',   label: 'Home'        },
-  { id: 'daily',   label: 'This week'   },
-  { id: 'details', label: 'Details'     },
-  { id: 'radar',   label: 'Radar'       },
+  { id: 'today', label: 'Home' },
 ]
+
+// Not one of TABS: it shows beside Home only while a storm is on.
+export const STORM_TAB = 'storm'
 
 // The tab named in the address wins; with none, the one used last.
 export function useWebTab() {

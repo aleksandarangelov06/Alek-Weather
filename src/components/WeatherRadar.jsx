@@ -96,13 +96,17 @@ function approxKm(lat1, lon1, lat2, lon2) {
   return 6371 * Math.hypot(x, y)
 }
 
-async function fetchNexradFrames(lat, lon) {
+// The nearest site's frames, or those of `pinned` (a 3-letter IEM id) when one was picked.
+async function fetchNexradFrames(lat, lon, pinned = null) {
   const now = Date.now()
-  const avail = await fetchWithin(`${IEM_RADAR_API}?operation=available&lat=${lat}&lon=${lon}&start=${iemTime(now)}`, RADAR_LIST_TIMEOUT_MS)
-    .then(r => r.json())
-  const site = (avail.radars ?? [])
-    .filter(r => r.type === 'NEXRAD' && Number.isFinite(r.lat) && Number.isFinite(r.lon))
-    .sort((a, b) => approxKm(lat, lon, a.lat, a.lon) - approxKm(lat, lon, b.lat, b.lon))[0]
+  let site = pinned ? { id: pinned } : null
+  if (!site) {
+    const avail = await fetchWithin(`${IEM_RADAR_API}?operation=available&lat=${lat}&lon=${lon}&start=${iemTime(now)}`, RADAR_LIST_TIMEOUT_MS)
+      .then(r => r.json())
+    site = (avail.radars ?? [])
+      .filter(r => r.type === 'NEXRAD' && Number.isFinite(r.lat) && Number.isFinite(r.lon))
+      .sort((a, b) => approxKm(lat, lon, a.lat, a.lon) - approxKm(lat, lon, b.lat, b.lon))[0]
+  }
   if (!site) return []
 
   const list = await fetchWithin(
@@ -160,9 +164,9 @@ const ZOOM_SETTLE_MS    = 300
 
 const FEED_CACHE_MS = 10 * 60 * 1000
 const feedCache = new Map()
-const feedKey = (lat, lon, source) => `${lat},${lon},${source}`
-function cachedFeed(lat, lon, source) {
-  const hit = feedCache.get(feedKey(lat, lon, source))
+const feedKey = (lat, lon, source, site) => `${lat},${lon},${source},${site ?? ''}`
+function cachedFeed(lat, lon, source, site) {
+  const hit = feedCache.get(feedKey(lat, lon, source, site))
   return hit && Date.now() - hit.at < FEED_CACHE_MS ? hit.feed : null
 }
 const LEGEND_RAINVIEWER = ['#43a4c3', '#326985', '#ffd900', '#ff3300', '#d193c9']
@@ -314,7 +318,16 @@ const revealAnimates = () =>
   document.documentElement.dataset.shell === 'mobile' &&
   !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function WeatherRadar({ location, timezone, mode = 'split', source = 'auto', fill = false, sky = '', rainFx = true, snow = false, onOpen = null }) {
+// `site` pins the radar to one NEXRAD station (its 3-letter IEM id). `onMap`
+// is handed the Leaflet map whenever it is made or remade, and null when it
+// goes. `active` is false while a filled radar sits on a hidden page: it then
+// pauses and leaves the keyboard alone.
+export function WeatherRadar({
+  location, timezone, mode = 'split', source: sourcePref = 'auto', site = null, fill = false, sky = '',
+  rainFx = true, snow = false, onOpen = null, onMap = null, active = true,
+}) {
+  // A pinned station is NEXRAD, whatever the setting says.
+  const source = site ? 'nexrad' : sourcePref
   const combined = mode === 'combined'
   const mapRef      = useRef(null)
   const mapInst     = useRef(null)
@@ -331,7 +344,7 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
   const stillPress  = useRef(1)
 
   const [feed, setFeed] = useState(() =>
-    cachedFeed(location.latitude, location.longitude, source) ?? { past: [], cast: [], fut: [] })
+    cachedFeed(location.latitude, location.longitude, source, site) ?? { past: [], cast: [], fut: [] })
   const [view, setView] = useState('observed')
   const [idx, setIdx]             = useState(0)
   const [drag, setDrag]           = useState(null)
@@ -377,13 +390,13 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
     ;(async () => {
       const wantMrms = inMrmsDomain(lat, lon)
       const wantHrrr = inHrrrDomain(lat, lon)
-      const wantNexrad = wantMrms && (source === 'auto' || source === 'nexrad')
+      const wantNexrad = !!site || (wantMrms && (source === 'auto' || source === 'nexrad'))
 
       const [rvRes, mrmsRes, hrrrRes, nexradRes] = await Promise.allSettled([
         fetchWithin(FRAMES_URL, RADAR_LIST_TIMEOUT_MS).then(r => r.json()),
         wantMrms ? fetchMrmsFrames() : Promise.resolve([]),
         wantHrrr ? fetchWithin(HRRR_META_URL, RADAR_LIST_TIMEOUT_MS).then(r => r.json()) : Promise.resolve(null),
-        wantNexrad ? fetchNexradFrames(lat, lon) : Promise.resolve([]),
+        wantNexrad ? fetchNexradFrames(lat, lon, site) : Promise.resolve([]),
       ])
 
       let rvPast = [], rvCast = []
@@ -436,11 +449,11 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
 
       if (cancelled || (past.length === 0 && rvCast.length === 0 && futFrames.length === 0)) return
       const next = { past, cast: rvCast, fut: futFrames }
-      feedCache.set(feedKey(lat, lon, source), { feed: next, at: Date.now() })
+      feedCache.set(feedKey(lat, lon, source, site), { feed: next, at: Date.now() })
       setFeed(next)
     })()
     return () => { cancelled = true }
-  }, [lat, lon, source])
+  }, [lat, lon, source, site])
 
   const [prevMode, setPrevMode] = useState(mode)
   if (mode !== prevMode) {
@@ -557,6 +570,21 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
       setZooming(false)
     }
   }, [hasFrames, location.latitude, location.longitude])
+
+  // rainMap is the live map's identity: it changes even when the map is remade
+  // within one commit, which mapReady alone would not show.
+  const onMapRef = useRef(onMap)
+  useEffect(() => { onMapRef.current = onMap })
+  useEffect(() => {
+    onMapRef.current?.(rainMap)
+  }, [rainMap])
+  useEffect(() => () => onMapRef.current?.(null), [])
+
+  const [wasActive, setWasActive] = useState(active)
+  if (active !== wasActive) {
+    setWasActive(active)
+    if (!active) setPlaying(false)
+  }
 
   // Add base tile layer once map is ready
   useEffect(() => {
@@ -946,8 +974,13 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
   }, [expanded])
 
   useEffect(() => {
-    if (!expanded && !fill) return
+    if (!expanded && !(fill && active)) return
     const onKey = (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      // Typing, or a dialog over the map, keeps its keys.
+      const el = e.target
+      if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      if (!expanded && (document.querySelector('[aria-modal="true"]') || el?.closest?.('[data-map-keys="off"]'))) return
       if (e.key === 'Escape') {
         if (expanded && phase !== 'out' && phase !== 'shrink') collapse()
       } else if (e.key === ' ' || e.code === 'Space') {
@@ -971,7 +1004,7 @@ export function WeatherRadar({ location, timezone, mode = 'split', source = 'aut
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [expanded, fill, frames.length, phase])
+  }, [expanded, fill, active, frames.length, phase])
 
   useEffect(() => {
     const map = mapInst.current

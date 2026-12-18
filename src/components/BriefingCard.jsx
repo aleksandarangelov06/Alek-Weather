@@ -35,9 +35,10 @@ function partIcon(icon, isDay) {
 /**
  * Today's or tomorrow's weather in words: a headline about what's different, what to wear,
  * the morning, afternoon and evening, and anything to watch out for. It turns to tomorrow
- * at sunset. "More" opens what At a Glance used to show.
+ * at sunset. "More" opens what At a Glance used to show; with `expanded` that's
+ * always open and the button goes.
  */
-export const BriefingCard = memo(function BriefingCard({ hourly, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true, className = '' }) {
+export const BriefingCard = memo(function BriefingCard({ hourly, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true, className = '', expanded = false }) {
   const mono = !colorCode
   const { todayStr, hourStr, nowIso } = placeNow(timezone)
   const autoDay = briefingDay({ daily, todayStr, nowIso })
@@ -152,11 +153,13 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
         </div>
       )}
 
-      <button type="button" className="brief-more" onClick={toggleMore} aria-expanded={more}>
-        <span>{more ? 'Less' : 'More'}</span>
-        <ChevronDown size={16} className="brief-more-chevron" aria-hidden="true" />
-      </button>
-      {more && (
+      {!expanded && (
+        <button type="button" className="brief-more" onClick={toggleMore} aria-expanded={more}>
+          <span>{more ? 'Less' : 'More'}</span>
+          <ChevronDown size={16} className="brief-more-chevron" aria-hidden="true" />
+        </button>
+      )}
+      {(more || expanded) && (
         <div className="brief-details">
           <GlanceDetails
             hourly={hourly} daily={daily} current={current} yesterday={yesterday} timezone={timezone}
