@@ -155,6 +155,10 @@ class MainActivity : AppCompatActivity() {
             // localStorage: theme choice, saved locations, unit preferences.
             domStorageEnabled = true
             setGeolocationEnabled(true)
+            // Everything the page needs comes through the asset loader over https, so
+            // file:// and content:// stay shut.
+            allowFileAccess = false
+            allowContentAccess = false
             loadWithOverviewMode = false
             useWideViewPort = false
         }
@@ -164,7 +168,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         web.addJavascriptInterface(BarsBridge(), "AndroidBars")
-        web.addJavascriptInterface(Updater(), "AndroidUpdate")
+        // The Play build has no updater; the page hides its update UI when this is missing.
+        if (BuildConfig.SELF_UPDATE) web.addJavascriptInterface(Updater(), "AndroidUpdate")
         web.addJavascriptInterface(NotifyBridge(), "AndroidNotify")
         web.addJavascriptInterface(ThemeBridge(), "AndroidTheme")
         web.addJavascriptInterface(HapticBridge(), "AndroidHaptics")
@@ -200,7 +205,11 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest,
             ): Boolean {
-                if (request.url.host == DOMAIN) return false
+                val ours = request.url.scheme == "https" && request.url.host == DOMAIN
+                if (ours) return false
+                // The bridges are visible to every frame, so no other site gets a frame here.
+                // The app has none of its own; anything else is blocked rather than opened.
+                if (!request.isForMainFrame) return true
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, request.url))
                 } catch (e: android.content.ActivityNotFoundException) {
@@ -523,6 +532,9 @@ class MainActivity : AppCompatActivity() {
                 WidgetRenderer.updateAll(applicationContext)
                 WidgetRefreshWorker.refreshNow(applicationContext)
             }
+            // The watch follows the same place. Sent every time, so a watch paired later
+            // still gets it; the Data Layer drops puts that change nothing.
+            WearSync.push(applicationContext, store.latitude, store.longitude, store.placeName, store.unit)
 
             if (enabled && lat != null && lon != null) {
                 WeatherCheckWorker.schedule(applicationContext)

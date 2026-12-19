@@ -1,0 +1,359 @@
+/* Theme tokens, dark mode and base elements. Part of App.css; the parts load in order. */
+
+:root {
+  --android-inset-top: 0px;
+  --android-inset-right: 0px;
+  --android-inset-bottom: 0px;
+  --android-inset-left: 0px;
+  --sa-top: max(env(safe-area-inset-top, 0px), var(--android-inset-top));
+  --sa-right: max(env(safe-area-inset-right, 0px), var(--android-inset-right));
+  --sa-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-inset-bottom));
+  --sa-left: max(env(safe-area-inset-left, 0px), var(--android-inset-left));
+
+  --bg: #f0f2f5;
+  --card-bg: #ffffff;
+  --text-primary: #1a1a2e; --temp-light: 1;
+  --text-secondary: #56657a;
+  --text-tertiary: #6e7a8d;
+  --accent: #3b82f6;
+  --accent-light: rgba(59, 130, 246, 0.1);
+  --border: rgba(0, 0, 0, 0.06);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.04);
+  --dropdown-shadow: 0 4px 24px rgba(0, 0, 0, 0.13);
+  --hover-subtle: rgba(0, 0, 0, 0.03);
+  --hover-medium: rgba(0, 0, 0, 0.05);
+  --hover-clear: rgba(0, 0, 0, 0.06);
+  --bar-track-bg: rgba(0, 0, 0, 0.08);
+  --daily-bar-bg: rgba(0, 0, 0, 0.05);
+  --graph-line: var(--accent);
+  --radius: 18px;
+  --font: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Google Sans', 'Product Sans', Roboto, sans-serif;
+  --cond-green:  #16a34a;
+  --cond-lime:   #84cc16;
+  --cond-yellow: #eab308;
+  --cond-orange: #f97316;
+  --cond-red:    #ef4444;
+  --cond-purple: #a855f7;
+  --cond-violet: #7c3aed;
+  --cond-blue:   #60a5fa;
+  --cond-info:   #3b82f6;
+}
+
+/* Android detail pages sit on the deep sky color, outside any card: give them
+   the sky cards' light accent so brand-colored values stay readable. */
+:root[data-shell="mobile"][data-platform="android"] .app.sky-active .detail-page {
+  --accent: color-mix(in srgb, var(--md-primary) 45%, #fff);
+  --accent-light: color-mix(in srgb, var(--md-primary) 22%, transparent);
+}
+
+.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest,
+:root[data-shell="mobile"][data-platform="android"] .app.sky-active .detail-page,
+:root[data-shell="mobile"][data-platform="android"] .app.sky-active .card:not(.current-card):not(.settings-card):not(.settings-inline):not(.settings-pill):not(.radar-expanded):not(.card--details--mono) {
+  --daily-bar-bg: rgba(255, 255, 255, 0.22);
+  --graph-line: rgba(255, 255, 255, 0.9);
+  --cond-green:  #4ade80;
+  --cond-lime:   #a3e635;
+  --cond-yellow: #facc15;
+  --cond-orange: #fb923c;
+  --cond-red:    #ff8a8a;
+  --cond-purple: #c084fc;
+  --cond-violet: #a78bfa;
+  --cond-blue:   #93c5fd;
+  --cond-info:   #60a5fa;
+}
+
+.sky-lvl-slight  :is(.hourly-temp, .daily-low, .daily-high),
+.sky-lvl-medium  :is(.hourly-temp, .daily-low, .daily-high),
+.sky-lvl-dark    :is(.hourly-temp, .daily-low, .daily-high),
+.sky-lvl-darkest :is(.hourly-temp, .daily-low, .daily-high) {
+  text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.30);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22));
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+
+/* Declared on every element, not just the card: a var() in a custom property resolves where it
+   is declared, so tiles that switch --text-primary (dark ink on light glass over a light sky)
+   would otherwise inherit the card's white. The AQI bar and its marker keep their real colors. */
+.card--details--mono,
+.card--details--mono *:not(.aqi-gradient-bar, .aqi-gradient-bar *) {
+  --cond-green:  var(--text-primary);
+  --cond-lime:   var(--text-primary);
+  --cond-yellow: var(--text-primary);
+  --cond-orange: var(--text-primary);
+  --cond-red:    var(--text-primary);
+  --cond-purple: var(--text-primary);
+  --cond-violet: var(--text-primary);
+  --cond-blue:   var(--text-primary);
+  --cond-info:   var(--text-primary);
+}
+
+.card--details--mono .aqi-gradient-bar {
+  --cond-green:  #22c55e;
+  --cond-yellow: #eab308;
+  --cond-orange: #f97316;
+  --cond-red:    #ef4444;
+  --cond-purple: #a855f7;
+  --cond-violet: #7c3aed;
+}
+.sky-lvl-slight  .card--details--mono .aqi-gradient-bar,
+.sky-lvl-medium  .card--details--mono .aqi-gradient-bar,
+.sky-lvl-dark    .card--details--mono .aqi-gradient-bar,
+.sky-lvl-darkest .card--details--mono .aqi-gradient-bar,
+:root[data-shell="mobile"][data-platform="android"] .app.sky-active .card--details--mono .aqi-gradient-bar,
+[data-theme="dark"] .card--details--mono .aqi-gradient-bar {
+  --cond-green:  #4ade80;
+  --cond-yellow: #facc15;
+  --cond-orange: #fb923c;
+  --cond-red:    #ff8a8a;
+  --cond-purple: #c084fc;
+  --cond-violet: #a78bfa;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card--details--mono .aqi-gradient-bar {
+    --cond-green:  #4ade80;
+    --cond-yellow: #facc15;
+    --cond-orange: #fb923c;
+    --cond-red:    #ff8a8a;
+    --cond-purple: #c084fc;
+    --cond-violet: #a78bfa;
+  }
+}
+
+@media (max-width: 1099px) {
+  :root:not([data-platform="android"]) {
+    --font-display: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+  }
+}
+
+[data-platform="ios"] .app-title,
+[data-platform="ios"] .splash-logo-text {
+  font-family: var(--font);
+}
+[data-platform="android"] .app-title,
+[data-platform="android"] .splash-logo-text {
+  font-family: var(--font-display);
+}
+
+/* ── Dark mode (system preference) ── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #000000;
+    --card-bg: #1c1c1e;
+    --text-primary: #e6edf3; --temp-light: 0;
+    --text-secondary: #8b949e;
+    --text-tertiary: #6e7681;
+    --accent: #58a6ff;
+    --accent-light: rgba(88, 166, 255, 0.15);
+    --border: rgba(255, 255, 255, 0.08);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.2);
+    --dropdown-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+    --hover-subtle: rgba(255, 255, 255, 0.04);
+    --hover-medium: rgba(255, 255, 255, 0.06);
+    --hover-clear: rgba(255, 255, 255, 0.08);
+    --bar-track-bg: rgba(255, 255, 255, 0.1);
+    --daily-bar-bg: rgba(255, 255, 255, 0.18);
+    --cond-green:  #4ade80;
+    --cond-lime:   #a3e635;
+    --cond-yellow: #facc15;
+    --cond-orange: #fb923c;
+    --cond-red:    #ff8a8a;
+    --cond-purple: #c084fc;
+    --cond-violet: #a78bfa;
+    --cond-blue:   #93c5fd;
+    --cond-info:   #60a5fa;
+  }
+}
+
+/* ── Dark mode (explicit override) ── */
+[data-theme="dark"] {
+  --bg: #000000;
+  --card-bg: #1c1c1e;
+  --text-primary: #e6edf3; --temp-light: 0;
+  --text-secondary: #8b949e;
+  --text-tertiary: #6e7681;
+  --accent: #58a6ff;
+  --accent-light: rgba(88, 166, 255, 0.15);
+  --border: rgba(255, 255, 255, 0.08);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.2);
+  --dropdown-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  --hover-subtle: rgba(255, 255, 255, 0.04);
+  --hover-medium: rgba(255, 255, 255, 0.06);
+  --hover-clear: rgba(255, 255, 255, 0.08);
+  --bar-track-bg: rgba(255, 255, 255, 0.1);
+  --cond-green:  #4ade80;
+  --cond-lime:   #a3e635;
+  --cond-yellow: #facc15;
+  --cond-orange: #fb923c;
+  --cond-red:    #ff8a8a;
+  --cond-purple: #c084fc;
+  --cond-violet: #a78bfa;
+  --cond-blue:   #93c5fd;
+  --cond-info:   #60a5fa;
+}
+
+:root {
+  --wi-D5D4DA: #E0D3FF;
+  --wi-E8E8E9: #E9E2FF;
+  --wi-D2D2D2: #D1C8FF;
+}
+
+[data-theme="dark"] {
+  --wi-FCFBFE: #c9c9d3;
+  --wi-E8E8E9: #b5b6bf;
+  --wi-DED7FA: #aea7cc;
+  --wi-EAE0FF: #b1aace;
+  --wi-D5D4DA: #a3a4ae;
+  --wi-D2D2D2: #9a9ba4;
+  --wi-F2F0FF: #bfbccc;
+  --wi-E9E2FF: #b8b3ca;
+  --wi-E0D3FF: #b1a7ca;
+  --wi-D1C8FF: #a59eca;
+  --wi-CECDFF: #a3a2ca;
+  --wi-B7B6FA: #9190c6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --wi-FCFBFE: #c9c9d3;
+    --wi-E8E8E9: #b5b6bf;
+    --wi-DED7FA: #aea7cc;
+    --wi-EAE0FF: #b1aace;
+    --wi-D5D4DA: #a3a4ae;
+    --wi-D2D2D2: #9a9ba4;
+    --wi-F2F0FF: #bfbccc;
+    --wi-E9E2FF: #b8b3ca;
+    --wi-E0D3FF: #b1a7ca;
+    --wi-D1C8FF: #a59eca;
+    --wi-CECDFF: #a3a2ca;
+    --wi-B7B6FA: #9190c6;
+  }
+}
+
+/* Dark mode dims the clouds for a black page, but over a dark sky they sink
+   into it: bring back the light set's clouds there, and lift the deep blue
+   raindrops, which all but vanish on navy. */
+[data-theme="dark"] .app.sky-active {
+  --wi-FCFBFE: #FCFBFE;
+  --wi-E8E8E9: #E9E2FF;
+  --wi-DED7FA: #DED7FA;
+  --wi-EAE0FF: #EAE0FF;
+  --wi-D5D4DA: #E0D3FF;
+  --wi-D2D2D2: #D1C8FF;
+  --wi-F2F0FF: #F2F0FF;
+  --wi-E9E2FF: #E9E2FF;
+  --wi-E0D3FF: #E0D3FF;
+  --wi-D1C8FF: #D1C8FF;
+  --wi-CECDFF: #CECDFF;
+  --wi-B7B6FA: #B7B6FA;
+}
+[data-theme="dark"] .app.sky-active .wi-part--drops .wi-mote { fill: #7f97ff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .app.sky-active {
+    --wi-FCFBFE: #FCFBFE;
+    --wi-E8E8E9: #E9E2FF;
+    --wi-DED7FA: #DED7FA;
+    --wi-EAE0FF: #EAE0FF;
+    --wi-D5D4DA: #E0D3FF;
+    --wi-D2D2D2: #D1C8FF;
+    --wi-F2F0FF: #F2F0FF;
+    --wi-E9E2FF: #E9E2FF;
+    --wi-E0D3FF: #E0D3FF;
+    --wi-D1C8FF: #D1C8FF;
+    --wi-CECDFF: #CECDFF;
+    --wi-B7B6FA: #B7B6FA;
+  }
+  :root:not([data-theme="light"]) .app.sky-active .wi-part--drops .wi-mote { fill: #7f97ff; }
+}
+
+/* ── Base ── */
+body {
+  background: var(--bg);
+}
+
+.app {
+  min-height: 100vh;
+  background: transparent;
+  font-family: var(--font);
+  overflow-x: hidden;
+  position: relative;
+  z-index: 2;
+}
+
+.card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  margin-bottom: 12px;
+  transition: background 0.8s ease;
+}
+
+.sky-lvl-slight .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline)  { background: var(--sky-card, #5a6d85); }
+.sky-lvl-medium .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline)  { background: var(--sky-card, #4d6078); }
+.sky-lvl-dark .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline)    { background: var(--sky-card, #3e5068); }
+.sky-lvl-darkest .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline) { background: var(--sky-card, #324055); }
+
+.sky-lvl-slight .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
+.sky-lvl-medium .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
+.sky-lvl-dark .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
+.sky-lvl-darkest .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline) {
+  --text-primary:   #ffffff; --temp-light: 0;
+  --text-secondary: rgba(255,255,255,0.85);
+  --text-tertiary:  rgba(255,255,255,0.74);
+}
+
+/* Details subcards get a darker tint so they read as nested */
+.sky-lvl-slight .detail-card { background: var(--sky-card-deep, #445468); }
+.sky-lvl-medium .detail-card { background: var(--sky-card-deep, #38495c); }
+.sky-lvl-dark .detail-card   { background: var(--sky-card-deep, #2b3a4e); }
+.sky-lvl-darkest .detail-card { background: var(--sky-card-deep, #1f2c3e); }
+
+.sky-lvl-slight .hourly-nav,  .sky-lvl-slight .aqi-pollutant  { background: var(--sky-card-deep, #445468); border-color: rgba(255,255,255,0.18); }
+.sky-lvl-medium .hourly-nav,  .sky-lvl-medium .aqi-pollutant  { background: var(--sky-card-deep, #38495c); border-color: rgba(255,255,255,0.18); }
+.sky-lvl-dark .hourly-nav,    .sky-lvl-dark .aqi-pollutant    { background: var(--sky-card-deep, #2b3a4e); border-color: rgba(255,255,255,0.18); }
+.sky-lvl-darkest .hourly-nav, .sky-lvl-darkest .aqi-pollutant { background: var(--sky-card-deep, #1f2c3e); border-color: rgba(255,255,255,0.18); }
+
+.sky-lvl-slight .hourly-nav:hover,
+.sky-lvl-medium .hourly-nav:hover,
+.sky-lvl-dark .hourly-nav:hover,
+.sky-lvl-darkest .hourly-nav:hover { background: rgba(255,255,255,0.22); }
+
+[data-theme="dark"] .sky-lvl-slight .hourly-nav,
+[data-theme="dark"] .sky-lvl-medium .hourly-nav,
+[data-theme="dark"] .sky-lvl-dark .hourly-nav,
+[data-theme="dark"] .sky-lvl-darkest .hourly-nav { background: var(--card-bg); border-color: var(--border); }
+[data-theme="dark"] .sky-lvl-slight .aqi-pollutant,
+[data-theme="dark"] .sky-lvl-medium .aqi-pollutant,
+[data-theme="dark"] .sky-lvl-dark .aqi-pollutant,
+[data-theme="dark"] .sky-lvl-darkest .aqi-pollutant { background: var(--bg); border-color: transparent; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sky-lvl-slight .hourly-nav,
+  :root:not([data-theme="light"]) .sky-lvl-medium .hourly-nav,
+  :root:not([data-theme="light"]) .sky-lvl-dark .hourly-nav,
+  :root:not([data-theme="light"]) .sky-lvl-darkest .hourly-nav { background: var(--card-bg); border-color: var(--border); }
+  :root:not([data-theme="light"]) .sky-lvl-slight .aqi-pollutant,
+  :root:not([data-theme="light"]) .sky-lvl-medium .aqi-pollutant,
+  :root:not([data-theme="light"]) .sky-lvl-dark .aqi-pollutant,
+  :root:not([data-theme="light"]) .sky-lvl-darkest .aqi-pollutant { background: var(--bg); border-color: transparent; }
+}
+
+[data-theme="dark"] .sky-lvl-slight .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
+[data-theme="dark"] .sky-lvl-medium .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
+[data-theme="dark"] .sky-lvl-dark .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
+[data-theme="dark"] .sky-lvl-darkest .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline) { background: var(--card-bg); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sky-lvl-slight .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
+  :root:not([data-theme="light"]) .sky-lvl-medium .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
+  :root:not([data-theme="light"]) .sky-lvl-dark .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
+  :root:not([data-theme="light"]) .sky-lvl-darkest .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline) { background: var(--card-bg); }
+}
+
+.section-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  color: var(--text-tertiary);
+  margin-bottom: 16px;
+}

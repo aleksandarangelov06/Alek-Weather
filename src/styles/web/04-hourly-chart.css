@@ -1,0 +1,137 @@
+/* The hourly chart. Part of WebApp.css; the parts load in order. */
+
+/* Hourly chart */
+.web-hc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 22px;
+  margin-bottom: 8px;
+}
+
+.web-hc-head .section-label {
+  margin-bottom: 0;
+}
+
+.web-hc-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-hc-readout strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.web-hc-readout-rain {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--web-precip);
+  font-weight: 600;
+}
+
+.web-hc-hint {
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+}
+
+.web-hc {
+  position: relative;
+}
+
+.web-hc svg {
+  display: block;
+  overflow: visible;
+}
+
+.web-hc-icons,
+.web-hc-hits {
+  display: grid;
+  grid-template-columns: repeat(var(--hc-n, 24), minmax(0, 1fr));
+}
+
+.web-hc-icons {
+  height: 34px;
+  margin-bottom: 4px;
+}
+
+.web-hc-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.web-hc-hits {
+  position: absolute;
+  inset: 0;
+}
+
+.web-hc-hits > span {
+  cursor: crosshair;
+}
+
+.web-hc-hover {
+  fill: var(--hover-medium);
+}
+
+.web-hc-now {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  opacity: 0.7;
+}
+
+.web-hc-now-label {
+  fill: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  letter-spacing: 0.3px;
+}
+
+.sky-active .web-hc-now { stroke: #fff; }
+.sky-active .web-hc-now-label { fill: #fff; }
+
+.web-hc-axis--sel {
+  fill: var(--text-primary);
+  font-weight: 600;
+}
+
+.web-hc-empty {
+  margin: 40px 0;
+  text-align: center;
+  color: var(--text-tertiary);
+}
+
+@media (max-width: 1279px) {
+  .web-dayview-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .web-dayview .web-dayview-summary .web-day-stats--list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+
+  .web-dayview .web-dayview-summary .web-day-stats--list .web-day-stat + .web-day-stat {
+    border-top: none;
+  }
+
+  .web-dayview .web-dayview-summary .web-day-stats--list .web-day-stat {
+    border-top: 1px solid var(--web-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-board-day { transition: none; }
+}

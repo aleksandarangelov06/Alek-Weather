@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
+import '@fontsource-variable/inter/wght.css'
+import '@fontsource-variable/space-grotesk/wght.css'
 import './index.css'
 import App from './App.jsx'
 import { ErrorBoundary } from './components/ErrorBoundary.jsx'
@@ -12,6 +14,8 @@ import { keepBootStage, rememberBootLook } from './utils/bootStage.js'
 import { offerWebUpdate } from './utils/webUpdate.js'
 
 const opensInWeb = initialPlatformTheme() === 'web'
+// Set before the first paint, so Default's type and colors don't flash in after the Android look.
+if (initialPlatformTheme() === 'default') document.documentElement.setAttribute('data-style', 'default')
 const webShellReady = opensInWeb ? loadWebShell().catch(() => {}) : null
 
 document.documentElement.setAttribute('data-booting', '')
@@ -56,6 +60,10 @@ if (IS_ANDROID_APP) {
 
   document.addEventListener('visibilitychange', () => { if (document.hidden) rememberBootLook() })
 } else {
+  // Dev only: ?update shows the "new version ready" pill without a deploy.
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('update')) {
+    setTimeout(() => offerWebUpdate(() => window.location.reload()), 1500)
+  }
   const updateSW = registerSW({
     immediate: true,
     onNeedRefresh() { offerWebUpdate(updateSW) },

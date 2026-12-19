@@ -1,5 +1,5 @@
 import { memo, useState, useRef, useEffect } from 'react'
-import { Droplets, Eye, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, Navigation2, CloudRain, CloudLightning, CloudMoon, CloudSnow, CloudSun, History, SunMoon, Wind } from 'lucide-react'
+import { Droplets, Eye, Flower2, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, ChevronRight, Navigation2, CloudRain, CloudLightning, CloudMoon, CloudSnow, CloudSun, History, SunMoon, Wind } from 'lucide-react'
 import { ClimateView } from './ClimateView'
 import { useClimateGlance } from '../utils/climate'
 import { DEFAULT_TILE_ORDER } from '../utils/detailTiles'
@@ -7,12 +7,12 @@ import { WindTurbine } from './WindTurbine'
 import { getWindDirection, getUVLabel, formatTime, formatHour, toTemp, sunColor, SUN_ORANGE, MOON_TINT } from '../utils/weatherCodes'
 import {
   getAQIInfo, getAQINote, getHumidityInfo, getHumidityNote, getPrecipInfo, getPressureInfo, getPressureTrend,
-  getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
+  getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote, getPollenInfo, pollenOutlook,
 } from '../utils/conditions'
 import { formatPrecip, formatUnitDelta, unitSuffix, unitText, unitValue } from '../utils/units'
 import { coverAsPage, coverFrom, useCoverHistory } from '../utils/detailCover'
 import { DetailCover } from './DetailCover'
-import { POLLENS, aqiDriver, pollenLevel, pollutantReadings } from '../utils/airQuality'
+import { aqiDriver, pollutantReadings } from '../utils/airQuality'
 import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormNote, stormPartColor, stormParts, stormPeak } from '../utils/stormRisk'
 import { Sparkline } from './web/Sparkline'
 import { smoothPath, useMeasure } from './web/chartUtils'
@@ -211,33 +211,27 @@ export function SunDial({ progress, sunFill }) {
   )
 }
 
-function DetailCard({ icon, label, value, sub, color, onClick, isExpanded, content, className = '' }) {
-  const expandable = Boolean(onClick)
+// One reading in the Details list: its name, then the value with a short note after it.
+// Color only marks a reading worth noticing (`tint`); the rest stay in the text color.
+function DetailRow({ label, value, note, tint, onClick, isExpanded }) {
   return (
-    <div
-      className={`detail-card${expandable ? ' detail-expand-tile' : ''}${isExpanded ? ' detail-expand-tile--active' : ''}${className ? ` ${className}` : ''}`}
+    <button
+      type="button"
+      className={`detail-row${isExpanded ? ' detail-row--active' : ''}`}
       onClick={onClick}
-      role={expandable ? 'button' : undefined}
-      aria-expanded={expandable ? isExpanded : undefined}
-      style={expandable ? { cursor: 'pointer' } : undefined}
+      aria-expanded={isExpanded}
     >
-      {content ?? (
-        <>
-          <div className="detail-icon" style={color ? { color } : undefined}>{icon}</div>
-          <div className="detail-label">{label}</div>
-          <div className="detail-value" style={color ? { color } : undefined}>{value}</div>
-          {(sub != null || expandable) && (
-            <div className={`detail-sub${expandable ? ' detail-sub--expand' : ''}`}>
-              {sub}
-              {expandable && (isExpanded ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-            </div>
-          )}
-        </>
-      )}
-    </div>
+      <span className="detail-row-text">
+        <span className="detail-row-label">{label}</span>
+        <span className="detail-row-value" style={tint ? { color: tint } : undefined}>
+          {value}
+          {note != null && note !== '' && <span className="detail-row-note"> {note}</span>}
+        </span>
+      </span>
+      <ChevronRight size={15} className="detail-row-chevron" aria-hidden="true" />
+    </button>
   )
 }
-
 
 const COVER_OUT_MS = 400
 
@@ -315,12 +309,8 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
 
   const pollutants = pollutantReadings(airQuality)
 
-  // Pollen, only where it's published (Europe), highest first, top three.
-  const pollen = POLLENS
-    .map(p => ({ ...p, value: airQuality?.[p.key] }))
-    .filter(p => p.value != null && p.value > 0)
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 3)
+  // Pollen, only where it's published (Europe): its own tile, off the card elsewhere.
+  const pollen = getPollenInfo(airQuality)
 
   const humInfo  = getHumidityInfo(current.relative_humidity_2m)
   const presInfo = getPressureInfo(current.surface_pressure)
@@ -465,6 +455,8 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const weekIcons = stormWeek.some(d => d.peak.level.index > 0 || d.thunder)
   const aqiPeakDay = aqiPeak ? weekDay(aqiPeak[0].slice(0, 10)) : null
 
+  const pollenDays = pollen ? pollenOutlook(airQuality?.hourly, todayStr) : []
+
   const cardDefs = {
     precip: {
       icon: <CloudRain size={19} />, label: 'Precipitation',
@@ -547,10 +539,68 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
       sub: aqiInfo?.label,
       color: aqiInfo?.color,
     } : null,
+    pollen: pollen ? {
+      icon: <Flower2 size={19} />, label: 'Pollen',
+      value: pollen.worst.label,
+      sub: pollen.worst.level > 0 ? pollen.worst.name : 'Nothing in the air',
+      color: pollen.worst.color,
+    } : null,
     averages: latitude != null && longitude != null ? {
       icon: <History size={19} />, label: 'Averages',
       value: climate?.value ?? '30 yrs',
       sub: climate?.note ?? 'Compare with past years',
+    } : null,
+  }
+
+  // The same readings as one-line rows for the Details list (see DetailRow). A tint is
+  // kept only past a level that changes plans, so the list isn't a wall of color.
+  const notable = (on, c) => (colorCoding && on ? c : undefined)
+  const windMph = current.wind_speed_10m
+  const rowDefs = {
+    precip: {
+      label: 'Precipitation', value: `${Math.round(popNow)}%`, note: popInfo.label,
+      tint: notable(popNow >= 30, popInfo.color),
+    },
+    storm: stormNow ? {
+      label: 'Storms', value: stormNow.level.label,
+      note: stormNow.level.index > 0 ? STORM_KIND_NAME[stormNow.kind] : null,
+      tint: notable(stormNow.level.index > 0, stormNow.level.color),
+    } : null,
+    humidity: {
+      label: 'Humidity', value: `${current.relative_humidity_2m}%`, note: null,
+    },
+    wind: {
+      label: 'Wind', value: `${unitText('wind', windMph, units)} ${unitSuffix('wind', units)}`, note: windDir,
+      tint: notable(windMph >= 20, windInfo.color),
+    },
+    pressure: {
+      label: 'Pressure', value: unitText('pressure', current.surface_pressure, units),
+      note: [unitSuffix('pressure', units), presTrend?.label?.toLowerCase()].filter(Boolean).join(', '),
+    },
+    visibility: {
+      label: 'Visibility', value: `${unitText('visibility', current.visibility, units)} ${unitSuffix('visibility', units)}`,
+      note: visMi < 3 ? visInfo.label : null,
+      tint: notable(visMi < 3, visInfo.color),
+    },
+    sun: {
+      label: sunNext.label === 'until sunset' ? 'Sunset' : 'Sunrise',
+      value: sunNext.label === 'until sunset' ? sunset : (nowMin < sun.rise ? sunrise : formatTime(daily.sunrise[1] ?? daily.sunrise[0], timezone)),
+      note: `in ${formatSpan(sunNext.mins)}`,
+    },
+    uv: {
+      label: 'UV index', value: Math.round(uvCurrent), note: uv.label,
+      tint: notable(uvCurrent >= 6, uv.color),
+    },
+    aqi: airQuality ? {
+      label: 'Air quality', value: airQuality.us_aqi, note: aqiInfo?.label,
+      tint: notable(airQuality.us_aqi > 50, aqiInfo?.color),
+    } : null,
+    pollen: pollen ? {
+      label: 'Pollen', value: pollen.worst.label, note: pollen.worst.level > 0 ? pollen.worst.name : null,
+      tint: notable(pollen.worst.level >= 2, pollen.worst.color),
+    } : null,
+    averages: latitude != null && longitude != null ? {
+      label: 'Compared to normal', value: climate?.value ?? '30 yrs', note: climate?.note ? climate.note.toLowerCase() : 'past years',
     } : null,
   }
 
@@ -1037,11 +1087,28 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
                 <AqiOutlookChart series={aqiSeries} dayName={weekDay} ink={ink} />
               </div>
             )}
-            {pollen.length > 0 && (
-              <DetailStats items={pollen.map(p => {
-                const lvl = pollenLevel(p.value)
-                return { label: `${p.name} pollen`, value: lvl.label, color: lvl.color }
-              })} />
+          </>
+        ) : null
+
+      case 'pollen':
+        return pollen ? (
+          <>
+            <DetailSummary
+              value={Math.round(pollen.worst.count)} unit=" grains/m³"
+              label={pollen.worst.level > 0 ? `${pollen.worst.label} · ${pollen.worst.name}` : pollen.worst.label}
+              color={pollen.worst.color}
+              note={pollen.note}
+            />
+            <DetailStats items={pollen.groups.map(g => ({ label: g.name, value: g.label, color: g.color }))} />
+            {pollenDays.length > 1 && (
+              <div className="detail-section">
+                <div className="detail-section-label">Pollen outlook</div>
+                <DetailStats items={pollenDays.map(d => ({
+                  label: weekDay(d.date),
+                  value: d.worst.level > 0 ? `${d.worst.label} · ${d.worst.name}` : d.worst.label,
+                  color: d.worst.color,
+                }))} />
+              </div>
             )}
           </>
         ) : null
@@ -1070,13 +1137,13 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   return (
     <div className={`card card--details${colorCoding ? '' : ' card--details--mono'}`} ref={cardRef}>
       <div className="section-label">DETAILS</div>
-      <div className="details-grid">
+      <div className="details-list">
         {order
-          .filter(key => cardDefs[key] != null)
+          .filter(key => cardDefs[key] != null && rowDefs[key] != null)
           .map(key => (
-            <DetailCard
+            <DetailRow
               key={key}
-              {...cardDefs[key]}
+              {...rowDefs[key]}
               onClick={(e) => openDetail(key, e)}
               isExpanded={expanded === key && !asPage}
             />

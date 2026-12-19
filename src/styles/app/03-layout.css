@@ -1,0 +1,121 @@
+/* Page layout and breakpoints. Part of App.css; the parts load in order. */
+
+/* ── Layout ── */
+.app-grid {
+  display: flex;
+  flex-direction: column;
+  padding: 12px max(16px, var(--sa-right)) calc(48px + var(--sa-bottom)) max(16px, var(--sa-left));
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.main-content {
+  width: 100%;
+}
+
+/* ── Tablet layout (768px) ── */
+@media (min-width: 768px) {
+  .app-header {
+    max-width: 600px;
+    padding: calc(20px + var(--sa-top)) max(24px, var(--sa-right)) 0 max(24px, var(--sa-left));
+  }
+
+  .app-grid {
+    max-width: 600px;
+    padding: 16px 24px 48px;
+  }
+
+  .main-content {
+    width: 100%;
+  }
+
+  .details-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* ── Page scrollbar ── */
+
+:root[data-shell="desktop"] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bar-track-bg) transparent;
+}
+
+:root[data-shell="desktop"]::-webkit-scrollbar {
+  width: 10px;
+}
+
+:root[data-shell="desktop"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:root[data-shell="desktop"]::-webkit-scrollbar-thumb {
+  background: var(--bar-track-bg);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+
+:root[data-shell="desktop"]::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+  background-clip: padding-box;
+}
+
+:root[data-shell="mobile"],
+:root[data-shell="mobile"] * {
+  scrollbar-width: none;
+}
+:root[data-shell="mobile"]::-webkit-scrollbar,
+:root[data-shell="mobile"] ::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+:root[data-native="android"],
+:root[data-native="android"] * {
+  scrollbar-width: none;
+  scrollbar-color: auto;
+}
+:root[data-native="android"]::-webkit-scrollbar,
+:root[data-native="android"] ::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* ── Desktop layout (1100px+) ── */
+@media (min-width: 1100px) {
+  .app-header {
+    max-width: none;
+    padding: calc(24px + var(--sa-top)) 48px 0;
+  }
+
+  .app-grid {
+    max-width: none;
+    padding: 24px 48px 64px;
+  }
+
+  .weather-content {
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .weather-left {
+    position: sticky;
+    top: 24px;
+  }
+
+  .weather-right {
+    min-width: 0;
+  }
+
+  /* Search overlay: wider content area */
+  .search-overlay {
+    padding: calc(var(--sa-top) + 14px) 48px 16px;
+    border-radius: 0;
+  }
+
+}

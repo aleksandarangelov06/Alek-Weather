@@ -1,0 +1,341 @@
+/* The radar card. Part of App.css; the parts load in order. */
+
+/* ── Radar ── */
+.radar-card {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.radar-settling {
+  position: relative;
+  visibility: hidden;
+  overflow: visible !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.radar-settle {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  visibility: visible;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.radar-settle > .card {
+  height: 100%;
+}
+
+.radar-expanded,
+.radar-settling {
+  transition: none !important;
+}
+.radar-settling :is(.radar-scrub-fill, .radar-scrub-thumb) {
+  transition: none !important;
+}
+
+.radar-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  border-radius: 0 !important;
+  margin: 0 !important;
+}
+
+.radar-placeholder {
+  flex-shrink: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.radar-iris,
+.radar-iris-circle,
+.radar-iris-inner {
+  display: contents;
+}
+.radar-iris-scrim {
+  display: none;
+}
+
+:root[data-shell="mobile"] .radar-iris--framed {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+}
+
+:root[data-shell="mobile"] .radar-iris--on .radar-iris-scrim {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+:root[data-shell="mobile"] .radar-iris--on .radar-iris-circle {
+  display: block;
+  position: absolute;
+  will-change: opacity;
+}
+
+:root[data-shell="mobile"] .radar-iris--arm .radar-iris-circle {
+  opacity: 0;
+}
+
+:root[data-shell="mobile"] .radar-iris--on .radar-iris-inner {
+  display: block;
+  position: absolute;
+}
+
+:root[data-shell="mobile"] .radar-iris--in .radar-expanded :is(.radar-controls, .radar-expand-btn--floating, .radar-zoom-btns) {
+  opacity: 0;
+}
+:root[data-shell="mobile"] .radar-iris--chrome .radar-expanded :is(.radar-controls, .radar-expand-btn--floating, .radar-zoom-btns) {
+  animation: radarChromeIn 0.26s cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+:root[data-shell="mobile"] .radar-iris--out .radar-expanded :is(.radar-controls, .radar-expand-btn--floating, .radar-zoom-btns) {
+  animation: radarChromeOut 0.1s cubic-bezier(0.3, 0, 1, 1) forwards;
+}
+@keyframes radarChromeIn  { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: none; } }
+@keyframes radarChromeOut { from { opacity: 1; } to { opacity: 0; } }
+
+:root[data-shell="mobile"] .radar-iris--framed .radar-expanded,
+:root[data-shell="mobile"] .radar-iris--framed .radar-sky {
+  position: absolute;
+}
+
+:root[data-shell="mobile"] .radar-iris--on .radar-map-wrap,
+:root[data-shell="mobile"] .radar-iris--on .radar-controls {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell="mobile"] :is(.radar-iris--framed, .radar-iris--on),
+  :root[data-shell="mobile"] .radar-iris--on .radar-iris-circle,
+  :root[data-shell="mobile"] .radar-iris--on .radar-iris-inner {
+    display: contents;
+  }
+  :root[data-shell="mobile"] .radar-iris--on .radar-iris-scrim {
+    display: none;
+  }
+}
+
+.radar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 10px;
+  flex-shrink: 0;
+}
+
+.radar-expanded .radar-header {
+  padding-top: calc(14px + var(--sa-top));
+  padding-left: max(18px, var(--sa-left));
+  padding-right: max(18px, var(--sa-right));
+}
+
+.radar-expand-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-tertiary);
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.radar-expand-btn:hover {
+  color: var(--accent);
+  background: var(--accent-light);
+}
+
+.radar-expand-btn--floating {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 600;
+  background: var(--card-bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.radar-expanded .radar-expand-btn--floating,
+.radar-expanded .radar-zoom-btns {
+  top: calc(12px + var(--sa-top));
+}
+
+/* Map wrapper: rounded corners + clip in compact mode */
+.radar-map-wrap {
+  position: relative;
+  margin: 0 12px 12px;
+  border-radius: 12px;
+  overflow: hidden;
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+.radar-map-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 8%, transparent);
+  pointer-events: none;
+  z-index: 1000;
+}
+.sky-active .radar-map-wrap::after {
+  display: none;
+}
+/* Expanded, the map fills the screen — no frame. */
+.radar-expanded .radar-map-wrap::after { display: none; }
+
+.radar-expanded .radar-map-wrap {
+  margin: 0;
+  border-radius: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.radar-map {
+  width: 100%;
+  height: 220px;
+  background: var(--bg);
+}
+
+.radar-map-stage {
+  position: relative;
+}
+.radar-expanded .radar-map-stage,
+.radar-fill .radar-map-stage {
+  display: contents;
+}
+:root[data-shell="mobile"] .radar-card:not(.radar-expanded):not(.radar-fill) .radar-map-wrap {
+  border-radius: 16px;
+}
+
+.radar-expanded .radar-map-wrap .radar-map {
+  flex: 1;
+  height: auto;
+}
+
+/* Invisible overlay: captures tap-to-expand in compact mode */
+.radar-map-tap {
+  position: absolute;
+  inset: 0;
+  z-index: 500;
+  cursor: pointer;
+  border-radius: 12px;
+}
+
+.leaflet-container {
+  background: var(--bg);
+  font-family: var(--font);
+}
+
+/* Smooth (not pixelated) scaling when radar tiles are upscaled past native zoom */
+.radar-tiles {
+  image-rendering: auto;
+}
+
+.radar-rain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 450;
+  pointer-events: none;
+}
+
+.radar-sweep {
+  --sweep: 59, 130, 246;
+  --d: calc(2 * (100cqw + 100cqh));
+  position: absolute;
+  inset: 0;
+  z-index: 460;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+  /* Held back a beat, so a placeholder that is gone at once never flashes. */
+  animation: radar-sweep-in 0.3s ease 0.2s backwards;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+@supports (width: hypot(1px, 1px)) {
+  .radar-sweep { --d: calc(2 * hypot(100cqw, 100cqh) + 6px); }
+}
+.radar-sweep--now {
+  animation: none;
+}
+.radar-sweep--done {
+  opacity: 0;
+  visibility: hidden;
+}
+@keyframes radar-sweep-in {
+  from { opacity: 0; }
+}
+
+.radar-sweep-rotor {
+  position: absolute;
+  left: calc(50% - var(--d) / 2);
+  top: calc(50% - var(--d) / 2);
+  width: var(--d);
+  height: var(--d);
+  translate: var(--sweep-dx, 0px) var(--sweep-dy, 0px);
+  border-radius: 50%;
+  will-change: transform;
+}
+/* The trail, drawn once into a small canvas and stretched over the rotor. */
+.radar-sweep-beam {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The leading edge: a bright line from the location, fading out on the way to the
+   rim along with the trail (FADE_STOPS in RadarSweep.jsx; the line is the radius). */
+.radar-sweep-rotor::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 1px);
+  top: 0;
+  width: 2px;
+  height: 50%;
+  border-radius: 1px;
+  background: linear-gradient(to top,
+    rgba(var(--sweep), 0.95) 0%,
+    rgba(var(--sweep), 0.95) 16%,
+    rgba(var(--sweep), 0.6) 30%,
+    rgba(var(--sweep), 0.22) 42%,
+    rgba(var(--sweep), 0) 54%);
+}
+
+.radar-sweep-dot {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #3b82f6;
+  border: 2px solid #fff;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.45);
+}
+
+/* The angle of the radar pane's mask while the beam paints the first frame in
+   (startReveal in WeatherRadar). Registered so it animates as an angle. */
+@property --reveal {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* No motion: RadarSweep doesn't turn the beam; it holds still at the top. */
+@media (prefers-reduced-motion: reduce) {
+  .radar-sweep { animation: none; }
+}

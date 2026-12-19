@@ -190,4 +190,65 @@ class NotifyLogicTest {
         assertEquals(1439, NotifyLogic.clampSummaryAt(5000))
         assertEquals(1080, NotifyLogic.clampSummaryAt(1080))
     }
+
+    // ---- Rain starting soon ----
+
+    /** Slots every 15 minutes ending at 14:00, 14:15, ...; values are mm. */
+    private fun slots(vararg mm: Double?, snow: Boolean = false) = mm.mapIndexed { i, v ->
+        NotifyLogic.Slot(LocalDateTime.of(2026, 12, 18, 14, 0).plusMinutes(15L * i), v, snow)
+    }
+
+    private val now = LocalDateTime.of(2026, 12, 18, 14, 5)
+
+    @Test fun soonFindsRainAfterADrySpell() {
+        // 14:00 past, 14:15 now (dry), 14:30 dry, 14:45 wet (starts 14:30), 15:00 wet.
+        val soon = NotifyLogic.soonRain(slots(0.0, 0.0, 0.0, 0.4, 0.8), now)!!
+        assertEquals(LocalDateTime.of(2026, 12, 18, 14, 30), soon.start)
+        assertEquals(25L, soon.minutesAway)
+        assertEquals(0.8, soon.mm, 0.0001)
+        assertFalse(soon.snow)
+    }
+
+    @Test fun soonIgnoresRainAlreadyFalling() {
+        assertNull(NotifyLogic.soonRain(slots(0.0, 0.5, 0.5, 0.5), now))
+    }
+
+    @Test fun soonIgnoresAGapRightAfterRain() {
+        assertNull(NotifyLogic.soonRain(slots(0.6, 0.0, 0.5, 0.5), now))
+    }
+
+    @Test fun soonIgnoresALoneTrace() {
+        assertNull(NotifyLogic.soonRain(slots(0.0, 0.0, 0.15, 0.0, 0.0, 0.0), now))
+    }
+
+    @Test fun soonCountsALoneHeavyStep() {
+        assertTrue(NotifyLogic.soonRain(slots(0.0, 0.0, 0.0, 1.2, 0.0), now) != null)
+    }
+
+    @Test fun soonLooksOnlyTwoHoursAhead() {
+        // First wet step ends at 16:30, so it starts at 16:15: more than 2 hours from 14:05.
+        val wetLate = slots(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5)
+        assertNull(NotifyLogic.soonRain(wetLate, now))
+    }
+
+    @Test fun soonCarriesSnow() {
+        assertTrue(NotifyLogic.soonRain(slots(0.0, 0.0, 0.4, 0.4, snow = true), now)!!.snow)
+    }
+
+    @Test fun soonIsNewOnlyForADifferentStart() {
+        val start = LocalDateTime.of(2026, 12, 18, 14, 30)
+        assertTrue(NotifyLogic.soonIsNew(null, start))
+        assertFalse(NotifyLogic.soonIsNew(start.minusMinutes(30), start))
+        assertTrue(NotifyLogic.soonIsNew(start.minusHours(2), start))
+    }
+
+    @Test fun soonWording() {
+        val soon = NotifyLogic.SoonRain(LocalDateTime.of(2026, 12, 18, 14, 30), 23, 0.8, false)
+        assertEquals("Rain in 25 Minutes", NotifyLogic.soonTitle(soon))
+        assertEquals(
+            "Moderate rain should start around 2:30 PM, going by the next hour's forecast.",
+            NotifyLogic.soonBody(soon, NotifyLogic.clockMinute(soon.start)),
+        )
+        assertEquals("Snow Starting Now", NotifyLogic.soonTitle(soon.copy(minutesAway = 2, snow = true)))
+    }
 }

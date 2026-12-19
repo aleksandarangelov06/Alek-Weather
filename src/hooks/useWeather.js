@@ -578,7 +578,9 @@ const LITE_PARAMS = [
 
 const AQI_PARAMS = [
   'current=us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,aerosol_optical_depth,alder_pollen,birch_pollen,olive_pollen,grass_pollen,mugwort_pollen,ragweed_pollen',
-  'hourly=us_aqi,pm2_5',
+  // Pollen by the hour for its few-day outlook. Open-Meteo has it for Europe only; elsewhere
+  // these come back empty and the Pollen tile stays off the card.
+  'hourly=us_aqi,pm2_5,alder_pollen,birch_pollen,olive_pollen,grass_pollen,mugwort_pollen,ragweed_pollen',
   'timezone=auto',
   'forecast_days=5',
 ].join('&')

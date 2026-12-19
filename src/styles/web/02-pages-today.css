@@ -1,0 +1,846 @@
+/* Page heads, cards and the Today page. Part of WebApp.css; the parts load in order. */
+
+.web-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.sky-lvl-slight .web-page > .web-page-head,
+.sky-lvl-medium .web-page > .web-page-head,
+.sky-lvl-dark .web-page > .web-page-head,
+.sky-lvl-darkest .web-page > .web-page-head {
+  --text-primary: #fff; --temp-light: 0;
+  --text-secondary: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.web-page-title {
+  font-family: var(--font-display), var(--font);
+  font-size: clamp(19px, 2.4vw, 24px);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* A page-head inside a card sits above that card's chart. */
+.web-chart-card .web-page-head {
+  margin-bottom: 14px;
+}
+
+.web-seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--web-sunken);
+}
+
+.web-seg-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 6px 14px;
+  border-radius: 999px;
+  transition: background 0.18s, color 0.18s;
+}
+
+.web-seg-btn:hover { color: var(--text-primary); }
+
+.web-seg-btn--active {
+  background: var(--card-bg);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.sky-lvl-slight .web-seg-btn--active,
+.sky-lvl-medium .web-seg-btn--active,
+.sky-lvl-dark .web-seg-btn--active,
+.sky-lvl-darkest .web-seg-btn--active {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+
+.web-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 6px 10px;
+  margin: -6px -10px;
+  border-radius: 8px;
+  transition: background 0.15s, gap 0.15s;
+}
+
+.web-link-btn:hover {
+  background: var(--accent-light);
+  gap: 8px;
+}
+
+.web-link-btn--block {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 12px 0 0;
+}
+
+.sky-lvl-slight .web-link-btn,
+.sky-lvl-medium .web-link-btn,
+.sky-lvl-dark .web-link-btn,
+.sky-lvl-darkest .web-link-btn {
+  color: #fff;
+}
+
+.sky-lvl-slight .web-link-btn:hover,
+.sky-lvl-medium .web-link-btn:hover,
+.sky-lvl-dark .web-link-btn:hover,
+.sky-lvl-darkest .web-link-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.web-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 56px 20px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.wt-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.wt-icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  color: var(--text-primary);
+}
+
+.wt-icon-btn:focus-visible,
+.wt-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wt-refresh.is-spinning svg {
+  animation: wt-spin 0.9s linear infinite;
+}
+
+@keyframes wt-spin {
+  to { rotate: 360deg; }
+}
+
+/* Home and Save, as labelled pills so what they do is plain without hovering. */
+.wt-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.wt-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.wt-action:hover {
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  color: var(--text-primary);
+}
+
+.wt-action.is-on {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+}
+
+/* The accent is a mid-tone, and so is a sky-tinted card: on those it goes white. */
+.sky-lvl-slight .wt-action.is-on,
+.sky-lvl-medium .wt-action.is-on,
+.sky-lvl-dark .wt-action.is-on,
+.sky-lvl-darkest .wt-action.is-on {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wt-refresh.is-spinning svg { animation: none; }
+}
+
+.web-chart {
+  width: 100%;
+  min-width: 0;
+}
+
+.web-chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.web-chart-divider {
+  stroke: var(--web-line);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.web-chart-baseline {
+  stroke: var(--web-line);
+  stroke-width: 1;
+}
+
+.web-chart-dayname {
+  fill: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.web-chart-temp {
+  fill: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.web-chart-temp--low {
+  fill: var(--text-secondary);
+  font-weight: 500;
+}
+
+.web-chart-axis {
+  fill: var(--text-tertiary);
+  font-size: 11px;
+  text-anchor: middle;
+}
+
+.web-chart-bar {
+  fill: var(--web-precip);
+  opacity: 0.4;
+}
+
+.web-chart-bar--high {
+  opacity: 0.75;
+}
+
+.web-chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.web-chart-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.web-chart-key-line {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--graph-line);
+}
+
+.web-chart-key-bar {
+  width: 9px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--web-precip);
+  opacity: 0.55;
+}
+
+.web-spark {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.web-hchart-frame {
+  position: relative;
+  display: flex;
+  border-radius: 16px;
+  background: var(--web-sunken);
+  overflow: hidden;
+}
+
+/* The degree scale is outside the scroller so it stays readable at any offset. */
+.web-hchart-yaxis {
+  position: relative;
+  flex: 0 0 44px;
+  z-index: 1;
+}
+
+.web-hchart-ytick {
+  position: absolute;
+  right: 9px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-hchart-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--web-scroll-thumb) transparent;
+}
+
+.web-hchart-scroll::-webkit-scrollbar,
+.web-day-hours::-webkit-scrollbar {
+  height: 10px;
+}
+
+.web-hchart-scroll::-webkit-scrollbar-track,
+.web-day-hours::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.web-hchart-scroll::-webkit-scrollbar-thumb,
+.web-day-hours::-webkit-scrollbar-thumb {
+  background: var(--web-scroll-thumb);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+
+.web-hchart-scroll::-webkit-scrollbar-thumb:hover,
+.web-day-hours::-webkit-scrollbar-thumb:hover {
+  background: var(--web-scroll-thumb-hover);
+  background-clip: padding-box;
+}
+
+.web-hchart-cols {
+  display: flex;
+  border-bottom: 1px solid var(--web-line);
+}
+
+.web-hcol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 96px;
+  flex: 0 0 auto;
+}
+
+.web-hcol--now .web-hcol-time {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.web-hcol-day {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-height: 14px;
+  white-space: nowrap;
+}
+
+.web-hcol-time {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.web-hcol-icon {
+  font-size: 30px;
+  line-height: 1;
+  display: flex;
+}
+
+.web-hcol-temp {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-hchart-plot {
+  position: relative;
+}
+
+.web-hchart-plot svg {
+  display: block;
+}
+
+.web-hchart-grid {
+  stroke: var(--web-line);
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+}
+
+.web-hchart-vgrid {
+  stroke: var(--web-line);
+  stroke-width: 1;
+}
+
+.web-hchart-daybreak {
+  stroke: var(--web-line);
+  stroke-width: 1;
+  opacity: 0.9;
+}
+
+.web-hchart-line {
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.web-hchart-sunline {
+  stroke: var(--cond-orange);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.45;
+}
+
+.web-hchart-sun {
+  position: absolute;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 999px;
+  background: var(--card-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sky-lvl-slight .web-hchart-sun,
+.sky-lvl-medium .web-hchart-sun,
+.sky-lvl-dark .web-hchart-sun,
+.sky-lvl-darkest .web-hchart-sun {
+  background: var(--sky-card-deep, #2b3a4e);
+}
+
+.web-hchart-sun svg {
+  color: var(--cond-orange);
+}
+
+.web-hchart-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.web-fx-band {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  background: linear-gradient(
+    to bottom,
+    rgba(96, 165, 250, 0.20),
+    rgba(96, 165, 250, 0.07)
+  );
+  border-left: 1px solid rgba(96, 165, 250, 0.35);
+  border-right: 1px solid rgba(96, 165, 250, 0.35);
+}
+
+.web-fx-band--snow {
+  background: linear-gradient(
+    to bottom,
+    rgba(186, 216, 255, 0.24),
+    rgba(186, 216, 255, 0.08)
+  );
+  border-color: rgba(186, 216, 255, 0.4);
+}
+
+.web-fx-drop {
+  position: absolute;
+  top: 0;
+  width: 1.5px;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, rgba(59, 130, 246, 0), rgba(59, 130, 246, 0.85));
+  animation-name: web-fx-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.web-fx-flake {
+  position: absolute;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 3px rgba(147, 197, 253, 0.9);
+  animation-name: web-fx-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes web-fx-fall {
+  0%   { transform: translateY(-18px); opacity: 0; }
+  12%  { opacity: 0.9; }
+  88%  { opacity: 0.9; }
+  100% { transform: translateY(200px); opacity: 0; }
+}
+
+@keyframes web-fx-drift {
+  0%   { transform: translate(0, -12px); opacity: 0; }
+  15%  { opacity: 0.95; }
+  50%  { transform: translate(9px, 100px); }
+  85%  { opacity: 0.95; }
+  100% { transform: translate(0, 200px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-fx-drop,
+  .web-fx-flake { display: none; }
+}
+
+.web-hchart-precip {
+  position: relative;
+  height: 30px;
+  margin: 6px 0 10px;
+}
+
+.web-pband {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 8px;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--web-line) 0 1px,
+    transparent 1px 6px
+  );
+}
+
+.web-pband--wet {
+  background-image: none;
+  background-color: rgba(96, 165, 250, 0.24);
+}
+
+.web-pchip {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.web-pchip svg {
+  color: var(--web-precip);
+}
+
+.web-hchart-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  transition: opacity 0.18s, color 0.15s, transform 0.15s;
+}
+
+.web-hchart-nav:hover {
+  color: var(--text-primary);
+  transform: translateY(-50%) scale(1.08);
+}
+
+.web-hchart-nav--left { left: 50px; }
+.web-hchart-nav--right { right: 10px; }
+
+.web-hchart-nav--hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sky-lvl-slight .web-hchart-nav,
+.sky-lvl-medium .web-hchart-nav,
+.sky-lvl-dark .web-hchart-nav,
+.sky-lvl-darkest .web-hchart-nav {
+  background: var(--sky-card-deep, #2b3a4e);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.web-hchart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.web-hchart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.web-hchart-legend-temp {
+  width: 22px;
+  height: 9px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #74c0fc, #51cf66, #ffd43b, #ff922b);
+}
+
+.web-hchart-legend-precip {
+  width: 14px;
+  height: 9px;
+  border-radius: 3px;
+  background: rgba(96, 165, 250, 0.45);
+}
+
+.web-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.web-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 4px;
+}
+
+.web-switch:hover { color: var(--text-primary); }
+
+.web-switch-track {
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--bar-track-bg);
+  padding: 3px;
+  transition: background 0.2s ease;
+}
+
+.web-switch-knob {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--card-bg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.web-switch--on {
+  color: var(--text-primary);
+}
+
+.web-switch--on .web-switch-track {
+  background: var(--accent);
+}
+
+.web-switch--on .web-switch-knob {
+  transform: translateX(16px);
+}
+
+.sky-lvl-slight .web-switch--on .web-switch-track,
+.sky-lvl-medium .web-switch--on .web-switch-track,
+.sky-lvl-dark .web-switch--on .web-switch-track,
+.sky-lvl-darkest .web-switch--on .web-switch-track {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-switch-knob { transition: none; }
+}
+
+.web-board-card .web-page-head {
+  align-items: center;
+}
+
+.web-board-key {
+  margin-top: 0;
+}
+
+.web-chart-key-line--dashed {
+  height: 0;
+  background: none;
+  border-top: 2px dashed var(--graph-line);
+  opacity: 0.6;
+}
+
+.web-board-key-drop {
+  color: var(--web-precip);
+}
+
+.web-board {
+  position: relative;
+}
+
+/* Days past FIRM_DAYS (weatherCodes.js): less certain, so drawn a little lighter. */
+.web-board-day--far > *,
+.web-day--far > .web-day-row > * {
+  opacity: 0.62;
+}
+
+.web-board-cols {
+  display: grid;
+  grid-template-columns: repeat(var(--board-n, 7), minmax(0, 1fr));
+  gap: 0;
+}
+
+.web-board-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 4px 0;
+  background: none;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text-primary);
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.web-board-day:hover {
+  background: var(--hover-subtle);
+}
+
+.web-board-day--sel,
+.web-board-day--sel:hover {
+  background: var(--web-sunken);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.web-board-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.web-board-weekday {
+  font-family: var(--font-display), var(--font);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.web-board-day--sel .web-board-weekday {
+  color: var(--accent);
+}
+
+.sky-active .web-board-day--sel .web-board-weekday {
+  color: var(--text-primary);
+}
+
+.web-board-date {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.web-board-icon {
+  font-size: 52px;
+  margin: 4px 0 2px;
+}
+
+.web-board-chance {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--web-precip);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-board-chance--high { font-weight: 700; }
+.web-board-chance--zero { color: var(--text-tertiary); opacity: 0.55; }
+
+.web-board-plot-space {
+  display: block;
+  height: var(--board-plot-h, 170px);
+  flex: 0 0 auto;
+}
+
+.web-board-plot {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.web-board-temp--sel {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.web-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

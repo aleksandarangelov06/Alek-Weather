@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useHeaderSlot } from './useHeaderSlot'
+import { HelpTip } from './HelpTip'
 import './WebPlaceCard.css'
 
 // Below this much room right of the tab bar the name goes and the logo stays;
@@ -77,6 +78,7 @@ export function WebBrandMark({
         </span>
         <span className="wb-name" aria-hidden="true"><b>Alek</b> Weather</span>
       </button>
+      <HelpTip topic="logo" className="ht-btn--corner" />
     </div>
   )
 }

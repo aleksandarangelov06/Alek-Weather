@@ -1,0 +1,184 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { EyeOff, X } from 'lucide-react'
+import { HELP_TOPICS, hideHelpTip, takeHelpTip, useHelpTip } from '../../utils/helpTips'
+import { LayersArt, LogoArt, PlaceArt, RadarArt } from './HelpArt'
+import './HelpTip.css'
+
+// What each ? explains.
+const TOPICS = {
+  radar: {
+    body: 'Live radar around your place. Drag to look around and scroll to zoom. Press play to loop the last few hours and see where rain and storms are headed. Frames past Now show where they are expected next.',
+    keys: [['Space', 'play or pause'], ['← →', 'step through time'], ['↑ ↓', 'zoom']],
+    Art: RadarArt,
+  },
+  layers: {
+    body: 'Each label on the map, like KLWX, is a National Weather Service radar site. On Automatic, the map uses the radar nearest your place, outlined on the map and named in Layers. Click any site to lock the map onto that radar instead. Click the X in Layers to go back to automatic. Layers also shows alert areas on the map and the Storm Prediction Center’s severe storm outlook for the next three days.',
+    keys: [],
+    Art: LayersArt,
+  },
+  logo: {
+    body: 'Click the logo to go back to the Home page. The logo changes to match the weather in the place you’re looking at. If there is a weather alert, the logo glows red for a warning, orange for a watch, or yellow for an advisory.',
+    keys: [],
+    Art: LogoArt,
+  },
+  place: {
+    body: 'The place you are looking at, when its forecast was last updated, and the temperature there now. Click it to make this place Home, save it, refresh the forecast, or switch to one of your saved and recent places.',
+    keys: [],
+    Art: PlaceArt,
+  },
+}
+
+const TITLES = Object.fromEntries(HELP_TOPICS.map((h) => [h.id, h.title]))
+// Opened from Settings, a card waits for Home to finish arriving first.
+const SETTLE_MS = 450
+
+const GAP = 10
+const EDGE = 12
+const OPEN_EVENT = 'aw-help-open'
+
+// A small ? that opens a card explaining one part of the page.
+export function HelpTip({ topic, className = '' }) {
+  const t = TOPICS[topic] && { ...TOPICS[topic], title: TITLES[topic] }
+  const { hidden, pending } = useHelpTip(topic)
+  const id = useId()
+  const btnRef = useRef(null)
+  const cardRef = useRef(null)
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState(null)
+
+  // One card at a time.
+  useEffect(() => {
+    const other = (e) => { if (e.detail !== id) setOpen(false) }
+    window.addEventListener(OPEN_EVENT, other)
+    return () => window.removeEventListener(OPEN_EVENT, other)
+  }, [id])
+
+  const show = () => {
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: id }))
+    setOpen(true)
+    setPos(null)
+  }
+  const toggle = (e) => {
+    e.stopPropagation()
+    if (open) setOpen(false)
+    else show()
+  }
+
+  // Asked for from Settings ("Show" under Quick guides).
+  useEffect(() => {
+    if (!pending) return
+    const t = setTimeout(() => { if (takeHelpTip(topic)) show() }, SETTLE_MS)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, topic])
+
+  const dismiss = () => {
+    setOpen(false)
+    hideHelpTip(topic)
+  }
+
+  // Beside the ?: below it if there's room, above if not, and inside the window.
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const b = btnRef.current?.getBoundingClientRect()
+      const card = cardRef.current
+      if (!b || !card) return
+      const w = card.offsetWidth
+      const h = card.offsetHeight
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const below = b.bottom + GAP + h <= vh - EDGE || b.top - GAP - h < EDGE
+      const top = below ? Math.min(b.bottom + GAP, vh - EDGE - h) : b.top - GAP - h
+      const left = Math.min(Math.max(b.left + b.width / 2 - w / 2, EDGE), vw - EDGE - w)
+      setPos({ top: Math.max(EDGE, top), left, below, arrow: b.left + b.width / 2 - left })
+    }
+    place()
+    // Once more after the page around it settles (Home sliding in, say).
+    const late = setTimeout(place, 300)
+    window.addEventListener('resize', place)
+    return () => {
+      clearTimeout(late)
+      window.removeEventListener('resize', place)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      // Esc closes this and nothing under it.
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      setOpen(false)
+      btnRef.current?.focus()
+    }
+    const onDown = (e) => {
+      if (cardRef.current?.contains(e.target) || btnRef.current?.contains(e.target)) return
+      setOpen(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    document.addEventListener('pointerdown', onDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('pointerdown', onDown, true)
+    }
+  }, [open])
+
+  if (!t || hidden) return null
+  const Art = t.Art
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        className={`ht-btn${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
+        onClick={toggle}
+        onPointerDown={(e) => e.stopPropagation()}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-label={`How it works: ${t.title.replace(/^The /, '').toLowerCase()}`}
+        title="How this works"
+      >
+        ?
+      </button>
+      {open && createPortal(
+        <div
+          ref={cardRef}
+          id={id}
+          className={`ht-card${pos ? ' is-placed' : ''}${pos && !pos.below ? ' ht-card--above' : ''}`}
+          style={pos ? { top: pos.top, left: pos.left, '--ht-arrow': `${pos.arrow}px` } : undefined}
+          role="dialog"
+          aria-label={t.title}
+          data-map-keys="off"
+        >
+          <div className="ht-art" aria-hidden="true"><Art /></div>
+          <div className="ht-copy">
+            <h3 className="ht-title">{t.title}</h3>
+            <p className="ht-body">{t.body}</p>
+            {t.keys.length > 0 && (
+              <ul className="ht-keys">
+                {t.keys.map(([k, what]) => (
+                  <li key={k}><kbd>{k}</kbd><span>{what}</span></li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="ht-foot">
+            <button type="button" className="ht-hide" onClick={dismiss}>
+              <EyeOff size={14} aria-hidden="true" />
+              Hide this tip
+            </button>
+            <span className="ht-foot-note">Bring it back in Settings, under About.</span>
+          </div>
+          <button type="button" className="ht-close" onClick={() => { setOpen(false); btnRef.current?.focus() }} aria-label="Close">
+            <X size={16} />
+          </button>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}

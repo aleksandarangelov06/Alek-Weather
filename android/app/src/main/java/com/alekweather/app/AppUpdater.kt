@@ -80,7 +80,9 @@ object AppUpdater {
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun autoEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO, true)
+    /** Always off in the Play build, which Play keeps up to date. */
+    fun autoEnabled(context: Context): Boolean =
+        BuildConfig.SELF_UPDATE && prefs(context).getBoolean(KEY_AUTO, true)
 
     fun setAutoEnabled(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO, on).apply()

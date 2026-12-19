@@ -1,0 +1,889 @@
+/* The sky, the calm wash and the splash screen. Part of App.css; the parts load in order. */
+
+/* ── Splash screen ── */
+/* ── Sky + weather canvas ── */
+.sky-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ── Calm wash: weather effects off ──
+   A still gradient in the current sky's color that fades into the page, so the
+   screen keeps a sense of the weather with no motion and no canvas. Light-theme
+   tints stay pale enough for the dark text on top; a soft glow marks the sun. */
+.calm-wash {
+  --calm: #e3e8ee;
+  --calm-glow: transparent;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 45% at 85% 0%, var(--calm-glow), transparent 70%),
+    linear-gradient(180deg, var(--calm) 0%, color-mix(in srgb, var(--calm) 45%, var(--bg)) 38%, var(--bg) 72%);
+}
+.calm-wash[data-sky="sky-clear-day"]      { --calm: #d4e9fa; --calm-glow: rgb(255 196 92 / 0.22); }
+.calm-wash[data-sky="sky-partly-day"]     { --calm: #dbe7f3; --calm-glow: rgb(255 204 112 / 0.14); }
+.calm-wash[data-sky="sky-clear-night"]    { --calm: #dadef0; }
+.calm-wash[data-sky="sky-partly-night"]   { --calm: #dfe2ec; }
+.calm-wash[data-sky="sky-overcast-day"]   { --calm: #e0e5e9; }
+.calm-wash[data-sky="sky-overcast-night"] { --calm: #dde1e7; }
+.calm-wash[data-sky="sky-fog"]            { --calm: #e6e9eb; }
+.calm-wash[data-sky="sky-rain-day"]       { --calm: #d6e0e8; }
+.calm-wash[data-sky="sky-rain-night"]     { --calm: #d8dde5; }
+.calm-wash[data-sky="sky-snow-day"]       { --calm: #e3eef7; }
+.calm-wash[data-sky="sky-snow-night"]     { --calm: #dfe5ee; }
+.calm-wash[data-sky="sky-storm"]          { --calm: #e0dcef; }
+
+[data-theme="dark"] .calm-wash[data-sky="sky-clear-day"]      { --calm: #10304f; --calm-glow: rgb(255 180 70 / 0.10); }
+[data-theme="dark"] .calm-wash[data-sky="sky-partly-day"]     { --calm: #172d42; --calm-glow: rgb(255 190 90 / 0.06); }
+[data-theme="dark"] .calm-wash[data-sky="sky-clear-night"]    { --calm: #12173a; }
+[data-theme="dark"] .calm-wash[data-sky="sky-partly-night"]   { --calm: #151b2b; }
+[data-theme="dark"] .calm-wash[data-sky="sky-overcast-day"]   { --calm: #1e262c; }
+[data-theme="dark"] .calm-wash[data-sky="sky-overcast-night"] { --calm: #161c21; }
+[data-theme="dark"] .calm-wash[data-sky="sky-fog"]            { --calm: #232a2f; }
+[data-theme="dark"] .calm-wash[data-sky="sky-rain-day"]       { --calm: #16242e; }
+[data-theme="dark"] .calm-wash[data-sky="sky-rain-night"]     { --calm: #111a21; }
+[data-theme="dark"] .calm-wash[data-sky="sky-snow-day"]       { --calm: #1f2c36; }
+[data-theme="dark"] .calm-wash[data-sky="sky-snow-night"]     { --calm: #19222b; }
+[data-theme="dark"] .calm-wash[data-sky="sky-storm"]          { --calm: #1c1733; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .calm-wash[data-sky="sky-clear-day"]      { --calm: #10304f; --calm-glow: rgb(255 180 70 / 0.10); }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-partly-day"]     { --calm: #172d42; --calm-glow: rgb(255 190 90 / 0.06); }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-clear-night"]    { --calm: #12173a; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-partly-night"]   { --calm: #151b2b; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-overcast-day"]   { --calm: #1e262c; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-overcast-night"] { --calm: #161c21; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-fog"]            { --calm: #232a2f; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-rain-day"]       { --calm: #16242e; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-rain-night"]     { --calm: #111a21; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-snow-day"]       { --calm: #1f2c36; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-snow-night"]     { --calm: #19222b; }
+  :root:not([data-theme]) .calm-wash[data-sky="sky-storm"]          { --calm: #1c1733; }
+}
+
+/* Light theme, effects off: text takes a deep ink in the sky's hue instead of
+   near-black, and the icon clouds get a deeper lavender so they hold their
+   shape against the pale wash. */
+.app.no-effects                               { --calm-ink: #263a5a; }
+.app.no-effects[data-sky="sky-clear-day"]      { --calm-ink: #1b3f72; }
+.app.no-effects[data-sky="sky-partly-day"]     { --calm-ink: #213f68; }
+.app.no-effects[data-sky="sky-clear-night"]    { --calm-ink: #282e6e; }
+.app.no-effects[data-sky="sky-partly-night"]   { --calm-ink: #2b3463; }
+.app.no-effects[data-sky="sky-overcast-day"]   { --calm-ink: #2b3f55; }
+.app.no-effects[data-sky="sky-overcast-night"] { --calm-ink: #2a3454; }
+.app.no-effects[data-sky="sky-fog"]            { --calm-ink: #33434f; }
+.app.no-effects[data-sky="sky-rain-day"]       { --calm-ink: #1c3d5a; }
+.app.no-effects[data-sky="sky-rain-night"]     { --calm-ink: #233252; }
+.app.no-effects[data-sky="sky-snow-day"]       { --calm-ink: #1f4870; }
+.app.no-effects[data-sky="sky-snow-night"]     { --calm-ink: #283a5e; }
+.app.no-effects[data-sky="sky-storm"]          { --calm-ink: #3a2a6e; }
+
+[data-theme="light"] .app.no-effects {
+  --text-primary: var(--calm-ink);
+  --wi-FCFBFE: #F3F0FF;
+  --wi-E8E8E9: #D3CAF8;
+  --wi-DED7FA: #AFA2E6;
+  --wi-EAE0FF: #CABEF4;
+  --wi-D5D4DA: #BEB0EF;
+  --wi-D2D2D2: #B2A5EA;
+  --wi-F2F0FF: #E9E4FF;
+  --wi-E9E2FF: #D3CAF8;
+  --wi-E0D3FF: #BEB0EF;
+  --wi-D1C8FF: #B2A5EA;
+  --wi-CECDFF: #B5B2F2;
+  --wi-B7B6FA: #9C99EC;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .app.no-effects {
+    --text-primary: var(--calm-ink);
+    --wi-FCFBFE: #F3F0FF;
+    --wi-E8E8E9: #D3CAF8;
+    --wi-DED7FA: #AFA2E6;
+    --wi-EAE0FF: #CABEF4;
+    --wi-D5D4DA: #BEB0EF;
+    --wi-D2D2D2: #B2A5EA;
+    --wi-F2F0FF: #E9E4FF;
+    --wi-E9E2FF: #D3CAF8;
+    --wi-E0D3FF: #BEB0EF;
+    --wi-D1C8FF: #B2A5EA;
+    --wi-CECDFF: #B5B2F2;
+    --wi-B7B6FA: #9C99EC;
+  }
+}
+
+.sky-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.sky-layer::after,
+.sky-tint {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: rgba(10, 14, 22, 0.4);
+  pointer-events: none;
+}
+
+.sky-tint {
+  position: fixed;
+  z-index: 1;
+}
+
+.sky-layer--leaving {
+  z-index: 1;
+  animation: sky-layer-out 0.7s ease both;
+}
+
+@keyframes sky-layer-out {
+  to { opacity: 0; }
+}
+
+.radar-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 399;
+  pointer-events: none;
+  background: var(--bg);
+}
+.sky-clear-day    { background: linear-gradient(180deg, #1565c0 0%, #1e88e5 40%, #81d4fa 100%); }
+.sky-clear-night  { background: linear-gradient(180deg, #050d1f 0%, #0d1b42 50%, #1a237e 100%); }
+.sky-partly-day   { background: linear-gradient(180deg, #2e6da4 0%, #5b9bd5 45%, #a8cce8 100%); }
+.sky-partly-night { background: linear-gradient(180deg, #0d1520 0%, #1a2a3a 55%, #243040 100%); }
+.sky-overcast-day { background: linear-gradient(180deg, #455a64 0%, #607d8b 50%, #90a4ae 100%); }
+.sky-overcast-night { background: linear-gradient(180deg, #121a1d 0%, #1c2a30 55%, #243038 100%); }
+.sky-fog          { background: linear-gradient(180deg, #90a4ae 0%, #b0bec5 55%, #cfd8dc 100%); }
+.sky-rain-day     { background: linear-gradient(180deg, #263238 0%, #37474f 50%, #546e7a 100%); }
+.sky-rain-night   { background: linear-gradient(180deg, #0d1418 0%, #161f24 55%, #1c272d 100%); }
+.sky-snow-day     { background: linear-gradient(180deg, #78909c 0%, #90a4ae 50%, #b0bec5 100%); }
+.sky-snow-night   { background: linear-gradient(180deg, #1c2529 0%, #263238 55%, #2e3d44 100%); }
+.sky-storm        { background: linear-gradient(180deg, #0a0c14 0%, #12172a 50%, #1a1f38 100%); }
+
+[data-theme="dark"] .sky-clear-day    { background: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
+[data-theme="dark"] .sky-partly-day   { background: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
+[data-theme="dark"] .sky-overcast-day { background: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
+[data-theme="dark"] .sky-fog          { background: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
+[data-theme="dark"] .sky-rain-day     { background: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
+[data-theme="dark"] .sky-snow-day     { background: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sky-clear-day    { background: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
+  :root:not([data-theme="light"]) .sky-partly-day   { background: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
+  :root:not([data-theme="light"]) .sky-overcast-day { background: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
+  :root:not([data-theme="light"]) .sky-fog          { background: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
+  :root:not([data-theme="light"]) .sky-rain-day     { background: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
+  :root:not([data-theme="light"]) .sky-snow-day     { background: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
+}
+
+.weather-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+:root[data-boot] .weather-canvas {
+  opacity: 0;
+}
+
+.weather-canvas--held {
+  opacity: 0;
+  transition-duration: 0.2s;
+}
+
+/* ── Splash background ── */
+.splash-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: #b3d9f5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Clouds (light mode) */
+.splash-clouds { position: absolute; inset: 0; }
+.splash-el {
+  position: absolute;
+  background: #fff;
+  border-radius: 50px;
+  opacity: 0.85;
+  animation: cloudDrift linear infinite;
+}
+.splash-el::before {
+  content: '';
+  position: absolute;
+  background: inherit;
+  border-radius: inherit;
+}
+.e1 { width: 140px; height: 45px; top: 18%; left: -160px; animation-duration: 55s; animation-delay: -8s; }
+.e1::before { width: 70px; height: 55px; top: -28px; left: 28px; }
+.e2 { width: 100px; height: 35px; top: 38%; left: -120px; animation-duration: 44s; animation-delay: -22s; }
+.e2::before { width: 55px; height: 45px; top: -24px; left: 18px; }
+.e3 { width: 180px; height: 55px; top: 62%; left: -200px; animation-duration: 66s; animation-delay: -40s; }
+.e3::before { width: 90px; height: 65px; top: -32px; left: 40px; }
+.e4 { width: 120px; height: 40px; top: 78%; left: -140px; animation-duration: 50s; animation-delay: -14s; }
+.e4::before { width: 60px; height: 50px; top: -26px; left: 22px; }
+.e5 { width: 90px;  height: 30px; top: 10%; left: -110px; animation-duration: 38s; animation-delay: -30s; }
+.e5::before { width: 48px; height: 40px; top: -20px; left: 16px; }
+.e6 { width: 160px; height: 50px; top: 50%; left: -180px; animation-duration: 60s; animation-delay: -4s; }
+.e6::before { width: 80px; height: 60px; top: -30px; left: 35px; }
+
+@keyframes cloudDrift {
+  from { transform: translateX(0); }
+  to   { transform: translateX(calc(100vw + 220px)); }
+}
+
+/* Stars (dark mode) */
+.splash-stars { display: none; position: absolute; inset: 0; }
+.splash-star {
+  position: absolute;
+  width: 2px; height: 2px;
+  border-radius: 50%;
+  background: #fff;
+  animation: starTwinkle ease-in-out infinite;
+  opacity: 0;
+}
+
+[data-theme="dark"] .splash-bg { background: #0a1628; }
+[data-theme="dark"] .splash-clouds { display: none; }
+[data-theme="dark"] .splash-stars { display: block; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .splash-bg { background: #0a1628; }
+  :root:not([data-theme="light"]) .splash-clouds { display: none; }
+  :root:not([data-theme="light"]) .splash-stars { display: block; }
+}
+
+.splash-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.splash-bg.splash-bg--sky .splash-clouds,
+.splash-bg.splash-bg--sky .splash-stars { display: none; }
+
+.splash-bg.splash-bg--sky:not(.splash-bg--web) {
+  background: transparent;
+}
+
+.splash-bg--sky :is(.splash-hint, .splash-version, .splash-home-hint, .splash-recents .section-label) {
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+.splash-bg--sky .splash-logo-text {
+  color: #fff;
+  text-shadow: 0 0 18px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.18);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.splash-place {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: var(--hover-medium);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s ease, background 0.15s ease, transform 0.15s ease;
+  animation: splash-scenery-in 0.32s ease backwards;
+}
+.splash-place:active { transform: translateX(-50%) scale(0.97); }
+.splash-place:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.splash-place--exit { opacity: 0; pointer-events: none; }
+:root[data-splash-sky] .splash-place {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.25);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+:root[data-splash-sky] .splash-place:active { background: rgba(255, 255, 255, 0.26); }
+
+.splash-bg:not(.splash-bg--web):has(.splash-wordmark) .splash-logo:not(.splash-logo--exit) .splash-logo-text {
+  font-size: clamp(1.5rem, 6.5vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  line-height: 1.15;
+  white-space: normal;
+  text-wrap: balance;
+  text-align: center;
+  max-width: min(88vw, 420px);
+}
+
+.splash-bg:not(.splash-bg--web) .splash-wordmark {
+  top: calc(var(--sa-top) + 36px);
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  font-size: 18px;
+  letter-spacing: -0.3px;
+}
+@media (min-width: 768px) {
+  .splash-bg:not(.splash-bg--web) .splash-wordmark { top: calc(var(--sa-top) + 40px); }
+}
+@media (min-width: 1100px) {
+  .splash-bg:not(.splash-bg--web) .splash-wordmark { top: calc(var(--sa-top) + 44px); }
+}
+
+.splash-wordmark--exit {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+/* WeatherIcon draws at 1em, so the logo's width rule becomes a font-size here. */
+.splash-logo-icon {
+  display: block;
+  font-size: clamp(100px, 28vw, 180px);
+  line-height: 0;
+}
+
+.splash-logo-icon .weather-icon-line {
+  display: block;
+  width: 0.78em;
+  height: 0.78em;
+  margin-inline: auto;
+}
+:root[data-splash-sky="dark"] .splash-logo-icon {
+  --li-sun: #ffbd4a;
+  --li-moon: #ffd970;
+  --li-cloud: #d5dde8;
+  --li-fog: #b8c2cf;
+  --li-rain: #7cb7ff;
+  --li-snow: #a9defb;
+  --li-storm: #b7a4ff;
+  --li-therm: #ff8f70;
+}
+:root[data-splash-sky] .splash-logo-icon .weather-icon-line {
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.22));
+}
+
+@keyframes starTwinkle {
+  0%, 100% { opacity: 0.15; transform: scale(1); }
+  50%       { opacity: 1;    transform: scale(1.6); }
+}
+
+@keyframes splashIn {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)); }
+  to   { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+.splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.splash-lock,
+html.splash-lock body,
+html.scroll-lock,
+html.scroll-lock body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.scroll-lock .alert-backdrop {
+  touch-action: none;
+}
+html.splash-lock .splash-overlay,
+html.splash-lock .splash-mini,
+html.splash-lock .splash-mini-scrim {
+  touch-action: none;
+}
+
+.splash-logo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  animation: splashIn 0.45s cubic-bezier(0.34, 1.2, 0.64, 1) forwards;
+  transition:
+    top 0.55s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.splash-logo--exit {
+  top: calc(var(--sa-top) + 28px);
+  transform: translate(-50%, 0);
+  opacity: 0;
+  cursor: default;
+  pointer-events: none;
+  transition:
+    top 0.55s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.55s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.2s ease 0.38s;
+  animation: none;
+}
+
+.splash-logo-text {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -2px;
+  white-space: nowrap;
+  line-height: 1;
+  transition:
+    font-size 0.55s cubic-bezier(0.4, 0, 0.2, 1),
+    letter-spacing 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.splash-logo--exit .splash-logo-text {
+  font-size: 18px;
+  letter-spacing: -0.3px;
+}
+
+.splash-hint {
+  font-size: 15px;
+  color: var(--text-tertiary);
+  font-family: var(--font-display);
+  margin: 0;
+  transition: opacity 0.15s ease;
+}
+
+.splash-logo--exit .splash-hint {
+  opacity: 0;
+}
+
+.splash-logo-img {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50% + 3.2rem);
+  transform: translateX(-50%);
+  width: clamp(100px, 28vw, 180px);
+  height: auto;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+  z-index: 1;
+}
+
+.splash-logo-img--exit {
+  opacity: 0;
+}
+
+.splash-logo-img-dark { display: none; }
+
+.splash-version {
+  position: absolute;
+  bottom: calc(var(--sa-bottom) + 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  color: var(--text-tertiary);
+  margin: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.splash-bg--exit {
+  animation: splash-bg-clear 0.4s ease 0.08s both;
+}
+
+.splash-bg--exit :is(.splash-sky, .splash-clouds, .splash-stars) {
+  animation: splash-scenery-out 0.4s ease 0.08s both;
+}
+
+.splash-bg--exit .splash-version {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.splash-bg--enter {
+  animation: splash-bg-fill 0.32s ease both;
+}
+
+.splash-bg--enter :is(.splash-sky, .splash-clouds, .splash-stars, .splash-version, .splash-logo-img, .splash-wordmark) {
+  animation: splash-scenery-in 0.32s ease both;
+}
+
+@keyframes splash-bg-clear {
+  to { background-color: transparent; }
+}
+
+@keyframes splash-bg-fill {
+  from { background-color: transparent; }
+}
+
+@keyframes splash-scenery-out {
+  to { opacity: 0; }
+}
+
+@keyframes splash-scenery-in {
+  from { opacity: 0; }
+}
+
+.splash-mini {
+  --splash-mini-surface: rgba(255, 255, 255, 0.55);
+  --splash-mini-border: rgba(255, 255, 255, 0.6);
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--sa-bottom) + 52px);
+  width: min(420px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.splash-mini-row {
+  display: flex;
+  gap: 10px;
+}
+
+.splash-mini-card.splash-mini-search {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.splash-mini-search svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .splash-mini {
+  --splash-mini-surface: linear-gradient(var(--ios-frost-sheen, transparent), var(--ios-frost-sheen, transparent)), var(--ios-frost, rgba(255, 255, 255, 0.08));
+  --splash-mini-border: rgba(255, 255, 255, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .splash-mini {
+    --splash-mini-surface: linear-gradient(var(--ios-frost-sheen, transparent), var(--ios-frost-sheen, transparent)), var(--ios-frost, rgba(255, 255, 255, 0.08));
+    --splash-mini-border: rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* Over a light-tone sky in the light theme, the 55% glass picks up the sky's blue
+   and the dark text sinks into it: near-white glass, as the main screen's
+   light-sky cards use, keeps that text readable on any sky. */
+:root[data-theme="light"][data-splash-sky="light"]:not([data-platform="android"]) .splash-mini {
+  --splash-mini-surface: rgba(255, 255, 255, 0.86);
+  --splash-mini-border: rgba(255, 255, 255, 0.7);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme])[data-splash-sky="light"]:not([data-platform="android"]) .splash-mini {
+    --splash-mini-surface: rgba(255, 255, 255, 0.86);
+    --splash-mini-border: rgba(255, 255, 255, 0.7);
+  }
+}
+
+/* Clears out ahead of the logo so the wordmark flies to the header alone. */
+.splash-mini--exit {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.splash-mini--enter {
+  pointer-events: none;
+  animation: splash-scenery-in 0.32s ease backwards;
+}
+
+.splash-mini--busy {
+  pointer-events: none;
+}
+
+.splash-mini--busy .splash-mini-card:not(.splash-mini-card--opening) {
+  opacity: 0.5;
+  transition: opacity 0.2s ease;
+}
+
+.splash-mini-card {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 11px 13px 10px;
+  border-radius: 18px;
+  border: 1px solid var(--splash-mini-border);
+  background: var(--splash-mini-surface);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.12s ease, opacity 0.2s ease, box-shadow 0.18s ease;
+}
+
+.splash-mini-card:active {
+  transform: scale(0.97);
+}
+
+.splash-mini-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.splash-mini-check {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--accent);
+}
+
+/* The names are the one part that can outgrow a half-width card. */
+.splash-mini-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.splash-mini-home {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.splash-mini-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.splash-mini-now {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  margin-top: 5px;
+}
+
+.splash-mini-icon {
+  display: flex;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.splash-mini-temp {
+  font-size: 24px;
+  font-weight: 300;
+  letter-spacing: -1px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.splash-mini-temp--unknown {
+  opacity: 0.4;
+}
+
+.splash-mini-spinner {
+  width: 20px;
+  height: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-mini-card:active {
+    transform: none;
+  }
+}
+
+.splash-mini-slot {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+}
+
+.splash-mini-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.22);
+  -webkit-tap-highlight-color: transparent;
+  animation: splash-menu-fade 0.18s ease both;
+}
+
+.splash-mini--menu {
+  z-index: 21;
+}
+
+.splash-mini--menu .splash-mini-slot:not(.splash-mini-slot--open),
+.splash-mini--menu .splash-mini-search {
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.splash-mini-card--held,
+.splash-mini-card--held:active {
+  transform: scale(1.03);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.splash-menu {
+  --splash-menu-bg: rgba(250, 250, 252, 0.94);
+  --splash-menu-text: #1a1a2e;
+  --splash-menu-icon: #64748b;
+  --splash-menu-rule: rgba(0, 0, 0, 0.08);
+  --splash-menu-press: rgba(0, 0, 0, 0.06);
+  --splash-menu-danger: #dc2626;
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 1;
+  width: max-content;
+  min-width: 200px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--splash-menu-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  transform-origin: bottom left;
+  animation: splash-menu-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+/* The right-hand card's menu hangs from its right edge so it stays on screen. */
+.splash-menu--end {
+  left: auto;
+  right: 0;
+  transform-origin: bottom right;
+}
+
+[data-theme="dark"] .splash-menu {
+  --splash-menu-bg: rgba(38, 40, 48, 0.92);
+  --splash-menu-text: #f1f3f7;
+  --splash-menu-icon: rgba(255, 255, 255, 0.7);
+  --splash-menu-rule: rgba(255, 255, 255, 0.08);
+  --splash-menu-press: rgba(255, 255, 255, 0.08);
+  --splash-menu-danger: #f87171;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .splash-menu {
+    --splash-menu-bg: rgba(38, 40, 48, 0.92);
+    --splash-menu-text: #f1f3f7;
+    --splash-menu-icon: rgba(255, 255, 255, 0.7);
+    --splash-menu-rule: rgba(255, 255, 255, 0.08);
+    --splash-menu-press: rgba(255, 255, 255, 0.08);
+    --splash-menu-danger: #f87171;
+  }
+}
+
+.splash-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--splash-menu-text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease;
+}
+
+.splash-menu-item + .splash-menu-item {
+  border-top: 1px solid var(--splash-menu-rule);
+}
+
+.splash-menu-item svg {
+  flex-shrink: 0;
+  color: var(--splash-menu-icon);
+}
+
+.splash-menu-item:active {
+  background: var(--splash-menu-press);
+}
+
+@media (hover: hover) {
+  .splash-menu-item:hover {
+    background: var(--splash-menu-press);
+  }
+}
+
+.splash-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.splash-menu-item--danger,
+.splash-menu-item--danger svg {
+  color: var(--splash-menu-danger);
+}
+
+@keyframes splash-menu-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.88); }
+}
+
+@keyframes splash-menu-fade {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-menu {
+    animation-name: splash-menu-fade;
+  }
+  .splash-mini-card--held,
+  .splash-mini-card--held:active {
+    transform: none;
+  }
+}
+
+[data-theme="dark"] .splash-logo-img-light { display: none; }
+[data-theme="dark"] .splash-logo-img-dark  { display: block; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .splash-logo-img-light { display: none; }
+  :root:not([data-theme="light"]) .splash-logo-img-dark  { display: block; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}

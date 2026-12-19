@@ -1,0 +1,559 @@
+/* The loading placeholders and what follows. Part of WebApp.css; the parts load in order. */
+
+/* ── Liquid loading: a gradient pool sloshing in the bottom of each placeholder card ── */
+
+.web-shell.loading-screen {
+  --liquid-a: var(--accent);
+  --liquid-b: color-mix(in srgb, var(--accent) 45%, #22d3ee);
+  --liquid-c: color-mix(in srgb, var(--accent) 45%, #a78bfa);
+  --liquid-flow: linear-gradient(110deg, var(--liquid-a), var(--liquid-b), var(--liquid-c), var(--liquid-a));
+  /* One wave, repeated along the surface; the solid layer under it fills the rest. */
+  --liquid-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24' preserveAspectRatio='none'%3E%3Cpath d='M0 12Q30 0 60 12T120 12T180 12T240 12V24H0Z'/%3E%3C/svg%3E");
+}
+
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar) {
+  --liquid-lag: 0s;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.web-shell.loading-screen .skeleton-card:nth-child(2n) { --liquid-lag: 1.7s; }
+.web-shell.loading-screen .skeleton-card:nth-child(3n) { --liquid-lag: 3.1s; }
+
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before,
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 70%;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--liquid-flow);
+  background-size: 300% 100%;
+  -webkit-mask: var(--liquid-wave) 0 0 / 240px 24px repeat-x, linear-gradient(#000 0 0) 0 23px / 100% 100% no-repeat;
+  mask: var(--liquid-wave) 0 0 / 240px 24px repeat-x, linear-gradient(#000 0 0) 0 23px / 100% 100% no-repeat;
+}
+
+/* The far wave: fainter, a little higher, rolling the other way. */
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before {
+  opacity: 0.16;
+  animation:
+    liquid-wave-back 5.2s linear infinite,
+    liquid-flow 9s ease-in-out infinite alternate,
+    liquid-bob-back 4.6s ease-in-out infinite alternate;
+  animation-delay: calc(var(--liquid-lag) * -1);
+}
+
+/* The near wave, with a soft shine along its surface. */
+.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after {
+  opacity: 0.3;
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.45), transparent 28px),
+    var(--liquid-flow);
+  background-size: 100% 100%, 300% 100%;
+  animation:
+    liquid-wave-front 3.4s linear infinite,
+    liquid-flow-front 7s ease-in-out infinite alternate,
+    liquid-bob-front 3.8s ease-in-out infinite alternate;
+  animation-delay: calc(var(--liquid-lag) * -1);
+}
+
+/* The placeholder bars catch the same colours as they shimmer. */
+.web-shell.loading-screen :is(.skeleton-line, .skeleton-circle, .skeleton-tile) {
+  background: linear-gradient(
+    100deg,
+    var(--border) 0 30%,
+    color-mix(in srgb, var(--liquid-a) 35%, var(--border)) 42%,
+    color-mix(in srgb, var(--liquid-b) 35%, var(--border)) 50%,
+    color-mix(in srgb, var(--liquid-c) 35%, var(--border)) 58%,
+    var(--border) 70% 100%
+  );
+  background-size: 250% 100%;
+  animation: liquid-sheen 2.2s ease-in-out infinite;
+}
+
+@keyframes liquid-wave-front {
+  from { -webkit-mask-position: 0 0, 0 23px; mask-position: 0 0, 0 23px; }
+  to   { -webkit-mask-position: 240px 0, 0 23px; mask-position: 240px 0, 0 23px; }
+}
+@keyframes liquid-wave-back {
+  from { -webkit-mask-position: 120px 0, 0 23px; mask-position: 120px 0, 0 23px; }
+  to   { -webkit-mask-position: -120px 0, 0 23px; mask-position: -120px 0, 0 23px; }
+}
+@keyframes liquid-flow {
+  from { background-position: 0% 0; }
+  to   { background-position: 100% 0; }
+}
+@keyframes liquid-flow-front {
+  from { background-position: 0 0, 100% 0; }
+  to   { background-position: 0 0, 0% 0; }
+}
+/* The pool fills to between about a third and two-fifths of the card. */
+@keyframes liquid-bob-front {
+  from { transform: translateY(55%); }
+  to   { transform: translateY(46%); }
+}
+@keyframes liquid-bob-back {
+  from { transform: translateY(44%); }
+  to   { transform: translateY(52%); }
+}
+@keyframes liquid-sheen {
+  from { background-position: 100% 0; }
+  to   { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before,
+  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after,
+  .web-shell.loading-screen :is(.skeleton-line, .skeleton-circle, .skeleton-tile) {
+    animation: none;
+  }
+  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before { transform: translateY(48%); }
+  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after { transform: translateY(52%); }
+}
+
+/* Sets Home and Settings apart from the forecast pages between them. */
+.web-tabs-divider {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  /* With the strip's 2px gap on each side, the same room either way as after Search. */
+  margin: 0 4px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  position: relative;
+  z-index: 1;
+  transition: opacity 0.2s ease;
+}
+
+/* A divider beside the selected tab's pill steps aside; the pill already marks the edge. */
+.web-tab--active + .web-tabs-divider,
+.web-tabs-divider:has(+ .web-tab--active),
+.web-tabs-divider--brand:has(+ .web-tabs-scroll > button.web-tab:first-of-type.web-tab--active) {
+  opacity: 0;
+}
+
+.sky-lvl-slight .web-tabs-divider,
+.sky-lvl-medium .web-tabs-divider,
+.sky-lvl-dark .web-tabs-divider,
+.sky-lvl-darkest .web-tabs-divider {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+
+
+.header-btn--gone {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ws-layout {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+}
+
+.ws-nav {
+  position: sticky;
+  top: calc(var(--web-header-h, 92px) + 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px !important;
+  margin-bottom: 0;
+}
+
+.ws-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font-family: var(--font);
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ws-nav-item svg {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  transition: color 0.15s;
+}
+
+.ws-nav-item:hover {
+  background: var(--hover-medium);
+  color: var(--text-primary);
+}
+
+.ws-nav-item--active,
+.ws-nav-item--active:hover {
+  background: var(--accent-light);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ws-nav-item--active svg {
+  color: var(--accent);
+}
+
+.ws-nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ws-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  animation: ws-content-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes ws-content-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.ws-content-head {
+  padding: 2px 4px 0;
+}
+
+.ws-groups {
+  columns: 420px 2;
+  column-gap: 16px;
+  margin-bottom: -16px;
+}
+
+/* Two classes, to outrank .ws-group's margin-bottom: 0 further down. */
+.ws-content .ws-groups > * {
+  break-inside: avoid;
+  margin-bottom: 16px;
+}
+
+.ws-groups > :only-child,
+.ws-groups > .ws-footer {
+  column-span: all;
+}
+
+.ws-content-title {
+  margin: 0;
+  font-family: var(--font-display), var(--font);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ws-content-desc {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.sky-lvl-slight .ws-content-head,
+.sky-lvl-medium .ws-content-head,
+.sky-lvl-dark .ws-content-head,
+.sky-lvl-darkest .ws-content-head {
+  --text-primary: #fff; --temp-light: 0;
+  --text-secondary: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.ws-group {
+  margin-bottom: 0;
+}
+
+:root[data-shell="desktop"] .app-grid:has(.web-settings-page) {
+  padding-bottom: calc(20px + var(--sa-bottom));
+}
+
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .settings-card {
+  background: var(--sky-card, #4d6078);
+  --text-primary: #fff; --temp-light: 0;
+  --text-secondary: rgba(255, 255, 255, 0.85);
+  --text-tertiary: rgba(255, 255, 255, 0.74);
+  --border: rgba(255, 255, 255, 0.14);
+  --hover-medium: rgba(255, 255, 255, 0.12);
+}
+[data-theme="dark"] :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .settings-card {
+  background: var(--card-bg);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .settings-card {
+    background: var(--card-bg);
+  }
+}
+
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .settings-options {
+  background: rgba(0, 0, 0, 0.2);
+  border-color: transparent;
+}
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .setting-opt:not(.active) {
+  color: rgba(255, 255, 255, 0.8);
+}
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .toggle-switch input:not(:checked) + .toggle-track {
+  background: rgba(255, 255, 255, 0.25);
+}
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page :is(.ws-nav-item--active, .ws-nav-item--active:hover) {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .ws-nav-item--active svg {
+  color: #fff;
+}
+
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .ws-btn--danger:not(:hover):not(.confirming) {
+  color: #fecaca;
+  border-color: rgba(254, 202, 202, 0.5);
+  background: rgba(239, 68, 68, 0.16);
+}
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .about-help-btn {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.6);
+}
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .about-help-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .ws-legacy > :is(.color-coding-desc, .settings-group-label),
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .ws-legacy > * > :is(.color-coding-desc, .settings-group-label) {
+  color: rgba(255, 255, 255, 0.8);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.ws-group-title {
+  margin: 0;
+  padding: 16px 22px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.ws-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 16px 22px;
+}
+
+.ws-row + .ws-row {
+  border-top: 1px solid var(--border);
+}
+
+.ws-row-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.ws-row-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ws-row-desc {
+  margin-top: 3px;
+  max-width: 440px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.ws-row-control {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* Segmented controls a little roomier than the phone's, for a mouse. */
+.ws-row-control .setting-opt {
+  padding: 7px 14px;
+}
+
+.ws-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 20%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  font-family: var(--font);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.ws-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-primary) 15%, transparent);
+}
+
+.ws-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ws-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ws-btn--danger {
+  color: var(--cond-red, #dc2626);
+  border-color: color-mix(in srgb, var(--cond-red, #dc2626) 35%, transparent);
+}
+
+.ws-btn--danger:hover:not(:disabled),
+.ws-btn--danger.confirming {
+  background: var(--cond-red, #dc2626);
+  border-color: var(--cond-red, #dc2626);
+  color: #fff;
+}
+
+.ws-about-desc {
+  margin: 0;
+  padding: 18px 22px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.ws-api-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.ws-version {
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.ws-footer {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding: 6px 0 4px;
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+}
+
+.sky-lvl-slight .ws-footer,
+.sky-lvl-medium .ws-footer,
+.sky-lvl-dark .ws-footer,
+.sky-lvl-darkest .ws-footer {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.ws-legacy {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ws-legacy .card {
+  margin-bottom: 0;
+}
+
+@media (max-width: 860px) {
+  .ws-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .ws-nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ws-nav::-webkit-scrollbar { display: none; }
+
+  .ws-nav-item {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 600px) {
+  .ws-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .ws-row-control {
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-content { animation: none; }
+}
+
+.app--web-tabs .location-error-card {
+  max-width: 560px;
+  margin: 48px auto 12px;
+  padding: 36px 32px;
+}
+
+.splash-bg.splash-bg--web :is(
+  .splash-city-name,
+  .splash-city-sub,
+  .splash-city-temp,
+  .splash-city-feels,
+  .splash-search .search-icon,
+  .splash-search .search-bar input,
+  .splash-recents .section-label,
+  .splash-home-hint,
+  .splash-saved-btn,
+  .splash-saved-title,
+  .splash-saved-count,
+  .splash-saved-back
+) {
+  color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+  filter: none;
+}
+.splash-bg.splash-bg--web .splash-search .search-bar input::placeholder {
+  color: color-mix(in srgb, var(--text-primary) 72%, transparent);
+  opacity: 1;
+}
+
+/* Search results bounce in, one after another, whenever the set changes
+   (SearchBar keys its rows by the whole set). */
+:root[data-shell="desktop"] .search-result {
+  animation: search-result-bounce 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(min(var(--i, 0), 6) * 35ms);
+}
+
+@keyframes search-result-bounce {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  60%  { opacity: 1; }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell="desktop"] .search-result { animation: none; }
+}

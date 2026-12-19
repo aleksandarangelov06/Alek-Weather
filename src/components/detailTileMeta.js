@@ -1,4 +1,4 @@
-import { CloudLightning, CloudRain, Droplets, Eye, Gauge, History, LayoutGrid, Leaf, Sun, SunMoon, Wind } from 'lucide-react'
+import { CloudLightning, CloudRain, Droplets, Eye, Flower2, Gauge, History, LayoutGrid, Leaf, Sun, SunMoon, Wind } from 'lucide-react'
 
 // Each Details tile's name and icon, for the list in Settings > Tiles > Details.
 const TILE_META = {
@@ -11,6 +11,8 @@ const TILE_META = {
   sun:        { label: 'Sun & Moon',    Icon: SunMoon },
   uv:         { label: 'UV Index',      Icon: Sun },
   aqi:        { label: 'Air Quality',   Icon: Leaf },
+  // Open-Meteo publishes pollen for Europe only; elsewhere the tile stays off the card.
+  pollen:     { label: 'Pollen (Europe)', Icon: Flower2 },
   averages:   { label: 'Averages',      Icon: History },
 }
 

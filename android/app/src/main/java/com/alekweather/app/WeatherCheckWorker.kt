@@ -37,8 +37,11 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val types = store.types
         if (types.isEmpty()) return Result.success()
 
-        // A run booked for the summary (see planSummary) does only that.
+        // A run booked for the summary (see planSummary) or for rain starting soon
+        // (see planSoon) does only that.
         val summaryRun = inputData.getString(KEY_MODE) == MODE_SUMMARY
+        val soonRun = inputData.getString(KEY_MODE) == MODE_SOON
+        val bookedRun = summaryRun || soonRun
         val now = LocalTime.now()
         val nowMinute = now.hour * 60 + now.minute
         val summaryDue = types.contains("tomorrow") &&
@@ -47,10 +50,12 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
                 nowMinute, store.summaryAt, if (summaryRun) NotifyLogic.SUMMARY_EARLY_MIN else 0,
             )
         if (summaryRun && !summaryDue) return Result.success()
+        val wantSoon = !summaryRun && types.contains("soon")
+        if (soonRun && !wantSoon) return Result.success()
 
         var failed = false
 
-        if (!summaryRun && types.contains("alerts")) {
+        if (!bookedRun && types.contains("alerts")) {
             try {
                 checkAlerts(store, lat, lon)
             } catch (e: Exception) {
@@ -58,18 +63,22 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             }
         }
 
-        val wantRain = !summaryRun && types.contains("rain")
-        if (wantRain || summaryDue) {
+        val wantRain = !bookedRun && types.contains("rain")
+        if (wantRain || wantSoon || summaryDue) {
             try {
-                val data = JSONObject(httpGet(forecastUrl(lat, lon)))
+                val data = JSONObject(httpGet(forecastUrl(lat, lon, minutely = wantSoon)))
                 val zone = zoneOf(data.optString("timezone"))
-                try {
-                    NwsForecast.overlay(data, lat, lon, zone) { url -> httpGet(url, nws = true) }
-                } catch (e: Exception) {
-                    // Keep the Open-Meteo values.
+                // A run for rain starting soon reads only the nowcast, which the NWS doesn't change.
+                if (!soonRun) {
+                    try {
+                        NwsForecast.overlay(data, lat, lon, zone) { url -> httpGet(url, nws = true) }
+                    } catch (e: Exception) {
+                        // Keep the Open-Meteo values.
+                    }
                 }
                 if (wantRain) checkRain(store, data, zone, lat, lon)
-                if (summaryDue) checkTomorrow(store, data, lat, lon)
+                if (wantSoon) checkSoon(store, data, zone, lat, lon)
+                if (summaryDue && !soonRun) checkTomorrow(store, data, lat, lon)
             } catch (e: OpenMeteoQuota.Blocked) {
             } catch (e: HttpException) {
                 // A 429 has started the stand-down (in httpGet); don't retry into it.
@@ -80,7 +89,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         }
 
         // Each hourly run books the summary's own run once its time is near.
-        if (!summaryRun) planSummary(applicationContext, store)
+        if (!bookedRun) planSummary(applicationContext, store)
 
         return if (failed) Result.retry() else Result.success()
     }
@@ -258,6 +267,46 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         store.rainEvent = remember
     }
 
+    /**
+     * Rain or snow about to start where you are, from the 15-minute nowcast. Close enough,
+     * it notifies now; an hour or two off, it books a run for half an hour before, when the
+     * nowcast will know better.
+     */
+    private fun checkSoon(store: NotifyStore, data: JSONObject, zone: ZoneId, lat: Double, lon: Double) {
+        val minutely = data.optJSONObject("minutely_15") ?: return
+        val times = minutely.optJSONArray("time") ?: return
+        val precip = minutely.optJSONArray("precipitation") ?: return
+        val codes = minutely.optJSONArray("weather_code")
+        val slots = (0 until times.length()).mapNotNull { i ->
+            val end = parseHour(times.optString(i)) ?: return@mapNotNull null
+            val mm = if (precip.isNull(i)) null else precip.optDouble(i).takeUnless { it.isNaN() }
+            NotifyLogic.Slot(end, mm, SNOW_CODES.contains(codes?.optInt(i, -1) ?: -1))
+        }
+        val now = LocalDateTime.now(zone)
+        val soon = NotifyLogic.soonRain(slots, now) ?: return
+        if (!NotifyLogic.soonIsNew(store.soonStart, soon.start)) return
+
+        if (soon.minutesAway > NotifyLogic.SOON_NOTIFY_MIN) {
+            planSoon(applicationContext, soon.minutesAway - NotifyLogic.SOON_LEAD_MIN)
+            return
+        }
+        // Left unremembered, a later check can still send it once quiet hours end.
+        if (NotifyLogic.inQuietHours(LocalTime.now().hour) && !NotifyLogic.soonBypassesQuiet(soon.mm)) return
+
+        WeatherNotifier.post(
+            applicationContext,
+            SOON_TAG,
+            WeatherNotifier.CHANNEL_SOON,
+            NotifyLogic.soonTitle(soon),
+            NotifyLogic.soonBody(soon, NotifyLogic.clockMinute(soon.start)),
+            if (soon.snow) R.drawable.ic_notify_snow else R.drawable.ic_notify_rain,
+            open = openTarget("soon", lat, lon),
+            // Old news an hour after it should have started.
+            endsAt = soon.start.plusHours(1).atZone(zone).toInstant().toEpochMilli(),
+        )
+        store.soonStart = soon.start
+    }
+
     private fun parseHour(iso: String): LocalDateTime? = try {
         LocalDateTime.parse(iso)
     } catch (e: Exception) {
@@ -404,13 +453,15 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         ZoneId.systemDefault()
     }
 
-    private fun forecastUrl(lat: Double, lon: Double): String = buildString {
+    private fun forecastUrl(lat: Double, lon: Double, minutely: Boolean): String = buildString {
         append(FORECAST_URL)
         append("?latitude=").append(lat)
         append("&longitude=").append(lon)
         append("&hourly=weather_code,precipitation_probability,apparent_temperature")
         append("&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max")
         append("&temperature_unit=fahrenheit&wind_speed_unit=mph")
+        // Three hours of the 15-minute nowcast, plus the step just past (rain that just stopped).
+        if (minutely) append("&minutely_15=precipitation,weather_code&forecast_minutely_15=12&past_minutely_15=1")
         append("&timezone=auto&forecast_days=7")
     }
 
@@ -485,12 +536,17 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         /** One notification for precipitation, replaced as the forecast changes. */
         private const val RAIN_TAG = "rain-forecast"
 
+        /** One notification for rain starting soon. */
+        private const val SOON_TAG = "rain-soon"
+
         private const val PERIODIC_WORK = "weather-check"
         private const val ONE_SHOT_WORK = "weather-check-now"
         private const val SUMMARY_WORK = "weather-summary"
+        private const val SOON_WORK = "weather-soon"
 
         private const val KEY_MODE = "mode"
         private const val MODE_SUMMARY = "summary"
+        private const val MODE_SOON = "soon"
 
         /** Book the summary's own run when it is due within this long (hourly runs, plus slack). */
         private const val PLAN_AHEAD_SEC = 75 * 60L
@@ -511,6 +567,19 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         fun cancel(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
             WorkManager.getInstance(context).cancelUniqueWork(SUMMARY_WORK)
+            WorkManager.getInstance(context).cancelUniqueWork(SOON_WORK)
+        }
+
+        /** A run in [minutes] that only looks again at rain starting soon. */
+        fun planSoon(context: Context, minutes: Long) {
+            val request = OneTimeWorkRequestBuilder<WeatherCheckWorker>()
+                .setInitialDelay(minutes.coerceAtLeast(1), TimeUnit.MINUTES)
+                .setInputData(workDataOf(KEY_MODE to MODE_SOON))
+                .setConstraints(
+                    Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
+                )
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(SOON_WORK, ExistingWorkPolicy.REPLACE, request)
         }
 
         /**

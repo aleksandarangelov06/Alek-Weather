@@ -1,0 +1,883 @@
+/* Panels, air quality and the splash Home. Part of WebApp.css; the parts load in order. */
+
+/* Icons hold still while their page fades in (see WebLayout). */
+.web-panel--entering .weather-icon :is(.wi-mote, .wi-part) {
+  animation-play-state: paused;
+}
+
+.app--web-radar .radar-fill {
+  flex: 1;
+  min-height: 0;
+}
+
+.radar-fill {
+  padding: 0;
+}
+
+.app--web-radar .radar-fill {
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+}
+
+.radar-fill .radar-map-wrap {
+  margin: 0;
+  border-radius: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.radar-fill .radar-map {
+  flex: 1;
+  height: auto;
+  min-height: 260px;
+}
+
+.web-aqi-hero {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+@media (max-width: 1199px) {
+  .web-aqi-hero { grid-template-columns: minmax(0, 1fr); }
+}
+
+.web-aqi-card .web-aqi-hero {
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 32px;
+  padding: 4px 4px 0;
+}
+.web-aqi-card .web-aqi-dial {
+  max-width: 260px;
+  justify-self: center;
+}
+@media (max-width: 700px) {
+  .web-aqi-card .web-aqi-hero { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+
+.web-aqi-section {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.web-aqi-section > .section-label {
+  margin-bottom: 12px;
+}
+
+.web-aqi-dial {
+  width: 100%;
+  height: auto;
+}
+
+.web-aqi-band {
+  fill: none;
+  stroke-width: 13;
+  stroke-linecap: butt;
+  opacity: 0.85;
+}
+
+.web-aqi-dot {
+  stroke: var(--card-bg);
+  stroke-width: 3;
+}
+
+.web-aqi-dial-num {
+  font-family: var(--font-display), var(--font);
+  font-size: 46px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.web-aqi-dial-cap {
+  fill: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-anchor: middle;
+}
+
+.web-aqi-status {
+  font-family: var(--font-display), var(--font);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.web-aqi-note {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 6px 0 0;
+  max-width: 60ch;
+}
+
+.web-aqi-driver {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 12px 0 0;
+}
+
+.web-aqi-driver strong {
+  color: var(--text-primary);
+}
+
+.web-aqi-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 16px;
+}
+
+.web-aqi-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.web-aqi-legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.web-aqi-legend-range {
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-poll-grid {
+  /* As many columns as the space it's in holds (not the window), each wide
+     enough for a name beside a reading like "881.0 µg/m³". */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.web-poll {
+  background: var(--web-sunken);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.web-poll-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin-bottom: 10px;
+}
+
+.web-poll-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.web-poll-value {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-poll-unit {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+.web-poll-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bar-track-bg);
+  overflow: hidden;
+}
+
+.web-poll-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.web-poll-desc {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  margin-top: 8px;
+}
+
+.web-aqi-gridline {
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+  opacity: 0.55;
+}
+
+.web-aqi-gridlabel {
+  fill: var(--text-tertiary);
+  font-size: 10.5px;
+  text-anchor: end;
+}
+
+.web-aqi-peaks {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.web-aqi-peak {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: var(--web-sunken);
+  text-align: center;
+}
+
+.web-aqi-peak-day {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.web-aqi-peak-val {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.web-aqi-peak-label {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+}
+
+@media (max-width: 1279px) {
+  .web-day-row {
+    grid-template-columns: 84px 60px minmax(90px, 1fr) 48px minmax(170px, 1.6fr) 20px;
+    gap: 10px;
+  }
+
+  .web-day-icon { font-size: 54px; }
+}
+
+@media (max-width: 1099px) {
+  .web-day-row {
+    grid-template-columns: 76px 54px minmax(70px, 1fr) 44px minmax(120px, 1.4fr) 18px;
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .web-day-icon { font-size: 48px; }
+}
+
+@media (max-width: 767px) {
+  .web-day-row > .web-day-cond {
+    display: none;
+  }
+
+  .web-day-row {
+    grid-template-columns: 64px 50px 40px minmax(0, 1fr) 16px;
+    gap: 8px;
+  }
+
+  .web-day-icon { font-size: 44px; }
+
+  .web-day-stats {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+
+  .web-poll-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .splash-city-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
+
+.splash-bg--web {
+  --splash-shift: 0%;
+  --splash-icon: clamp(72px, 8vw, 104px);
+  --splash-logo-y: max(
+    calc(23% + var(--splash-shift)),
+    calc(var(--sa-top) + 96px + var(--splash-icon) + 1.9rem)
+  );
+}
+
+.app--web-splash {
+  z-index: 4;
+  pointer-events: none;
+  overflow-x: clip;
+}
+
+.app--web-splash > :not(.splash-bg) {
+  pointer-events: auto;
+}
+
+.app--web-splash:not(.app--web-splash-exit) .app-grid {
+  visibility: hidden;
+}
+
+.app--web-splash-exit .splash-bg {
+  animation: web-splash-out 0.42s ease 0.12s both;
+}
+
+.app--web-splash-exit .weather-icon :is(.wi-mote, .wi-part) {
+  animation-play-state: paused;
+}
+
+@keyframes web-splash-out {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app--web-splash-exit .splash-bg { animation: none; }
+}
+
+:root:has(.app--web-splash) {
+  overflow: hidden;
+}
+
+.splash-bg--web:has(.splash-home--empty) {
+  --splash-shift: 22%;
+}
+
+.splash-bg--web .splash-logo:not(.splash-logo--exit) {
+  top: var(--splash-logo-y);
+}
+
+.splash-bg--web .splash-logo:not(.splash-logo--exit) .splash-logo-text {
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  /* It names the place now, so a long one may need a second line. */
+  white-space: normal;
+  text-wrap: balance;
+  text-align: center;
+  max-width: 88vw;
+}
+
+.splash-bg--web .splash-logo-img {
+  width: var(--splash-icon);
+  bottom: calc(100% - var(--splash-logo-y) + 1.9rem);
+}
+
+.splash-bg--web .splash-place {
+  margin-top: 8px;
+}
+
+.splash-bg--web .splash-logo-icon {
+  font-size: var(--splash-icon);
+}
+
+.splash-home {
+  --splash-surface: rgba(255, 255, 255, 0.55);
+  --splash-surface-hover: rgba(255, 255, 255, 0.82);
+  --splash-surface-border: rgba(255, 255, 255, 0.6);
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(calc(32% + var(--splash-shift)), calc(var(--splash-logo-y) + 1.5rem + 48px));
+  bottom: calc(var(--sa-bottom) + 88px); /* clears the wordmark and version line */
+  width: min(840px, 88vw);
+  display: flex;
+  flex-direction: column;
+  /* .splash-bg itself is inert; this is the part that isn't. */
+  pointer-events: auto;
+}
+
+[data-theme="dark"] .splash-home {
+  --splash-surface: rgba(255, 255, 255, 0.07);
+  --splash-surface-hover: rgba(255, 255, 255, 0.13);
+  --splash-surface-border: rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .splash-home {
+    --splash-surface: rgba(255, 255, 255, 0.07);
+    --splash-surface-hover: rgba(255, 255, 255, 0.13);
+    --splash-surface-border: rgba(255, 255, 255, 0.1);
+  }
+}
+
+/* Clears out ahead of the logo so the wordmark flies to the header alone. */
+.splash-home--exit {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.splash-home--busy {
+  pointer-events: none;
+}
+
+.splash-home--busy .splash-search,
+.splash-home--busy .splash-city:not(.splash-city--opening) {
+  opacity: 0.5;
+  transition: opacity 0.2s ease;
+}
+
+.splash-search {
+  position: relative;
+  z-index: 2;
+}
+
+.splash-home:has(.search-dropdown) {
+  z-index: 1;
+}
+
+.splash-search .search-wrapper {
+  margin-bottom: 22px;
+}
+
+.splash-search .search-bar {
+  height: 56px;
+  padding: 0 22px;
+  background: var(--glass-bg, var(--card-bg));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  border-color: var(--glass-rim, transparent);
+  box-shadow: var(--glass-shadow, var(--shadow));
+}
+
+.splash-search .search-bar input {
+  font-size: 16px;
+}
+
+.splash-search .search-bar {
+  transition:
+    scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1),
+    box-shadow 0.25s ease,
+    border-color 0.15s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .splash-search .search-bar:hover:not(:active) {
+    scale: 1.004;
+    background: var(--glass-bg-hover, var(--card-bg));
+    box-shadow: var(--glass-shadow-lift, var(--shadow), 0 6px 18px rgba(0, 0, 0, 0.12));
+  }
+}
+.splash-search .search-bar:active {
+  scale: 0.99;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.1);
+  transition:
+    scale 0.06s cubic-bezier(0.4, 0, 0.6, 1),
+    box-shadow 0.06s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-search .search-bar,
+  .splash-search .search-bar:hover,
+  .splash-search .search-bar:active {
+    scale: none;
+  }
+}
+
+.splash-search .search-dropdown {
+  border-radius: 20px;
+}
+
+.splash-places {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: -6px -28px 0;
+  padding: 0 28px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-primary) 25%, transparent) transparent;
+}
+
+.splash-places--few {
+  overflow: visible;
+}
+
+/* The scroll box already carries the side gutter for the shadows. */
+.splash-places .splash-recents {
+  margin: 0;
+  padding: 6px 0 24px;
+}
+
+.splash-recents {
+  flex: 0 0 auto;
+  margin: -6px -28px 0;
+  padding: 6px 28px 36px;
+}
+
+.splash-recents .section-label {
+  margin-bottom: 10px;
+}
+
+.splash-city-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 6px;
+}
+
+.splash-city {
+  position: relative;
+  border-radius: 18px;
+  background: var(--glass-bg, var(--card-bg));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  border: 1px solid var(--glass-rim, transparent);
+  box-shadow: var(--glass-shadow, var(--shadow));
+  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.splash-city:hover {
+  background: var(--glass-bg-hover, color-mix(in srgb, var(--card-bg) 94%, var(--text-primary)));
+  transform: translateY(-3px);
+  box-shadow: var(--glass-shadow-lift, var(--shadow), 0 8px 22px rgba(0, 0, 0, 0.14));
+}
+
+.splash-city:active {
+  transform: translateY(0) scale(0.985);
+  box-shadow: var(--glass-shadow, var(--shadow));
+  transition-duration: 0.06s;
+}
+
+.splash-city-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 14px 16px 13px;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.splash-city-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.splash-city-home {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+/* Marks the card whose weather the splash is showing (the most recent place). */
+.splash-city-here {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.splash-city-sub {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.splash-city-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin-top: 8px;
+}
+
+.splash-city-icon {
+  display: flex;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.splash-city-temp {
+  font-size: clamp(24px, 3.2vw, 30px);
+  font-weight: 300;
+  letter-spacing: -1px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.splash-city-temp--unknown {
+  opacity: 0.4;
+}
+
+.splash-city-feels {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  min-height: 1em;
+}
+
+.splash-city-spinner {
+  width: 22px;
+  height: 22px;
+}
+
+.splash-city-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  padding: 5px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.splash-city:hover .splash-city-remove,
+.splash-city-remove:focus-visible {
+  opacity: 1;
+}
+
+.splash-city-remove:hover {
+  background: var(--hover-medium);
+  color: var(--text-primary);
+}
+
+.splash-here {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 18px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--splash-surface-border);
+  background: var(--splash-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.splash-here:hover { background: var(--splash-surface-hover); }
+.splash-here:active { transform: scale(0.97); }
+.splash-here:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.splash-bg--sky .splash-here {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.25);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.splash-bg--sky .splash-here:hover { background: rgba(255, 255, 255, 0.26); }
+.splash-here-spinner { width: 13px; height: 13px; }
+
+.splash-saved-btn {
+  position: absolute;
+  bottom: calc(var(--sa-bottom) + 38px);
+  left: 50%;
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-rim, var(--border, transparent));
+  background: var(--glass-bg, var(--card-bg));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  box-shadow: var(--glass-shadow, var(--shadow));
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  /* .splash-bg is inert; this, like .splash-home, takes its own clicks. */
+  pointer-events: auto;
+  transition:
+    scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1),
+    background 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .splash-saved-btn:hover:not(:active) {
+    scale: 1.03;
+    background: var(--glass-bg-hover, color-mix(in srgb, var(--card-bg) 94%, var(--text-primary)));
+    box-shadow: var(--glass-shadow-lift, var(--shadow), 0 6px 18px rgba(0, 0, 0, 0.14));
+  }
+}
+.splash-saved-btn:active {
+  scale: 0.97;
+  transition: scale 0.06s cubic-bezier(0.4, 0, 0.6, 1);
+}
+.splash-saved-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.splash-saved-btn:disabled { pointer-events: none; }
+
+.splash-home--saved {
+  bottom: calc(var(--sa-bottom) + 40px);
+  animation: splashSavedIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes splashSavedIn {
+  from { opacity: 0; translate: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-home--saved { animation: none; }
+}
+
+.splash-saved-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.splash-saved-back {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-rim, transparent);
+  background: var(--glass-bg, var(--card-bg));
+  -webkit-backdrop-filter: var(--glass-blur, none);
+  backdrop-filter: var(--glass-blur, none);
+  box-shadow: var(--glass-shadow, var(--shadow));
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1), background 0.2s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .splash-saved-back:hover:not(:active) {
+    scale: 1.06;
+    background: var(--glass-bg-hover, color-mix(in srgb, var(--card-bg) 94%, var(--text-primary)));
+  }
+}
+.splash-saved-back:active { scale: 0.94; transition-duration: 0.06s; }
+.splash-saved-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.splash-saved-title {
+  margin: 0;
+  font-family: var(--font-display), var(--font);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: var(--text-primary);
+}
+
+.splash-saved-count {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--splash-surface);
+  border: 1px solid var(--splash-surface-border);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+
+.splash-saved-empty {
+  margin-top: 28px;
+}
+
+.splash-home-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-city:hover,
+  .splash-city:active {
+    transform: none;
+  }
+}
+
+:root[data-splash-sky] {
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.48));
+  --glass-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.6));
+  --glass-blur: blur(20px) saturate(170%);
+  --glass-rim: rgba(255, 255, 255, 0.7);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 8px 20px rgba(0, 0, 0, 0.12),
+    0 22px 44px -18px rgba(0, 0, 0, 0.3);
+  --glass-shadow-lift:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.05),
+    0 2px 4px rgba(0, 0, 0, 0.1),
+    0 14px 30px rgba(0, 0, 0, 0.16),
+    0 30px 60px -20px rgba(0, 0, 0, 0.38);
+}
+
+:root[data-splash-sky="dark"] {
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.1));
+  --glass-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.16));
+  --glass-rim: rgba(255, 255, 255, 0.3);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 8px 20px rgba(0, 0, 0, 0.2),
+    0 22px 44px -18px rgba(0, 0, 0, 0.45);
+  --glass-shadow-lift:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 2px 4px rgba(0, 0, 0, 0.2),
+    0 14px 30px rgba(0, 0, 0, 0.26),
+    0 30px 60px -20px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-splash-sky][data-theme="dark"] {
+  --glass-bg: linear-gradient(180deg, rgba(28, 34, 46, 0.5), rgba(14, 18, 26, 0.4));
+  --glass-bg-hover: linear-gradient(180deg, rgba(40, 48, 62, 0.58), rgba(22, 28, 38, 0.48));
+  --glass-rim: rgba(255, 255, 255, 0.16);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 8px 20px rgba(0, 0, 0, 0.3),
+    0 22px 44px -18px rgba(0, 0, 0, 0.6);
+  --glass-shadow-lift:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 2px 4px rgba(0, 0, 0, 0.32),
+    0 14px 30px rgba(0, 0, 0, 0.36),
+    0 30px 60px -20px rgba(0, 0, 0, 0.7);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-splash-sky]:not([data-theme="light"]) {
+    --glass-bg: linear-gradient(180deg, rgba(28, 34, 46, 0.5), rgba(14, 18, 26, 0.4));
+    --glass-bg-hover: linear-gradient(180deg, rgba(40, 48, 62, 0.58), rgba(22, 28, 38, 0.48));
+    --glass-rim: rgba(255, 255, 255, 0.16);
+    --glass-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+      0 1px 2px rgba(0, 0, 0, 0.3),
+      0 8px 20px rgba(0, 0, 0, 0.3),
+      0 22px 44px -18px rgba(0, 0, 0, 0.6);
+    --glass-shadow-lift:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+      0 2px 4px rgba(0, 0, 0, 0.32),
+      0 14px 30px rgba(0, 0, 0, 0.36),
+      0 30px 60px -20px rgba(0, 0, 0, 0.7);
+  }
+}

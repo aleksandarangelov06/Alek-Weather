@@ -359,6 +359,8 @@ export function useClimate({ latitude, longitude, timezone }, { fetch = false } 
   const day = state.today?.days?.[monthDay(m, d)] ?? null
   return {
     today: day && { ...day, from: state.today.from, to: state.today.to, month: m, day: d },
+    // Every date the stored normals cover (today and the days either side), by MM-DD.
+    days: state.today?.days ?? null,
     months: state.months,
     todayStatus: day ? 'ready' : state.todayStatus === 'ready' ? 'idle' : state.todayStatus,
     monthsStatus: state.monthsStatus === 'idle' && state.months ? 'ready' : state.monthsStatus,

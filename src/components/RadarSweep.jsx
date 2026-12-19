@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // One turn of the beam. Its clock starts at the document's zero, so the beam's
 // angle at any moment is (document.timeline.currentTime % period) / period turns.
-export const SWEEP_PERIOD_MS = 900
+export const SWEEP_PERIOD_MS = 1200
 // The Motion setting "Radar sweep" (Settings, Appearance). Off: no beam while
 // the radar loads, and the first frame just shows instead of being swept in.
 export const RADAR_SWEEP_KEY = 'alek-weather-radar-sweep'

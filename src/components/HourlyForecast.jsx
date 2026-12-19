@@ -1,30 +1,10 @@
-import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useState, useSyncExternalStore } from 'react'
 import { getWeatherInfo, formatHour, liveWeatherCode, nowcastHourlyCode, toTemp, tempStyle } from '../utils/weatherCodes'
 import { unitText, unitSuffix, formatPrecip } from '../utils/units'
-import { isoMinutes, formatMinutes } from '../utils/sunTimes'
 
 const HOURS = 24
 const STEP = 2
 const METRIC_KEY = 'alek-weather-hourly-metric'
-
-// Room at the start of every row's track for the widest condition label, plus
-// the gap and the shortest line after it (--hrl-cond-room, App.css). Each pill
-// is placed past that room on one shared scale, so a long label never pushes a
-// cooler reading out past a warmer one.
-function measureCondRoom(list) {
-  if (!list) return
-  let room = 0
-  for (const cond of list.querySelectorAll('.hourly-tl-cond')) {
-    const line = cond.nextElementSibling
-    const cs = getComputedStyle(cond)
-    const ls = line ? getComputedStyle(line) : null
-    // offsetWidth: layout size, not skewed by a card's entrance scale.
-    const need = cond.offsetWidth + parseFloat(cs.marginRight || 0) +
-      (ls ? parseFloat(ls.minWidth || 0) + parseFloat(ls.marginRight || 0) : 0)
-    room = Math.max(room, need)
-  }
-  list.style.setProperty('--hrl-cond-room', `${Math.ceil(room)}px`)
-}
 
 const BAR_TONE = {
   0: 'clear', 1: 'mainly', 2: 'partly', 3: 'overcast',
@@ -37,6 +17,9 @@ const BAR_TONE = {
   85: 'snow-light', 86: 'snow-heavy',
   95: 'storm', 96: 'storm', 99: 'storm',
 }
+
+const DRY_TONES = new Set(['clear', 'mainly', 'partly', 'overcast', 'fog'])
+const CLEAR_LABEL = (isDay) => (isDay === 0 ? 'Clear' : 'Sunny')
 
 const METRICS = [
   { id: 'temp',     key: 'temperature_2m',            temp: true },
@@ -79,29 +62,6 @@ function metricText(id, v, unit, units) {
   }
 }
 
-const naiveMinutes = (iso) => Date.UTC(
-  +iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), +iso.slice(11, 13), +iso.slice(14, 16),
-) / 60000
-
-// "45 min", "1 hour", "10¼ hours".
-function untilText(mins) {
-  if (mins < 53) return `${Math.max(1, Math.round(mins))} min`
-  const quarters = Math.round(mins / 15)
-  const whole = Math.floor(quarters / 4)
-  const frac = ['', '¼', '½', '¾'][quarters % 4]
-  return `${whole}${frac} ${quarters === 4 ? 'hour' : 'hours'}`
-}
-
-// The forecast location's wall clock right now, as "YYYY-MM-DDTHH:MM".
-function localNow(now, timezone) {
-  const parts = {}
-  for (const p of new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(now)) parts[p.type] = p.value
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
-}
-
 export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, timezone, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null }) {
   const small = useSyncExternalStore(subscribeSmall, isSmall, () => false)
   const [picked, setPicked] = useState(() => {
@@ -111,16 +71,6 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
     setPicked(id)
     try { localStorage.setItem(METRIC_KEY, id) } catch { /* kept for this visit only */ }
   }
-  const rowsRef = useRef(null)
-  // After every render (the labels shown change with the forecast), and again
-  // once web fonts are in, since they change the labels' widths.
-  useLayoutEffect(() => { measureCondRoom(rowsRef.current) })
-  useLayoutEffect(() => {
-    let live = true
-    document.fonts?.ready.then(() => { if (live) measureCondRoom(rowsRef.current) })
-    return () => { live = false }
-  }, [])
-
   const now = new Date()
   const currentHourStr = now.toLocaleString('en-CA', {
     hour: '2-digit', hour12: false, timeZone: timezone,
@@ -142,17 +92,31 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
   })
 
   const runs = []
-  infos.forEach(({ code }, i) => {
-    const tone = BAR_TONE[code] ?? 'clear'
+  infos.forEach(({ code, label }, i) => {
+    // Clear and mainly clear read as one stretch of sky.
+    const tone = BAR_TONE[code] === 'mainly' ? 'clear' : (BAR_TONE[code] ?? 'clear')
     const last = runs[runs.length - 1]
     if (last && last.tone === tone) last.end = i + 1
-    else runs.push({ tone, start: i, end: i + 1 })
+    else runs.push({ tone, label: tone === 'clear' ? CLEAR_LABEL(isDay[i]) : label, start: i, end: i + 1 })
   })
+  // A one-hour blip of dry sky joins the band before it, so the strip reads in stretches.
+  // Rain, snow, ice and storms always keep their own band, however short.
+  for (let k = runs.length - 1; k > 0; k--) {
+    const r = runs[k]
+    if (r.end - r.start === 1 && DRY_TONES.has(r.tone) && DRY_TONES.has(runs[k - 1].tone)) {
+      runs[k - 1].end = r.end
+      runs.splice(k, 1)
+    }
+  }
+  if (runs.length > 1 && runs[0].end - runs[0].start === 1 && DRY_TONES.has(runs[0].tone) && DRY_TONES.has(runs[1].tone)) {
+    runs[1].start = 0
+    runs.shift()
+  }
+  // Neighbours left with the same tone after that become one band.
+  for (let k = runs.length - 1; k > 0; k--) {
+    if (runs[k].tone === runs[k - 1].tone) { runs[k - 1].end = runs[k].end; runs.splice(k, 1) }
+  }
   const n = hours.length
-  const barBg = runs.length === 1
-    ? `linear-gradient(var(--hrl-${runs[0].tone}), var(--hrl-${runs[0].tone}))`
-    : `linear-gradient(to bottom, ${runs.map(r =>
-      `var(--hrl-${r.tone}) ${(r.start / n) * 100}% ${(r.end / n) * 100}%`).join(', ')})`
 
   // The readings on offer: only those this forecast carries.
   const rowIdx = []
@@ -164,40 +128,39 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
   const [lo, hi] = (small && metric.scale?.(Math.max(...finite))) || [Math.min(...finite), Math.max(...finite)]
   const posOf = (v) => !Number.isFinite(v) || hi === lo ? 0.5 : Math.min(1, Math.max(0, (v - lo) / (hi - lo)))
 
-  // Under the chips: today's precipitation total, and the next sunrise or sunset.
+  // Under the chips: today's precipitation total. (The next sunrise or sunset is on the
+  // Sunrise row in Details, so it isn't repeated here.)
   const di = daily?.time?.indexOf(todayStr) ?? -1
   const precipToday = di >= 0 ? daily.precipitation_sum?.[di] : null
   const snowToday = di >= 0 ? daily.snowfall_sum?.[di] : null
   const precipLine = precipToday >= 0.01
     ? `${snowToday > 0 ? 'Precipitation' : 'Rain'} today: ${formatPrecip(precipToday, units)}`
     : null
-  const sunLine = (() => {
-    if (!daily?.time) return null
-    const nowIso = localNow(now, timezone)
-    for (let d = Math.max(0, di); d < daily.time.length; d++) {
-      for (const [kind, iso] of [['Sunrise', daily.sunrise?.[d]], ['Sunset', daily.sunset?.[d]]]) {
-        if (iso && iso > nowIso) {
-          return `${kind} in ${untilText(naiveMinutes(iso) - naiveMinutes(nowIso))} (${formatMinutes(isoMinutes(iso))})`
-        }
-      }
-    }
-    return null
-  })()
 
   return (
     <div className="card">
       <div className="section-label">HOURLY FORECAST</div>
       <div className="hourly-tl">
+        {/* The sky hour by hour, one band per stretch of the same weather, named once. */}
         <span
-          className="hourly-tl-bar"
-          style={{ backgroundImage: barBg, height: `${(n / (rowIdx.length * STEP)) * 100}%` }}
+          className="hourly-tl-runs"
+          style={{ height: `${(n / (rowIdx.length * STEP)) * 100}%` }}
           aria-hidden="true"
-        />
-        <ol className="hourly-tl-rows" ref={rowsRef}>
+        >
+          {runs.map(r => (
+            <span
+              key={r.start}
+              className={`hourly-tl-run hourly-tl-run--${r.tone}`}
+              style={{ top: `${(r.start / n) * 100}%`, height: `${((r.end - r.start) / n) * 100}%` }}
+            >
+              {r.end - r.start >= 2 && <span className="hourly-tl-run-label">{r.label}</span>}
+            </span>
+          ))}
+        </span>
+        <ol className="hourly-tl-rows">
           {rowIdx.map((i, r) => {
             const label = i === 0 ? 'Now' : formatHour(hours[i], timezone)
             const { label: cond } = infos[i]
-            const changed = r === 0 || cond !== infos[rowIdx[r - 1]].label
             const v = values[r]
             const text = metricText(metric.id, v, unit, units)
             // Wind is the one reading whose number doesn't carry its unit.
@@ -207,15 +170,14 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
                 <span className="hourly-tl-time" aria-hidden="true">{label}</span>
                 <span className="hourly-tl-track" aria-hidden="true">
                   <span className="hourly-tl-lead" style={{ '--p': posOf(v) }}>
-                    {changed && <span className="hourly-tl-cond">{cond}</span>}
                     <span className="hourly-tl-line" />
                   </span>
                   <span
-                    className="hourly-tl-pill"
+                    className="hourly-tl-val"
                     style={metric.temp && Number.isFinite(v) ? tempStyle(v, colorCoding, 0.4, glow, frost) : undefined}
                   >
                     {text}
-                    {suffix && <span className="hourly-tl-pill-unit">{suffix}</span>}
+                    {suffix && <span className="hourly-tl-val-unit">{suffix}</span>}
                   </span>
                 </span>
               </li>
@@ -239,10 +201,9 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
           ))}
         </div>
       )}
-      {(precipLine || sunLine) && (
+      {precipLine && (
         <div className="hourly-tl-summary">
-          {precipLine && <p>{precipLine}</p>}
-          {sunLine && <p>{sunLine}</p>}
+          <p>{precipLine}</p>
         </div>
       )}
     </div>

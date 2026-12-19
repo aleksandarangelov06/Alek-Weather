@@ -1,0 +1,845 @@
+/* The web shell, its tabs, alert pill and brand mark. Part of WebApp.css; the parts load in order. */
+
+.web-shell {
+  --web-sunken: rgba(0, 0, 0, 0.045);
+  --web-line: rgba(0, 0, 0, 0.07);
+  --web-scroll-thumb: rgba(0, 0, 0, 0.16);
+  --web-scroll-thumb-hover: rgba(0, 0, 0, 0.3);
+  --web-precip: var(--cond-info);
+  width: 100%;
+}
+
+[data-theme="dark"] .web-shell {
+  --web-sunken: rgba(255, 255, 255, 0.07);
+  --web-line: rgba(255, 255, 255, 0.09);
+  --web-scroll-thumb: rgba(255, 255, 255, 0.18);
+  --web-scroll-thumb-hover: rgba(255, 255, 255, 0.34);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .web-shell {
+    --web-sunken: rgba(255, 255, 255, 0.07);
+    --web-line: rgba(255, 255, 255, 0.09);
+    --web-scroll-thumb: rgba(255, 255, 255, 0.18);
+    --web-scroll-thumb-hover: rgba(255, 255, 255, 0.34);
+  }
+}
+
+.sky-lvl-slight .web-shell,
+.sky-lvl-medium .web-shell,
+.sky-lvl-dark .web-shell,
+.sky-lvl-darkest .web-shell {
+  --web-sunken: rgba(255, 255, 255, 0.13);
+  --web-line: rgba(255, 255, 255, 0.16);
+  --web-scroll-thumb: rgba(255, 255, 255, 0.28);
+  --web-scroll-thumb-hover: rgba(255, 255, 255, 0.45);
+}
+
+.weather-content--web {
+  display: block;
+}
+
+:root[data-shell="desktop"] .app-header,
+:root[data-shell="desktop"] .app-grid {
+  max-width: none;
+}
+
+:root[data-shell="desktop"] .app-header {
+  padding-inline: max(clamp(14px, 3.4vw, 48px), var(--sa-left)) max(clamp(14px, 3.4vw, 48px), var(--sa-right));
+}
+
+:root[data-shell="desktop"] .app-grid {
+  padding: clamp(14px, 2vw, 24px)
+           max(clamp(14px, 3.4vw, 48px), var(--sa-right))
+           calc(clamp(40px, 5vw, 64px) + var(--sa-bottom))
+           max(clamp(14px, 3.4vw, 48px), var(--sa-left));
+}
+
+.app--web-tabs {
+  overflow-x: clip;
+  --web-header-h: 92px;
+}
+
+.app-header--tabs {
+  position: sticky;
+  top: 0;
+  padding-bottom: 12px;
+}
+
+
+.app-title--handed-off {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+.app-header--tabs .app-title-wrapper {
+  min-width: 0;
+}
+
+.web-tabs-wrap {
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  min-width: 0;
+  max-width: 100%;
+  animation: web-tabs-in 0.28s ease both;
+}
+
+@keyframes web-tabs-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-tabs-wrap { animation: none; }
+}
+
+.web-tabs {
+  position: relative;
+  display: flex;
+  padding: 0;
+  margin-bottom: 0;
+  border-radius: 999px;
+  pointer-events: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@property --tabs-fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --tabs-fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+.web-tabs-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border-radius: inherit;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--tabs-fade-start, 0px), #000 calc(100% - var(--tabs-fade-end, 0px)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--tabs-fade-start, 0px), #000 calc(100% - var(--tabs-fade-end, 0px)), transparent 100%);
+  transition: --tabs-fade-start 0.2s ease, --tabs-fade-end 0.2s ease;
+}
+
+.web-tabs-scroll::-webkit-scrollbar { display: none; }
+
+.web-tabs-scroll[data-more-start] { --tabs-fade-start: 36px; }
+.web-tabs-scroll[data-more-end] { --tabs-fade-end: 36px; }
+
+:is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card) {
+  --tabs-rim: rgba(255, 255, 255, 0.7);
+  --tabs-sheen: rgba(255, 255, 255, 0.35);
+  --tabs-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 8px 20px rgba(0, 0, 0, 0.12),
+    0 22px 44px -18px rgba(0, 0, 0, 0.3);
+  background: linear-gradient(180deg, var(--tabs-sheen), transparent 70%), var(--card-bg);
+  border: 1px solid var(--tabs-rim);
+  box-shadow: var(--tabs-shadow);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+}
+
+/* Over a tinted sky, and in dark theme: the clear / smoky glass rim. The map's
+   cards and the place card (.aw-glass) wear the same glass as the bar. */
+.sky-active :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card) {
+  --tabs-rim: rgba(255, 255, 255, 0.3);
+  --tabs-sheen: rgba(255, 255, 255, 0.12);
+  --tabs-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 8px 20px rgba(0, 0, 0, 0.2),
+    0 22px 44px -18px rgba(0, 0, 0, 0.45);
+}
+[data-theme="dark"] :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card) {
+  --tabs-rim: rgba(255, 255, 255, 0.16);
+  --tabs-sheen: rgba(255, 255, 255, 0.06);
+  --tabs-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 8px 20px rgba(0, 0, 0, 0.3),
+    0 22px 44px -18px rgba(0, 0, 0, 0.6);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card) {
+    --tabs-rim: rgba(255, 255, 255, 0.16);
+    --tabs-sheen: rgba(255, 255, 255, 0.06);
+    --tabs-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+      0 1px 2px rgba(0, 0, 0, 0.3),
+      0 8px 20px rgba(0, 0, 0, 0.3),
+      0 22px 44px -18px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Over a sky in light theme the bar, a .card, takes the sky's tint and white
+   text (App.css). The map's glass isn't a .card, so it gets the same here;
+   dark theme keeps the plain glass, as it does for the bar. */
+.sky-lvl-slight  :is(.aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools)) { --glass-tint: var(--sky-card, #5a6d85); }
+.sky-lvl-medium  :is(.aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools)) { --glass-tint: var(--sky-card, #4d6078); }
+.sky-lvl-dark    :is(.aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools)) { --glass-tint: var(--sky-card, #3e5068); }
+.sky-lvl-darkest :is(.aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools)) { --glass-tint: var(--sky-card, #324055); }
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) :is(.aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools)) {
+  --text-primary: #ffffff;
+  --temp-light: 0;
+  --text-secondary: rgba(255, 255, 255, 0.85);
+  --text-tertiary: rgba(255, 255, 255, 0.74);
+  background: linear-gradient(180deg, var(--tabs-sheen), transparent 70%), var(--glass-tint);
+  color: var(--text-primary);
+}
+[data-theme="dark"] :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) :is(.aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools)) {
+  --text-primary: inherit;
+  --temp-light: inherit;
+  --text-secondary: inherit;
+  --text-tertiary: inherit;
+  --glass-tint: var(--card-bg);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) :is(.aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools)) {
+    --text-primary: inherit;
+    --temp-light: inherit;
+    --text-secondary: inherit;
+    --text-tertiary: inherit;
+    --glass-tint: var(--card-bg);
+  }
+}
+
+.web-tabs.card {
+  transition:
+    scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1),
+    box-shadow 0.25s ease,
+    background 0.3s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .web-tabs.card:hover:not(:active) {
+    scale: 1.008;
+    box-shadow: var(--tabs-shadow), 0 6px 18px rgba(0, 0, 0, 0.12);
+  }
+}
+.web-tabs.card:active {
+  scale: 0.985;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.1);
+  transition:
+    scale 0.06s cubic-bezier(0.4, 0, 0.6, 1),
+    box-shadow 0.06s ease;
+}
+
+.web-tab {
+  transition:
+    color 0.2s ease,
+    opacity 0.2s ease,
+    background-color 0.2s ease,
+    scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1),
+    translate 0.35s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .web-tab:not(.web-tab--active):not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  }
+}
+.web-tab:not(:disabled):active {
+  scale: 0.94;
+  translate: 0 1px;
+  transition:
+    color 0.2s ease,
+    opacity 0.2s ease,
+    background-color 0.2s ease,
+    scale 0.06s cubic-bezier(0.4, 0, 0.6, 1),
+    translate 0.06s cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-tabs.card,
+  .web-tabs.card:hover,
+  .web-tabs.card:active,
+  .web-tab,
+  .web-tab:active {
+    scale: none;
+    translate: none;
+  }
+}
+
+.web-tabs-row {
+  /* Centered in the header, as the place card and the Alek Weather mark are
+     placed from its edges: all three line up whether or not a scrollbar shows. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.web-tabs-row {
+  position: relative;
+}
+
+.web-alert-pill {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  margin-top: -19px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--alert-color);
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+  color: var(--alert-color);
+  background: var(--alert-bg);
+  transition: background 0.14s, transform 0.14s;
+}
+
+.web-alert-pill:hover {
+  background: color-mix(in srgb, var(--alert-color) 22%, transparent);
+}
+
+.web-alert-pill:active {
+  transform: scale(0.97);
+}
+
+.web-alert-pill:focus-visible {
+  outline: 2px solid var(--alert-color);
+  outline-offset: 2px;
+}
+
+.web-alert-pill--critical {
+  animation: web-alert-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes web-alert-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--alert-color) 55%, transparent); }
+  70%      { box-shadow: 0 0 0 7px color-mix(in srgb, var(--alert-color) 0%, transparent); }
+}
+
+.sky-active .web-alert-pill {
+  background: color-mix(in srgb, var(--alert-color) 26%, transparent);
+  border-color: color-mix(in srgb, var(--alert-color) 70%, transparent);
+  color: #fff;
+}
+
+.sky-active .web-alert-pill:hover {
+  background: color-mix(in srgb, var(--alert-color) 38%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-alert-pill { transition: none; }
+  .web-alert-pill:active { transform: none; }
+  .web-alert-pill--critical { animation: none; }
+}
+
+.web-tab {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-display), var(--font);
+  font-size: clamp(13.5px, 1.5vw, 15px);
+  font-weight: 600;
+  color: var(--text-primary);
+  padding: 10px clamp(11px, 2.2vw, 22px);
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.web-tab:not(.web-tab--active) {
+  opacity: 0.72;
+}
+
+.web-tab:disabled {
+  cursor: default;
+  opacity: 0.34;
+}
+
+.web-tab:not(.web-tab--active):hover {
+  opacity: 1;
+}
+
+.web-tab--active {
+  color: var(--accent);
+}
+
+.web-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.web-tabs {
+  --pill-top: rgba(255, 255, 255, 0.85);
+  --pill-bottom: rgba(255, 255, 255, 0.15);
+  --pill-rim-hi: rgba(255, 255, 255, 0.95);
+  --pill-rim-lo: color-mix(in srgb, var(--accent) 22%, transparent);
+  --pill-ring: color-mix(in srgb, var(--accent) 16%, transparent);
+  --pill-drop: 0 1px 2px rgba(15, 30, 60, 0.14), 0 4px 10px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+[data-theme="dark"] .web-tabs {
+  --pill-top: rgba(255, 255, 255, 0.14);
+  --pill-bottom: rgba(255, 255, 255, 0.02);
+  --pill-rim-hi: rgba(255, 255, 255, 0.22);
+  --pill-rim-lo: rgba(0, 0, 0, 0.35);
+  --pill-ring: color-mix(in srgb, var(--accent) 28%, transparent);
+  --pill-drop: 0 1px 2px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .web-tabs {
+    --pill-top: rgba(255, 255, 255, 0.14);
+    --pill-bottom: rgba(255, 255, 255, 0.02);
+    --pill-rim-hi: rgba(255, 255, 255, 0.22);
+    --pill-rim-lo: rgba(0, 0, 0, 0.35);
+    --pill-ring: color-mix(in srgb, var(--accent) 28%, transparent);
+    --pill-drop: 0 1px 2px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+}
+
+.web-tab-pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, var(--pill-top), var(--pill-bottom)),
+    var(--accent-light);
+  box-shadow:
+    inset 0 1px 0 var(--pill-rim-hi),
+    inset 0 -1.5px 0 var(--pill-rim-lo),
+    0 0 0 1px var(--pill-ring),
+    var(--pill-drop);
+  pointer-events: none;
+  transition: scale 0.12s ease, box-shadow 0.12s ease;
+}
+
+.web-tab-pill--ready {
+  transition:
+    transform 0.32s cubic-bezier(0.32, 0.72, 0, 1),
+    width 0.32s cubic-bezier(0.32, 0.72, 0, 1),
+    scale 0.12s ease, box-shadow 0.12s ease;
+}
+
+.web-tabs:has(.web-tab--active:active) .web-tab-pill {
+  scale: 0.97;
+  box-shadow:
+    inset 0 2px 4px var(--pill-rim-lo),
+    0 0 0 1px var(--pill-ring);
+}
+
+/* The label sits up on the key with it. */
+.web-tab--active {
+  text-shadow: 0 1px 0 var(--pill-rim-hi);
+}
+
+.sky-lvl-slight .web-tab--active,
+.sky-lvl-medium .web-tab--active,
+.sky-lvl-dark .web-tab--active,
+.sky-lvl-darkest .web-tab--active {
+  color: #fff;
+}
+
+.sky-lvl-slight .web-tab-pill,
+.sky-lvl-medium .web-tab-pill,
+.sky-lvl-dark .web-tab-pill,
+.sky-lvl-darkest .web-tab-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.14));
+}
+
+/* Over a sky the bar is tinted blue: a frosted-glass key, lit along the top. */
+.sky-lvl-slight .web-tabs,
+.sky-lvl-medium .web-tabs,
+.sky-lvl-dark .web-tabs,
+.sky-lvl-darkest .web-tabs {
+  --pill-rim-hi: rgba(255, 255, 255, 0.45);
+  --pill-rim-lo: rgba(0, 0, 0, 0.18);
+  --pill-ring: rgba(255, 255, 255, 0.12);
+  --pill-drop: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.sky-lvl-slight .web-tab--active,
+.sky-lvl-medium .web-tab--active,
+.sky-lvl-dark .web-tab--active,
+.sky-lvl-darkest .web-tab--active {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-tab-pill, .web-tab-pill--ready { transition: none; }
+  .web-tabs:has(.web-tab--active:active) .web-tab-pill { scale: none; }
+}
+
+.web-brand {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  flex: 0 0 auto;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  /* Inset like a tab: the strip's 6px, then a tab's side padding (less the room the
+     38px logo box already leaves round its glyph), so Search sits as far from the bar's
+     left end as the last tab's label does from its right. */
+  margin-inline-start: 6px;
+  padding: 0 clamp(11px, 2.2vw, 22px) 0 calc(clamp(11px, 2.2vw, 22px) - 6px);
+  border-radius: 999px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.2s ease, scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+
+.web-tabs-divider.web-tabs-divider--brand {
+  /* Halfway between "Search" and the first tab: the brand ends in a tab's side padding,
+     so this matches the strip's 6px inset on the far side. */
+  margin: 0 0 0 6px;
+}
+
+.web-brand-logo {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.web-brand-img {
+  grid-area: 1 / 1;
+  width: 34px;
+  height: 34px;
+  transition:
+    rotate 0.6s cubic-bezier(0.34, 1.4, 0.64, 1),
+    scale 0.4s cubic-bezier(0.34, 1.5, 0.64, 1),
+    opacity 0.25s ease;
+}
+
+.web-brand-img--dark { display: none; }
+
+.web-brand-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0;
+  font-family: var(--font-display), var(--font);
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+
+.web-brand {
+  --brand-ink: color-mix(in srgb, var(--text-primary) 72%, transparent);
+}
+
+.web-brand-first {
+  font-weight: 800;
+  color: var(--brand-ink);
+}
+
+.web-brand-last {
+  font-weight: 600;
+  color: var(--brand-ink);
+}
+
+/* The hover tint is inset like the tab pill, not the brand's full-height box. */
+.web-brand::before {
+  content: '';
+  position: absolute;
+  inset: 6px 0;
+  z-index: -3;
+  border-radius: 999px;
+  background-color: transparent;
+  pointer-events: none;
+  transition: background-color 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .web-brand:hover::before {
+    background-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  }
+  .web-brand:hover .web-brand-img {
+    rotate: 18deg;
+    scale: 1.08;
+  }
+}
+
+.web-brand:active {
+  scale: 0.96;
+  transition-duration: 0.06s;
+}
+
+.web-brand-pill {
+  /* The brand stretches to the bar's full height; inset the pill as .web-tab-pill is. */
+  inset: 6px 0;
+  z-index: -2;
+  opacity: 0;
+  scale: 0.9;
+  transition:
+    opacity 0.2s ease,
+    scale 0.32s cubic-bezier(0.34, 1.5, 0.64, 1),
+    box-shadow 0.12s ease;
+}
+.web-brand--active .web-brand-pill {
+  opacity: 1;
+  scale: 1;
+}
+.web-brand--active {
+  --brand-ink: currentColor;
+}
+@media (hover: hover) and (pointer: fine) {
+  .web-brand--active:hover::before {
+    background-color: transparent;
+  }
+}
+
+.web-brand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.web-brand-glyph {
+  grid-area: 1 / 1;
+  color: var(--brand-ink);
+  opacity: 0;
+  scale: 0.4;
+  rotate: -120deg;
+  transition:
+    rotate 0.55s cubic-bezier(0.34, 1.4, 0.64, 1),
+    scale 0.45s cubic-bezier(0.34, 1.5, 0.64, 1),
+    opacity 0.25s ease;
+}
+
+.web-brand--search .web-brand-img {
+  opacity: 0;
+  scale: 0.4;
+  rotate: 120deg;
+}
+
+.web-brand--search .web-brand-glyph {
+  opacity: 1;
+  scale: 1;
+  rotate: 0deg;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .web-brand--search:hover .web-brand-glyph {
+    rotate: -14deg;
+    scale: 1.1;
+  }
+}
+
+.web-brand-words,
+.web-brand-search-word {
+  display: inline-flex;
+  align-items: baseline;
+  overflow: hidden;
+  transition:
+    max-width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.25s ease,
+    translate 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.web-brand-words {
+  gap: 5px;
+  max-width: 150px;
+}
+
+.web-brand-search-word {
+  max-width: 0;
+  opacity: 0;
+  translate: 0 10px;
+  font-weight: 700;
+  color: var(--brand-ink);
+}
+
+.web-brand--search .web-brand-words {
+  max-width: 0;
+  opacity: 0;
+  translate: 0 -10px;
+}
+
+.web-brand--search .web-brand-name {
+  font-size: clamp(13.5px, 1.5vw, 15px);
+  letter-spacing: normal;
+  line-height: normal;
+}
+.web-brand--search .web-brand-search-word {
+  font-weight: 600;
+  max-width: 80px;
+  opacity: 1;
+  translate: none;
+}
+
+.web-tab--rain    { --event: #3b9cff; }
+.web-tab--snow    { --event: #bfe6ff; }
+.web-tab--storm   { --event: #ffc533; }
+.web-tab--extreme { --event: #ff3b30; }
+
+/* Full strength even when it isn't the tab on screen: it is calling you back. */
+.web-tab.web-tab--event {
+  opacity: 1;
+}
+
+.web-tab--event::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 50%,
+    color-mix(in srgb, var(--event) 55%, transparent) 0%,
+    color-mix(in srgb, var(--event) 24%, transparent) 50%,
+    transparent 74%);
+  filter: blur(6px);
+  pointer-events: none;
+  animation: tab-breathe 3.2s ease-in-out infinite;
+}
+
+@keyframes tab-breathe {
+  0%, 100% { opacity: 0.55; scale: 0.96; }
+  50%      { opacity: 1;    scale: 1.04; }
+}
+
+/* A storm: a steady glow broken by lightning-quick double flashes. */
+.web-tab--storm::before {
+  animation: tab-flicker 4.5s linear infinite;
+}
+
+@keyframes tab-flicker {
+  0%, 60%, 68%, 100% { opacity: 0.6; scale: 1; }
+  62%                { opacity: 1;   scale: 1.1; }
+  64%                { opacity: 0.5; scale: 1; }
+  66%                { opacity: 1;   scale: 1.12; }
+}
+
+/* Extreme: a faster red pulse and a ring round the tab. */
+.web-tab--extreme::before {
+  animation: tab-alarm 1.4s ease-in-out infinite;
+}
+
+.web-tab--extreme::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--event) 70%, transparent);
+  pointer-events: none;
+  animation: tab-ring 1.4s ease-out infinite;
+}
+
+@keyframes tab-alarm {
+  0%, 100% { opacity: 0.6; scale: 0.95; }
+  50%      { opacity: 1;   scale: 1.08; }
+}
+
+@keyframes tab-ring {
+  0%   { opacity: 0.9; scale: 0.9; }
+  100% { opacity: 0;   scale: 1.04; }
+}
+
+/* Dark theme: the moon logo. */
+[data-theme="dark"] .web-brand-img--light { display: none; }
+[data-theme="dark"] .web-brand-img--dark  { display: block; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .web-brand-img--light { display: none; }
+  :root:not([data-theme="light"]) .web-brand-img--dark  { display: block; }
+}
+
+/* On the web the version is shown in Settings > About, not on the splash. */
+.splash-bg--web .splash-version {
+  display: none;
+}
+
+@media (max-width: 1240px) {
+  .web-brand-name { display: none; }
+  /* The magnifier alone, still a tab's padding from its neighbours. */
+  .web-brand { padding: 0 calc(clamp(11px, 2.2vw, 22px) - 6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-brand-pill { transition: none; }
+  .web-brand--active .web-brand-pill { scale: none; }
+  .web-brand-img,
+  .web-brand-glyph,
+  .web-brand-words,
+  .web-brand-search-word { transition: none; }
+  .web-brand:hover .web-brand-img,
+  .web-brand--search:hover .web-brand-glyph { rotate: none; scale: none; }
+  /* The glow still shows, it just holds still. */
+  .web-tab--event::before { animation: none; }
+  .web-tab--extreme::after { display: none; }
+}
+
+.web-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: web-page-in 0.52s ease both;
+}
+
+@keyframes web-page-in {
+  0%        { opacity: 0; transform: translateY(6px); }
+  40%, 100% { opacity: 1; transform: none; }
+}
+
+:root[data-shell="desktop"] {
+  scrollbar-gutter: stable;
+}
+
+/* Top-level cards only: a card nested in another rides in with its parent. */
+.web-page .card:not(.card .card) {
+  animation: web-card-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--web-card-delay, 0ms);
+}
+
+@keyframes web-card-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+
+:is(.web-page, .wh-hero, .wh-lower) > :nth-child(2) { --web-card-delay: 35ms; }
+:is(.web-page, .wh-hero, .wh-lower) > :nth-child(3) { --web-card-delay: 70ms; }
+:is(.web-page, .wh-hero, .wh-lower) > :nth-child(4) { --web-card-delay: 105ms; }
+:is(.web-page, .wh-hero, .wh-lower) > :nth-child(n + 5) { --web-card-delay: 140ms; }
+
+.app--revealed .web-page { animation-name: web-page-reveal; }
+.app--revealed .web-page .card:not(.card .card) { animation-name: web-card-reveal; }
+
+@keyframes web-page-reveal {
+  0%        { opacity: 0; transform: translateY(6px); }
+  40%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes web-card-reveal {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-page,
+  .web-page .card:not(.card .card) { animation: none; }
+}
+
+/* The page's own cards manage their spacing through the flex gap. */
+.web-page > .card,
+.web-dx-pane > .card {
+  margin-bottom: 0;
+}

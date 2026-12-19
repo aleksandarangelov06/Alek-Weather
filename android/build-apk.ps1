@@ -2,10 +2,12 @@
 #
 #   powershell -ExecutionPolicy Bypass -File android\build-apk.ps1            # debug
 #   powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Release   # signed
+#   ... -Release -Play    # Play Store bundle (.aab): no self-updater
+#   ... -Wear             # also the Wear OS app (AlekWeather-wear[-debug].apk)
 #
 # -Release needs android\keystore.properties (gitignored).
 
-param([switch]$Release)
+param([switch]$Release, [switch]$Play, [switch]$Wear)
 
 $ErrorActionPreference = 'Stop'
 
@@ -36,22 +38,40 @@ Copy-Item -Recurse -Force (Join-Path $root 'dist\*') $assets
 
 $variant = if ($Release) { 'Release' } else { 'Debug' }
 $flavour = $variant.ToLower()
+# github: the sideloaded APK with the self-updater. play: the Play build without it.
+$store = if ($Play) { 'play' } else { 'github' }
+$storeTask = (Get-Culture).TextInfo.ToTitleCase($store)
 
 if ($Release -and -not (Test-Path (Join-Path $android 'keystore.properties'))) {
     throw 'keystore.properties missing; -Release would produce an unsigned APK.'
 }
 
-Write-Host "==> Assembling APK (gradle, $flavour)" -ForegroundColor Cyan
+$tasks = @(if ($Play) { ":app:bundle$storeTask$variant" } else { ":app:assemble$storeTask$variant" })
+if ($Wear) { $tasks += ":wear:assemble$variant" }
+
+Write-Host "==> Building (gradle, $store $flavour$(if ($Wear) { ' + wear' }))" -ForegroundColor Cyan
 Push-Location $android
 try {
-    & $gradle --no-daemon ":app:assemble$variant"
-    if ($LASTEXITCODE -ne 0) { throw "gradle assemble$variant failed ($LASTEXITCODE)" }
+    & $gradle --no-daemon @tasks
+    if ($LASTEXITCODE -ne 0) { throw "gradle $($tasks -join ' ') failed ($LASTEXITCODE)" }
 } finally { Pop-Location }
 
-$apk = Join-Path $android "app\build\outputs\apk\$flavour\app-$flavour.apk"
-$out = if ($Release) { Join-Path $root 'AlekWeather.apk' }
-       else { Join-Path $root 'AlekWeather-debug.apk' }
-Copy-Item -Force $apk $out
+if ($Play) {
+    $built = Join-Path $android "app\build\outputs\bundle\$store$variant\app-$store-$flavour.aab"
+    $out = Join-Path $root "AlekWeather-play$(if (-not $Release) { '-debug' }).aab"
+} else {
+    $built = Join-Path $android "app\build\outputs\apk\$store\$flavour\app-$store-$flavour.apk"
+    $out = if ($Release) { Join-Path $root 'AlekWeather.apk' }
+           else { Join-Path $root 'AlekWeather-debug.apk' }
+}
+Copy-Item -Force $built $out
+
+if ($Wear) {
+    $wearApk = Join-Path $android "wear\build\outputs\apk\$flavour\wear-$flavour.apk"
+    $wearOut = Join-Path $root "AlekWeather-wear$(if (-not $Release) { '-debug' }).apk"
+    Copy-Item -Force $wearApk $wearOut
+    Write-Host "==> Wear: $wearOut" -ForegroundColor Green
+}
 
 $size = [math]::Round((Get-Item $out).Length / 1MB, 2)
 Write-Host ''

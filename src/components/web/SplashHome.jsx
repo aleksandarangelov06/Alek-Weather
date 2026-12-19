@@ -75,6 +75,7 @@ export function SplashHome({
     <div className={`splash-home${exiting ? ' splash-home--exit' : ''}${busy ? ' splash-home--busy' : ''}${empty ? ' splash-home--empty' : ''}`}>
       <div className="splash-search">
         <SearchBar
+          unit={unit}
           key={seed?.n ?? 0}
           initialQuery={seed?.char}
           autoFocus={!!seed}

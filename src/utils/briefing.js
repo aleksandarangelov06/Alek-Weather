@@ -19,7 +19,7 @@ export const PARTS = [
   { id: 'evening',   label: 'Evening',   from: 18, to: 22 },
 ]
 
-/** What to wear for a feels-like temperature (°F), warmest first. WeatherOverview uses it too. */
+/** What to wear for a feels-like temperature (°F), warmest first. */
 export const OUTFITS = [
   { min: 100, text: 'Stay cool, drink water', item: 'tank' },
   { min: 90, text: 'T-shirt and shorts', item: 'shorts' },
@@ -33,6 +33,34 @@ export const OUTFITS = [
   { min: 10, text: 'Heavy layers, hat and gloves', item: 'beanie' },
   { min: -Infinity, text: 'Warmest layers, limit time outside', item: 'mitten' },
 ]
+
+/**
+ * Each piece to put on for an outfit's item (from OUTFITS), plus boots or an umbrella:
+ * the Briefing draws one icon per piece. Colder items add a layer underneath and, below
+ * 20°F feels like, a hat, a scarf and gloves.
+ */
+const PIECES = {
+  tank: ['tank'],
+  shorts: ['tshirt', 'shorts'],
+  shirt: ['tshirt'],
+  longsleeve: ['longsleeve'],
+  hoodie: ['hoodie'],
+  jacket: ['jacket'],
+  coat: ['longsleeve', 'coat'],
+  parka: ['hoodie', 'coat', 'beanie'],
+  beanie: ['beanie', 'scarf', 'coat', 'gloves'],
+  mitten: ['beanie', 'scarf', 'coat', 'gloves'],
+}
+export const PIECE_LABELS = {
+  tank: 'Tank top', tshirt: 'T-shirt', shorts: 'Shorts', longsleeve: 'Long sleeves', hoodie: 'Hoodie',
+  jacket: 'Jacket', coat: 'Coat', beanie: 'Hat', scarf: 'Scarf', gloves: 'Gloves',
+  umbrella: 'Umbrella', boots: 'Boots',
+}
+export function outfitPieces(item, accessory = null) {
+  const pieces = [...(PIECES[item] ?? [])]
+  if (accessory) pieces.push(accessory)
+  return pieces
+}
 
 export function outfitFor(feels) {
   if (feels == null || Number.isNaN(feels)) return null
@@ -424,9 +452,9 @@ export function buildBriefing({
       indicesFor(hourly, dateStr, Math.max(18, from), 22).map(i => feelsAt(hourly, i)), 'min',
     ))
     if (morning && warmer && rank(base) - rank(warmer) >= 2) {
-      then = { when: 'afternoon', text: warmer.text }
+      then = { when: 'afternoon', text: warmer.text, item: warmer.item }
     } else if (evening && colder && rank(colder) - rank(base) >= 2) {
-      then = { when: 'evening', text: colder.text }
+      then = { when: 'evening', text: colder.text, item: colder.item }
     }
     const wets = idx.map(i => hourWet(hourly, i)).filter(Boolean)
     const sure = wets.filter(w => w.sure)
@@ -440,7 +468,10 @@ export function buildBriefing({
         : (sure.length ? ', bring an umbrella' : ', an umbrella just in case')
     }
     const thenText = then ? `Then ${lowerFirst(then.text)} by the ${then.when}` : null
-    outfit = { when, text, then: thenText, item: base.item, accessory, feels: dressFeels }
+    outfit = {
+      when, text, then: thenText, item: base.item, accessory, feels: dressFeels,
+      later: then && { when: then.when, item: then.item },
+    }
   }
 
   // ── Watch out ──

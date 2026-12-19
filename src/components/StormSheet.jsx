@@ -11,6 +11,36 @@ const freshImpl = () => { StormCenterImpl = makeImpl() }
 
 const KIND_ICON = { extreme: TriangleAlert, storm: Zap, rain: CloudRain, snow: Snowflake }
 
+// How loudly the header's storm button calls: still when a storm is only ahead, then a
+// glow, a pulse, and a flash for the worst (an extreme level or a warning in force).
+function stormUrgency({ mode, kind, level }) {
+  if (mode !== 'live') return 'ahead'
+  if (kind === 'extreme' || level.index >= 4) return 'flash'
+  if (level.index >= 2) return 'pulse'
+  return 'glow'
+}
+
+const URGENCY_WORDS = { ahead: 'storm ahead', glow: 'storm nearby', pulse: 'storm now', flash: 'dangerous storm now' }
+
+/** The phone's way into the Storm Center: a round button in the header, beside Settings. */
+export function StormHeaderButton({ event, tint, onOpen }) {
+  const Icon = KIND_ICON[event.kind] ?? Zap
+  const urgency = stormUrgency(event)
+  return (
+    <button
+      type="button"
+      className={`header-icon-btn storm-hdr-btn storm-hdr-btn--${urgency}`}
+      style={{ '--sc-tint': tint ?? event.level.color }}
+      onPointerDown={preloadStormCenter}
+      onClick={onOpen}
+      aria-label={`Storm Center: ${event.label}, ${URGENCY_WORDS[urgency]}, ${event.level.label.toLowerCase()} risk`}
+      title={`Storm Center: ${event.label}`}
+    >
+      <Icon size={20} strokeWidth={2.3} aria-hidden="true" />
+    </button>
+  )
+}
+
 export function StormCenterBanner({ kind, label, tint, phase, onOpen }) {
   const Icon = KIND_ICON[kind] ?? Zap
   return (

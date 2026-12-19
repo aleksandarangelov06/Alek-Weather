@@ -1,0 +1,630 @@
+/* Weather alerts and the alert sheet. Part of App.css; the parts load in order. */
+
+/* ── Weather Alerts ── */
+.alerts-card {
+  padding-bottom: 14px;
+}
+
+.alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alert-row-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.alert-row {
+  --alert-color: var(--text-secondary);
+  /* For the connected-layout tint rules shared with At a Glance's banners. */
+  --glance-c: var(--alert-color);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px 10px 10px;
+  border: none;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--alert-color) 12%, transparent);
+  color: var(--text-primary);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.alert-row:hover {
+  background: color-mix(in srgb, var(--alert-color) 18%, transparent);
+}
+
+.alert-row-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--alert-color) 22%, transparent);
+  color: color-mix(in oklab, var(--alert-color) 80%, var(--text-primary));
+}
+
+.alert-row-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alert-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.alert-row-event {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alert-row-when {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.alert-row-area {
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alert-row-chevron {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+/* The severity chip, in the alert sheet's header (AlertModal). */
+.alert-chip {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.alert-map-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 38px;
+  background: var(--hover-subtle);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: background 0.15s, color 0.15s;
+}
+
+.alert-map-btn:hover {
+  background: var(--hover-medium);
+  color: var(--text-primary);
+}
+
+:root[data-shell="mobile"] .alert-row-wrap .alert-map-btn {
+  display: none;
+}
+
+.alert-sheet-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.alert-sheet-actions .alert-map-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+/* ── Alert bottom sheet ── */
+.alert-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 600;
+  animation: alertFadeIn 0.2s ease;
+}
+
+@keyframes alertFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Centered dialog box on every screen size (desktop only widens it below). */
+.alert-sheet {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(85vh, 720px);
+  background: var(--card-bg);
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 601;
+  font-family: var(--font);
+  color: var(--text-primary);
+  animation: alertPop 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.alert-sheet-scroll {
+  overflow-y: auto;
+  flex: 1;
+  padding: 16px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Firefox: same slim, trackless bar the WebKit rules below produce. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--bar-track-bg) transparent;
+}
+
+.alert-sheet-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.alert-sheet-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 8px 0;
+}
+
+.alert-sheet-scroll::-webkit-scrollbar-thumb {
+  background: var(--bar-track-bg);
+  border-radius: 2px;
+}
+
+.alert-sheet-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+}
+
+/* Keeps the centering transform while adding a subtle scale/fade pop. */
+@keyframes alertPop {
+  from { transform: translate(-50%, -50%) scale(0.96); opacity: 0; }
+  to   { transform: translate(-50%, -50%) scale(1);    opacity: 1; }
+}
+
+.alert-sheet-head {
+  position: relative;
+  flex-shrink: 0;
+  padding: 20px 64px 0 20px;
+}
+
+.alert-sheet-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  /* Pulled toward the text colour, so yellows still read on a white card. */
+  color: color-mix(in oklab, var(--alert-color) 82%, var(--text-primary));
+}
+
+.alert-sheet-severity {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.alert-sheet-severity::before {
+  content: '·';
+  margin-right: 6px;
+}
+
+.alert-sheet-event {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.alert-close-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: var(--hover-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.alert-close-btn:hover {
+  background: var(--hover-medium);
+}
+
+.alert-sheet-times {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  flex-shrink: 0;
+  margin: 16px 20px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.alert-sheet-times > div {
+  min-width: 0;
+  padding: 10px 12px 10px 0;
+}
+
+.alert-sheet-times > div + div {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.alert-sheet-times dt {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.alert-sheet-times dd {
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alert-sheet-headline {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--alert-color);
+  color: var(--text-primary);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.alert-sheet-description {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.6;
+}
+
+.alert-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* Section heads over a rule, as on the Storm Center. */
+.alert-sheet-section-title {
+  margin: 0 0 6px;
+  padding-top: 10px;
+  border-top: 2px solid var(--border);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.alert-sheet-section p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+/* The ways on: the Storm Center (phones) and the affected area. */
+.alert-sheet-foot {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 12px 20px calc(14px + var(--sa-bottom));
+  border-top: 1px solid var(--border);
+}
+
+.alert-sheet-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.alert-sheet-btn:hover {
+  background: var(--hover-subtle);
+}
+
+.alert-sheet-btn:active {
+  background: var(--hover-medium);
+}
+
+/* Alert sheet follows sky-level card styling */
+.sky-lvl-slight .alert-sheet  { background: var(--sky-card, #5a6d85); --text-primary: #fff; --temp-light: 0; --text-secondary: rgba(255,255,255,0.80); --text-tertiary: rgba(255,255,255,0.55); color: #fff; }
+.sky-lvl-medium .alert-sheet  { background: var(--sky-card, #4d6078); --text-primary: #fff; --temp-light: 0; --text-secondary: rgba(255,255,255,0.80); --text-tertiary: rgba(255,255,255,0.55); color: #fff; }
+.sky-lvl-dark .alert-sheet    { background: var(--sky-card, #3e5068); --text-primary: #fff; --temp-light: 0; --text-secondary: rgba(255,255,255,0.80); --text-tertiary: rgba(255,255,255,0.55); color: #fff; }
+.sky-lvl-darkest .alert-sheet { background: var(--sky-card, #324055); --text-primary: #fff; --temp-light: 0; --text-secondary: rgba(255,255,255,0.80); --text-tertiary: rgba(255,255,255,0.55); color: #fff; }
+[data-theme="dark"] .alert-sheet,
+[data-theme="dark"] .sky-lvl-slight .alert-sheet,
+[data-theme="dark"] .sky-lvl-medium .alert-sheet,
+[data-theme="dark"] .sky-lvl-dark .alert-sheet,
+[data-theme="dark"] .sky-lvl-darkest .alert-sheet { background: var(--card-bg); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sky-lvl-slight .alert-sheet,
+  :root:not([data-theme="light"]) .sky-lvl-medium .alert-sheet,
+  :root:not([data-theme="light"]) .sky-lvl-dark .alert-sheet,
+  :root:not([data-theme="light"]) .sky-lvl-darkest .alert-sheet { background: var(--card-bg); }
+}
+
+.sky-lvl-slight :is(.search-overlay, .detail-page)  { background: var(--sky-card-deep, #445468); }
+.sky-lvl-medium :is(.search-overlay, .detail-page)  { background: var(--sky-card-deep, #38495c); }
+.sky-lvl-dark :is(.search-overlay, .detail-page)    { background: var(--sky-card-deep, #2b3a4e); }
+.sky-lvl-darkest :is(.search-overlay, .detail-page) { background: var(--sky-card-deep, #1f2c3e); }
+[data-theme="dark"] .sky-lvl-slight :is(.search-overlay, .detail-page),
+[data-theme="dark"] .sky-lvl-medium :is(.search-overlay, .detail-page),
+[data-theme="dark"] .sky-lvl-dark :is(.search-overlay, .detail-page),
+[data-theme="dark"] .sky-lvl-darkest :is(.search-overlay, .detail-page) { background: var(--card-bg); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sky-lvl-slight :is(.search-overlay, .detail-page),
+  :root:not([data-theme="light"]) .sky-lvl-medium :is(.search-overlay, .detail-page),
+  :root:not([data-theme="light"]) .sky-lvl-dark :is(.search-overlay, .detail-page),
+  :root:not([data-theme="light"]) .sky-lvl-darkest :is(.search-overlay, .detail-page) { background: var(--card-bg); }
+}
+
+/* Radar floating buttons + search follow sky-level card styling */
+.sky-lvl-slight .radar-zoom-btn,
+.sky-lvl-slight .radar-locate-btn,
+.sky-lvl-slight .radar-expand-btn--floating  { background: var(--sky-card, #5a6d85); color: rgba(255,255,255,0.80); }
+.sky-lvl-medium .radar-zoom-btn,
+.sky-lvl-medium .radar-locate-btn,
+.sky-lvl-medium .radar-expand-btn--floating  { background: var(--sky-card, #4d6078); color: rgba(255,255,255,0.80); }
+.sky-lvl-dark .radar-zoom-btn,
+.sky-lvl-dark .radar-locate-btn,
+.sky-lvl-dark .radar-expand-btn--floating    { background: var(--sky-card, #3e5068); color: rgba(255,255,255,0.80); }
+.sky-lvl-darkest .radar-zoom-btn,
+.sky-lvl-darkest .radar-locate-btn,
+.sky-lvl-darkest .radar-expand-btn--floating { background: var(--sky-card, #324055); color: rgba(255,255,255,0.80); }
+
+.sky-lvl-slight  .radar-expanded .radar-controls { background: var(--sky-card, #5a6d85); }
+.sky-lvl-medium  .radar-expanded .radar-controls { background: var(--sky-card, #4d6078); }
+.sky-lvl-dark    .radar-expanded .radar-controls { background: var(--sky-card, #3e5068); }
+.sky-lvl-darkest .radar-expanded .radar-controls { background: var(--sky-card, #324055); }
+
+/* Radar ticks: boost visibility against dark sky-level backgrounds */
+.sky-lvl-slight .radar-tick,
+.sky-lvl-medium .radar-tick,
+.sky-lvl-dark .radar-tick,
+.sky-lvl-darkest .radar-tick { background: rgba(255,255,255,0.30); }
+
+.sky-lvl-slight .radar-tick--hour,
+.sky-lvl-medium .radar-tick--hour,
+.sky-lvl-dark .radar-tick--hour,
+.sky-lvl-darkest .radar-tick--hour { background: rgba(255,255,255,0.65); }
+
+.sky-lvl-slight .radar-tick--active,
+.sky-lvl-medium .radar-tick--active,
+.sky-lvl-dark .radar-tick--active,
+.sky-lvl-darkest .radar-tick--active { background: var(--accent); }
+
+.sky-lvl-slight .radar-tick-label,
+.sky-lvl-medium .radar-tick-label,
+.sky-lvl-dark .radar-tick-label,
+.sky-lvl-darkest .radar-tick-label { color: rgba(255,255,255,0.65); }
+
+.sky-lvl-slight .radar-now-divider,
+.sky-lvl-medium .radar-now-divider,
+.sky-lvl-dark .radar-now-divider,
+.sky-lvl-darkest .radar-now-divider { border-left-color: rgba(255,255,255,0.65); }
+
+.sky-lvl-slight .radar-source,
+.sky-lvl-medium .radar-source,
+.sky-lvl-dark .radar-source,
+.sky-lvl-darkest .radar-source { color: rgba(255,255,255,0.60); }
+
+[data-theme="dark"] .radar-zoom-btn,   [data-theme="dark"] .radar-locate-btn,   [data-theme="dark"] .radar-expand-btn--floating,
+[data-theme="dark"] .search-bar,       [data-theme="dark"] .search-dropdown,
+[data-theme="dark"] .sky-lvl-slight .radar-zoom-btn,   [data-theme="dark"] .sky-lvl-slight .radar-locate-btn,   [data-theme="dark"] .sky-lvl-slight .radar-expand-btn--floating,
+[data-theme="dark"] .sky-lvl-medium .radar-zoom-btn,   [data-theme="dark"] .sky-lvl-medium .radar-locate-btn,   [data-theme="dark"] .sky-lvl-medium .radar-expand-btn--floating,
+[data-theme="dark"] .sky-lvl-dark .radar-zoom-btn,     [data-theme="dark"] .sky-lvl-dark .radar-locate-btn,     [data-theme="dark"] .sky-lvl-dark .radar-expand-btn--floating,
+[data-theme="dark"] .sky-lvl-darkest .radar-zoom-btn,  [data-theme="dark"] .sky-lvl-darkest .radar-locate-btn,  [data-theme="dark"] .sky-lvl-darkest .radar-expand-btn--floating,
+[data-theme="dark"] .sky-lvl-slight .search-overlay .search-bar,   [data-theme="dark"] .sky-lvl-slight .search-dropdown,
+[data-theme="dark"] .sky-lvl-medium .search-overlay .search-bar,   [data-theme="dark"] .sky-lvl-medium .search-dropdown,
+[data-theme="dark"] .sky-lvl-dark .search-overlay .search-bar,     [data-theme="dark"] .sky-lvl-dark .search-dropdown,
+[data-theme="dark"] .sky-lvl-darkest .search-overlay .search-bar,  [data-theme="dark"] .sky-lvl-darkest .search-dropdown { background: var(--card-bg); color: var(--text-secondary); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sky-lvl-slight .search-overlay .search-bar,   :root:not([data-theme="light"]) .sky-lvl-slight .search-dropdown,
+  :root:not([data-theme="light"]) .sky-lvl-medium .search-overlay .search-bar,   :root:not([data-theme="light"]) .sky-lvl-medium .search-dropdown,
+  :root:not([data-theme="light"]) .sky-lvl-dark .search-overlay .search-bar,     :root:not([data-theme="light"]) .sky-lvl-dark .search-dropdown,
+  :root:not([data-theme="light"]) .sky-lvl-darkest .search-overlay .search-bar,  :root:not([data-theme="light"]) .sky-lvl-darkest .search-dropdown { background: var(--card-bg); color: var(--text-secondary); }
+}
+
+/* ── Alert dialog on desktop ── */
+@media (min-width: 1100px) {
+  .alert-sheet {
+    width: min(900px, calc(100vw - 96px));
+    max-height: min(88vh, 860px);
+  }
+
+  .alert-sheet-scroll {
+    padding-bottom: 24px;
+  }
+
+  .alert-sheet-head       { padding: 24px 72px 0 26px; }
+  .alert-sheet-times      { margin-left: 26px; margin-right: 26px; }
+  .alert-close-btn        { top: 20px; right: 20px; }
+  .alert-sheet-scroll     { padding-left: 26px; padding-right: 26px; }
+  .alert-sheet-foot       { padding-left: 26px; padding-right: 26px; }
+  .alert-sheet-event      { font-size: 28px; }
+  .alert-sheet-description { font-size: 15px; line-height: 1.7; }
+  .alert-sheet-section p  { font-size: 15px; }
+
+}
+
+.alert-map-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  animation: alertFadeIn 0.2s ease;
+}
+
+.alert-map-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.alert-map-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.alert-map-event {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.alert-map-area {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alert-map-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.alert-map {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+}
+
+.alert-area-shape {
+  stroke: var(--alert-color, var(--cond-red));
+  fill: var(--alert-color, var(--cond-red));
+}
+
+.alert-map-note {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 500;
+  margin: 0;
+  max-width: calc(100% - 28px);
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.alert-map-wrap .alert-map .leaflet-bar {
+  border: none;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.alert-map-wrap .alert-map .leaflet-bar a,
+.alert-map-wrap .alert-map .leaflet-bar a:first-child,
+.alert-map-wrap .alert-map .leaflet-bar a:last-child {
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  font-size: 20px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.alert-map-wrap .alert-map .leaflet-bar a:hover {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+.alert-map-wrap .alert-map .leaflet-bar a.leaflet-disabled {
+  opacity: 0.45;
+  background: var(--card-bg);
+  color: var(--text-tertiary);
+}
+
+:root[data-shell="mobile"] .alert-map-wrap .alert-map .leaflet-bar {
+  display: none;
+}

@@ -69,6 +69,8 @@ Quiet hours are 10 pm to 7 am on the phone's clock, not the place's, so travelin
 - **Weather alerts:** each NWS alert for the location (`status=actual`, so no test messages), once. Up to 200 alert IDs are remembered. Severe and Extreme alerts go to the loud channel at any hour; lesser ones wait until 7 am. An update or cancellation names the alert it replaces in `references`, and takes over that alert's notification: an extension replaces it silently, while a new event or higher severity alerts again. Each alert notification times out at the alert's `ends` (or `expires`).
 - **Tomorrow:** a summary of tomorrow, once a day, at the time picked in Settings (6 pm by default). It leads with what to wear, using the Briefing card's rules (`OUTFITS` in `src/utils/briefing.js`, ported to `NotifyLogic.outfitText`; keep the two in step). An hourly run that finds the time within 75 minutes books a one-off run for that minute. If Doze delays it, the next hourly run sends it instead, up to 3 hours late.
 
+- **Rain starting soon** (its own switch and channel): rain or snow about to start where you are, read from Open-Meteo's 15-minute nowcast. It needs a dry step now and a dry step just before (so a gap in ongoing rain doesn't count), then a wet step that lasts: one with a wet step after it, or one heavy enough alone. Within 45 minutes it notifies; 45 minutes to 2 hours out, it books a run for half an hour before the start, when the nowcast knows better. A start within 90 minutes of the last one notified is the same rain. In quiet hours only heavy rain or snow gets through. The rules are `NotifyLogic.soonRain` and the functions after it.
+
 These rules only look at the forecast. The page's current-conditions logic (station reports, radar, the nowcast) isn't used here, and nothing notifies about what the sky is doing this minute.
 
 WorkManager keeps the schedule in its own database, so it survives reboots, force-stops and app updates without a boot receiver of ours. Doze can push a run into the next maintenance window, so treat "hourly" as a minimum gap rather than a promise. A run that fails on the network retries with backoff instead of waiting an hour.
@@ -100,13 +102,13 @@ The app updates itself from GitHub Releases, in one of two ways. Both live in `A
 
 ### Toolchain
 
-You need JDK 17, Gradle 8.7, and the Android SDK platform and build-tools 34, all under `~/android-tools`. The build script points `JAVA_HOME` and `ANDROID_HOME` at them itself, so nothing has to be on your `PATH` and there's no `local.properties` to keep out of the repo.
+You need JDK 17, Gradle 8.7, the Android SDK platform 35 and build-tools 34, all under `~/android-tools`. The build script points `JAVA_HOME` and `ANDROID_HOME` at them itself, so nothing has to be on your `PATH` and there's no `local.properties` to keep out of the repo.
 
 ```text
 ~/android-tools/
-  jdk/jdk-17.*/     Temurin 17. JDK 21 and later won't work with AGP 8.2.2.
-  gradle-8.7/       Gradle 8.x. AGP 8.2.2 doesn't support Gradle 9.
-  sdk/              ANDROID_HOME: cmdline-tools/latest, platforms/android-34,
+  jdk/jdk-17.*/     Temurin 17.
+  gradle-8.7/       Gradle 8.7 or a later 8.x. AGP 8.6 needs at least 8.7.
+  sdk/              ANDROID_HOME: cmdline-tools/latest, platforms/android-35,
                     build-tools/34.0.0, platform-tools
 ```
 
@@ -117,7 +119,7 @@ $env:JAVA_HOME = "$env:USERPROFILE\android-tools\jdk\jdk-17.0.20+8"   # your JDK
 $sdk = "$env:USERPROFILE\android-tools\sdk"
 & "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" --sdk_root=$sdk --licenses
 & "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" --sdk_root=$sdk `
-    platform-tools "platforms;android-34" "build-tools;34.0.0"
+    platform-tools "platforms;android-35" "build-tools;34.0.0"
 ```
 
 The script finds any `jdk-17*` folder by itself, so a newer 17.x patch release is fine.
@@ -136,9 +138,17 @@ powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 
 # signed release: AlekWeather.apk
 powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Release
+
+# add -Wear to any of these for the watch app too: AlekWeather-wear[-debug].apk
+powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Release -Wear
+
+# the Play Store bundle (no self-updater): AlekWeather-play.aab
+powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Release -Play
 ```
 
-`build-apk.ps1` runs `npm run build` and wipes `app/src/main/assets`, so stale hashed bundles don't pile up. It then copies `dist/` in, runs Gradle's `assembleDebug` or `assembleRelease`, and copies the APK to the repo root. The assets folder and both APKs are gitignored.
+There are two product flavors. `github` is the sideloaded APK, with the self-updater. `play` leaves it out: `BuildConfig.SELF_UPDATE` is false, the `AndroidUpdate` bridge isn't registered (so the page hides App updates), and `src/play/AndroidManifest.xml` removes the install permissions and the updater's receivers. Gradle task names carry the flavor: `assembleGithubRelease`, `bundlePlayRelease`, `testGithubDebugUnitTest`.
+
+`build-apk.ps1` runs `npm run build` and wipes `app/src/main/assets`, so stale hashed bundles don't pile up. It then copies `dist/` in, runs Gradle's `assembleGithubDebug` or `assembleGithubRelease` (or the Play bundle), and copies the APK to the repo root. The assets folder and both APKs are gitignored.
 
 Debug builds are marked debuggable, so don't publish them. Anything you share should be a `-Release` build.
 
@@ -203,9 +213,31 @@ After that, the app updates itself (see [Updates](#updates)). You can also insta
 
 Some groundwork is already in place: release builds are signed with their own keystore, and `versionCode` goes up on every release. What's still missing:
 
-- **A bundle, not an APK.** Play takes an `.aab`, built with the `:app:bundleRelease` task. Run `~/android-tools/gradle-8.7/bin/gradle.bat :app:bundleRelease` from this folder, with `JAVA_HOME` and `ANDROID_HOME` set the way `build-apk.ps1` sets them.
-- **A newer target SDK.** Play's target API requirement has moved past 34, so `compileSdk`/`targetSdk`, and probably the Android Gradle Plugin, would need raising first.
-- **No self-updater.** Play doesn't allow apps to update themselves outside the store, so a Play build would have to drop the updater and `REQUEST_INSTALL_PACKAGES`.
+Done: the `play` flavor builds an `.aab` without the self-updater (`build-apk.ps1 -Release -Play`), and the app targets API 35. What's still missing:
+
+- **A newer target SDK, eventually.** Play raises its minimum every August. Moving to 36 means handling Android 16's changes: the portrait lock is ignored on large screens, and predictive back can't be opted out of.
 - **A privacy policy,** since the app asks for location.
+- **The watch app as a Play release** of its own, with the same package name and a higher `versionCode` than the phone's (it already starts at 1000001).
 
 The location question is worth getting ahead of in review. Location is only used for local weather. The coordinates go to the weather services the app reads from and to BigDataCloud to name the place, and nowhere else.
+
+## Wear OS
+
+The `:wear` module is a watch app with a tile and a complication. It shares the phone app's package name (`com.alekweather.app`) and signing key, which the Data Layer needs to connect the two, but it's a separate APK that goes on the watch.
+
+- **Where it gets the place:** `WearSync.kt` on the phone puts the notification place (the one the widgets follow) and the temperature unit at `/alek/place` in the Data Layer whenever the page syncs its settings. `PlaceListenerService` on the watch stores it. The watch app also reads it when opened, in case the listener missed it. No Play services on the phone, or no watch: the put fails quietly.
+- **The forecast:** the watch fetches Open-Meteo itself (`Forecast.kt`), every 30 minutes through `RefreshWorker`, and redraws the tile and complications after each fetch. The phone's radar and station checks don't run there, so the watch is a glance at the forecast, and says when it was fetched.
+- **The tile** (`WeatherTileService`): the place, now, today's high and low, the next four hours. Tapping it opens the watch app.
+- **The complication** (`WeatherComplicationService`): short text (`52°`), long text (`52° Partly Cloudy`, high and low as the title), or a ranged value (now between today's low and high), each with a one-color icon.
+- **Conditions** (`Conditions.kt`) copies the labels and color icons of `WidgetModel.CODES`; keep the two in step.
+
+Notifications need nothing from the watch app: Wear OS mirrors the phone's notifications, rain starting soon included.
+
+To install, build with `-Wear`, then with the watch paired over Wi-Fi debugging:
+
+```powershell
+adb connect <watch-ip>:<port>
+adb -s <watch-ip>:<port> install -r AlekWeather-wear.apk
+```
+
+A debug watch app only connects to a debug phone app, and a release one to a release one, since the signatures have to match.

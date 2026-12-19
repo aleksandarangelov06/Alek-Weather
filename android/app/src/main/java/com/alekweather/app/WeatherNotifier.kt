@@ -21,6 +21,8 @@ object WeatherNotifier {
     const val CHANNEL_ALERTS = "weather_alerts"
     /** Precipitation on the way. */
     const val CHANNEL_RAIN = "weather_rain"
+    /** Rain or snow starting where you are within the hour, from the 15-minute nowcast. */
+    const val CHANNEL_SOON = "weather_soon"
     /** The evening summary of tomorrow: no sound by default. */
     const val CHANNEL_DAILY = "weather_daily"
 
@@ -49,6 +51,10 @@ object WeatherNotifier {
                 channel(
                     CHANNEL_RAIN, "Rain, snow & storms", NotificationManager.IMPORTANCE_DEFAULT,
                     "When precipitation is on the way",
+                ),
+                channel(
+                    CHANNEL_SOON, "Rain starting soon", NotificationManager.IMPORTANCE_DEFAULT,
+                    "When rain or snow is about to start where you are",
                 ),
                 channel(
                     CHANNEL_DAILY, "Weather tomorrow", NotificationManager.IMPORTANCE_LOW,

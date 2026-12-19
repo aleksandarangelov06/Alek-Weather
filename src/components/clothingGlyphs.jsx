@@ -111,6 +111,17 @@ export function Mitten(props) {
   )
 }
 
+// Wrapped round the neck, one end hanging down with a fringe.
+export function Scarf(props) {
+  return (
+    <Glyph {...props}>
+      <path d="M5 5c2.5 2 11.5 2 14 0v4.5c-2.5 2-11.5 2-14 0z" />
+      <path d="M13 11v9.5h4v-9" />
+      <path d="M14 20.5V22M16 20.5V22" />
+    </Glyph>
+  )
+}
+
 export function RainUmbrella({ className = '', ...props }) {
   return (
     <Glyph {...props} className={`rain-umbrella ${className}`.trim()} style={{ overflow: 'visible', ...props.style }}>

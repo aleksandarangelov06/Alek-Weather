@@ -92,6 +92,17 @@
   animation: wm-dock-in 0.42s var(--wm-ease) both;
 }
 .wm-dock::-webkit-scrollbar { display: none; }
+
+/* Faded edges where the cards run on past the panel (set from MapHome). */
+@property --dock-fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --dock-fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.wm-dock {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--dock-fade-start), #000 calc(100% - var(--dock-fade-end)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--dock-fade-start), #000 calc(100% - var(--dock-fade-end)), transparent);
+  transition: --dock-fade-start 0.25s ease, --dock-fade-end 0.25s ease;
+}
+.wm-dock[data-more-start] { --dock-fade-start: 36px; }
+.wm-dock[data-more-end] { --dock-fade-end: 64px; }
 .wm-dock > * {
   pointer-events: auto;
   flex-shrink: 0;
@@ -658,6 +669,14 @@
   color: #fff;
   scale: 1.12;
 }
+.wm .wm-site.is-auto span.aw-glass {
+  border-color: var(--accent, #2f6fed);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2f6fed) 45%, transparent), 0 4px 10px -4px rgba(0, 0, 0, 0.3);
+}
+.wm-site-pick--auto {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+.wm-site-pick--auto + .wm-layers-note { margin-top: 6px; }
 .wm-sites--small .wm-site span {
   padding: 1px 5px;
   font-size: 9px;
@@ -789,6 +808,18 @@
   padding: 14px 14px 10px 22px;
   border-bottom: 1px solid var(--wm-rim);
 }
+/* Controls an overlay's body puts up beside the title, like the Briefing's day switch. */
+.wm-overlay-head-slot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.wm-overlay-head-slot > .glance-head {
+  flex: 1;
+  margin: 0;
+  gap: 12px;
+}
+.wm-overlay-head-slot:empty { display: none; }
 .wm-overlay-head h2 {
   margin: 0;
   font-size: 19px;
@@ -858,51 +889,6 @@
   padding-top: 6px;
 }
 
-.wm-insight > .card--insight {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-  padding: 0 !important;
-}
-.wm-insight .section-label {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--text-tertiary);
-}
-.wm-insight .overview-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.wm-insight .overview-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-/* Each line's icon in a soft disc of its own color. */
-.wm-insight .overview-item-icon {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  padding: 8px;
-  box-sizing: content-box;
-  border-radius: 50%;
-  background: color-mix(in srgb, currentColor 16%, transparent);
-}
-.wm-insight .overview-text {
-  padding-top: 6px;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--text-primary);
-  text-wrap: pretty;
-}
-
 /* Too narrow for the two side by side: the insight goes under the reading. */
 @media (max-width: 700px) {
   .wh-now-top { grid-template-columns: minmax(0, 1fr); }
@@ -910,67 +896,28 @@
 }
 
 /* ---- Briefing, opened: one screen, no scrolling ----------------------------
-   The day and the switch across the top; the words, what to wear and the
-   morning to evening on the left; the thermometer, the score and the
-   activities on the right. Nothing inside gets a box of its own. */
+   The day, score and switch up in the dialog's header (BriefingCard's headSlot);
+   the headline, then the three questions side by side, then what it's good for.
+   The card's own styles do the rest. */
 
 .wm-overlay-body { container-type: inline-size; }
 
 .wm-brief.brief-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  grid-template-areas: "head head" "pane details";
-  align-items: start;
-  gap: 18px 40px;
-  padding: 4px 6px 0 !important;
-}
-.wm-brief .glance-head { grid-area: head; margin: 0; }
-.wm-brief .brief-pane { grid-area: pane; gap: 22px; }
-.wm-brief .brief-details {
-  grid-area: details;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.wm-brief .glance-pane { gap: 22px; }
-
-.wm-brief .brief-headline {
-  font-size: 26px;
-  line-height: 1.25;
-  letter-spacing: -0.4px;
-}
-
-.wm-brief :is(.brief-outfit, .brief-part, .glance-acts, .glance-alerts, .brief-watch-item, .glance-alert--severe) {
+  padding: 6px 6px 2px !important;
   background: none;
+  box-shadow: none;
 }
-.wm-brief .brief-outfit { padding: 0; gap: 14px; }
-.wm-brief .brief-outfit-text { font-size: 16px; }
-
-/* Morning, afternoon, evening: three even columns, ruled apart. */
-.wm-brief .brief-parts {
-  gap: 0;
-  padding: 14px 0;
-  border-block: 1px solid var(--wm-rim);
-}
-.wm-brief .brief-part { padding: 2px 4px; gap: 6px; }
-.wm-brief .brief-part + .brief-part { border-left: 1px solid var(--wm-rim); border-radius: 0; }
-.wm-brief .brief-part-temp { font-size: 21px; }
-
-.wm-brief .brief-watch { gap: 2px; }
-.wm-brief .brief-watch-item { padding: 6px 0; }
-
-.wm-brief .glance-hero { padding: 0; gap: 24px; }
-.wm-brief .glance-acts { padding: 16px 0 0; border-top: 1px solid var(--wm-rim); border-radius: 0; }
-.wm-brief .glance-alerts { padding: 0; border-radius: 0; }
-.wm-brief .glance-alert--severe { margin: 0; padding-inline: 0; border-radius: 0; }
-
-/* A narrow overlay: one column, the details under the day. */
-@container (max-width: 720px) {
-  .wm-brief.brief-card {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "head" "pane" "details";
-  }
-}
+.wm-brief .brief-pane { gap: 20px; }
+.wm-brief .brief-headline { font-size: 30px; letter-spacing: -0.5px; }
+.wm-brief .brief-q { padding: 20px 22px; gap: 12px; }
+.wm-brief .brief-temp-hi { font-size: 64px; }
+.wm-brief .brief-temp-lo { font-size: 24px; }
+.wm-brief .brief-wear-text { font-size: 22px; }
+.wm-brief .brief-piece-icon { width: 52px; height: 52px; }
+.wm-brief .brief-pieces--sm .brief-piece-icon { width: 38px; height: 38px; }
+.wm-brief .brief-watch-label { font-size: 16px; }
+.wm-brief .brief-watch-detail { font-size: 13.5px; }
+.wm-brief .brief-goodfor { font-size: 14.5px; }
 
 .wm-stack > .card,
 .wm-stack .wh-precip > * { margin: 0; }

@@ -1,4 +1,18 @@
 import { X } from 'lucide-react'
+import { WeatherIcon } from './WeatherIcon'
+import { getWeatherInfo, toTemp } from '../utils/weatherCodes'
+
+// A search result's weather now: the sky's icon and the temperature. Nothing until known.
+export function PlaceGlance({ glance, unit }) {
+  if (!glance) return null
+  const info = getWeatherInfo(glance.code, !glance.isDay)
+  return (
+    <span className="place-glance" aria-label={`${toTemp(glance.temp, unit)}°, ${info.label}`}>
+      <span className="place-glance-icon" aria-hidden="true"><WeatherIcon id={info.icon} /></span>
+      <span className="place-glance-temp" aria-hidden="true">{toTemp(glance.temp, unit)}°</span>
+    </span>
+  )
+}
 
 export function PlaceRow({ icon: Icon, tone, name, sub, badge, onSelect, onRemove, removeLabel }) {
   return (

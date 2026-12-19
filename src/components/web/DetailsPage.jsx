@@ -9,7 +9,7 @@ import { SunPath } from '../SunPath'
 import { WindTurbine } from '../WindTurbine'
 import { formatHour, getUVLabel, getWindDirection, sunColor, toTemp, SUN_ORANGE, MOON_TINT } from '../../utils/weatherCodes'
 import {
-  getAQIInfo, getHumidityInfo, getHumidityNote, getPollenInfo, getPrecipInfo,
+  getAQIInfo, getHumidityInfo, getHumidityNote, getPollenInfo, pollenOutlook, getPrecipInfo,
   getPressureInfo, getPressureTrend, getSnowInfo,
   getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
 } from '../../utils/conditions'
@@ -358,6 +358,9 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     : `Waning; new moon in ${moon.daysToNew} days.`
 
   const pollen = getPollenInfo(airQuality)
+  // The next few days, from the place's today (Europe only, like the reading itself).
+  const pollenToday = new Date().toLocaleDateString('en-CA', { timeZone: timezone })
+  const pollenDays = pollen ? pollenOutlook(airQuality?.hourly, pollenToday) : []
 
   const panels = {
     precip: (
@@ -588,6 +591,15 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
             color: tint(g.color),
           }))}
         />
+        {pollenDays.length > 1 && (
+          <StatRow
+            items={pollenDays.slice(1).map((d) => ({
+              label: new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' }),
+              value: d.worst.level > 0 ? `${d.worst.label} · ${d.worst.name}` : d.worst.label,
+              color: tint(d.worst.color),
+            }))}
+          />
+        )}
       </Panel>
     ) : null,
 

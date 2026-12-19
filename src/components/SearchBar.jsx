@@ -1,8 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { Search, MapPin, X, Clock, Bookmark, House } from 'lucide-react'
 import { sameCity } from '../utils/location'
+import { PlaceGlance } from './PlaceRows'
+import { useSearchConditions } from '../hooks/useSearchConditions'
+import { placeKey } from '../hooks/placeConditions'
 
-export function SearchBar({ onSearch, results, onSelect, onUseLocation, onClear, onActivate, autoFocus, initialQuery, recents, onRemoveRecent, isSaved, isHome, children }) {
+export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocation, onClear, onActivate, autoFocus, initialQuery, recents, onRemoveRecent, isSaved, isHome, children }) {
   const [query, setQuery] = useState(initialQuery ?? '')
   const [open, setOpen] = useState(!!initialQuery)
   const [pendingSearch, setPendingSearch] = useState(false)
@@ -50,6 +53,7 @@ export function SearchBar({ onSearch, results, onSelect, onUseLocation, onClear,
     if (!acc.some(c => sameCity(c, city))) acc.push(city)
     return acc
   }, [])
+  const glances = useSearchConditions(hasQuery ? dedupedResults : [])
   // Rows are keyed by the whole result set, so a new set remounts them and
   // replays their entrance (the desktop bounce in WebApp.css).
   const resultSet = dedupedResults.map(c => `${c.latitude},${c.longitude}`).join('|')
@@ -120,6 +124,7 @@ export function SearchBar({ onSearch, results, onSelect, onUseLocation, onClear,
                 <span className="city-sub">
                   {[city.admin1, city.country].filter(Boolean).join(', ')}
                 </span>
+                <PlaceGlance glance={glances[placeKey(city)]} unit={unit} />
                 {home && <House size={14} className="dropdown-saved-icon" aria-label="Home" />}
                 {saved && <Bookmark size={14} className="dropdown-saved-icon" aria-label="Saved" />}
               </button>

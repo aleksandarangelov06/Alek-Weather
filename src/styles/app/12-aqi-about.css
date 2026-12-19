@@ -1,0 +1,577 @@
+/* Last updated, air quality and About. Part of App.css; the parts load in order. */
+
+/* ── Last updated + refresh ── */
+.current-updated {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.updated-text {
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+.refresh-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-tertiary);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  border-radius: 50%;
+  transition: color 0.15s, background 0.15s;
+}
+
+.refresh-btn:hover {
+  color: var(--accent);
+  background: var(--accent-light);
+}
+
+.refresh-btn:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+.refresh-btn.spinning svg {
+  animation: spin 0.7s linear infinite;
+}
+
+/* ── Air Quality ── */
+.aqi-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.aqi-number {
+  font-size: 56px;
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -2px;
+  flex-shrink: 0;
+}
+
+.aqi-status {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.aqi-sublabel {
+  font-size: 13px;
+  color: var(--text-tertiary);
+  margin-top: 3px;
+  font-weight: 500;
+}
+
+.aqi-scale {
+  position: relative;
+  margin-bottom: 20px;
+  padding-bottom: 8px;
+}
+
+.aqi-gradient-bar {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg,
+    var(--cond-green) 0%,
+    var(--cond-green) 16.7%,
+    var(--cond-yellow) 16.7%,
+    var(--cond-yellow) 33.3%,
+    var(--cond-orange) 33.3%,
+    var(--cond-orange) 50%,
+    var(--cond-red) 50%,
+    var(--cond-red) 66.7%,
+    var(--cond-purple) 66.7%,
+    var(--cond-purple) 83.3%,
+    var(--cond-violet) 83.3%,
+    var(--cond-violet) 100%
+  );
+}
+
+.aqi-marker {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--card-bg);
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transition: left 0.4s ease;
+}
+
+.aqi-pollutants {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.aqi-pollutant {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aqi-poll-name {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+}
+
+.aqi-poll-val {
+  font-size: 18px;
+  font-weight: 300;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.aqi-poll-unit {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* Level bar: fills toward the pollutant's own concern level. */
+.aqi-poll-track {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--bar-track-bg);
+}
+.aqi-poll-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+.aqi-poll-desc {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+:root[data-shell="mobile"] .card--details .detail-cover-body.detail-cover-body--aqi { gap: 14px; }
+.detail-cover-body--aqi .aqi-main { margin-bottom: 0; }
+.detail-cover-body--aqi .aqi-scale { margin-bottom: 0; padding: 4px 0; }
+.detail-cover-body--aqi .detail-section { gap: 8px; }
+.detail-cover-body--aqi .detail-section + .detail-section { padding-top: 0; border-top: 0; }
+/* Pollen (Europe only) is the one optional row, so it runs slim. */
+.detail-cover-body--aqi .detail-stats { gap: 6px; }
+.detail-cover-body--aqi .detail-stat { padding: 7px 10px; gap: 2px; }
+.detail-cover-body--aqi .detail-stat-label { font-size: 10px; letter-spacing: 0.4px; }
+.detail-cover-body--aqi .detail-stat-value { font-size: 14px; }
+
+/* Pollutants: name and reading over a level bar, with what it is under it. */
+.aqi-polls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+.aqi-poll {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.aqi-poll-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.aqi-poll .aqi-poll-name {
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-primary);
+}
+.aqi-poll .aqi-poll-val {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.aqi-poll .aqi-poll-track { margin-top: 0; }
+.aqi-poll .aqi-poll-desc {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* AQI outlook chart (AqiOutlookChart in WeatherDetails). */
+.aqi-outlook {
+  width: 100%;
+}
+.aqi-outlook svg {
+  display: block;
+  overflow: visible;
+}
+.aqi-outlook-grid {
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.6;
+}
+.aqi-outlook-divider {
+  stroke: var(--text-tertiary);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  opacity: 0.4;
+}
+.aqi-outlook-text {
+  fill: var(--text-tertiary);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+.aqi-outlook-text--grid {
+  font-size: 10px;
+  font-weight: 500;
+  text-anchor: end;
+}
+
+/* Which pollutant is behind the index, under the explanatory note. */
+.aqi-driver {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.aqi-driver strong {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.aqi-mask-icon {
+  margin-left: auto;
+}
+
+@media (max-width: 360px) {
+  .aqi-pollutants { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ── Search-active saved cities (fade + slide down) ── */
+@keyframes dropIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.sidebar [ref] + .saved-cities,
+.sidebar .saved-cities {
+  animation: dropIn 0.18s ease;
+}
+
+/* ── About section ── */
+.about-row {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  justify-content: space-between;
+}
+.about-row:disabled { cursor: default; opacity: 0.45; }
+
+/* Settings > Tiles > Details: the tiles two by two, like the Details card, each with a
+   badge on its corner to hide it (or, under Hidden, to bring it back). */
+.reorder-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+.card.reorder-tile {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--text-primary);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  animation: reorder-row-in 0.22s cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+.reorder-tile-handle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 84px;
+  padding: 16px 14px 14px;
+  border-radius: inherit;
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.reorder-tile-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.reorder-tile-label {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.reorder-tile-badge {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 22px;
+  height: 22px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.card.reorder-tile.reorder-tile--dragging {
+  z-index: 10;
+  scale: 1.04;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+.card.reorder-tile.reorder-tile--dragging .reorder-tile-handle { cursor: grabbing; }
+/* Under Hidden: the whole tile is the button that brings it back. */
+button.card.reorder-tile--hidden {
+  text-align: left;
+  border: 1px dashed var(--border);
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button.card.reorder-tile--hidden .reorder-tile-handle { cursor: pointer; }
+button.card.reorder-tile--hidden .reorder-tile-label,
+button.card.reorder-tile--hidden .reorder-row-icon { opacity: 0.6; }
+button.card.reorder-tile--hidden:active { transform: scale(0.97); }
+button.card.reorder-tile--hidden:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .card.reorder-tile { animation: none; }
+}
+
+.about-chevron {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.about-chevron.open {
+  transform: rotate(90deg);
+}
+
+.about-content {
+  padding: 0 18px 16px;
+  border-top: 1px solid var(--border);
+  animation: dropIn 0.18s ease;
+}
+
+.about-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 14px 0 14px;
+  line-height: 1.5;
+}
+
+.about-apis {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.about-api-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.about-api-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.about-api-url {
+  font-size: 12px;
+  color: var(--accent);
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+
+.sortable-block {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  align-self: start;
+  min-width: 0;
+}
+
+.card.reorder-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 0 0 0 14px;
+  margin-bottom: 8px;
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  animation: reorder-row-in 0.22s cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+.reorder-row-handle {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px 14px 10px;
+  border-radius: inherit;
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.reorder-row-handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.reorder-row-action {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
+}
+.reorder-row-action::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+button.reorder-row-action:active { transform: scale(0.88); }
+button.reorder-row-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.reorder-row-action--remove { background: #ef4444; }
+.reorder-row-action--add    { background: #22c55e; }
+.reorder-row-action--none   { visibility: hidden; }
+
+.card.reorder-removed {
+  padding: 16px 18px 6px;
+  margin-bottom: 8px;
+  animation: reorder-row-in 0.22s cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+.card.reorder-removed .section-label {
+  margin-bottom: 4px;
+}
+.reorder-removed-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s;
+}
+.reorder-removed-row + .reorder-removed-row {
+  border-top: 1px solid var(--border);
+}
+.reorder-removed-row:active { opacity: 0.7; }
+.reorder-removed-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.reorder-removed-row .reorder-row-icon { opacity: 0.75; }
+
+.weather-right--reordering {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 560px;
+  justify-self: center;
+}
+.reorder-row-icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.reorder-row-label {
+  flex: 1;
+  min-width: 0;
+}
+.reorder-row-grip {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+.card.reorder-row.reorder-row--dragging {
+  position: relative;
+  z-index: 10;
+  scale: 1.03;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  cursor: grabbing;
+}
+@keyframes reorder-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* Under the last card: "Reorder cards", or "Done" while reordering. */
+.card.reorder-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 20px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s, color 0.15s;
+}
+.card.reorder-btn:active {
+  opacity: 0.7;
+}
+.card.reorder-btn--done {
+  color: var(--accent);
+}
+.card.reorder-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.reorder-row, .card.reorder-removed { animation: none; }
+}

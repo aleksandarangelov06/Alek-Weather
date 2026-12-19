@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// The same release key as the phone app: the Data Layer only connects the two when the
+// package name and the signature both match.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+android {
+    namespace 'com.alekweather.wear'
+    compileSdk 35
+
+    defaultConfig {
+        // Must equal the phone app's applicationId (see WearSync.kt).
+        applicationId "com.alekweather.app"
+        // Wear OS 3 and later.
+        minSdk 30
+        targetSdk 35
+        // Kept apart from the phone's versionCode, since both share the package name.
+        versionCode 1000001
+        versionName "1.0"
+
+        resourceConfigurations += ['en']
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreProps['storeFile']) {
+                // Resolved as the phone app resolves it: relative to app/, or absolute.
+                storeFile rootProject.file('app').toPath().resolve(keystoreProps['storeFile']).toFile()
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig keystoreProps['storeFile'] ? signingConfigs.release : null
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    implementation 'androidx.wear.tiles:tiles:1.4.1'
+    implementation 'androidx.wear.protolayout:protolayout:1.2.1'
+    implementation 'androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1'
+    implementation 'androidx.concurrent:concurrent-futures:1.2.0'
+    implementation 'androidx.work:work-runtime-ktx:2.9.0'
+    implementation 'com.google.android.gms:play-services-wearable:18.2.0'
+
+    testImplementation 'junit:junit:4.13.2'
+}

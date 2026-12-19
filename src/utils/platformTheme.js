@@ -7,23 +7,32 @@ export const PLATFORM_THEME_KEY = DEV_DEVICE
 
 export const DESKTOP_MQ = '(min-width: 1100px)'
 
+// Phones start on Default, the app's own look. iOS and Android stay a pick in Settings.
 export function defaultPlatformTheme() {
-  if (IS_ANDROID_APP) return 'android'
+  if (IS_ANDROID_APP) return 'default'
   if (IS_DESKTOP) return 'web'
-  // Dev override (see device.js): a pretend phone takes its pretend OS's look.
-  if (DEV_DEVICE === 'iphone') return 'ios'
-  if (DEV_DEVICE === 'android') return 'android'
   if (DEV_DEVICE === 'tablet') return 'web'
-  const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
-  if (isApple) return 'ios'
-  return window.matchMedia(DESKTOP_MQ).matches ? 'web' : 'android'
+  if (DEV_DEVICE) return 'default'
+  return window.matchMedia(DESKTOP_MQ).matches ? 'web' : 'default'
 }
+
+// Default arrived after people had picked iOS or Android: move every phone to it once.
+// Picking another style afterwards sticks.
+const DEFAULT_INTRO_KEY = 'alek-weather-style-default-intro'
 
 export function initialPlatformTheme() {
   if (IS_DESKTOP) return 'web'
   let saved = null
-  try { saved = localStorage.getItem(PLATFORM_THEME_KEY) } catch { /* storage unavailable */ }
+  try {
+    saved = localStorage.getItem(PLATFORM_THEME_KEY)
+    if (!localStorage.getItem(DEFAULT_INTRO_KEY)) {
+      localStorage.setItem(DEFAULT_INTRO_KEY, '1')
+      if (saved === 'ios' || saved === 'android') {
+        localStorage.setItem(PLATFORM_THEME_KEY, 'default')
+        saved = 'default'
+      }
+    }
+  } catch { /* storage unavailable */ }
   if (!saved || (saved === 'web' && IS_PHONE)) return defaultPlatformTheme()
   return saved
 }

@@ -37,7 +37,10 @@ export function UpdatedText({ date }) {
   return <span className="updated-text">{formatUpdated(date)}</span>
 }
 
-export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hideHeader = false, current, minutely, radarClear = null, location, timezone, unit, saved, onSave, onRemove, isHome, hasHome, onGoHome, onSetHome, onUnsetHome, lastUpdated, onRefresh, loading, colorCoding = true, glow = true, frost = true, children }) {
+// Feels-like only earns a line when it differs from the reading by this much (°F).
+const FEELS_GAP_F = 3
+
+export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hideHeader = false, compact = false, daily = null, current, minutely, radarClear = null, location, timezone, unit, saved, onSave, onRemove, isHome, hasHome, onGoHome, onSetHome, onUnsetHome, lastUpdated, onRefresh, loading, colorCoding = true, glow = true, frost = true, children }) {
   const holdTimer = useRef(null)
   const didHold   = useRef(false)
   const [holding, setHolding] = useState(false)
@@ -73,6 +76,12 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
 
   const currentTempStyle = tempStyle(current.temperature_2m, colorCoding, 1, glow, frost)
   const feelsLike = toTemp(current.apparent_temperature, unit)
+  const feelsApart = Number.isFinite(current.apparent_temperature)
+    && Math.abs(current.apparent_temperature - current.temperature_2m) >= FEELS_GAP_F
+  // Today's high and low, from the first day of the forecast.
+  const hi = daily?.temperature_2m_max?.[0]
+  const lo = daily?.temperature_2m_min?.[0]
+  const hasRange = Number.isFinite(hi) && Number.isFinite(lo)
   const locationLine = [
     location.name,
     location.admin1 && location.admin1 !== location.name ? location.admin1 : null,
@@ -113,10 +122,31 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
         </button>
       </div>
       )}
-      <div className="current-icon"><WeatherIcon id={info.icon} alt={info.label} /></div>
-      <div className="current-temp" ref={tempRef} style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
-      <div className="current-condition">{info.label}</div>
-      <div className="current-feels">Feels like {feelsLike}°{unit}</div>
+      {compact ? (
+        // The temperature on the left; the sky, its name and today's range beside it.
+        <div className="current-hero">
+          <div className="current-hero-main">
+            <div className="current-temp" ref={tempRef} style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
+            {feelsApart && <div className="current-feels current-hero-feels">Feels like {feelsLike}°{unit}</div>}
+          </div>
+          <div className="current-hero-side">
+            <div className="current-icon"><WeatherIcon id={info.icon} alt={info.label} /></div>
+            <div className="current-condition">{info.label}</div>
+            {hasRange && (
+              <div className="current-feels current-range">
+                H {toTemp(hi, unit)}° <span aria-hidden="true">·</span> L {toTemp(lo, unit)}°
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="current-icon"><WeatherIcon id={info.icon} alt={info.label} /></div>
+          <div className="current-temp" ref={tempRef} style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
+          <div className="current-condition">{info.label}</div>
+        </>
+      )}
+      {!compact && <div className="current-feels">Feels like {feelsLike}°{unit}</div>}
       <div className="current-updated">
         <UpdatedText date={lastUpdated} />
         <button

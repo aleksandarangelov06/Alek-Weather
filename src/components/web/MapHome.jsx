@@ -7,13 +7,13 @@ import {
 } from 'lucide-react'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { BriefingCard } from '../BriefingCard'
-import { WeatherOverview } from '../WeatherOverview'
 import { PrecipNowcast } from '../PrecipNowcast'
 import { PrecipTotals } from '../PrecipTotals'
 import { StormCenterBanner } from '../StormSheet'
 import { WeatherAlerts, AlertModal } from '../WeatherAlerts'
 import { WeatherIcon } from '../WeatherIcon'
 import { SourceNote } from '../SourceNote'
+import { HelpTip } from './HelpTip'
 import { DailyPage } from './DailyPage'
 import { DetailsPage } from './DetailsPage'
 import { HoursExplorer } from './HoursExplorer'
@@ -49,6 +49,9 @@ const OVERLAY_OUT_MS = 160
 // Below this zoom the radar site labels shrink, so the country isn't buried in them.
 const SITES_SMALL_ZOOM = 6
 
+// The ? in the radar's time bar: one element, so the memoized radar keeps it.
+const RADAR_HELP = <HelpTip topic="radar" className="ht-btn--inline" />
+
 // The map's own panes, between the basemap (200) and the radar (250).
 const PANES = [['wm-outlook', 230], ['wm-alerts', 240]]
 
@@ -82,7 +85,7 @@ const placeName = (p) => [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : n
 
 // ---- Map layers ------------------------------------------------------------
 
-function useMapLayers({ map, layers, sites, site, onSite }) {
+function useMapLayers({ map, layers, sites, site, autoSite, onSite }) {
   // Read at click time, so a new handler doesn't rebuild every label.
   const onSiteRef = useRef(onSite)
   useEffect(() => { onSiteRef.current = onSite })
@@ -118,17 +121,22 @@ function useMapLayers({ map, layers, sites, site, onSite }) {
     }
   }, [map, layers.outlook])
 
+  // The site Automatic is using, marked while no site is locked.
+  const autoId = site ? null : autoSite
   useEffect(() => {
     if (!map || !layers.stations || !sites.length) return
     const group = L.layerGroup()
     for (const s of sites) {
       const on = site?.id === s.id
+      const auto = autoId === s.id
       L.marker([s.lat, s.lon], {
-        icon: L.divIcon({ className: `wm-site${on ? ' is-on' : ''}`, html: `<span class="aw-glass">${s.label}</span>`, iconSize: null }),
-        title: on ? `${s.label}, ${s.name}. Click to go back to automatic` : `${s.label}, ${s.name}`,
+        icon: L.divIcon({ className: `wm-site${on ? ' is-on' : auto ? ' is-auto' : ''}`, html: `<span class="aw-glass">${s.label}</span>`, iconSize: null }),
+        title: on ? `${s.label}, ${s.name}. Click to go back to automatic`
+          : auto ? `${s.label}, ${s.name}. In use (automatic). Click to lock onto it`
+          : `${s.label}, ${s.name}`,
         keyboard: false,
         riseOnHover: true,
-        zIndexOffset: on ? 1000 : 0,
+        zIndexOffset: on || auto ? 1000 : 0,
       }).on('click', () => onSiteRef.current(s)).addTo(group)
     }
     group.addTo(map)
@@ -141,7 +149,7 @@ function useMapLayers({ map, layers, sites, site, onSite }) {
       container.classList.remove('wm-sites--small')
       group.remove()
     }
-  }, [map, layers.stations, sites, site?.id])
+  }, [map, layers.stations, sites, site?.id, autoId])
 
   return outlook
 }
@@ -215,7 +223,35 @@ function AlertKey({ state }) {
   )
 }
 
-function LayerPanel({ map, layers, setLayers, alertCount, site, onClearSite, outlook }) {
+// The station Automatic is using: the NEXRAD site nearest the place, or a mosaic
+// where there isn't one.
+const MOSAIC_NAMES = { mrms: 'NOAA MRMS mosaic', rv: 'RainViewer mosaic' }
+
+function AutoSite({ source, sites }) {
+  const found = source?.site ? sites.find((s) => s.id === source.site) : null
+  const label = found?.label ?? source?.site ?? MOSAIC_NAMES[source?.mosaic] ?? null
+  if (!label) {
+    return <p className="wm-layers-note">Automatic. Pick a site on the map to lock onto it.</p>
+  }
+  return (
+    <>
+      <div className="wm-site-pick wm-site-pick--auto">
+        <RadioTower size={16} aria-hidden="true" />
+        <span>
+          <b>{label}</b>
+          <small>{found ? `${found.name} · Automatic` : 'Automatic'}</small>
+        </span>
+      </div>
+      <p className="wm-layers-note">
+        {source?.site
+          ? 'The nearest radar to this place. Pick another site on the map to lock onto it.'
+          : 'A combined map of many radars. Pick a site on the map to lock onto one.'}
+      </p>
+    </>
+  )
+}
+
+function LayerPanel({ map, layers, setLayers, alertCount, site, onClearSite, outlook, autoSource, sites }) {
   const [open, setOpen] = useStored(PANEL_KEY, true)
   const alertTypes = useAlertTypes(map, open && layers.alerts)
   const set = (k) => (v) => setLayers((l) => ({ ...l, [k]: v }))
@@ -223,6 +259,7 @@ function LayerPanel({ map, layers, setLayers, alertCount, site, onClearSite, out
   return (
     <div className="wm-layers" data-map-keys="off">
       <div className="wm-layers-bar">
+        <HelpTip topic="layers" className="aw-glass ht-btn--bar" />
         <button
           type="button"
           className={`aw-glass wm-count${layers.alerts ? ' is-on' : ''}`}
@@ -261,7 +298,7 @@ function LayerPanel({ map, layers, setLayers, alertCount, site, onClearSite, out
               </button>
             </div>
           ) : (
-            <p className="wm-layers-note">Automatic. Pick a site on the map to lock onto it.</p>
+            <AutoSite source={autoSource} sites={sites} />
           )}
 
           <p className="wm-layers-kicker">Layers</p>
@@ -474,7 +511,7 @@ function DaysList({ weather, unit, colorCoding, onOpenDay }) {
 
 // ---- The overlay a tile opens into ----------------------------------------
 
-function MapOverlay({ title, wide, closing, onClose, children }) {
+function MapOverlay({ title, wide, closing, onClose, headRef, children }) {
   const closeRef = useRef(null)
   useEffect(() => { closeRef.current?.focus({ preventScroll: true }) }, [])
   return (
@@ -486,6 +523,7 @@ function MapOverlay({ title, wide, closing, onClose, children }) {
     >
       <header className="wm-overlay-head">
         <h2>{title}</h2>
+        {headRef && <div ref={headRef} className="wm-overlay-head-slot" />}
         <button ref={closeRef} type="button" className="wm-overlay-close" onClick={onClose} aria-label={`Close ${title}`} title="Close (Esc)">
           <X size={18} />
         </button>
@@ -500,7 +538,7 @@ function MapOverlay({ title, wide, closing, onClose, children }) {
 export function MapHome(props) {
   const {
     weather, location, alerts, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
-    hasActiveAlert, radarMode, radarSource, weatherAnimations, active = true,
+    radarMode, radarSource, weatherAnimations, active = true,
     stormOfferKind, stormOfferLabel, stormOfferPhase, stormOfferTint, onStormOpen, openRequest = null, homeReset = 0,
   } = props
   const { current, hourly, daily, timezone } = weather
@@ -508,6 +546,8 @@ export function MapHome(props) {
   const nowIso = localNow(timezone)
 
   const [map, setMap] = useState(null)
+  // Where an overlay's body can put controls of its own, up in the overlay's header.
+  const [overlayHead, setOverlayHead] = useState(null)
   const [layers, setLayers] = useStored(LAYERS_KEY, DEFAULT_LAYERS)
   const [dockOpen, setDockOpen] = useStored(DOCK_KEY, true)
 
@@ -521,6 +561,8 @@ export function MapHome(props) {
   }
 
   const [sites, setSites] = useState([])
+  // What Automatic is showing, as the radar reports it.
+  const [radarSourceNow, setRadarSource] = useState(null)
   useEffect(() => {
     if (!layers.stations || sites.length) return
     let gone = false
@@ -534,7 +576,7 @@ export function MapHome(props) {
     map?.flyTo([s.lat, s.lon], Math.max(map.getZoom(), 7), { duration: 0.8 })
   }
 
-  const outlook = useMapLayers({ map, layers, sites, site, onSite: pickSite })
+  const outlook = useMapLayers({ map, layers, sites, site, autoSite: radarSourceNow?.site ?? null, onSite: pickSite })
 
   const [alertCount, setAlertCount] = useState(null)
   useEffect(() => {
@@ -583,6 +625,34 @@ export function MapHome(props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [overlay, active, closeOverlay])
 
+  // ---- The dock's faded edges: at the bottom while there's more below, at the top once scrolled.
+  const dockRef = useRef(null)
+  useEffect(() => {
+    const dock = dockRef.current
+    if (!dock) return
+    const edges = () => {
+      const max = dock.scrollHeight - dock.clientHeight
+      dock.toggleAttribute('data-more-start', max > 1 && dock.scrollTop > 1)
+      dock.toggleAttribute('data-more-end', max > 1 && dock.scrollTop < max - 1)
+    }
+    edges()
+    const ro = new ResizeObserver(edges)
+    ro.observe(dock)
+    for (const card of dock.children) ro.observe(card)
+    // Cards come and go (an alert, the Storm Center banner): watch those too.
+    const mo = new MutationObserver(() => {
+      for (const card of dock.children) ro.observe(card)
+      edges()
+    })
+    mo.observe(dock, { childList: true })
+    dock.addEventListener('scroll', edges, { passive: true })
+    return () => {
+      ro.disconnect()
+      mo.disconnect()
+      dock.removeEventListener('scroll', edges)
+    }
+  }, [dockOpen])
+
   // ---- Alerts at a clicked spot
   const [pop, setPop] = useState(null)
   const [openAlert, setOpenAlert] = useState(null)
@@ -629,26 +699,6 @@ export function MapHome(props) {
     if (!overlay) return null
     const { id } = overlay
     if (id === 'now') {
-      const insightAside = (
-        <div className="wh-insight wm-insight">
-          <WeatherOverview
-            hourly={hourly}
-            daily={daily}
-            current={current}
-            minutely={weather.minutely_15}
-            radarClear={radarClear}
-            timezone={timezone}
-            hasActiveAlert={hasActiveAlert}
-            unit={unit}
-            units={units}
-            airQuality={airQuality}
-            showConditions={false}
-            showAirQuality={false}
-            showClothing={false}
-            colorCode={colorCoding.overview}
-          />
-        </div>
-      )
       return {
         title: placeName(location),
         body: (
@@ -659,7 +709,6 @@ export function MapHome(props) {
               units={units}
               colorCoding={colorCoding}
               liveCode={liveCode}
-              aside={insightAside}
             />
             <div className="wh-precip">
               <PrecipNowcast
@@ -684,6 +733,7 @@ export function MapHome(props) {
       return {
         title: 'Briefing',
         wide: true,
+        head: true,
         body: (
           <div className="wh wm-stack">
             <BriefingCard
@@ -697,7 +747,8 @@ export function MapHome(props) {
               airQuality={airQuality}
               colorCode={colorCoding.glance}
               className="wm-brief"
-              expanded
+              headSlot={overlayHead}
+              place={location}
             />
           </div>
         ),
@@ -772,10 +823,12 @@ export function MapHome(props) {
         onMap={setMap}
         active={active && !view}
         fill
+        help={RADAR_HELP}
+        onSource={setRadarSource}
       />
 
       {dockOpen ? (
-        <aside className="wm-dock" aria-label="Forecast" data-map-keys="off">
+        <aside className="wm-dock" aria-label="Forecast" data-map-keys="off" ref={dockRef}>
           {stormOfferKind && (
             <StormCenterBanner kind={stormOfferKind} label={stormOfferLabel} phase={stormOfferPhase} tint={stormOfferTint} onOpen={onStormOpen} />
           )}
@@ -880,6 +933,8 @@ export function MapHome(props) {
         alertCount={layers.alerts ? alertCount : null}
         site={site}
         onClearSite={() => setSite(null)}
+        autoSource={radarSourceNow}
+        sites={sites}
         outlook={outlook}
       />
 
@@ -888,7 +943,7 @@ export function MapHome(props) {
       )}
 
       {view && (
-        <MapOverlay key={overlay.id} title={view.title} wide={view.wide} closing={closing} onClose={closeOverlay}>
+        <MapOverlay key={overlay.id} title={view.title} wide={view.wide} closing={closing} onClose={closeOverlay} headRef={view.head ? setOverlayHead : undefined}>
           {view.body}
         </MapOverlay>
       )}

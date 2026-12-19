@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useState } from 'react'
 import { loadWeatherRadar, loadedWeatherRadar } from './radarChunk'
 import { RadarSweep } from './RadarSweep'
+import { DesktopLoader } from './DesktopLoader'
 import { ChunkBoundary, RetryButton } from './ChunkBoundary'
 
 const makeImpl = () => lazy(() => loadWeatherRadar().then(C => ({ default: C })))
@@ -18,7 +19,7 @@ function RadarSkeleton({ fill, children }) {
       )}
       <div className="radar-map-wrap">
         <div className="radar-map" />
-        {children ?? <RadarSweep />}
+        {children ?? (fill && document.documentElement.dataset.shell === 'desktop' ? <DesktopLoader label="Loading the radar" /> : <RadarSweep />)}
       </div>
     </div>
   )

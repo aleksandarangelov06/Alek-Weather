@@ -13,3 +13,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "AlekWeather"
 include ':app'
+// The Wear OS app: a tile and a complication. Built and installed on its own (see android/README.md).
+include ':wear'

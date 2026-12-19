@@ -28,6 +28,8 @@ android/local.properties
 android/.gradle
 android/build
 android/app/build
+android/wear/build
 android/app/src/main/assets
 AlekWeather*.apk
+AlekWeather*.aab
 android/keystore.properties

@@ -1,0 +1,332 @@
+/* The hourly forecast. Part of App.css; the parts load in order. */
+
+/* ── Hourly forecast ── */
+.hourly-scroll-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.hourly-nav {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+  padding: 0;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+}
+
+.hourly-nav-left  { left: -14px; }
+.hourly-nav-right { right: -14px; }
+
+.card--daily .detail-cover .hourly-scroll-wrapper { padding-inline: 14px; }
+.card--daily .detail-cover .hourly-nav-left  { left: 0; }
+.card--daily .detail-cover .hourly-nav-right { right: 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .hourly-nav { display: flex; }
+  .hourly-scroll-wrapper:hover .hourly-nav { opacity: 1; }
+  .hourly-nav:hover { opacity: 1 !important; background: var(--accent-light); }
+}
+
+.hourly-scroll {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+  flex: 1;
+  overscroll-behavior-x: contain;
+}
+
+.hourly-scroll::-webkit-scrollbar { display: none; }
+
+.hourly-track {
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  /* Composite the scrolled content so horizontal scroll is a cheap translate. */
+  will-change: transform;
+}
+
+.hourly-row {
+  display: flex;
+  gap: 2px;
+}
+
+.hourly-graph {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  overflow: visible;
+}
+
+.hourly-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 64px;
+  padding: 10px 6px;
+  contain: content;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.hourly-day-strip {
+  display: flex;
+  padding: 6px 0 2px;
+}
+.hourly-day-span {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+.hourly-day-marker {
+  position: sticky;
+  left: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--accent-light);
+}
+.hourly-day-name {
+  font-weight: 500;
+  opacity: 0.7;
+}
+.hourly-day-name::before {
+  content: '·';
+  margin-right: 6px;
+}
+/* Over the sky the accent blue sinks into the card tint: frosted white. */
+.sky-active .hourly-day-marker {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.hourly-item--new-day {
+  position: relative;
+}
+.hourly-item--new-day::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.15;
+}
+
+.hourly-item:first-child {
+  background: var(--accent-light);
+}
+
+.hourly-time {
+  font-size: 15px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.hourly-icon {
+  font-size: 30px;
+  user-select: none;
+}
+.hourly-icon-placeholder {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+}
+
+.hourly-temp {
+  font-size: 17px;
+  font-family: var(--font-display);
+  color: var(--text-primary);
+}
+
+.hourly-precip {
+  font-size: 13px;
+  font-weight: 600;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  color: var(--text-secondary);
+}
+
+.hourly-tl {
+  --hrl-clear:      color-mix(in srgb, var(--text-primary) 9%, transparent);
+  --hrl-mainly:     color-mix(in srgb, var(--text-primary) 16%, transparent);
+  --hrl-partly:     color-mix(in srgb, var(--text-primary) 26%, transparent);
+  --hrl-overcast:   color-mix(in srgb, var(--text-primary) 42%, transparent);
+  --hrl-fog:        color-mix(in srgb, var(--text-primary) 32%, transparent);
+  --hrl-rain-light: #93c5fd;
+  --hrl-rain:       #4f9cf7;
+  --hrl-rain-heavy: #2563eb;
+  --hrl-ice:        #67d3e6;
+  --hrl-snow-light: #c4c8fb;
+  --hrl-snow:       #a3a8f6;
+  --hrl-snow-heavy: #7c83ec;
+  --hrl-storm:      #8b5cf6;
+  position: relative;
+  margin-top: 2px;
+}
+.hourly-tl-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 14px;
+  border-radius: 7px;
+}
+.hourly-tl-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 24px;
+}
+.hourly-tl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  margin: 0;
+}
+.hourly-tl-time {
+  flex: none;
+  width: 50px;
+  text-align: right;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.hourly-tl-track {
+  /* The widest pill: a wind reading with its unit ("19 km/h"). */
+  --hrl-pill-room: 72px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.hourly-tl-lead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  /* Past the label room (set from HourlyForecast.jsx), then along what's left.
+     Every row shares this scale, so the pills keep the readings' order. */
+  width: calc(var(--hrl-cond-room, 0px) +
+    var(--p, 0.5) * max(0px, 100% - var(--hrl-pill-room) - var(--hrl-cond-room, 0px)));
+  min-width: max-content;
+  transition: width 0.4s cubic-bezier(0.2, 0, 0, 1);
+}
+.hourly-tl-cond {
+  max-width: 150px;
+  margin-right: 5px;
+  padding-right: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+.hourly-tl-line {
+  flex: 1;
+  min-width: 10px;
+  height: 1px;
+  margin-right: 8px;
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+}
+.hourly-tl-pill {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 46px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-align: center;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+.hourly-tl-pill-unit {
+  margin-left: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.hourly-tl-metrics {
+  display: flex;
+  gap: clamp(3px, 1vw, 6px);
+  margin-top: 14px;
+}
+.hourly-tl-chip {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  padding: 6px clamp(4px, 1.4vw, 12px);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: clamp(10.5px, 3.1vw, 13px);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.hourly-tl-chip.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.hourly-tl-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hourly-tl-summary {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.hourly-tl-summary p { margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hourly-tl-lead { transition: none; }
+}

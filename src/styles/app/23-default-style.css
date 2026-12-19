@@ -1,0 +1,163 @@
+/* The Default style: the 2026-12 redesign's own look. It runs on the Android structure
+   (data-platform="android") and sets data-style="default" on top, which swaps in Inter
+   for text, Space Grotesk for the big temperature, and a navy palette in place of the
+   Material colors. Part of App.css and loaded last. */
+
+/* ── Type ── */
+:root[data-style="default"],
+:root[data-style="default"][data-platform="android"] {
+  --font: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font);
+  --font-hero: 'Space Grotesk Variable', 'Space Grotesk', var(--font);
+}
+:root[data-style="default"][data-shell="mobile"] .app .card:not(.current-card):not(.settings-card):not(.settings-inline):not(.settings-pill) {
+  --font: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font);
+}
+:root[data-style="default"] body {
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+:root[data-style="default"] .current-temp,
+:root[data-style="default"][data-platform="android"] .current-temp {
+  font-family: var(--font-hero);
+  font-weight: 400;
+  letter-spacing: -0.04em;
+}
+
+/* The place name at the top shares the hero temperature's face. */
+:root[data-style="default"][data-shell="mobile"] .app-place-name {
+  font-family: var(--font-hero);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* The radar's times share it too: the scan time on the map and the big time under it. */
+:root[data-style="default"] :is(.radar-nearby-station, .radar-big-time) {
+  font-family: var(--font-hero);
+}
+
+/* Weather alerts lead with it: the alert's name in the list and on its sheet, and the
+   NWS headline at the top of the message. */
+:root[data-style="default"] :is(.alert-row-event, .alert-sheet-event, .alert-sheet-headline) {
+  font-family: var(--font-hero);
+  letter-spacing: -0.01em;
+}
+
+/* The current condition ("Light rain") under the hero's icon. */
+:root[data-style="default"] .current-condition {
+  font-family: var(--font-hero);
+  letter-spacing: -0.01em;
+}
+
+/* Section heads: one quiet uppercase overline, the only place it is used. */
+:root[data-style="default"][data-shell="mobile"] .app .card .section-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* ── Palette, light ── */
+:root[data-style="default"][data-platform="android"] {
+  --md-primary: #3b4a8c;
+  --md-on-primary: #ffffff;
+  --md-surface: #f4f4f1;
+  --md-surface-container: #e9e9e4;
+  --md-surface-container-high: #dedfd8;
+  --md-secondary-container: #dde2f3;
+  --md-on-secondary-container: #15172a;
+  --md-outline: #6b7088;
+  --md-on-surface: #15172a; --temp-light: 1;
+  --md-on-surface-variant: #4a4f66;
+}
+
+/* ── Palette, dark: the redesign's night navy ── */
+[data-theme="dark"][data-style="default"][data-platform="android"] {
+  --md-primary: #afc4ff;
+  --md-on-primary: #0e1533;
+  --md-surface: #0a1028;
+  --md-surface-container: #141c3c;
+  --md-surface-container-high: #212a52;
+  --md-secondary-container: #26305c;
+  --md-on-secondary-container: #e3e8ff;
+  --md-outline: #7e88ac;
+  --md-on-surface: #eef1fa; --temp-light: 0;
+  --md-on-surface-variant: #b9c0da;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-style="default"][data-platform="android"]:not([data-theme="light"]) {
+    --md-primary: #afc4ff;
+    --md-on-primary: #0e1533;
+    --md-surface: #0a1028;
+    --md-surface-container: #141c3c;
+    --md-surface-container-high: #212a52;
+    --md-secondary-container: #26305c;
+    --md-on-secondary-container: #e3e8ff;
+    --md-outline: #7e88ac;
+    --md-on-surface: #eef1fa; --temp-light: 0;
+    --md-on-surface-variant: #b9c0da;
+  }
+}
+
+/* The page reads as one surface: the forecast cards sit almost flat on the ground,
+   told apart by spacing and their section heads rather than by boxes. */
+:root[data-style="default"][data-shell="mobile"] .app:not(.sky-active) {
+  --md-card-fill: color-mix(in srgb, var(--md-on-surface) 4%, var(--md-surface));
+}
+:root[data-style="default"][data-shell="mobile"] {
+  --radius: 22px;
+}
+
+/* Off the sky, the dark ground gets the redesign's slight fall from near-black to navy. */
+[data-theme="dark"][data-style="default"][data-shell="mobile"] body:has(.app:not(.sky-active)) {
+  background: linear-gradient(180deg, #070b18 0%, #0e1533 100%) fixed;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-style="default"][data-shell="mobile"]:not([data-theme="light"]) body:has(.app:not(.sky-active)) {
+    background: linear-gradient(180deg, #070b18 0%, #0e1533 100%) fixed;
+  }
+}
+
+/* ── Hourly bands: navy steps from clear to overcast, as in the redesign ── */
+[data-theme="dark"][data-style="default"] .app:not(.sky-active) .hourly-tl {
+  --hrl-clear: #1e2850;
+  --hrl-mainly: #2c3660;
+  --hrl-partly: #3e4870;
+  --hrl-fog: #555f80;
+  --hrl-overcast: #6e7898;
+}
+[data-theme="dark"][data-style="default"] .app:not(.sky-active) .hourly-tl-run--overcast {
+  color: #0e1533;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-style="default"]:not([data-theme="light"]) .app:not(.sky-active) .hourly-tl {
+    --hrl-clear: #1e2850;
+    --hrl-mainly: #2c3660;
+    --hrl-partly: #3e4870;
+    --hrl-fog: #555f80;
+    --hrl-overcast: #6e7898;
+  }
+  :root[data-style="default"]:not([data-theme="light"]) .app:not(.sky-active) .hourly-tl-run--overcast {
+    color: #0e1533;
+  }
+}
+
+/* ── Style switch cover ── */
+.style-cover--default {
+  background: linear-gradient(180deg, #070b18 0%, #0e1533 100%);
+  color: #eef1fa;
+}
+.style-cover--default :is(.style-cover-mark, .style-cover-name) {
+  font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.style-cover--default .style-cover-name {
+  font-family: 'Space Grotesk Variable', 'Space Grotesk', 'Inter Variable', sans-serif;
+  font-weight: 500;
+}
+.sca-default {
+  fill: none;
+  stroke: #f4c766;
+  stroke-width: 9;
+}

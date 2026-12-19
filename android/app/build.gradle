@@ -12,17 +12,36 @@ if (keystorePropsFile.exists()) {
 
 android {
     namespace 'com.alekweather.app'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.alekweather.app"
         minSdk 26
-        targetSdk 34
+        targetSdk 35
         // Keep versionName in step with ANDROID_VERSION in src/utils/version.js.
-        versionCode 28
-        versionName "2.8"
+        versionCode 29
+        versionName "2.9"
 
         resourceConfigurations += ['en']
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // github: the sideloaded APK, which updates itself from GitHub Releases.
+    // play: the Play Store build, where Play does the updating, so the updater and its
+    // install permissions are left out (Play doesn't allow an app to update itself).
+    flavorDimensions = ['store']
+    productFlavors {
+        github {
+            dimension 'store'
+            buildConfigField 'boolean', 'SELF_UPDATE', 'true'
+        }
+        play {
+            dimension 'store'
+            buildConfigField 'boolean', 'SELF_UPDATE', 'false'
+        }
     }
 
     signingConfigs {
@@ -62,6 +81,8 @@ dependencies {
     implementation 'androidx.work:work-runtime-ktx:2.9.0'
     // Installs the baseline profile (src/main/baseline-prof.txt) on APKs from outside Play.
     implementation 'androidx.profileinstaller:profileinstaller:1.3.1'
+    // WearSync: sends the place to the watch app.
+    implementation 'com.google.android.gms:play-services-wearable:18.2.0'
 
     // NotifyLogicTest: plain JVM tests, run with gradlew test.
     testImplementation 'junit:junit:4.13.2'

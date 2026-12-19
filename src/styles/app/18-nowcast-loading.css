@@ -1,0 +1,264 @@
+/* The precipitation nowcast and the loading screen. Part of App.css; the parts load in order. */
+
+/* ── Precipitation Nowcast ── */
+.nowcast-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nowcast-dry {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.nowcast-now {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+
+.loading-cycle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  min-height: 60vh;
+  min-height: 60dvh;
+}
+
+.loading-cycle-host,
+.loading-cycle .boot-stage {
+  width: 136px;
+  height: 136px;
+}
+
+/* The stage, kept a moment after the loading screen goes (iconHandoff.js). */
+.loading-cycle.loading-ghost {
+  position: fixed;
+  z-index: 5;
+  display: block;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.loading-cycle-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: loadingTextIn 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.15s backwards;
+}
+
+/* The ticker's window: one line tall, with a band above and below where the mask fades
+   lines in and out as they roll through. The negative margin keeps the layout as if
+   the bands weren't there; the side padding keeps the sky text-shadow from being cut. */
+.loading-cycle-headline {
+  --roll-band: 0.5em;
+  box-sizing: content-box;
+  height: 1.25em;
+  margin: calc(-1 * var(--roll-band)) -16px;
+  padding: var(--roll-band) 16px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--roll-band), #000 calc(100% - var(--roll-band)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--roll-band), #000 calc(100% - var(--roll-band)), transparent);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  line-height: 1.25;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* The lines stacked one under the next, a band apart, so the incoming line starts fully
+   hidden below the window. Its own layer keeps the roll smooth while the forecast loads. */
+.loading-cycle-reel {
+  display: grid;
+  justify-items: center;
+  row-gap: var(--roll-band);
+  will-change: transform;
+}
+
+.loading-cycle-line {
+  display: block;
+}
+
+.app.sky-active .loading-cycle {
+  --li-sun: #ffbd4a;
+  --li-cloud: #d5dde8;
+  --li-rain: #7cb7ff;
+  --li-snow: #a9defb;
+  --li-storm: #b7a4ff;
+}
+
+/* Over the sky, the place name's colour: white with a wide faint shadow. */
+.app.sky-active .loading-cycle-headline {
+  color: #fff;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.18);
+}
+
+/* The status screen readers get instead of the text above. */
+.loading-cycle-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes loadingTextIn {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes loadingFadeIn {
+  from { opacity: 0; }
+}
+/* Reduced motion: the headline fades in; its lines cross-fade in place (LoadingScreen.jsx). */
+@media (prefers-reduced-motion: reduce) {
+  .loading-cycle-text { animation-name: loadingFadeIn; }
+}
+
+[data-icon-motion="off"] .loading-cycle .boot-slide svg {
+  animation: none;
+}
+
+.loading-screen .skeleton-card {
+  animation: skeleton-fade-in 0.25s ease;
+}
+
+.skeleton-line,
+.skeleton-circle,
+.skeleton-tile {
+  background: linear-gradient(90deg, var(--border) 25%, var(--accent-light) 50%, var(--border) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-line { height: 14px; border-radius: 7px; }
+.skeleton-circle { border-radius: 50%; }
+
+.skeleton-current {
+  background: transparent;
+  box-shadow: none;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.skeleton-loc      { width: 150px; height: 17px; }
+.skeleton-date     { width: 190px; height: 13px; margin-top: 10px; }
+.skeleton-cur-icon { width: 76px; height: 76px; margin: 16px 0; }
+.skeleton-temp     { width: 170px; height: 64px; border-radius: 16px; }
+.skeleton-cond     { width: 120px; height: 16px; margin-top: 12px; }
+.skeleton-feels    { width: 100px; height: 12px; margin-top: 14px; }
+
+/* Card section label (HOURLY FORECAST, 7-DAY FORECAST, …) */
+.skeleton-label { width: 110px; height: 11px; margin-bottom: 18px; }
+
+/* Hourly strip — columns of time / icon / temp like .hourly-item */
+.skeleton-hourly {
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+}
+.skeleton-hour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 64px;
+  padding: 10px 6px;
+  flex-shrink: 0;
+}
+.skeleton-hour-time { width: 34px; height: 12px; }
+.skeleton-hour-icon { width: 24px; height: 24px; }
+.skeleton-hour-temp { width: 26px; height: 14px; }
+
+/* Daily rows: the same day · icon · range order as .daily-row */
+.skeleton-daily {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.skeleton-day-row {
+  display: grid;
+  grid-template-columns: 54px 50px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 6px;
+}
+.skeleton-day-name { width: 38px; height: 14px; }
+.skeleton-day-icon { width: 42px; height: 42px; justify-self: center; }
+.skeleton-day-bar  { height: 8px; border-radius: 4px; margin: 0 28px 0 24px; }
+
+/* Details — 2×2 grid of stat tiles like .details-grid */
+.skeleton-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.skeleton-tile { height: 96px; border-radius: 14px; }
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+@keyframes skeleton-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line, .skeleton-circle, .skeleton-tile { animation: none; }
+}
+
+.weather-left, .weather-right { animation: weather-fade-in 0.55s ease backwards; }
+@keyframes weather-fade-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weather-left, .weather-right { animation: none; }
+}
+
+.app--splash-cover .app-grid {
+  visibility: hidden;
+}
+.app--splash-cover :is(.weather-left, .weather-right) {
+  animation: none;
+  will-change: transform, opacity;
+}
+.app--splash-exit :is(.weather-left, .weather-right) {
+  animation-delay: 0.12s;
+}
+
+.app--splash-enter .app-grid {
+  animation: splash-scenery-out 0.22s ease both;
+  pointer-events: none;
+}
+
+:root[data-boot="cover"] :is(
+  .weather-left,
+  .weather-right,
+  .splash-logo
+) {
+  animation: none;
+}
+
+:root[data-boot="cover"] .loading-cycle * {
+  animation-play-state: paused;
+}
+
+:root[data-boot="cover"] :is(.weather-left, .weather-right, .splash-logo) {
+  will-change: transform, opacity;
+}
+
+:root[data-shell="mobile"] .app {
+  --icon-circle-bg: var(--hover-medium);
+  --icon-circle-press: var(--hover-clear);
+  --icon-circle-ring: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  --icon-circle-shadow: 0 1px 2px rgba(0, 0, 0, 0.10), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --icon-circle-shadow-press: inset 0 2px 4px rgba(0, 0, 0, 0.16);
+}

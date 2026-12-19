@@ -1,0 +1,1429 @@
+/* The Details tiles and their expanded pages. Part of App.css; the parts load in order. */
+
+/* ── Detail cards ── */
+.details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.detail-card {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 16px;
+  container-type: inline-size;
+}
+
+.detail-icon {
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+:root[data-shell="mobile"] .card--details .detail-card {
+  padding: 20px 16px;
+  min-height: 136px;
+}
+
+.detail-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin-bottom: 4px;
+}
+
+.detail-value {
+  font-size: 22px;
+  font-weight: 300;
+  color: var(--text-primary);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* For readings whose unit would otherwise push the value out of the tile. */
+.detail-value-unit {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.detail-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.detail-expand-tile {
+  transition: background 0.15s;
+  user-select: none;
+}
+
+/* The last tile stretches over whatever its row has left, so the grid ends flush however
+   many tiles show (Air Quality and Storms come and go) and whichever comes last (the order
+   is set in Settings). Two columns: a last tile in an odd position has a row to itself. */
+.details-grid > .detail-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 768px) {
+  .details-grid > .detail-card:last-child:nth-child(odd) { grid-column: auto; }
+  .details-grid > .detail-card:last-child:nth-child(4n + 1) { grid-column: 1 / -1; }
+  .details-grid > .detail-card:last-child:nth-child(4n + 2) { grid-column: span 3; }
+  .details-grid > .detail-card:last-child:nth-child(4n + 3) { grid-column: span 2; }
+}
+
+
+.sun-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sun-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The Sun & Moon tile's icon: the sun while it's up, the moon from sunset to sunrise,
+   each turning into the other. Both are drawn, stacked, so the change can animate. */
+.sun-tile-icon {
+  display: inline-grid;
+  vertical-align: top;
+}
+.sun-tile-glyph {
+  grid-area: 1 / 1;
+  transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0, 0, 1);
+}
+.sun-tile-glyph--moon,
+.sun-tile-icon--night .sun-tile-glyph--sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+.sun-tile-icon--night .sun-tile-glyph--sun { transform: rotate(90deg) scale(0.4); }
+.sun-tile-icon--night .sun-tile-glyph--moon {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sun-tile-glyph { transition: opacity 0.3s ease; transform: none !important; }
+}
+
+.sun-times {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sun-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: clamp(12px, 7cqi, 17px);
+  font-weight: 300;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Side by side only once both columns fit: below this the times column squeezed the
+   label, value and "until sunset" into clipped fragments. */
+@container (min-width: 190px) {
+  .sun-body {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 8px;
+    height: 100%;
+  }
+
+  .sun-times {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .sun-main {
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .sun-main .detail-value,
+  .sun-main .detail-sub {
+    max-width: 100%;
+  }
+
+  .sun-main .detail-sub--expand > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Inherits currentColor from .sun-times, so icon and time read as one unit. */
+.sun-time-icon {
+  flex-shrink: 0;
+}
+
+.sun-dial {
+  display: block;
+  width: 100%;
+  max-width: 68px;
+  height: auto;
+  aspect-ratio: 64 / 27;
+  flex-shrink: 0;
+}
+
+.sun-dial-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+/* The sun's path through the day (SunPath): solid and warm above the horizon,
+   faint and dashed below it, where the sun spends the night. */
+.sun-path {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 480 / 124;
+  overflow: visible;
+}
+.sun-path-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.sun-path-line--day { stroke-width: 3; }
+.sun-path-line--night {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  opacity: 0.3;
+}
+.sun-path-horizon {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.3;
+  vector-effect: non-scaling-stroke;
+}
+.sun-path-sun--down { opacity: 0.35; }
+
+:root[data-shell="mobile"] .card--details .detail-cover-body.detail-cover-body--sun { gap: 14px; }
+.detail-cover-body.detail-cover-body--sun .detail-section { gap: 8px; }
+.detail-cover-body.detail-cover-body--sun .detail-section + .detail-section { padding-top: 12px; }
+.detail-cover-body.detail-cover-body--sun .detail-summary { gap: 12px; }
+.detail-cover-body.detail-cover-body--sun .detail-summary-val { font-size: clamp(28px, 8.5vw, 36px); }
+.detail-cover-body.detail-cover-body--sun .detail-summary-label { font-size: 15px; }
+.detail-cover-body.detail-cover-body--sun .detail-summary-note { font-size: 12.5px; line-height: 1.35; }
+.detail-cover-body.detail-cover-body--sun .detail-stats { gap: 6px; }
+.detail-cover-body.detail-cover-body--sun .detail-stat { padding: 6px 9px; gap: 2px; }
+.detail-cover-body.detail-cover-body--sun .detail-stat-label { font-size: 9.5px; letter-spacing: 0.4px; }
+.detail-cover-body.detail-cover-body--sun .detail-stat-value { font-size: 14px; }
+.detail-cover-body.detail-cover-body--sun .sun-cover-times { margin-top: -2px; font-size: 12.5px; }
+.detail-cover-body.detail-cover-body--sun .sun-cover-daylight { font-size: 11.5px; }
+.detail-cover-body.detail-cover-body--sun .detail-chart-axis { margin-top: 2px; font-size: 10.5px; }
+.detail-cover-body.detail-cover-body--sun .uv-timeline {
+  display: flex;
+  gap: 4px;
+}
+.detail-cover-body.detail-cover-body--sun .uv-timeline-item { gap: 3px; }
+.detail-cover-body.detail-cover-body--sun .uv-tl-time { font-size: 11px; }
+.detail-cover-body.detail-cover-body--sun .uv-tl-val { font-size: 18px; }
+.detail-cover-body.detail-cover-body--sun .uv-tl-lbl { font-size: 9.5px; }
+
+/* Sunrise · daylight · sunset, under the arc in the Sun & Moon cover. */
+.sun-cover-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: -4px;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+.sun-cover-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+}
+.sun-cover-daylight {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.sun-dial-arc {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.4;
+  /* Hold the line weight steady while the wide dial scales up to fill the card. */
+  vector-effect: non-scaling-stroke;
+}
+
+.sun-dial-horizon {
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 2 2.5;
+  opacity: 0.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.sun-dial-sun {
+  fill: currentColor;
+}
+
+/* Below the horizon — dim it rather than hide it, so the arc still reads. */
+.sun-dial-sun--down {
+  opacity: 0.3;
+}
+
+
+.detail-expand-tile:hover {
+  background: var(--hover-medium);
+}
+
+.detail-expand-tile--active {
+  background: var(--accent-light);
+}
+
+.detail-sub--expand {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 320px) {
+  .details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .detail-card {
+    min-width: 0;
+    padding: 12px 6px;
+    text-align: center;
+  }
+  .detail-icon {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 6px;
+  }
+  .detail-label { font-size: 10px; letter-spacing: 0.5px; }
+  .detail-value { font-size: 18px; }
+  .detail-value-unit { font-size: 11px; }
+  .detail-sub { font-size: 12px; }
+  .detail-sub--expand { justify-content: center; }
+  .sun-main { align-items: center; }
+}
+
+.card--details,
+.card--daily {
+  position: relative;
+}
+
+:root {
+  --cover-in: 0.38s;
+  --cover-out: 0.3s;
+  --cover-content-in: 0.22s;
+  --cover-content-out: 0.1s;
+  /* M3 emphasized decelerate in, standard emphasized out. */
+  --cover-in-ease: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --cover-out-ease: cubic-bezier(0.2, 0, 0, 1);
+  --reveal-dur: var(--cover-in);
+}
+
+.detail-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.detail-cover-fill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  animation: detailFillIn var(--cover-in) var(--cover-in-ease) forwards;
+}
+
+.detail-cover-head,
+.detail-cover-body {
+  position: relative;
+  z-index: 1;
+  animation: detailContentIn var(--cover-content-in) cubic-bezier(0.2, 0, 0, 1) var(--cover-in) backwards;
+}
+
+.detail-cover--closing .detail-cover-fill {
+  animation: detailFillOut var(--cover-out) var(--cover-out-ease) var(--cover-content-out) forwards;
+}
+
+.detail-cover--closing .detail-cover-head,
+.detail-cover--closing .detail-cover-body {
+  animation: detailContentOut var(--cover-content-out) cubic-bezier(0.3, 0, 1, 1) forwards;
+}
+
+.detail-cover--arming .detail-cover-fill {
+  animation: none;
+  clip-path: inset(var(--from-inset, 50%) round var(--from-radius, 12px));
+}
+
+.detail-cover--arming .detail-cover-head,
+.detail-cover--arming .detail-cover-body {
+  animation: none;
+  opacity: 0;
+  will-change: opacity;
+}
+
+@keyframes detailFillIn {
+  from { clip-path: inset(var(--from-inset, 50%) round var(--from-radius, 12px)); }
+  to   { clip-path: inset(0px round var(--from-radius, 12px)); }
+}
+@keyframes detailFillOut {
+  from { clip-path: inset(0px round var(--from-radius, 12px)); }
+  to   { clip-path: inset(var(--from-inset, 50%) round var(--from-radius, 12px)); }
+}
+@keyframes detailContentIn  { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: none; } }
+@keyframes detailContentOut { to { opacity: 0; } }
+
+.detail-page {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--card-bg);
+  color: var(--text-primary);
+}
+.detail-page--closing {
+  pointer-events: none;
+}
+
+.app:has(> .detail-page:not(.closing)) > :not(.detail-page) {
+  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
+}
+.app:has(> .detail-page.closing) > :not(.detail-page) {
+  animation: detailPageUnderOut 0.2s cubic-bezier(0, 0, 0.2, 1) backwards;
+}
+.app:has(> .detail-page[data-pb]) > :not(.detail-page) {
+  animation: none;
+}
+@keyframes detailPageUnder    { to   { opacity: 0; visibility: hidden; } }
+@keyframes detailPageUnderOut { from { opacity: 0; } }
+
+/* The page scrolls on its own; the forecast behind it shouldn't. */
+html:has(.detail-page) {
+  overflow: hidden;
+}
+
+.detail-page-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: calc(var(--sa-top) + 10px) 16px 6px;
+}
+
+.detail-page-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 20px calc(var(--sa-bottom, 0px) + 32px);
+}
+
+.detail-page-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 20px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.detail-page-title .detail-cover-icon { font-size: 28px; }
+.detail-page-title .detail-cover-icon svg { width: 28px; height: 28px; }
+
+.detail-page .detail-cover-body {
+  overflow: visible;
+  gap: 20px;
+  animation: none;
+}
+
+.detail-page--details .detail-page-title .detail-cover-icon,
+.detail-page--details .detail-summary :is(.detail-summary-val, .detail-summary-label, .storm-badge),
+.detail-page--details :is(.aqi-number, .aqi-status, .aqi-mask-icon) {
+  color: var(--text-primary) !important;
+}
+
+.detail-page--details :is(:is(.detail-chart, .aqi-scale):not(.detail-section *), .detail-section:not(.hour-section):not(:has(.storm-week))) {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--hover-subtle);
+}
+.detail-page--details .detail-section:not(.hour-section):not(:has(.storm-week)) .detail-stat {
+  padding: 0;
+  background: none;
+}
+.detail-page--details .detail-section + .detail-section {
+  border-top: none;
+}
+
+.detail-page {
+  --hover-subtle: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.alert-page-tier {
+  color: color-mix(in oklab, var(--alert-color) 80%, var(--text-primary));
+}
+.alert-page-severity {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.alert-page-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.alert-page-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px 0 14px;
+  border: none;
+  border-radius: 14px;
+  background: var(--hover-subtle);
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, transform 0.15s;
+}
+.alert-page-action:active {
+  transform: scale(0.98);
+}
+.alert-page-action-chevron {
+  margin-left: auto;
+  color: var(--text-tertiary);
+}
+
+.alert-page-panel {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--hover-subtle);
+}
+.alert-page-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+}
+
+/* Each statement of a headline on its own line (headlineLines). */
+:is(.alert-page-headline, .alert-sheet-headline) > span {
+  display: block;
+}
+
+.alert-periods {
+  margin: 0;
+}
+.alert-periods > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+}
+.alert-periods > div + div {
+  border-top: 1px solid var(--border);
+}
+.alert-periods dt {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.alert-periods dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.alert-page-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  overflow-wrap: break-word;
+}
+.alert-page-text--strong {
+  color: var(--text-primary);
+}
+
+.detail-page--daily {
+  --day-gap: clamp(10px, 2.3dvh, 26px);
+}
+.detail-page--daily .detail-page-scroll {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--sa-bottom, 0px) + clamp(12px, 2.5dvh, 28px));
+}
+.detail-page--daily .detail-page-title {
+  margin-bottom: var(--day-gap);
+  font-size: clamp(22px, 3.6dvh, 28px);
+}
+.detail-page--daily .detail-cover-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--day-gap);
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+}
+.detail-page--daily .detail-summary-val { font-size: clamp(40px, 7dvh, 60px); }
+.detail-page--daily .detail-summary-label { font-size: 18px; }
+.detail-page--daily .day-compare-row { font-size: 14px; }
+
+.detail-page--daily .day-stats { order: 1; gap: 10px; }
+.detail-page--daily .day-cond { order: 2; gap: 10px; }
+.detail-page--daily .day-temp-wrap { order: 3; }
+.detail-page--daily .hourly-scroll-wrapper.daily-hours-in { order: 4; }
+
+.detail-page--daily :is(.day-stat, .day-cond-cell) {
+  padding: clamp(8px, 1.4dvh, 14px) 12px;
+  border-radius: 14px;
+}
+.detail-page--daily .day-stat { gap: clamp(2px, 0.5dvh, 5px); }
+.detail-page--daily .day-stat-label,
+.detail-page--daily .day-cond-title { font-size: 11.5px; }
+.detail-page--daily .day-stat-value { font-size: clamp(17px, 2.7dvh, 21px); }
+.detail-page--daily .day-stat-sub { font-size: 12px; }
+.detail-page--daily .day-cond-overall { font-size: 14px; }
+.detail-page--daily .day-cond-cell { gap: clamp(5px, 0.9dvh, 8px); }
+.detail-page--daily .day-cond-name { font-size: 13px; }
+.detail-page--daily .day-cond-score { font-size: 17px; }
+.detail-page--daily .day-cond-bar { height: 5px; }
+.detail-page--daily .day-cond-reason { font-size: 12px; line-height: 1.3; }
+
+@media (max-height: 700px) {
+  .detail-page--daily .day-cond-reason { -webkit-line-clamp: 1; }
+  .detail-page--daily .detail-summary-label { font-size: 16px; }
+  .detail-page--daily .day-compare-row { font-size: 13px; }
+}
+
+.detail-page--daily .hourly-scroll-wrapper { padding-inline: 14px; }
+.detail-page--daily .hourly-nav-left  { left: 0; }
+.detail-page--daily .hourly-nav-right { right: 0; }
+.detail-page--daily .hourly-item:first-child { background: transparent; }
+
+.day-temp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.day-temp-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.day-temp-trend {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.day-temp-plot {
+  position: relative;
+  width: 100%;
+  height: 76px;
+  margin-bottom: 2px;
+}
+.day-temp-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.day-temp-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The hours already gone, faded: where the line brightens is now. */
+.day-temp-past { opacity: 0.32; }
+/* The high and the low: a dot on the line, the reading above or below it. */
+.day-temp-mark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--card-bg);
+}
+.day-temp-mark-label {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.day-temp-mark.is-high .day-temp-mark-label { bottom: 9px; }
+.day-temp-mark.is-low .day-temp-mark-label { top: 9px; }
+
+.daily-hours-in { animation: dailyHoursIn 0.28s ease both; }
+@keyframes dailyHoursIn { from { opacity: 0; } to { opacity: 1; } }
+
+.detail-cover-fill { background: var(--card-bg); }
+.sky-lvl-slight  .detail-cover-fill { background: var(--sky-card, #5a6d85); }
+.sky-lvl-medium  .detail-cover-fill { background: var(--sky-card, #4d6078); }
+.sky-lvl-dark    .detail-cover-fill { background: var(--sky-card, #3e5068); }
+.sky-lvl-darkest .detail-cover-fill { background: var(--sky-card, #324055); }
+[data-theme="dark"] .sky-lvl-slight  .detail-cover-fill,
+[data-theme="dark"] .sky-lvl-medium  .detail-cover-fill,
+[data-theme="dark"] .sky-lvl-dark    .detail-cover-fill,
+[data-theme="dark"] .sky-lvl-darkest .detail-cover-fill { background: var(--card-bg); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sky-lvl-slight  .detail-cover-fill,
+  :root:not([data-theme="light"]) .sky-lvl-medium  .detail-cover-fill,
+  :root:not([data-theme="light"]) .sky-lvl-dark    .detail-cover-fill,
+  :root:not([data-theme="light"]) .sky-lvl-darkest .detail-cover-fill { background: var(--card-bg); }
+}
+
+.detail-cover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: calc(100% + 20px);
+  /* border-box: 34px of row plus the 8px bleed above and below. */
+  min-height: 50px;
+  margin: -8px -10px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 14px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+
+.detail-cover-head:active {
+  background: var(--hover-subtle);
+}
+
+@media (hover: hover) {
+  .detail-cover-head:hover {
+    background: var(--hover-subtle);
+  }
+}
+
+.detail-cover-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.detail-cover-chevron {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.detail-cover-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 19px;
+  color: var(--text-primary);
+}
+
+.detail-cover-icon {
+  display: inline-flex;
+}
+
+
+
+.detail-cover-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+:root[data-shell="mobile"] .card--details .detail-cover-body {
+  gap: 20px;
+}
+
+/* Two sections back to back (the Sun & Moon cover) get a hairline between. */
+.detail-section + .detail-section {
+  padding-top: 18px;
+  border-top: 1px solid var(--bar-track-bg);
+}
+
+.detail-cover-body > .hour-section {
+  flex: 1 0 auto;
+}
+.detail-cover-body .uv-timeline.hour-grid {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 6px;
+  max-height: 240px; /* 2 rows */
+}
+.hour-grid .uv-timeline-item {
+  container-type: inline-size;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 4px;
+  border-radius: 12px;
+  background: var(--hover-subtle);
+}
+.hour-grid .uv-timeline-item:first-child {
+  background: var(--accent-light);
+}
+.detail-cover-body .hour-grid .uv-tl-time {
+  font-size: clamp(11px, 22cqi, 15px);
+}
+.detail-cover-body .hour-grid .uv-tl-val,
+.detail-cover-body .hour-grid .uv-tl-val.uv-tl-val--sm {
+  font-size: clamp(14px, 32cqi, 28px);
+  white-space: nowrap;
+}
+/* Colour on the number only; the label is plain text under it. */
+.detail-cover-body .hour-grid .uv-tl-lbl {
+  font-size: clamp(9px, 17cqi, 12.5px);
+  font-weight: 500;
+  color: var(--text-secondary) !important;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The wind arrow's size carries its strength; just keep it inside the tile. */
+.hour-grid .uv-timeline-item svg {
+  max-width: 40cqi;
+  max-height: 40cqi;
+}
+.sky-active .hour-grid .uv-timeline-item { background: rgba(255, 255, 255, 0.07); }
+.sky-active .hour-grid .uv-timeline-item:first-child { background: rgba(255, 255, 255, 0.16); }
+
+/* A titled group inside a cover ("Next hours", "This week"). */
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.detail-section-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.detail-section-aside {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary);
+}
+
+:root[data-shell="mobile"] .card--details .detail-cover-body.detail-cover-body--storm { gap: 16px; }
+.detail-cover-body--storm .detail-section { gap: 8px; }
+.detail-cover-body--storm .detail-stats { gap: 6px; }
+.detail-cover-body--storm .detail-stat { padding: 7px 10px; gap: 2px; }
+.detail-cover-body--storm .detail-stat-label { font-size: 10.5px; letter-spacing: 0.4px; }
+.detail-cover-body--storm .detail-stat-value { font-size: 16px; }
+
+.detail-stat-unit {
+  font-size: 0.72em;
+  font-weight: 500;
+}
+
+.storm-badge {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.storm-chart {
+  width: 100%;
+}
+.storm-chart-bars {
+  --storm-grid: var(--bar-track-bg);
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 76px;
+  padding-top: 14px; /* room for a bolt over a full-height bar */
+  border-bottom: 1px solid var(--bar-track-bg);
+  background:
+    linear-gradient(var(--storm-grid), var(--storm-grid)) 0 20% / 100% 1px no-repeat,
+    linear-gradient(var(--storm-grid), var(--storm-grid)) 0 40% / 100% 1px no-repeat,
+    linear-gradient(var(--storm-grid), var(--storm-grid)) 0 60% / 100% 1px no-repeat,
+    linear-gradient(var(--storm-grid), var(--storm-grid)) 0 80% / 100% 1px no-repeat;
+  background-origin: content-box;
+  background-clip: content-box;
+}
+.storm-chart-col {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.storm-chart-bar {
+  display: block;
+  width: 100%;
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+}
+.storm-chart-bolt {
+  position: absolute;
+  left: 50%;
+  top: -13px;
+  transform: translateX(-50%);
+}
+.storm-chart-axis {
+  display: flex;
+  gap: 2px;
+  margin-top: 5px;
+}
+.storm-chart-axis span {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+/* The last hour's label ends flush with the chart, spilling left over the empty columns. */
+.storm-chart-axis span.storm-chart-axis-end {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The next 24 hours when every one is Minimal: one strip, not a chart of identical stubs. */
+.storm-quiet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.storm-quiet-strip {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  opacity: 0.7;
+}
+.storm-quiet-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+/* What it takes to lift the level, under Rain / Gusts / Energy. */
+.storm-stats-note {
+  margin: -6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+}
+.sky-active .storm-chart-bars {
+  --storm-grid: rgba(255, 255, 255, 0.1);
+  border-bottom-color: rgba(255, 255, 255, 0.15);
+}
+
+.storm-week {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.storm-week-row {
+  display: grid;
+  grid-template-columns: 46px 16px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
+  background: var(--hover-subtle);
+  font: inherit;
+  font-size: 13.5px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.storm-week-row:disabled { cursor: default; }
+/* No day has an icon: drop the empty column so the bars start right after the day. */
+.storm-week--plain .storm-week-row {
+  grid-template-columns: 46px minmax(0, 1fr) 84px;
+}
+.storm-week-item:first-child .storm-week-row {
+  background: var(--accent-light);
+}
+.storm-week-row:not(:disabled):hover { background: var(--hover-medium); }
+.sky-active .storm-week-row { background: rgba(255, 255, 255, 0.07); }
+.sky-active .storm-week-item:first-child .storm-week-row { background: rgba(255, 255, 255, 0.16); }
+.sky-active .storm-week-row:not(:disabled):hover { background: rgba(255, 255, 255, 0.12); }
+.storm-week-chevron {
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: transform 0.2s ease;
+}
+.storm-week-row--open .storm-week-chevron { transform: rotate(180deg); }
+/* A day's hours, opened from its row. */
+.storm-week-hours {
+  margin-top: 5px;
+  padding: 10px 12px 8px;
+  border-radius: 10px;
+  background: var(--hover-subtle);
+}
+.sky-active .storm-week-hours { background: rgba(255, 255, 255, 0.07); }
+.storm-week-day {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.storm-week-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.storm-week-track {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--bar-track-bg);
+}
+.storm-week-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+.storm-week-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.detail-cover-body .uv-timeline {
+  width: 100%;
+}
+
+.detail-chart {
+  width: 100%;
+}
+.detail-chart-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+.detail-chart-range {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+
+/* ── Expanded detail: current-reading summary ── */
+.detail-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.detail-summary-val {
+  font-family: var(--font-display);
+  font-size: clamp(38px, 12vw, 52px);
+  font-weight: 300;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.detail-summary-unit {
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.detail-summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.detail-summary-label {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--text-primary);
+}
+
+.detail-summary-note {
+  font-size: clamp(13px, 3.7vw, 15px);
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+/* ── Expanded detail: the moon, in the Sun & Moon view ── */
+.moon-cover-main {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.moon-cover-art {
+  flex: 0 0 auto;
+  filter: drop-shadow(0 0 14px rgba(241, 235, 217, 0.22));
+}
+.moon-cover-pct {
+  font-size: clamp(13px, 3.7vw, 15px);
+  color: var(--text-secondary);
+}
+.moon-cover-pct-val {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* ── Expanded detail: secondary stats ── */
+.detail-stats {
+  display: flex;
+  gap: 10px;
+}
+
+.detail-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--hover-subtle);
+}
+
+.detail-stat-label {
+  font-size: clamp(10px, 2.9vw, 11.5px);
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.detail-stat-value {
+  font-size: clamp(15px, 4.6vw, 19px);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.uv-tl-val.uv-tl-val--sm {
+  font-size: clamp(11.5px, 3.6vw, 16px);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-cover-fill,
+  .detail-cover--closing .detail-cover-fill,
+  .detail-cover-head,
+  .detail-cover-body,
+  .detail-cover--closing .detail-cover-head,
+  .detail-cover--closing .detail-cover-body {
+    animation: none;
+  }
+  /* No grow/shrink — the fill just sits fully open behind the content. */
+  .detail-cover--closing .detail-cover-fill { clip-path: inset(50%); }
+  .detail-cover--arming .detail-cover-fill { clip-path: none; }
+  .detail-cover--arming .detail-cover-head,
+  .detail-cover--arming .detail-cover-body { opacity: 1; }
+}
+
+.uv-timeline {
+  display: flex;
+  justify-content: space-between;
+  /* Guarantees daylight between columns even when a value is at its widest. */
+  gap: 6px;
+}
+
+.uv-timeline-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.uv-tl-time {
+  font-size: clamp(11px, 3.2vw, 13.5px);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.uv-tl-val {
+  font-size: clamp(17px, 5.4vw, 25px);
+  font-weight: 300;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.uv-tl-lbl {
+  font-size: clamp(9px, 2.8vw, 11.5px);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--text-secondary);
+  text-align: center;
+  width: 100%;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 479px) {
+  .detail-cover-body .uv-timeline {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px 8px;
+  }
+  .detail-cover-body .uv-tl-time { font-size: 13px; }
+  .detail-cover-body .uv-tl-val { font-size: 25px; }
+  .detail-cover-body .uv-tl-val.uv-tl-val--sm { font-size: 16px; }
+  .detail-cover-body .uv-tl-lbl { font-size: 11.5px; }
+}
+
+:root[data-shell="mobile"] .card--daily .detail-cover {
+  padding: 16px 18px;
+  gap: 10px;
+}
+:root[data-shell="mobile"] .card--daily .detail-cover-body {
+  gap: 10px;
+}
+:root[data-shell="mobile"] .card--daily .detail-summary-val {
+  font-size: clamp(36px, 11vw, 46px);
+}
+:root[data-shell="mobile"] .card--daily .detail-stat {
+  gap: 2px;
+  padding: 8px 12px;
+}
+:root[data-shell="mobile"] .card--daily .detail-cover .hourly-item {
+  gap: 4px;
+  padding-block: 6px;
+}
+:root[data-shell="mobile"] .card--daily .detail-cover .hourly-scroll {
+  padding-bottom: 0;
+}
+
+.day-compare {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.day-compare-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+.day-compare-icon { flex-shrink: 0; }
+.day-compare--warmer .day-compare-icon { color: var(--cond-orange); }
+.day-compare--colder .day-compare-icon { color: var(--cond-info); }
+.day-compare--same   .day-compare-icon { color: var(--cond-green); }
+
+.day-cond {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.day-cond-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.day-cond-title {
+  font-size: clamp(10px, 2.9vw, 11.5px);
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+.day-cond-when {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.day-cond-overall {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.day-cond-overall-score {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.day-cond-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.day-cond-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: var(--hover-subtle);
+}
+.day-cond-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.day-cond-icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.day-cond-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.day-cond-score {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.day-cond-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  overflow: hidden;
+}
+.day-cond-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+.day-cond-reason {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--text-tertiary);
+}
+
+.day-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.day-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: var(--hover-subtle);
+}
+.day-stat-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.day-stat-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+/* The " / " between the feels-like high and low, quieter than the numbers. */
+.day-stat-sep {
+  color: var(--text-tertiary);
+  font-weight: 400;
+}
+.day-stat-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--text-tertiary);
+}
+
+.uv-no-exposure {
+  font-size: 15px;
+  color: var(--text-secondary);
+  text-align: center;
+  padding: 4px 0;
+}

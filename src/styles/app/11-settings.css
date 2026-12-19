@@ -1,0 +1,688 @@
+/* Settings. Part of App.css; the parts load in order. */
+
+/* ── Settings button (header) ── */
+.settings-btn {
+  background: none;
+  border: none;
+  border-radius: 10px;
+  padding: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: color 0.15s;
+  flex-shrink: 0;
+}
+
+.settings-btn .slider-knob {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.settings-btn.is-opening .slider-knob--1 { animation: sliderKnob1 var(--cog-spin-ms, 360ms) cubic-bezier(0.4, 0, 0.2, 1); }
+.settings-btn.is-opening .slider-knob--2 { animation: sliderKnob2 var(--cog-spin-ms, 360ms) cubic-bezier(0.4, 0, 0.2, 1); }
+.settings-btn.is-opening .slider-knob--3 { animation: sliderKnob3 var(--cog-spin-ms, 360ms) cubic-bezier(0.4, 0, 0.2, 1); }
+
+@keyframes sliderKnob1 { 0% { transform: translateX(0); } 50% { transform: translateX(-7px); } 100% { transform: translateX(0); } }
+@keyframes sliderKnob2 { 0% { transform: translateX(0); } 50% { transform: translateX(8px); }  100% { transform: translateX(0); } }
+@keyframes sliderKnob3 { 0% { transform: translateX(0); } 50% { transform: translateX(-5px); } 100% { transform: translateX(0); } }
+
+.settings-btn.is-opening .settings-gear { animation: cogSpin var(--cog-spin-ms, 360ms) cubic-bezier(0.4, 0, 0.2, 1); }
+
+@keyframes cogSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-btn.is-opening :is(.slider-knob, .settings-gear) { animation: none; }
+}
+
+
+/* ── Settings page ── */
+.settings-page {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 500;
+  overflow-y: auto;
+  animation: slideInRight 0.25s ease;
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes slideOutRight {
+  from { transform: translateX(0); }
+  to   { transform: translateX(100%); }
+}
+
+.settings-page.closing {
+  animation: slideOutRight 0.26s ease forwards;
+}
+
+:root[data-shell="mobile"] .settings-page {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+:root[data-shell="mobile"][data-platform="ios"] .settings-page {
+  animation: iosPushIn 0.44s cubic-bezier(0.32, 0.72, 0, 1) both;
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.12);
+}
+:root[data-shell="mobile"][data-platform="ios"] .settings-page.closing {
+  animation: iosPushOut 0.25s cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
+}
+@keyframes iosPushIn  { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes iosPushOut { from { transform: translateX(0); }    to { transform: translateX(100%); } }
+
+:root[data-shell="mobile"][data-platform="android"] .settings-page {
+  animation: m3AxisIn 0.32s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+:root[data-shell="mobile"][data-platform="android"] .settings-page.closing {
+  animation: m3AxisOut 0.2s cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+}
+@keyframes m3AxisIn  { from { transform: translateX(48px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes m3AxisOut { from { transform: translateX(0); opacity: 1; }    to { transform: translateX(48px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell="mobile"] .settings-page,
+  :root[data-shell="mobile"] .settings-page.closing {
+    animation-duration: 0.01s !important;
+  }
+}
+
+[data-pb] {
+  transform-origin: 50% 50% !important;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28) !important;
+  will-change: transform;
+}
+.settings-sky[data-pb] { box-shadow: none !important; }
+[data-pb="active"] {
+  transition: none !important;
+  animation: none !important;
+}
+[data-pb="settle"] {
+  transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1), border-radius 0.25s cubic-bezier(0.2, 0, 0, 1) !important;
+}
+[data-pb="settle"],
+[data-pb-done]:not(.closing) {
+  animation: none !important;
+}
+[data-pb="exit"] {
+  animation: none !important;
+  transition: opacity 0.2s cubic-bezier(0.3, 0, 0.8, 0.15), transform 0.2s cubic-bezier(0.3, 0, 0.8, 0.15) !important;
+  pointer-events: none;
+}
+
+.settings-page-header {
+  display: flex;
+  align-items: center;
+  padding: calc(16px + var(--sa-top)) max(16px, var(--sa-right)) 0 max(16px, var(--sa-left));
+  max-width: 480px;
+  margin: 0 auto;
+  position: relative;
+}
+
+.settings-page-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.back-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 500;
+  font-family: var(--font);
+  padding: 6px 0;
+  border-radius: 8px;
+  transition: opacity 0.15s;
+}
+
+.back-btn:hover { opacity: 0.7; }
+
+:root[data-shell="mobile"]:not([data-platform="android"]) .settings-page-header .back-btn {
+  padding: 7px 14px 7px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card-bg) calc(52% * var(--ios-glass-scale, 1)), transparent);
+  border: 0.5px solid var(--ios-glass-rim, color-mix(in srgb, var(--text-primary) 9%, transparent));
+  box-shadow: 0 3px 12px var(--ios-glass-shadow, transparent), inset 0 1px 0 var(--ios-glass-highlight, transparent);
+  -webkit-backdrop-filter: blur(var(--ios-glass-blur, 24px)) saturate(180%);
+  backdrop-filter: blur(var(--ios-glass-blur, 24px)) saturate(180%);
+  transition: background 0.15s, transform 0.12s;
+}
+:root[data-shell="mobile"]:not([data-platform="android"]) .settings-page-header .back-btn:hover { opacity: 1; }
+:root[data-shell="mobile"]:not([data-platform="android"]) .settings-page-header .back-btn:active {
+  background: color-mix(in srgb, var(--card-bg) calc(72% * var(--ios-glass-scale, 1)), transparent);
+  transform: scale(0.96);
+}
+
+.color-coding-back {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.color-coding-desc {
+  font-size: 13px;
+  color: var(--text-tertiary);
+  margin: 4px 20px 10px;
+  line-height: 1.45;
+}
+
+.radar-coverage-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 16px 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f59e0b 12%, transparent);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.radar-coverage-note > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #f59e0b;
+}
+.radar-coverage-note p {
+  margin: 0;
+}
+.radar-coverage-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.settings-card + .color-coding-desc {
+  margin-top: 26px;
+}
+
+.settings-card--disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.settings-row--disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.settings-body {
+  padding: 16px 16px 48px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.radar-source-row .settings-options {
+  flex: 1;
+  display: flex;
+}
+.radar-source-row .setting-opt {
+  flex: 1;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.settings-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin: 20px 4px 8px;
+}
+
+.settings-card {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+.settings-row + .settings-row,
+.settings-row-info + .settings-row {
+  border-top: 1px solid var(--border);
+}
+
+.settings-row-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+/* Label paired with an inline (i) info button. */
+.settings-row-labelwrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.settings-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: none;
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border-radius: 50%;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.settings-info-btn:hover { color: var(--text-secondary); }
+
+.settings-info-btn.open {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* Enhanced accuracy at work: forecast, radar, and what the app shows. */
+.radar-readout {
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--border);
+}
+.radar-readout-title {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.radar-readout-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+.radar-readout-grid dt { color: var(--text-tertiary); }
+.radar-readout-grid dd {
+  margin: 0;
+  text-align: right;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.radar-readout-grid dd.is-changed { font-weight: 700; }
+.radar-readout-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+}
+.ws-group .radar-readout { padding: 14px 22px 16px; }
+.settings-card > .radar-readout:first-child { border-top: none; }
+
+
+/* A nav row's current value, beside its chevron. */
+.settings-row-trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.settings-row-value {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.settings-row-info {
+  padding: 0 18px 14px;
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--text-tertiary);
+  line-height: 1.45;
+  animation: dropIn 0.18s ease;
+}
+
+.settings-row--nested {
+  position: relative;
+  padding-top: 10px;
+  padding-bottom: 12px;
+  padding-left: 40px;
+  border-top: none !important;
+}
+
+.settings-row--nested::before {
+  content: '';
+  position: absolute;
+  left: 24px;
+  top: -6px;
+  bottom: 50%;
+  width: 1px;
+  background: var(--border);
+}
+
+.settings-row--nested::after {
+  content: '';
+  position: absolute;
+  left: 24px;
+  top: 50%;
+  width: 9px;
+  height: 1px;
+  background: var(--border);
+}
+
+.settings-row--nested .settings-row-label {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.settings-row--nested-off {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.settings-options {
+  display: flex;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.setting-opt {
+  flex: 1;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font);
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.setting-opt.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.setting-opt:not(.active):hover {
+  background: var(--hover-medium);
+  color: var(--text-primary);
+}
+
+.install-btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 6px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.install-btn:hover { opacity: 0.85; }
+
+.update-toast {
+  position: fixed;
+  left: max(12px, var(--sa-left));
+  right: max(12px, var(--sa-right));
+  bottom: calc(12px + var(--sa-bottom));
+  z-index: 350;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  border-radius: var(--radius);
+  background: var(--card-bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
+  animation: updateToastIn 0.28s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes updateToastIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.update-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.update-toast-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.update-toast-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.update-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.update-toast-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.update-toast-close:hover {
+  background: var(--hover-medium);
+  color: var(--text-primary);
+}
+
+.update-toast-bar {
+  flex-shrink: 0;
+  width: 88px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--hover-clear);
+}
+
+.update-toast-bar > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-toast { animation: none; }
+  .update-toast-bar > div { transition: none; }
+}
+
+.clear-cache-btn {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  transition: background 0.15s;
+}
+
+.clear-cache-btn:hover { background: var(--hover-subtle); }
+.clear-cache-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* Destructive "Delete data" action: red label, and a filled red state once armed. */
+.delete-data-btn .settings-row-label { color: #ef4444; }
+.delete-data-btn.confirming { background: rgba(239, 68, 68, 0.12); }
+.delete-data-btn.confirming:hover { background: rgba(239, 68, 68, 0.18); }
+.delete-data-btn.confirming .settings-row-label { font-weight: 600; }
+
+.install-ios-hint {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  text-align: right;
+}
+
+.notify-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin: 0;
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--border);
+}
+
+
+.notify-status-label {
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+.settings-footer {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+
+.settings-version {
+  font-size: 13px;
+  color: var(--text-tertiary);
+  margin: 0 0 4px;
+}
+
+.settings-studio {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.studio-mark {
+  display: inline-block;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.studio-mark--nudge1 { animation: studio-nudge 0.32s ease; --nudge: 1.06; }
+.studio-mark--nudge2 { animation: studio-nudge2 0.36s ease; --nudge: 1.12; }
+@keyframes studio-nudge  { 50% { transform: scale(var(--nudge)); } }
+@keyframes studio-nudge2 { 50% { transform: scale(var(--nudge)) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .studio-mark--nudge1, .studio-mark--nudge2 { animation: none; }
+}
+
+@media (min-width: 768px) {
+  .settings-page-header { max-width: 700px; padding: 20px 24px 0; }
+  .settings-body { max-width: 700px; padding: 16px 24px 48px; }
+}
+
+@media (min-width: 1100px) {
+  .saved-cities-page .settings-page-header { max-width: 100%; padding: 20px 40px 0; }
+  .saved-cities-page .settings-body { max-width: 100%; padding: 16px 40px 48px; }
+}
+
+/* ── Settings pill (desktop only) ── */
+.settings-pill {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.settings-pill-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 13px 18px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font);
+  transition: background 0.15s;
+}
+
+.settings-pill-bar:hover {
+  background: var(--hover-subtle);
+}
+
+.settings-pill-label {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.settings-pill-chevron {
+  color: var(--text-tertiary);
+  transition: transform 0.22s ease;
+  flex-shrink: 0;
+}
+
+.settings-pill-chevron.open {
+  transform: rotate(180deg);
+}
+
+.settings-inline-body {
+  padding: 0 16px 20px;
+  border-top: 1px solid var(--border);
+  animation: fadeIn 0.18s ease;
+}
+
+.settings-inline-body .settings-group-label {
+  margin-top: 16px;
+}
+
+.settings-inline-body .settings-footer {
+  margin-top: 24px;
+}
+
+@keyframes fadeInBackdrop {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes fadeOutBackdrop {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}

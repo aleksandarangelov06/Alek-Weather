@@ -152,6 +152,100 @@ object NotifyLogic {
         if (peakProb != null && peakProb in 1 until CONFIDENT_PROB) append(" Chance peaks at $peakProb%.")
     }
 
+    // ---- Rain starting soon (the 15-minute nowcast) ----
+
+    /** mm in one 15-minute step that counts as falling, not a trace. */
+    const val SOON_WET_MM = 0.1
+
+    /** A single wet step needs this much to count on its own; otherwise it needs a wet neighbor. */
+    const val SOON_LONE_MM = 0.3
+
+    /** Notify when the start is at most this far off. */
+    const val SOON_NOTIFY_MIN = 45
+
+    /** Look this far ahead; a start between [SOON_NOTIFY_MIN] and this books a run for later. */
+    const val SOON_LOOKAHEAD_MIN = 120
+
+    /** Book that later run this long before the start. */
+    const val SOON_LEAD_MIN = 30
+
+    /** Starts closer than this to the last one notified are the same rain. */
+    const val SOON_SAME_START_MIN = 90L
+
+    /** One step of the nowcast: Open-Meteo's precipitation for the 15 minutes ending at [end]. */
+    data class Slot(val end: LocalDateTime, val mm: Double?, val snow: Boolean)
+
+    data class SoonRain(val start: LocalDateTime, val minutesAway: Long, val mm: Double, val snow: Boolean)
+
+    /**
+     * Where rain begins in the next [SOON_LOOKAHEAD_MIN] minutes after a dry spell, or null
+     * if it's already falling, stays dry, or only flickers. [slots] are in time order and
+     * [now] is the place's local time.
+     */
+    fun soonRain(slots: List<Slot>, now: LocalDateTime): SoonRain? {
+        val wet = { s: Slot? -> s?.mm != null && s.mm >= SOON_WET_MM }
+        // The step covering right now: the first that hasn't ended yet.
+        val current = slots.indexOfFirst { it.end.isAfter(now) }
+        if (current == -1) return null
+        if (wet(slots[current])) return null
+        // Rain that just stopped is more likely to be a gap in it than a new start.
+        if (current > 0 && wet(slots[current - 1])) return null
+        val horizon = now.plusMinutes(SOON_LOOKAHEAD_MIN.toLong())
+        for (i in current + 1 until slots.size) {
+            val slot = slots[i]
+            val start = slot.end.minusMinutes(15)
+            if (start.isAfter(horizon)) return null
+            if (!wet(slot)) continue
+            val lasts = wet(slots.getOrNull(i + 1)) || (slot.mm ?: 0.0) >= SOON_LONE_MM
+            if (!lasts) continue
+            val peak = (i until minOf(slots.size, i + 4)).maxOf { slots[it].mm ?: 0.0 }
+            val away = java.time.Duration.between(now, start).toMinutes().coerceAtLeast(0)
+            return SoonRain(start, away, peak, slot.snow || slots.getOrNull(i + 1)?.snow == true)
+        }
+        return null
+    }
+
+    /** Whether [next] is new news, given the start last notified about. */
+    fun soonIsNew(priorStart: LocalDateTime?, next: LocalDateTime): Boolean =
+        priorStart == null ||
+            kotlin.math.abs(java.time.Duration.between(priorStart, next).toMinutes()) >= SOON_SAME_START_MIN
+
+    /** How hard, by the heaviest 15 minutes in its first hour (mm). */
+    fun soonIntensity(mm: Double): String = when {
+        mm >= 2.0 -> "Heavy"
+        mm >= 0.5 -> "Moderate"
+        else -> "Light"
+    }
+
+    /** Heavy rain or snow may notify in quiet hours, as heavy precipitation does in the hourly rules. */
+    fun soonBypassesQuiet(mm: Double): Boolean = mm >= 2.0
+
+    fun soonTitle(soon: SoonRain): String {
+        val what = if (soon.snow) "Snow" else "Rain"
+        return when {
+            soon.minutesAway < 5 -> "$what Starting Now"
+            else -> "$what in ${roundToFive(soon.minutesAway)} Minutes"
+        }
+    }
+
+    fun soonBody(soon: SoonRain, clock: String): String {
+        val what = if (soon.snow) "snow" else "rain"
+        val intensity = soonIntensity(soon.mm).lowercase(Locale.US)
+        val lead = if (soon.minutesAway < 5) "${intensity.replaceFirstChar { it.uppercase() }} $what is starting"
+        else "${intensity.replaceFirstChar { it.uppercase() }} $what should start around $clock"
+        return "$lead, going by the next hour's forecast."
+    }
+
+    /** 13 -> 15, 7 -> 5; never 0, which reads as "now". */
+    fun roundToFive(minutes: Long): Long = maxOf(5L, (minutes + 2) / 5 * 5)
+
+    /** 14:05 -> "2:05 PM". */
+    fun clockMinute(time: LocalDateTime): String {
+        val h = time.hour
+        val h12 = if (h % 12 == 0) 12 else h % 12
+        return "%d:%02d %s".format(Locale.US, h12, time.minute, if (h < 12) "AM" else "PM")
+    }
+
     // ---- What to wear (the same bands and wording as OUTFITS in src/utils/briefing.js) ----
 
     private val OUTFITS = listOf(

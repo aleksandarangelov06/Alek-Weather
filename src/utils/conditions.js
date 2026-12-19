@@ -136,17 +136,46 @@ const POLLEN_NOTES = [
 
 export function getPollenInfo(aq) {
   if (!aq) return null
+  return pollenFrom((k) => [aq[k]])
+}
+
+// The tree, grass and weed groups from `readings(key)`, a list of grains/m³ per pollen
+// type (one reading now, or a day's worth of hours). Null where none are published.
+function pollenFrom(readings) {
   const groups = []
   for (const [name, { keys, bands }] of Object.entries(POLLEN_GROUPS)) {
-    const readings = keys.map((k) => aq[k]).filter((v) => v != null && Number.isFinite(v))
-    if (!readings.length) continue
-    const count = Math.max(...readings)
+    const values = keys.flatMap(readings).filter((v) => v != null && Number.isFinite(v))
+    if (!values.length) continue
+    const count = Math.max(...values)
     const level = count < 1 ? 0 : 1 + bands.filter((b) => count >= b).length
     groups.push({ name, count, level, ...POLLEN_LEVELS[level] })
   }
   if (!groups.length) return null
   const worst = groups.reduce((a, b) => (b.level > a.level ? b : a))
   return { groups, worst, note: POLLEN_NOTES[worst.level] }
+}
+
+const POLLEN_KEYS = Object.values(POLLEN_GROUPS).flatMap((g) => g.keys)
+
+// Each day's worst pollen from the hourly forecast (Open-Meteo publishes about 4 days, in
+// Europe only), from `today` (YYYY-MM-DD, the place's date) on. Each entry is
+// getPollenInfo's shape plus its date. Empty where there's no pollen forecast.
+export function pollenOutlook(hourly, today) {
+  const times = hourly?.time
+  if (!Array.isArray(times) || !POLLEN_KEYS.some((k) => Array.isArray(hourly[k]))) return []
+  const days = new Map()
+  times.forEach((t, i) => {
+    const date = t.slice(0, 10)
+    if (date < today) return
+    if (!days.has(date)) days.set(date, [])
+    days.get(date).push(i)
+  })
+  const out = []
+  for (const [date, idx] of days) {
+    const info = pollenFrom((k) => idx.map((i) => hourly[k]?.[i]))
+    if (info) out.push({ date, ...info })
+  }
+  return out
 }
 
 export function getPressureTrend(hourly, hStart) {

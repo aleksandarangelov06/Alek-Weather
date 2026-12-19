@@ -1,0 +1,538 @@
+/* Radar playback, map buttons and the rain legend. Part of App.css; the parts load in order. */
+
+/* ── Radar main row (time + play button) ── */
+.radar-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0 10px;
+}
+
+.radar-big-time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.5px;
+  line-height: 1;
+}
+
+.radar-play-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+  transition: opacity 0.15s, transform 0.1s;
+}
+
+.radar-play-circle:hover  { opacity: 0.88; }
+.radar-play-circle:active { transform: scale(0.94); }
+
+:root[data-platform] .radar-play-circle svg {
+  fill: currentColor;
+  stroke-linejoin: round;
+}
+:root[data-platform] .radar-play-circle svg.lucide-play { transform: translateX(1px); }
+
+:root[data-platform="ios"] .app .radar-play-circle {
+  width: 44px;
+  height: 44px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  border: 0.5px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  backdrop-filter: blur(12px) saturate(1.6);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  transition: background 0.15s, transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+:root[data-platform="ios"] .app .radar-play-circle:hover  { opacity: 1; background: color-mix(in srgb, var(--accent) 24%, transparent); }
+:root[data-platform="ios"] .app .radar-play-circle:active { transform: scale(0.9); }
+:root[data-platform="ios"] .app.sky-active .radar-play-circle {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #fff;
+}
+:root[data-shell="mobile"][data-platform="ios"] .app.sky-active .radar-play-circle:not(.radar-expanded *) {
+  background: var(--icon-circle-bg);
+  border: 1px solid var(--icon-circle-ring);
+  box-shadow: var(--icon-circle-shadow);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+}
+:root[data-shell="mobile"][data-platform="ios"] .app.sky-active .radar-play-circle:not(.radar-expanded *):is(:hover, :active) {
+  background: var(--icon-circle-press);
+}
+
+:root[data-shell="mobile"][data-platform="android"] .app .radar-play-circle {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 3px 1px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  transition:
+    border-radius 0.35s cubic-bezier(0.2, 0, 0, 1),
+    background-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.1s;
+}
+:root[data-shell="mobile"][data-platform="android"] .app .radar-play-circle.is-playing {
+  border-radius: 28px;
+}
+
+:root[data-card-glass="on"][data-shell="mobile"][data-platform="android"] .app .radar-play-circle {
+  background-color: color-mix(in srgb, var(--md-secondary-container) var(--md-card-alpha), transparent);
+  background-image: linear-gradient(var(--md-glass-veil), var(--md-glass-veil));
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  box-shadow:
+    inset 0 1px 0 var(--md-glass-gloss),
+    inset 0 0 0 1px var(--md-glass-rim),
+    0 2px 10px var(--md-glass-lift);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell="mobile"][data-platform="android"] .app .radar-play-circle {
+    transition: background-color 0.2s, box-shadow 0.2s;
+  }
+}
+:root[data-shell="mobile"][data-platform="android"] .app .radar-play-circle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+:root[data-shell="mobile"][data-platform="android"] .app .radar-play-circle:hover { opacity: 1; }
+:root[data-shell="mobile"][data-platform="android"] .app .radar-play-circle:hover::after  { opacity: 0.08; }
+:root[data-shell="mobile"][data-platform="android"] .app .radar-play-circle:active::after { opacity: 0.12; }
+:root[data-shell="mobile"][data-platform="android"] .app .radar-play-circle:active {
+  transform: none;
+}
+
+.radar-view-toggle {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 6px;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+
+.radar-view-btn {
+  flex: 1;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+
+.radar-view-btn--active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.radar-view-btn:not(.radar-view-btn--active):hover {
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-view-btn { transition: none; }
+}
+
+.radar-tick-track {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 48px;
+  padding-bottom: 22px;
+  cursor: pointer;
+  /* Horizontal drags belong to the scrubber, vertical ones to the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.radar-tick-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+.radar-tick-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.radar-tick-track--strip {
+  display: block;
+  overflow: hidden;
+  cursor: grab;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14%, #000 86%, transparent 100%);
+}
+
+.radar-tick-track--dragging { cursor: grabbing; }
+
+.radar-tick-track--strip .radar-tick-strip {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  flex: none;
+  will-change: transform;
+  transition: transform 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.radar-tick-track--dragging .radar-tick-strip { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-tick-track--strip .radar-tick-strip { transition: none; }
+}
+
+.radar-tick-track--strip .radar-tick-col {
+  width: var(--radar-tick-w, 16px);
+  flex: none;
+}
+
+.radar-tick {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--bar-track-bg);
+  transition: background 0.12s;
+}
+
+.radar-tick--hour    { height: 20px; background: var(--text-tertiary); }
+.radar-tick--forecast { background: var(--accent-light); }
+.radar-tick--active  {
+  width: 5px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: none;
+  transition: background 0.12s, height 0.15s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.radar-now-divider {
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 0;
+  height: 36px;
+  border-left: 1px dashed var(--text-tertiary);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.radar-tick-label {
+  position: absolute;
+  bottom: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.radar-tick-track--wide {
+  --radar-tick-h: 34px;
+  --radar-baseline: 24px;
+  min-height: 56px;
+  padding-bottom: var(--radar-baseline);
+}
+
+.radar-tick-track--wide .radar-tick-strip {
+  height: var(--radar-tick-h);
+}
+
+.radar-tick-track--wide .radar-tick {
+  width: 3px;
+  height: 14px;
+  transition: background 0.12s, width 0.12s, height 0.12s;
+}
+
+.radar-tick-track--wide .radar-tick--hour { height: 24px; }
+
+.radar-tick-track--wide .radar-tick--active {
+  width: 8px;
+  height: var(--radar-tick-h);
+}
+
+.radar-tick-track--wide .radar-now-divider { height: 40px; }
+
+.radar-tick-track--wide .radar-tick-label {
+  bottom: -22px;
+  font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-tick-track--wide .radar-tick { transition: none; }
+}
+
+.radar-tick-track--rail {
+  --scrub-rail-y: 12px;   /* the rail's centre line */
+  --scrub-rail-h: 6px;
+  --scrub-knob: 18px;
+  display: block;
+  height: 42px;
+  min-height: 0;
+  padding: 0;
+}
+.radar-tick-track--wide.radar-tick-track--rail {
+  --scrub-rail-y: 14px;
+  --scrub-rail-h: 8px;
+  --scrub-knob: 22px;
+  height: 48px;
+}
+
+.radar-scrub {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.radar-scrub-rail,
+.radar-scrub-forecast,
+.radar-scrub-fill {
+  position: absolute;
+  top: calc(var(--scrub-rail-y) - var(--scrub-rail-h) / 2);
+  height: var(--scrub-rail-h);
+  border-radius: 999px;
+}
+.radar-scrub-rail {
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+}
+.radar-scrub-forecast {
+  left: var(--scrub-fc);
+  right: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--accent) 40%, transparent) 0 3px,
+    transparent 3px 6px
+  );
+}
+.radar-scrub-fill {
+  left: 0;
+  width: var(--scrub-pos);
+  background: var(--accent);
+  transition: width 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+.radar-scrub-thumb {
+  position: absolute;
+  top: var(--scrub-rail-y);
+  left: var(--scrub-pos);
+  width: var(--scrub-knob);
+  height: var(--scrub-knob);
+  margin: calc(var(--scrub-knob) / -2) 0 0 calc(var(--scrub-knob) / -2);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.08),
+    0 2px 6px rgb(0 0 0 / 0.28);
+  transition:
+    left 0.18s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.radar-tick-track--scrubbing .radar-scrub-fill,
+.radar-tick-track--scrubbing .radar-scrub-thumb {
+  transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.radar-tick-track--scrubbing .radar-scrub-thumb {
+  transform: scale(1.3);
+}
+
+.radar-tick-track--rail .radar-tick-strip {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  align-items: stretch;
+}
+.radar-tick-track--rail .radar-tick:not(.radar-tick--hour),
+.radar-tick-track--rail .radar-now-divider {
+  display: none;
+}
+.radar-tick-track--rail .radar-tick--hour {
+  position: absolute;
+  top: calc(var(--scrub-rail-y) - 1.5px);
+  left: 50%;
+  width: 3px !important;
+  height: 3px !important;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-primary) 55%, transparent) !important;
+  box-shadow: none !important;
+  transition: none;
+}
+.radar-tick-track--rail .radar-tick-label {
+  top: auto;
+  bottom: 0;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-scrub-fill,
+  .radar-scrub-thumb { transition: none; }
+}
+
+:root[data-platform="ios"] .app .radar-play-circle,
+:root[data-shell="mobile"][data-platform="ios"] .app .radar-expanded .radar-play-circle {
+  width: 46px;
+  height: 46px;
+  border: none;
+  color: #fff;
+  background: var(--accent);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 60%);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.45),
+    0 4px 12px color-mix(in srgb, var(--accent) 35%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), background-color 0.15s;
+}
+:root[data-platform="ios"] .app.sky-active .radar-play-circle,
+:root[data-shell="mobile"][data-platform="ios"] .app .radar-expanded .radar-play-circle {
+  background-color: rgb(255 255 255 / 0.2);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 70%);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 4px 14px rgb(0 0 0 / 0.18);
+  -webkit-backdrop-filter: blur(16px) saturate(1.8);
+  backdrop-filter: blur(16px) saturate(1.8);
+}
+:root[data-platform="ios"] .app .radar-play-circle:hover {
+  opacity: 1;
+}
+:root[data-platform="ios"] .app .radar-play-circle:active,
+:root[data-shell="mobile"][data-platform="ios"] .app .radar-expanded .radar-play-circle:active {
+  transform: scale(0.88);
+}
+:root[data-platform="ios"] .app .radar-play-circle svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ── Locate button (floating on map, expanded mode only) ── */
+.radar-locate-btn {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  z-index: 600;
+  background: var(--card-bg);
+  border: none;
+  border-radius: 8px;
+  padding: 8px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  transition: background 0.15s, color 0.15s;
+}
+
+.radar-locate-btn:hover {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+/* ── Zoom buttons (floating on map, expanded mode only) ── */
+.radar-zoom-btns {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.radar-zoom-btn {
+  background: var(--card-bg);
+  border: none;
+  border-radius: 8px;
+  padding: 8px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  transition: background 0.15s, color 0.15s;
+}
+
+.radar-zoom-btn:hover {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+@keyframes radar-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Rain intensity legend ── */
+.radar-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.radar-legend-lbl {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.radar-legend-blocks {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+}
+
+.radar-legend-block {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  transition: background 0.28s ease;
+}
+
+/* Attribution for the frame on screen — explains the palette change. */
+.radar-source {
+  margin: 6px 0 0;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  text-align: center;
+  letter-spacing: 0.2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-legend-block { transition: none; }
+}

@@ -3,9 +3,7 @@ import {
   ArrowRight, Bookmark, CloudRain, Droplets, Eye, House, Leaf, MapPin, RefreshCw, Sun, Sunrise, Sunset, Wind,
 } from 'lucide-react'
 import { HouseFilled, UpdatedText } from '../CurrentWeather'
-import { WeatherOverview } from '../WeatherOverview'
 import { BriefingCard } from '../BriefingCard'
-import { briefingDay, placeNow } from '../../utils/briefing'
 import { PrecipNowcast } from '../PrecipNowcast'
 import { PrecipTotals } from '../PrecipTotals'
 import { StormCenterBanner } from '../StormSheet'
@@ -175,8 +173,7 @@ export function PlaceBar({
   )
 }
 
-// `aside`, when given, sits to the right of the reading (the Home map's overlay
-// puts the day's insight there).
+// `aside`, when given, sits to the right of the reading.
 export function NowPanel({ weather, unit, units, colorCoding, liveCode, aside = null }) {
   const { current, daily, hourly, timezone } = weather
   const info = getWeatherInfo(liveCode, !current.is_day, current.severe_storm)
@@ -501,14 +498,13 @@ export function DetailTiles({ weather, unit, units, airQuality, colorCoding, now
 export function TodayPage(props) {
   const {
     weather, location, alerts, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
-    hasActiveAlert, onNavigate, onOpenDay, onOpenDetail,
+    onNavigate, onOpenDay, onOpenDetail,
     stormOfferKind, stormOfferLabel, stormOfferPhase, stormOfferTint, onStormOpen,
   } = props
   const { current, hourly, daily, timezone } = weather
 
   const nowIso = localNow(timezone)
   const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
-  const briefingOnTomorrow = briefingDay({ daily, ...placeNow(timezone) }) === 'tomorrow'
 
   return (
     <div className="web-page wh">
@@ -541,29 +537,8 @@ export function TodayPage(props) {
         units={units}
         airQuality={airQuality}
         colorCode={colorCoding.glance}
+        place={location}
       />
-
-      {/* What matters most about the day, where it's seen: right under the reading. */}
-      <div className="wh-insight">
-        <WeatherOverview
-          hourly={hourly}
-          daily={daily}
-          current={current}
-          minutely={weather.minutely_15}
-          radarClear={radarClear}
-          timezone={timezone}
-          hasActiveAlert={hasActiveAlert}
-          unit={unit}
-          units={units}
-          airQuality={airQuality}
-          showConditions={false}
-          showAirQuality={false}
-          // The Briefing card above says what to wear, and covers tomorrow from sunset.
-          showClothing={false}
-          skipTomorrow={briefingOnTomorrow}
-          colorCode={colorCoding.overview}
-        />
-      </div>
 
       {/* Only while rain or snow is falling or on its way; empty (and hidden) otherwise. */}
       <div className="wh-precip">

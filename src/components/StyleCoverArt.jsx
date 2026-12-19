@@ -42,7 +42,16 @@ function BittenApple() {
   )
 }
 
+function DegreeMark() {
+  return (
+    <svg className="sca sca-default" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="24" />
+    </svg>
+  )
+}
+
 export function StyleCoverArt({ to }) {
+  if (to === 'default') return <DegreeMark />
   if (to === 'android') return <AndroidRobot />
   if (to === 'ios') return <BittenApple />
   return null

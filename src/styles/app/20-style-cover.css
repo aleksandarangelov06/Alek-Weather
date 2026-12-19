@@ -1,0 +1,214 @@
+/* The cover shown while switching app styles. Part of App.css; the parts load in order. */
+
+.style-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(165deg, #475569 0%, #1e293b 100%);
+  animation: styleCoverIn var(--style-cover-in, 240ms) cubic-bezier(0.2, 0, 0, 1) both;
+  pointer-events: auto; /* swallows taps while the style is mid-change */
+}
+
+.style-cover--ios     { background: linear-gradient(170deg, #fbfbfd 0%, #e6e6ec 100%); color: #1d1d1f; }
+.style-cover--android { background: linear-gradient(170deg, #12352b 0%, #071d17 100%); color: #fff; }
+
+.style-cover--ios :is(.style-cover-mark, .style-cover-name) {
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+}
+.style-cover--android :is(.style-cover-mark, .style-cover-name) {
+  font-family: 'Google Sans', 'Product Sans', Roboto, 'Segoe UI', sans-serif;
+}
+
+.style-cover.leaving {
+  animation: styleCoverOut var(--style-cover-out, 380ms) cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.style-cover-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  animation: styleCoverInnerIn calc(var(--style-cover-in, 240ms) + 120ms) cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.style-cover.leaving .style-cover-inner {
+  animation: styleCoverInnerOut var(--style-cover-out, 380ms) cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+:root[data-style-cover] {
+  overflow: hidden !important;
+  scrollbar-gutter: auto !important;
+}
+
+.style-cover-mark {
+  font-family: var(--font-display), var(--font);
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.style-cover-name {
+  font-family: var(--font-display), var(--font);
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+@keyframes styleCoverIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes styleCoverOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+@keyframes styleCoverInnerIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes styleCoverInnerOut {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(-8px) scale(1.03); }
+}
+
+.sca {
+  width: 104px;
+  height: 104px;
+  margin-bottom: 14px;
+  overflow: visible;
+}
+
+/* Android robot */
+.sca-android { fill: #3ddc84; }
+.sca-android .sca-eye { fill: #0b261f; }
+.sca-antenna {
+  stroke: #3ddc84;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+/* Pops up from below, with a little overshoot. */
+.sca-android-body {
+  transform-box: view-box;
+  transform-origin: 50px 92px;
+  animation: scaRobotIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* The head tilts in time with the wave. */
+.sca-android-head {
+  transform-box: view-box;
+  transform-origin: 50px 46px;
+  animation: scaHeadBob 0.9s ease-in-out 0.3s both;
+}
+
+.sca-antenna {
+  transform-box: view-box;
+  animation: scaAntenna 0.45s ease-in-out 0.3s 2 alternate both;
+}
+.sca-antenna--l { transform-origin: 38px 26px; }
+.sca-antenna--r { transform-origin: 62px 26px; animation-delay: 0.38s; }
+
+/* The wave: up from the shoulder, two shakes, back down. */
+.sca-android-wave {
+  transform-box: view-box;
+  transform-origin: 79.75px 54px;
+  animation: scaWave 1.05s cubic-bezier(0.4, 0, 0.2, 1) 0.25s both;
+}
+
+@keyframes scaRobotIn {
+  from { transform: translateY(26px) scale(0.6); opacity: 0; }
+  60%  { opacity: 1; }
+  to   { transform: none; opacity: 1; }
+}
+
+@keyframes scaWave {
+  0%   { transform: rotate(0deg); }
+  22%  { transform: rotate(-150deg); }
+  40%  { transform: rotate(-118deg); }
+  58%  { transform: rotate(-152deg); }
+  76%  { transform: rotate(-120deg); }
+  100% { transform: rotate(-140deg); }
+}
+
+@keyframes scaHeadBob {
+  0%, 100% { transform: rotate(0deg); }
+  30%      { transform: rotate(-6deg); }
+  65%      { transform: rotate(5deg); }
+}
+
+@keyframes scaAntenna {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(-14deg); }
+}
+
+/* Apple */
+.sca-apple { fill: #1d1d1f; }
+.sca-apple-leaf { fill: #1d1d1f; }
+
+.sca-apple-fruit {
+  transform-box: view-box;
+  transform-origin: 50px 90px;
+  animation:
+    scaAppleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both,
+    scaAppleCrunch 0.32s ease-in-out 0.62s both;
+}
+
+.sca-apple-leaf {
+  transform-box: view-box;
+  transform-origin: 52px 25px;
+  animation: scaLeaf 0.6s ease-in-out 0.6s both;
+}
+
+/* The bite closes in from the edge: nothing, then the full mouthful. */
+.sca-bite {
+  transform-box: view-box;
+  transform-origin: 96px 52px;
+  animation: scaBite 0.22s cubic-bezier(0.5, 0, 0.2, 1) 0.6s both;
+}
+
+.sca-crumb {
+  fill: #1d1d1f;
+  opacity: 0;
+  transform-box: view-box;
+  animation: scaCrumb 0.6s cubic-bezier(0.2, 0.6, 0.4, 1) 0.74s both;
+}
+.sca-crumb--1 { --cx: 14px; --cy: -16px; }
+.sca-crumb--2 { --cx: 18px; --cy: 2px; animation-delay: 0.78s; }
+.sca-crumb--3 { --cx: 10px; --cy: 14px; animation-delay: 0.8s; }
+
+@keyframes scaAppleIn {
+  from { transform: translateY(-22px) scale(0.7); opacity: 0; }
+  60%  { opacity: 1; }
+  to   { transform: none; opacity: 1; }
+}
+
+@keyframes scaAppleCrunch {
+  0%, 100% { transform: none; }
+  30%      { transform: rotate(-5deg) scale(0.97); }
+  65%      { transform: rotate(3deg); }
+}
+
+@keyframes scaLeaf {
+  0%, 100% { transform: rotate(0deg); }
+  40%      { transform: rotate(-12deg); }
+  75%      { transform: rotate(5deg); }
+}
+
+@keyframes scaBite {
+  from { transform: scale(0); }
+  to   { transform: scale(1); }
+}
+
+@keyframes scaCrumb {
+  0%   { opacity: 0; transform: translate(0, 0); }
+  15%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--cx), var(--cy)); }
+}

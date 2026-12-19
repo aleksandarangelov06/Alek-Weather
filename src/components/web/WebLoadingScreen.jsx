@@ -1,4 +1,5 @@
 import './HomePage.css'
+import { DesktopLoader } from '../DesktopLoader'
 
 const rep = (n) => Array.from({ length: n }, (_, i) => i)
 
@@ -42,8 +43,9 @@ function TodaySkeleton() {
   )
 }
 
+// The map page waits behind the same loader the radar keeps up until it has a frame.
 function RadarSkeleton() {
-  return <div className="skeleton-tile skeleton-web-radar" />
+  return <div className="dl-host"><DesktopLoader /></div>
 }
 
 const PAGES = {

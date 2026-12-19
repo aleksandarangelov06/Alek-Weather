@@ -1,21 +1,42 @@
-import { memo, useState } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
-  ChevronDown, CloudLightning, CloudHail, CloudSnow, CloudRain, CloudDrizzle, CloudFog,
-  Wind, Sun, Moon, CloudSun, CloudMoon, Cloud, Shirt,
+  CloudLightning, CloudHail, CloudSnow, CloudRain, CloudDrizzle, CloudFog,
+  Wind, Sun, Moon, CloudSun, CloudMoon, Cloud, Shirt, Snowflake, ThermometerSun, ThermometerSnowflake,
+  TreePine, Car, Footprints, ArrowRight, ArrowLeft,
 } from 'lucide-react'
-import { TankTop, Shorts, LongSleeve, Hoodie, Jacket, Coat, Parka, Beanie, Mitten, Boot, RainUmbrella } from './clothingGlyphs'
-import { GlanceDetails } from './TodayCard'
+import {
+  TankTop, Shorts, LongSleeve, Hoodie, Jacket, Coat, Beanie, Mitten, Scarf, Boot, RainUmbrella,
+} from './clothingGlyphs'
 import { LEVEL_COLOR, MONO_INK, hazardIcon, hazardFmt } from './glanceShared'
 import { toTemp, tempInk } from '../utils/weatherCodes'
-import { todayWindow, tomorrowWindow, dayHazards } from '../utils/todayOutlook'
-import { briefingDay, afterSunset, buildBriefing, placeNow } from '../utils/briefing'
+import { todayWindow, tomorrowWindow, dayHazards, rateActivities, scoreColor, scoreLabel } from '../utils/todayOutlook'
+import { briefingDay, afterSunset, buildBriefing, placeNow, outfitPieces, PIECE_LABELS } from '../utils/briefing'
+import { dayHeadsUp } from '../utils/headsUp'
+import { useClimate } from '../utils/climate'
 
-const MORE_KEY = 'alek-weather-brief-more'
-
-const OUTFIT_ICONS = {
-  tank: TankTop, shorts: Shorts, shirt: Shirt, longsleeve: LongSleeve, hoodie: Hoodie,
-  jacket: Jacket, coat: Coat, parka: Parka, beanie: Beanie, mitten: Mitten,
+const PIECE_ICONS = {
+  tank: TankTop, tshirt: Shirt, shorts: Shorts, longsleeve: LongSleeve, hoodie: Hoodie,
+  jacket: Jacket, coat: Coat, beanie: Beanie, scarf: Scarf, gloves: Mitten,
+  umbrella: RainUmbrella, boots: Boot,
 }
+
+const HEADS_ICONS = { hot: ThermometerSun, cold: ThermometerSnowflake, wet: CloudRain, snow: Snowflake, wind: Wind }
+const HEADS_COLOR = {
+  hot: 'var(--cond-orange)', cold: 'var(--cond-info)', wet: 'var(--cond-blue)', snow: 'var(--cond-info)',
+  wind: 'color-mix(in srgb, var(--text-primary) 72%, transparent)',
+}
+
+const ACTIVITIES = [
+  { id: 'driving',  label: 'Driving',  Icon: Car },
+  { id: 'exercise', label: 'Exercise', Icon: Footprints },
+  { id: 'outside',  label: 'Outdoors', Icon: TreePine },
+]
+
+/** At most this many lines under Watch for: the serious first, then what's unusual. */
+const WATCH_MAX = 4
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 function partIcon(icon, isDay) {
   switch (icon) {
@@ -32,139 +53,380 @@ function partIcon(icon, isDay) {
   }
 }
 
+// "Partly sunny and chilly. About like yesterday." The first sentence leads; the rest is
+// said more quietly.
+function splitHeadline(text) {
+  const at = text.indexOf('. ')
+  return at === -1 ? [text, ''] : [text.slice(0, at + 1), text.slice(at + 2)]
+}
+
+// "mid December", for the line that says a day is ordinary for its date.
+function partOfMonth(dateStr) {
+  const d = Number(dateStr.slice(8, 10))
+  const m = MONTHS[Number(dateStr.slice(5, 7)) - 1]
+  return `${d <= 10 ? 'early' : d <= 20 ? 'mid' : 'late'} ${m}`
+}
+
+function Pieces({ ids, size }) {
+  return (
+    <ul className={`brief-pieces brief-pieces--${size}`}>
+      {ids.map(id => {
+        const Icon = PIECE_ICONS[id]
+        return (
+          <li key={id} className="brief-piece">
+            <span className="brief-piece-icon" aria-hidden="true">{Icon && <Icon size={size === 'sm' ? 20 : 24} />}</span>
+            <span className="brief-piece-label">{PIECE_LABELS[id]}</span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /**
- * Today's or tomorrow's weather in words: a headline about what's different, what to wear,
- * the morning, afternoon and evening, and anything to watch out for. It turns to tomorrow
- * at sunset. "More" opens what At a Glance used to show; with `expanded` that's
- * always open and the button goes.
+ * Today's or tomorrow's weather as three questions: how it feels (the high and low, now,
+ * against yesterday, and the morning to evening), what to wear (each piece, and what to
+ * change into later) and what to watch for (hazards, and anything unusual for the date).
+ * The score and the activities sit round them. It turns to tomorrow at sunset.
+ * In the desktop dialog (`headSlot`) the day, score and switch go up in its header.
  */
-export const BriefingCard = memo(function BriefingCard({ hourly, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true, className = '', expanded = false }) {
+export const BriefingCard = memo(function BriefingCard({ hourly, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true, className = '', headSlot = null, place = null, lean = false }) {
+  // `lean` (the phone styles): just the headline and chips. The hero above has today's high
+  // and low, the hourly list the parts of the day, and each day's page in the 7-day list
+  // the activity scores, so the full card's sections would only repeat them.
   const mono = !colorCode
   const { todayStr, hourStr, nowIso } = placeNow(timezone)
   const autoDay = briefingDay({ daily, todayStr, nowIso })
   // A pick holds until the automatic day changes (at sunset, or at midnight).
   const [picked, setPicked] = useState(null)
   const [slide, setSlide] = useState(null)
-  const [more, setMore] = useState(() => localStorage.getItem(MORE_KEY) === 'open')
+  // The phone card eases from one day's height to the other's when the day switches.
+  const stackRef = useRef(null)
+  const fromH = useRef(0)
 
   const tomorrowWin = tomorrowWindow(hourly, todayStr)
   const wanted = picked && picked.auto === autoDay && picked.today === todayStr ? picked.day : autoDay
   const day = wanted === 'tomorrow' && tomorrowWin ? 'tomorrow' : 'today'
   const isTomorrow = day === 'tomorrow'
   const win = isTomorrow ? tomorrowWin : todayWindow(hourly, todayStr, hourStr)
-  const hazards = dayHazards(hourly, win, { aqHourly: airQuality?.hourly, fmt: hazardFmt(unit, units) })
+  const fmtUnits = hazardFmt(unit, units)
+  const hazards = dayHazards(hourly, win, { aqHourly: airQuality?.hourly, fmt: fmtUnits })
+  const ratings = rateActivities(hourly, win, airQuality?.hourly)
   const brief = buildBriefing({
     hourly, daily, yesterday, current, todayStr, nowHour: Number(hourStr), day, hazards,
     fmt: (f) => `${toTemp(f, unit)}°`,
   })
 
+  // What's unusual is judged against the normals for the date, loaded once a week per place.
+  const climate = useClimate({ latitude: place?.latitude, longitude: place?.longitude, timezone }, { fetch: !!place })
+  const dayIdx = brief ? Math.max(0, daily?.time?.indexOf(brief.dateStr) ?? 0) : 0
+  const normals = brief ? climate.days?.[brief.dateStr.slice(5)] ?? null : null
+  const headsFmt = {
+    ...fmtUnits,
+    rain: (inches) => (units?.precip === 'mm' ? `${Math.round(inches * 25.4)} mm` : `${inches < 1 ? inches.toFixed(2) : inches.toFixed(1)} in`),
+  }
+  const heads = brief ? dayHeadsUp({ daily, dayIdx, yesterday, normals, fmt: headsFmt }) : []
+
   const pick = (id) => {
     if (id === day) return
+    fromH.current = stackRef.current?.offsetHeight ?? 0
     setSlide(id === 'tomorrow' ? 'next' : 'prev')
     setPicked({ day: id, auto: autoDay, today: todayStr })
   }
-  const toggleMore = () => {
-    setMore(open => {
-      localStorage.setItem(MORE_KEY, open ? 'closed' : 'open')
-      return !open
-    })
-  }
+
+  useLayoutEffect(() => {
+    const el = stackRef.current
+    const from = fromH.current
+    fromH.current = 0
+    if (!el || !from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const to = el.offsetHeight
+    if (Math.abs(to - from) < 1) return
+    el.style.overflow = 'hidden'
+    el.style.height = `${from}px`
+    void el.offsetHeight
+    el.style.transition = 'height 0.32s cubic-bezier(0.2, 0, 0, 1)'
+    el.style.height = `${to}px`
+    const done = () => {
+      el.style.height = ''
+      el.style.transition = ''
+      el.style.overflow = ''
+    }
+    const t = setTimeout(done, 360)
+    return () => { clearTimeout(t); done() }
+  }, [day])
 
   const fmtTemp = (f) => `${toTemp(f, unit)}°`
   const ink = (f) => (mono || f == null ? undefined : tempInk(f))
-  const tone = mono || !brief ? null
-    : brief.tone === 'wet' ? 'var(--cond-blue)'
-    : brief.tone === 'temp' ? (brief.toneF != null ? tempInk(brief.toneF) : null)
-    : LEVEL_COLOR[brief.tone]
   const weekday = brief
     ? new Date(`${brief.dateStr}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
     : ''
-  const OutfitIcon = brief?.outfit ? OUTFIT_ICONS[brief.outfit.item] : null
-  const Accessory = brief?.outfit?.accessory === 'boots' ? Boot : brief?.outfit?.accessory === 'umbrella' ? RainUmbrella : null
+  const night = !isTomorrow && Number(hourStr) >= 18
+
+  // ── How it feels ──
+  const hi = daily?.temperature_2m_max?.[dayIdx]
+  const lo = daily?.temperature_2m_min?.[dayIdx]
+  const refHi = isTomorrow ? daily?.temperature_2m_max?.[0] : yesterday?.max
+  const than = isTomorrow ? 'today' : 'yesterday'
+  let vs = null
+  if (hi != null && refHi != null) {
+    const d = toTemp(hi, unit) - toTemp(refHi, unit)
+    vs = d === 0 ? `same high as ${than}` : `high ${Math.abs(d)}° ${d > 0 ? 'warmer' : 'colder'} than ${than}`
+  }
+  const nowT = !isTomorrow ? current?.temperature_2m : null
+  const feelLine = [nowT != null ? `Now ${fmtTemp(nowT)}` : null, vs].filter(Boolean).join(' · ')
+
+  // ── What to wear ──
+  const outfit = brief?.outfit
+  const firstPieces = outfit ? outfitPieces(outfit.item, outfit.accessory) : []
+  const laterPieces = outfit?.later ? outfitPieces(outfit.later.item, outfit.accessory) : []
+
+  // ── Watch for ──
+  // Serious hazards lead, then what's out of the ordinary, then the rest.
+  const serious = hazards.filter(h => h.level === 'severe' || h.level === 'warning')
+  const rest = hazards.filter(h => !serious.includes(h))
+  const watch = [
+    ...serious.map(h => ({ kind: 'hazard', h })),
+    ...heads.map(x => ({ kind: 'heads', x })),
+    ...rest.map(h => ({ kind: 'hazard', h })),
+  ].slice(0, WATCH_MAX)
+  const ordinary = normals && heads.length === 0 && brief ? `Nothing unusual for ${partOfMonth(brief.dateStr)}.` : null
+
+  const score = ratings?.overall
+  const scoreInk = (s) => (mono ? MONO_INK : scoreColor(s))
+
+  const head = (
+    <div className="glance-head brief-head">
+      <div className="section-label">{weekday.toUpperCase() || 'BRIEFING'}</div>
+      {score != null && (
+        <span className="brief-score" style={{ '--score-c': scoreInk(score) }} aria-label={`Conditions ${score} out of 10, ${scoreLabel(score).toLowerCase()}`}>
+          <span className="brief-score-num" aria-hidden="true">{score}</span>
+          <span aria-hidden="true">{scoreLabel(score)}</span>
+        </span>
+      )}
+      <div className={`glance-switch${isTomorrow ? ' glance-switch--tomorrow' : ''}`} role="group" aria-label="Day to show">
+        <span className="glance-switch-pill" aria-hidden="true" />
+        <button type="button" className="glance-switch-btn" onClick={() => pick('today')} aria-pressed={!isTomorrow}>
+          {afterSunset({ daily, todayStr, nowIso }) ? 'Tonight' : 'Today'}
+        </button>
+        <button type="button" className="glance-switch-btn" onClick={() => pick('tomorrow')} disabled={!tomorrowWin} aria-pressed={isTomorrow}>
+          Tomorrow
+        </button>
+      </div>
+    </div>
+  )
+
+  const [lead, after] = brief ? splitHeadline(brief.headline) : ['', '']
+
+  // The phone styles: the day in one sentence, then chips for what to watch and wear.
+  if (lean) {
+    const named = (ids) => ids.map(id => PIECE_LABELS[id]).filter(Boolean)
+      .map((name, i) => (i ? name.toLowerCase() : name))
+    const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '')
+    const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : '')
+    const todayLabel = afterSunset({ daily, todayStr, nowIso }) ? 'Tonight' : 'Today'
+
+    // One day's sentence and chips.
+    const leanDay = (d) => {
+      const tmr = d === 'tomorrow'
+      const shown = d === day
+      const dWin = tmr ? tomorrowWin : todayWindow(hourly, todayStr, hourStr)
+      if (!dWin) return null
+      const dHazards = shown ? hazards : dayHazards(hourly, dWin, { aqHourly: airQuality?.hourly, fmt: fmtUnits })
+      const dBrief = shown ? brief : buildBriefing({
+        hourly, daily, yesterday, current, todayStr, nowHour: Number(hourStr), day: d, hazards: dHazards, fmt: fmtTemp,
+      })
+      if (!dBrief) return null
+      const dIdx = Math.max(0, daily?.time?.indexOf(dBrief.dateStr) ?? 0)
+      const dNormals = climate.days?.[dBrief.dateStr.slice(5)] ?? null
+      const dHeads = shown ? heads : dayHeadsUp({ daily, dayIdx: dIdx, yesterday, normals: dNormals, fmt: headsFmt })
+      const dSerious = dHazards.filter(h => h.level === 'severe' || h.level === 'warning')
+      const dRest = dHazards.filter(h => !dSerious.includes(h))
+      const dWatch = [
+        ...dSerious.map(h => ({ kind: 'hazard', h })),
+        ...dHeads.map(x => ({ kind: 'heads', x })),
+        ...dRest.map(h => ({ kind: 'hazard', h })),
+      ].slice(0, WATCH_MAX)
+      const dNight = !tmr && Number(hourStr) >= 18
+      const chips = []
+      // An all-clear ("Dry rest of the day") is already in the sentence: chips are for what to watch.
+      for (const w of dWatch.filter(x => x.kind !== 'hazard' || x.h.level !== 'good').slice(0, 2)) {
+        if (w.kind === 'heads') {
+          chips.push({ id: w.x.id, Icon: HEADS_ICONS[w.x.tone] ?? ThermometerSun, c: HEADS_COLOR[w.x.tone], text: w.x.title })
+        } else {
+          chips.push({ id: w.h.id, Icon: hazardIcon(w.h, dNight), c: LEVEL_COLOR[w.h.level], text: `${w.h.label} ${lowerFirst(w.h.when)}` })
+        }
+      }
+      const dOutfit = dBrief.outfit
+      const first = dOutfit ? outfitPieces(dOutfit.item, dOutfit.accessory) : []
+      const later = dOutfit?.later ? outfitPieces(dOutfit.later.item, dOutfit.accessory) : []
+      const wearNow = listed(named(first))
+      if (wearNow) chips.push({ id: 'wear', text: `${wearNow} ${dOutfit.when === 'Now' ? 'now' : lowerFirst(dOutfit.when)}` })
+      const wearLater = listed(named(later))
+      if (wearLater) chips.push({ id: 'wear-later', text: `${wearLater} by ${dOutfit.later.when}` })
+      const dWeekday = new Date(`${dBrief.dateStr}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
+      const otherDay = tmr
+        ? { id: 'today', label: todayLabel, back: true }
+        : tomorrowWin ? { id: 'tomorrow', label: 'Tomorrow' } : null
+      return { d, tmr, brief: dBrief, chips, otherDay, weekday: dWeekday }
+    }
+
+    const shownDay = leanDay(day)
+    const panes = shownDay ? [shownDay] : []
+
+    return (
+      <div className={`card brief-card brief-card--lean${mono ? ' brief-card--mono' : ''}${className ? ` ${className}` : ''}`}>
+        {shownDay && (
+          <div className="brief-stack" ref={stackRef}>
+            {panes.map((p) => {
+              const active = p.d === day
+              return (
+                <div
+                  key={active ? `on-${p.d}` : `off-${p.d}`}
+                  className={`brief-pane${active ? (slide ? ` glance-pane--${slide}` : '') : ' brief-pane--sizer'}`}
+                  aria-hidden={active ? undefined : 'true'}
+                  inert={active ? undefined : true}
+                >
+                  <p className={`brief-lean-text${active ? ' glance-anim' : ''}`} style={{ '--i': 0 }}>
+                    {p.tmr && <span className="brief-lean-day">{p.weekday}: </span>}
+                    {p.brief.headline}
+                  </p>
+                  <ul className={`brief-chips${active ? ' glance-anim' : ''}`} style={{ '--i': 1 }}>
+                    {p.chips.map(({ id, Icon, c, text }) => (
+                      <li key={id} className={`brief-chip${c ? ' brief-chip--tint' : ''}`} style={c && !mono ? { '--chip-c': c } : undefined}>
+                        {Icon && <Icon size={14} aria-hidden="true" />}
+                        {text}
+                      </li>
+                    ))}
+                    {p.otherDay && (
+                      <li>
+                        <button type="button" className="brief-chip brief-chip--day" onClick={() => pick(p.otherDay.id)}>
+                          {p.otherDay.back && <ArrowLeft size={14} aria-hidden="true" />}
+                          {p.otherDay.label}
+                          {!p.otherDay.back && <ArrowRight size={14} aria-hidden="true" />}
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
-    <div
-      className={`card brief-card glance-card glance-card--shown${brief?.notable ? ' brief-card--notable' : ''}${mono ? ' glance-card--mono brief-card--mono' : ''}${className ? ` ${className}` : ''}`}
-      style={tone ? { '--brief-c': tone } : undefined}
-    >
-      <div className="glance-head">
-        <div className="section-label">{weekday.toUpperCase() || 'BRIEFING'}</div>
-        <div className={`glance-switch${isTomorrow ? ' glance-switch--tomorrow' : ''}`} role="group" aria-label="Day to show">
-          <span className="glance-switch-pill" aria-hidden="true" />
-          <button type="button" className="glance-switch-btn" onClick={() => pick('today')} aria-pressed={!isTomorrow}>
-            {afterSunset({ daily, todayStr, nowIso }) ? 'Tonight' : 'Today'}
-          </button>
-          <button type="button" className="glance-switch-btn" onClick={() => pick('tomorrow')} disabled={!tomorrowWin} aria-pressed={isTomorrow}>
-            Tomorrow
-          </button>
-        </div>
-      </div>
+    <div className={`card brief-card glance-card glance-card--shown${mono ? ' glance-card--mono brief-card--mono' : ''}${className ? ` ${className}` : ''}`}>
+      {!headSlot && head}
+      {headSlot && createPortal(head, headSlot)}
 
       {brief && (
         <div key={day} className={`brief-pane${slide ? ` glance-pane--${slide}` : ''}`}>
-          <p className="brief-headline glance-anim" style={{ '--i': 0 }}>{brief.headline}</p>
+          <p className="brief-headline glance-anim" style={{ '--i': 0 }}>
+            {lead}{after && <> <span className="brief-headline-rest">{after}</span></>}
+          </p>
 
-          {brief.outfit && (
-            <div className="brief-outfit glance-anim" style={{ '--i': 1 }}>
-              <span className="brief-outfit-icons" aria-hidden="true">
-                {OutfitIcon && <OutfitIcon size={30} className="brief-outfit-icon" style={{ color: ink(brief.outfit.feels) }} />}
-                {Accessory && <Accessory size={30} className="brief-outfit-icon brief-outfit-icon--accessory" />}
-              </span>
-              <span className="brief-outfit-body">
-                <span className="brief-outfit-when">{brief.outfit.when}</span>
-                <span className="brief-outfit-text">{brief.outfit.text}</span>
-                {brief.outfit.then && <span className="brief-outfit-then">{brief.outfit.then}</span>}
-              </span>
-            </div>
-          )}
+          <div className="brief-qs">
+            <section className="brief-q brief-q--feel glance-anim" style={{ '--i': 1 }} aria-label="How it feels">
+              <h3 className="brief-q-title">How it feels</h3>
+              {hi != null && (
+                <div className="brief-temps">
+                  <span className="brief-temp-hi" style={{ color: ink(hi) }}>{fmtTemp(hi)}</span>
+                  {lo != null && <span className="brief-temp-lo" style={{ color: ink(lo) }}>{fmtTemp(lo)}</span>}
+                </div>
+              )}
+              {feelLine && <p className="brief-q-sub">{feelLine}</p>}
+              {brief.parts.length > 0 && (
+                <div className="brief-parts" style={{ '--parts': brief.parts.length }}>
+                  {brief.parts.map(p => {
+                    const Icon = partIcon(p.icon, p.isDay)
+                    return (
+                      <div key={p.id} className="brief-part" aria-label={`${p.label}: ${p.word}, ${p.temp != null ? fmtTemp(p.temp) : 'no temperature'}`}>
+                        <span className="brief-part-label" aria-hidden="true">{p.label}</span>
+                        <span className="brief-part-main" aria-hidden="true">
+                          <Icon size={18} className="brief-part-icon" />
+                          {p.temp != null && <span className="brief-part-temp" style={{ color: ink(p.temp) }}>{fmtTemp(p.temp)}</span>}
+                        </span>
+                        <span className="brief-part-word" aria-hidden="true">{p.word}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
 
-          {brief.parts.length > 0 && (
-            <div className="brief-parts glance-anim" style={{ '--i': 2, '--parts': brief.parts.length }}>
-              {brief.parts.map(p => {
-                const Icon = partIcon(p.icon, p.isDay)
-                return (
-                  <div key={p.id} className="brief-part" aria-label={`${p.label}: ${p.word}, ${p.temp != null ? fmtTemp(p.temp) : 'no temperature'}`}>
-                    <span className="brief-part-label" aria-hidden="true">{p.label}</span>
-                    <span className="brief-part-main" aria-hidden="true">
-                      <Icon size={22} className="brief-part-icon" />
-                      {p.temp != null && <span className="brief-part-temp" style={{ color: ink(p.temp) }}>{fmtTemp(p.temp)}</span>}
-                    </span>
-                    <span className="brief-part-word" aria-hidden="true">{p.word}</span>
+            {outfit && (
+              <section className="brief-q brief-q--wear glance-anim" style={{ '--i': 2 }} aria-label="What to wear">
+                <h3 className="brief-q-title">What to wear</h3>
+                <div>
+                  <div className="brief-wear-text">{outfit.text}</div>
+                  {outfit.then && <div className="brief-q-sub">{outfit.then}</div>}
+                </div>
+                <div className="brief-wear-now" style={{ '--wear-c': mono ? MONO_INK : ink(outfit.feels) }}>
+                  <span className="brief-wear-when">{outfit.when}</span>
+                  <Pieces ids={firstPieces} size="md" />
+                </div>
+                {laterPieces.length > 0 && (
+                  <div className="brief-wear-later" style={{ '--wear-c': mono ? MONO_INK : ink(brief.parts.find(p => p.id === outfit.later.when)?.temp) }}>
+                    <span className="brief-wear-when">By {outfit.later.when}</span>
+                    <ArrowRight size={16} className="brief-wear-arrow" aria-hidden="true" />
+                    <Pieces ids={laterPieces} size="sm" />
                   </div>
+                )}
+              </section>
+            )}
+
+            <section className="brief-q brief-q--watch glance-anim" style={{ '--i': 3 }} aria-label="Watch for">
+              <h3 className="brief-q-title">Watch for</h3>
+              {watch.length > 0 && (
+                <ul className="brief-watch">
+                  {watch.map(w => {
+                    if (w.kind === 'heads') {
+                      const Icon = HEADS_ICONS[w.x.tone] ?? ThermometerSun
+                      return (
+                        <li key={w.x.id} className="brief-watch-item" style={{ '--watch-c': mono ? MONO_INK : HEADS_COLOR[w.x.tone] }}>
+                          <span className="brief-watch-icon" aria-hidden="true"><Icon size={18} /></span>
+                          <span className="brief-watch-body">
+                            <span className="brief-watch-label">{w.x.title}</span>
+                            <span className="brief-watch-detail">{w.x.detail}</span>
+                          </span>
+                        </li>
+                      )
+                    }
+                    const Icon = hazardIcon(w.h, night)
+                    return (
+                      <li key={w.h.id} className="brief-watch-item" style={{ '--watch-c': mono ? MONO_INK : LEVEL_COLOR[w.h.level] }}>
+                        <span className="brief-watch-icon" aria-hidden="true"><Icon size={18} /></span>
+                        <span className="brief-watch-body">
+                          <span className="brief-watch-label">{w.h.label} <span className="brief-watch-when">{w.h.when}</span></span>
+                          <span className="brief-watch-detail">{w.h.detail}</span>
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              {ordinary && <p className="brief-q-fact">{ordinary}</p>}
+            </section>
+          </div>
+
+          {ratings && (
+            <div className="brief-goodfor glance-anim" style={{ '--i': 4 }}>
+              <span className="brief-goodfor-label">Good for</span>
+              {ACTIVITIES.map(({ id, label, Icon }) => {
+                const r = ratings[id]
+                return (
+                  <span key={id} className="brief-act" aria-label={`${label}: ${r.score} out of 10, ${r.reason}`}>
+                    <b className="brief-act-score" style={{ color: scoreInk(r.score) }} aria-hidden="true">{r.score}</b>
+                    <Icon size={15} className="brief-act-icon" aria-hidden="true" />
+                    <span aria-hidden="true">{label}</span>
+                    <span className="brief-act-reason" aria-hidden="true">{r.reason}</span>
+                  </span>
                 )
               })}
             </div>
           )}
-
-          {brief.watch.length > 0 && (
-            <ul className="brief-watch glance-anim" style={{ '--i': 3 }} aria-label="Watch out for">
-              {brief.watch.map(h => {
-                const Icon = hazardIcon(h, false)
-                return (
-                  <li key={h.id} className="brief-watch-item" style={{ '--glance-c': mono ? MONO_INK : LEVEL_COLOR[h.level] }}>
-                    <Icon size={16} className="brief-watch-icon" aria-hidden="true" />
-                    <span className="brief-watch-label">{h.label}</span>
-                    <span className="brief-watch-when">{h.when}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      )}
-
-      {!expanded && (
-        <button type="button" className="brief-more" onClick={toggleMore} aria-expanded={more}>
-          <span>{more ? 'Less' : 'More'}</span>
-          <ChevronDown size={16} className="brief-more-chevron" aria-hidden="true" />
-        </button>
-      )}
-      {(more || expanded) && (
-        <div className="brief-details">
-          <GlanceDetails
-            hourly={hourly} daily={daily} current={current} yesterday={yesterday} timezone={timezone}
-            unit={unit} units={units} airQuality={airQuality} colorCode={colorCode} day={day} slide={slide}
-          />
         </div>
       )}
     </div>

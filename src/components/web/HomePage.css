@@ -790,36 +790,6 @@
   fill: var(--text-primary);
 }
 
-/* ── Insight: the day's lead insight in one strong line, under the reading ── */
-
-.wh-insight:empty { display: none; }
-
-.wh-insight > .card--insight {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 22px;
-}
-
-/* Nothing to say: no empty card with only its heading. */
-.wh-insight > .card--insight:not(:has(.overview-item)) { display: none; }
-
-.wh-insight .section-label {
-  flex: none;
-  margin: 0;
-  padding-right: 16px;
-  border-right: 1px solid var(--web-line);
-}
-.wh-insight .overview-list { flex: 1; min-width: 0; }
-.wh-insight .overview-item { gap: 12px; padding: 0; border: 0; }
-.wh-insight .overview-item-icon { width: 22px; height: 22px; }
-.wh-insight .overview-text {
-  font-size: 16px;
-  font-weight: 550;
-  line-height: 1.45;
-  color: var(--text-primary);
-}
-
 /* ── Foot ── */
 
 .wh-foot {

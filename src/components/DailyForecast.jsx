@@ -20,6 +20,9 @@ const COMPARE_ICON = { warmer: ArrowUp, colder: ArrowDown, same: Equal }
 // The day's weather icon beside its title, sized to the title.
 const DAY_ICON_STYLE = { fontSize: 22 }
 
+// A day's chance of rain or snow is shown from here up.
+const PRECIP_SHOW_AT = 20
+
 const COVER_IN_MS = 380
 const COVER_OUT_MS = 400
 
@@ -306,33 +309,42 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
               key={date}
               className={`daily-row daily-row--expand${isExpanded ? ' daily-row--active' : ''}${i >= FIRM_DAYS ? ' daily-row--far' : ''}`}
               onClick={(e) => openDay(date, e)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                openDay(date, e)
+              }}
               role="button"
+              tabIndex={0}
               aria-expanded={isExpanded}
             >
               <span className="daily-icon">
                 <WeatherIcon id={info.icon} alt={info.label} />
               </span>
               <span className="daily-day">{formatDay(date)}</span>
+              {/* Only a chance worth planning around gets a number; a dry day stays quiet. */}
               <span
                 className="daily-precip-badge"
-                aria-label={`${p}% chance of precipitation`}
+                aria-label={p >= PRECIP_SHOW_AT ? `${p}% chance of precipitation` : undefined}
               >
-                <Droplet className="daily-precip-drop" aria-hidden="true" />
-                <span className="daily-precip-num">{p}%</span>
+                {p >= PRECIP_SHOW_AT && (
+                  <>
+                    <Droplet className="daily-precip-drop" aria-hidden="true" />
+                    <span className="daily-precip-num">{p}%</span>
+                  </>
+                )}
               </span>
+              <span className="daily-lo" style={tempStyle(minTemps[i], colorCoding, 0.4, glow, frost)}>{low}°</span>
               <div className="daily-range">
-                <div className="daily-range-inner">
-                  <span className="daily-low" style={{ ...tempStyle(minTemps[i], colorCoding, 0.4, glow, frost), left: `${pillLeft}%` }}>{low}°</span>
-                  <div className="bar-fill" style={{
-                    left: `${pillLeft}%`,
-                    width: `${pillWidth}%`,
-                    background: colorCoding
-                      ? `linear-gradient(90deg, ${tempInk(minTemps[i])}, ${tempInk(maxTemps[i])})`
-                      : 'var(--daily-bar-bg)',
-                  }} />
-                  <span className="daily-high" style={{ ...tempStyle(maxTemps[i], colorCoding, 0.4, glow, frost), left: `${pillRight}%` }}>{high}°</span>
-                </div>
+                <div className="bar-fill" style={{
+                  left: `${pillLeft}%`,
+                  width: `${pillRight - pillLeft}%`,
+                  background: colorCoding
+                    ? `linear-gradient(90deg, ${tempInk(minTemps[i])}, ${tempInk(maxTemps[i])})`
+                    : 'var(--daily-bar-bg)',
+                }} />
               </div>
+              <span className="daily-hi" style={tempStyle(maxTemps[i], colorCoding, 0.4, glow, frost)}>{high}°</span>
             </div>
           )
         })}

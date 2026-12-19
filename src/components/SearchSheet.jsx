@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Bookmark, Clock, House, LocateFixed, MapPin, Search, SearchX, X } from 'lucide-react'
 import { sameCity, placeRegion } from '../utils/location'
-import { PlaceRow, PlaceSection } from './PlaceRows'
+import { PlaceRow, PlaceSection, PlaceGlance } from './PlaceRows'
+import { useSearchConditions } from '../hooks/useSearchConditions'
+import { placeKey } from '../hooks/placeConditions'
 
 const region = placeRegion
 
@@ -20,7 +22,7 @@ const Row = PlaceRow
 const Section = PlaceSection
 
 export function SearchSheet({
-  barRef, initialQuery, onBack, onSearch, results, onClear,
+  barRef, initialQuery, onBack, onSearch, results, onClear, unit = 'F',
   onSelect, onSelectPlace, onUseLocation,
   recents = [], onRemoveRecent, cities = [], onRemoveSaved, home, onRemoveHome,
   isSaved, isHome, currentLocation,
@@ -65,6 +67,8 @@ export function SearchSheet({
   const matches = hasQuery
     ? results.reduce((acc, c) => (acc.some(a => sameCity(a, c)) ? acc : [...acc, c]), [])
     : []
+
+  const glances = useSearchConditions(matches)
 
   const onKeyDown = (e) => {
     if (e.key === 'Enter' && matches[0]) { e.preventDefault(); onSelect(matches[0]) }
@@ -214,6 +218,7 @@ export function SearchSheet({
                   tone={homeHit || savedHit ? 'place' : undefined}
                   name={<Highlight text={city.name} query={query} />}
                   sub={region(city, { full: true })}
+                  badge={<PlaceGlance glance={glances[placeKey(city)]} unit={unit} />}
                   onSelect={() => onSelect(city)}
                 />
               )

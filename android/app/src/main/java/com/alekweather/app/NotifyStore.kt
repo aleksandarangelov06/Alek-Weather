@@ -23,6 +23,7 @@ class NotifyStore(context: Context) {
         private const val KEY_SUMMARY_AT = "summary_at"
         private const val KEY_ALERT_THREADS = "alert_threads"
         private const val KEY_RAIN_EVENT = "rain_event"
+        private const val KEY_SOON_START = "soon_start"
 
         /** Matches the web side's cap on remembered alert ids. */
         private const val SEEN_ALERTS_CAP = 200
@@ -30,7 +31,7 @@ class NotifyStore(context: Context) {
 
     val enabled: Boolean get() = prefs.getBoolean(KEY_ENABLED, false)
 
-    /** "rain", "alerts", "tomorrow" — the per-type toggles from Settings. */
+    /** "rain", "soon", "alerts", "tomorrow": the per-type toggles from Settings. */
     val types: Set<String>
         get() = prefs.getStringSet(KEY_TYPES, emptySet()) ?: emptySet()
 
@@ -139,6 +140,19 @@ class NotifyStore(context: Context) {
         get() = NotifyLogic.decodeRain(prefs.getString(KEY_RAIN_EVENT, null))
         set(value) {
             prefs.edit().putString(KEY_RAIN_EVENT, value?.encode()).apply()
+        }
+
+    /** The start of the rain last notified as starting soon, in the place's local time. */
+    var soonStart: java.time.LocalDateTime?
+        get() = prefs.getString(KEY_SOON_START, null)?.let {
+            try {
+                java.time.LocalDateTime.parse(it)
+            } catch (e: java.time.format.DateTimeParseException) {
+                null
+            }
+        }
+        set(value) {
+            prefs.edit().putString(KEY_SOON_START, value?.toString()).apply()
         }
 
     /** The local date ("YYYY-MM-DD") this type last fired on, or null. */

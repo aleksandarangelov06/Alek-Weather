@@ -1,0 +1,463 @@
+/* The nav over the splash sky, and the Settings page. Part of WebApp.css; the parts load in order. */
+
+/* The nav bar, while it sits over the splash sky. */
+:root[data-splash-sky] .app--web-splash .web-tabs {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-shadow);
+  transition:
+    scale 0.35s cubic-bezier(0.34, 1.5, 0.64, 1),
+    background 0.3s ease,
+    box-shadow 0.25s ease;
+}
+/* The bar's lift and press (see .web-tabs.card), in the glass's own shadows. */
+@media (hover: hover) and (pointer: fine) {
+  :root[data-splash-sky] .app--web-splash .web-tabs:hover:not(:active) {
+    background: var(--glass-bg-hover, var(--glass-bg));
+    box-shadow: var(--glass-shadow-lift, var(--glass-shadow));
+  }
+}
+:root[data-splash-sky] .app--web-splash .web-tabs:active {
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.1);
+  transition:
+    scale 0.06s cubic-bezier(0.4, 0, 0.6, 1),
+    box-shadow 0.06s ease;
+}
+
+:root[data-splash-sky] {
+  --glass-pop: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.76));
+}
+:root[data-splash-sky="dark"] {
+  --glass-pop: linear-gradient(180deg, rgba(74, 90, 108, 0.82), rgba(52, 66, 82, 0.82));
+}
+:root[data-splash-sky][data-theme="dark"] {
+  --glass-pop: linear-gradient(180deg, rgba(34, 40, 54, 0.86), rgba(20, 24, 34, 0.86));
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-splash-sky]:not([data-theme="light"]) {
+    --glass-pop: linear-gradient(180deg, rgba(34, 40, 54, 0.86), rgba(20, 24, 34, 0.86));
+  }
+}
+
+:root[data-splash-sky] .splash-search .search-dropdown {
+  background: var(--glass-pop);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+
+:root[data-splash-sky="dark"] :is(
+  .app--web-splash .web-tabs,
+  .splash-recents .section-label,
+  .splash-saved-btn,
+  .splash-saved-head,
+  .splash-home-hint,
+  .splash-search .search-bar,
+  .splash-search .search-dropdown,
+  .splash-city
+),
+:root[data-splash-sky][data-theme="dark"] :is(
+  .app--web-splash .web-tabs,
+  .splash-recents .section-label,
+  .splash-saved-btn,
+  .splash-saved-head,
+  .splash-home-hint,
+  .splash-search .search-bar,
+  .splash-search .search-dropdown,
+  .splash-city
+) {
+  --text-primary: #fff; --temp-light: 0;
+  --text-secondary: rgba(255, 255, 255, 0.82);
+  --text-tertiary: rgba(255, 255, 255, 0.66);
+  --hover-medium: rgba(255, 255, 255, 0.16);
+  --hover-subtle: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.25);
+  --accent: #9cc4ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-splash-sky]:not([data-theme="light"]) :is(
+    .app--web-splash .web-tabs,
+    .splash-recents .section-label,
+    .splash-saved-btn,
+    .splash-saved-head,
+    .splash-home-hint,
+    .splash-search .search-bar,
+    .splash-search .search-dropdown,
+    .splash-city
+  ) {
+    --text-primary: #fff; --temp-light: 0;
+    --text-secondary: rgba(255, 255, 255, 0.82);
+    --text-tertiary: rgba(255, 255, 255, 0.66);
+    --hover-medium: rgba(255, 255, 255, 0.16);
+    --hover-subtle: rgba(255, 255, 255, 0.1);
+    --border: rgba(255, 255, 255, 0.25);
+    --accent: #9cc4ff;
+  }
+}
+
+:root[data-splash-sky="dark"] .app--web-splash .web-tabs,
+:root[data-splash-sky][data-theme="dark"] .app--web-splash .web-tabs {
+  --pill-rim-hi: rgba(255, 255, 255, 0.5);
+  --pill-rim-lo: rgba(0, 0, 0, 0.2);
+  --pill-ring: rgba(255, 255, 255, 0.14);
+  --pill-drop: 0 1px 2px rgba(0, 0, 0, 0.22), 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+:root[data-splash-sky="dark"] .app--web-splash :is(.web-tab-pill),
+:root[data-splash-sky][data-theme="dark"] .app--web-splash :is(.web-tab-pill) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.14));
+}
+:root[data-splash-sky="dark"] .app--web-splash .web-tab--active,
+:root[data-splash-sky][data-theme="dark"] .app--web-splash .web-tab--active {
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-splash-sky]:not([data-theme="light"]) .app--web-splash .web-tabs {
+    --pill-rim-hi: rgba(255, 255, 255, 0.5);
+    --pill-rim-lo: rgba(0, 0, 0, 0.2);
+    --pill-ring: rgba(255, 255, 255, 0.14);
+    --pill-drop: 0 1px 2px rgba(0, 0, 0, 0.22), 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
+  :root[data-splash-sky]:not([data-theme="light"]) .app--web-splash .web-tab-pill {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.14));
+  }
+  :root[data-splash-sky]:not([data-theme="light"]) .app--web-splash .web-tab--active {
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+}
+
+:root[data-shell="desktop"] {
+  --app-accent: var(--accent);
+  --app-accent-light: var(--accent-light);
+  --web-settings-w: 860px;
+  --web-settings-gutter: max(clamp(16px, 3vw, 40px), var(--sa-left));
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) {
+  --accent: var(--app-accent);
+  --accent-light: var(--app-accent-light);
+  --web-sunken: rgba(0, 0, 0, 0.045);
+}
+
+[data-theme="dark"][data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) {
+  --web-sunken: rgba(255, 255, 255, 0.07);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-shell="desktop"]:not([data-theme="light"]) :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) {
+    --web-sunken: rgba(255, 255, 255, 0.07);
+  }
+}
+
+:root[data-shell="desktop"] .settings-page:not(.saved-cities-page) {
+  background: var(--bg);
+  animation: web-page-in 0.24s ease both;
+}
+
+:root[data-shell="desktop"] .settings-page:not(.saved-cities-page).closing {
+  animation: web-settings-out 0.2s ease forwards;
+}
+
+@keyframes web-settings-out {
+  from { opacity: 1; }
+  to   { opacity: 0; transform: translateY(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell="desktop"] .settings-page:not(.saved-cities-page) {
+    animation: none;
+  }
+}
+
+/* ── Page head ── */
+
+:root[data-shell="desktop"] .settings-page:not(.saved-cities-page) .settings-page-header {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: var(--web-settings-w);
+  padding: calc(22px + var(--sa-top))
+           max(clamp(16px, 3vw, 40px), var(--sa-right))
+           0
+           var(--web-settings-gutter);
+}
+
+:root[data-shell="desktop"] .settings-page:not(.saved-cities-page) .settings-page-title {
+  position: static;
+  left: auto;
+  transform: none;
+  font-family: var(--font-display), var(--font);
+  font-size: clamp(21px, 2.4vw, 26px);
+  font-weight: 600;
+}
+
+:root[data-shell="desktop"] .settings-page:not(.saved-cities-page) .back-btn {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 10px;
+  margin-left: -10px;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+
+:root[data-shell="desktop"] .settings-page:not(.saved-cities-page) .back-btn:hover {
+  background: var(--accent-light);
+  opacity: 1;
+}
+
+:root[data-shell="desktop"] .settings-page:not(.saved-cities-page) .settings-body {
+  max-width: var(--web-settings-w);
+  padding: 18px
+           max(clamp(16px, 3vw, 40px), var(--sa-right))
+           calc(48px + var(--sa-bottom))
+           var(--web-settings-gutter);
+}
+
+/* ── Groups and cards ── */
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .settings-group-label {
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  margin: 24px 4px 8px;
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .settings-card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .settings-row {
+  padding: 14px 18px;
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .settings-row + .settings-row {
+  border-top: 1px solid var(--border);
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .settings-row-label {
+  color: var(--text-primary);
+}
+
+/* ── Controls ── */
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .settings-options {
+  background: var(--web-sunken);
+  border: none;
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+  overflow: visible;
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .setting-opt {
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .setting-opt + .setting-opt {
+  border-left: none;
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .setting-opt.active {
+  background: var(--card-bg);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .setting-opt:not(.active):hover {
+  background: none;
+  color: var(--text-primary);
+}
+
+/* Toggle → the .web-switch: 38×22 track, 16px knob in the card colour. */
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .toggle-switch {
+  width: 38px;
+  height: 22px;
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .toggle-track {
+  background: var(--bar-track-bg);
+  box-shadow: none;
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .toggle-track::after,
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .toggle-switch input:checked + .toggle-track::after {
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  background: var(--card-bg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .toggle-switch input:checked + .toggle-track {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .toggle-switch input:checked + .toggle-track::after {
+  transform: translateX(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .toggle-track::after {
+    transition: none;
+  }
+}
+
+:root[data-shell="desktop"] :is(.settings-page:not(.saved-cities-page), .settings-inline, .settings-pill) .install-btn {
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 499;
+  background: rgba(10, 15, 28, 0.45);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  animation: fadeInBackdrop 0.2s ease;
+}
+
+.settings-backdrop.closing {
+  animation: fadeOutBackdrop 0.2s ease forwards;
+}
+
+:root[data-shell="desktop"] .settings-page.settings-page--modal {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(720px, calc(100vw - 48px));
+  max-height: min(760px, calc(100vh - 72px));
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3), 0 2px 10px rgba(0, 0, 0, 0.14);
+  overscroll-behavior: contain;
+  outline: none;
+  animation: web-settings-modal-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+:root[data-shell="desktop"] .settings-page.settings-page--modal.closing {
+  animation: web-settings-modal-out 0.18s ease forwards;
+}
+
+@keyframes web-settings-modal-in {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(0.97); }
+  to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes web-settings-modal-out {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to   { opacity: 0; transform: translate(-50%, -48%) scale(0.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The transform is the centring, not the effect, so it stays. */
+  :root[data-shell="desktop"] .settings-page.settings-page--modal,
+  :root[data-shell="desktop"] .settings-page.settings-page--modal.closing {
+    animation: none;
+    transform: translate(-50%, -50%);
+  }
+
+  .settings-backdrop {
+    animation: none;
+  }
+}
+
+:root[data-shell="desktop"] .settings-page.settings-page--modal .settings-page-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  max-width: none;
+  padding: 16px 20px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  border-radius: 19px 19px 0 0;
+}
+
+:root[data-shell="desktop"] .settings-page.settings-page--modal .settings-page-title {
+  font-size: 20px;
+}
+
+:root[data-shell="desktop"] .settings-page.settings-page--modal .settings-modal-close {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+:root[data-shell="desktop"] .settings-page.settings-page--modal .settings-body {
+  max-width: none;
+  padding: 4px 20px calc(24px + var(--sa-bottom));
+}
+
+/* The head already sets the distance to the first group. */
+:root[data-shell="desktop"] .settings-page.settings-page--modal .settings-body > .settings-group-label:first-child {
+  margin-top: 8px;
+}
+
+.web-shell.loading-screen {
+  animation: web-page-in 0.28s ease both;
+}
+
+.skeleton-web-xs { width: 60%; height: 10px; }
+.skeleton-web-sm { width: 72%; height: 12px; }
+.skeleton-web-md { width: 54%; height: 16px; }
+.skeleton-web-lg { width: 84%; height: 18px; }
+.skeleton-web-icon { width: 30px; height: 30px; }
+
+.skeleton-web-place { width: min(240px, 60%); height: 24px; border-radius: 8px; }
+.skeleton-web-meta { width: min(280px, 75%); height: 13px; margin-top: 10px; }
+.skeleton-web-now-icon { width: 76px; height: 76px; }
+.skeleton-web-now-temp { width: 130px; height: 64px; border-radius: 14px; }
+
+.skeleton-web-title { width: 210px; height: 26px; border-radius: 9px; }
+
+.skeleton-web-chart { height: 190px; border-radius: 14px; }
+.skeleton-web-panel-chart { height: 120px; border-radius: 12px; margin-top: 14px; }
+.skeleton-web-dx-chart { height: 220px; border-radius: 12px; margin-top: 18px; }
+.skeleton-web-dx-item { width: 80%; height: 16px; margin: 12px 10px; }
+.skeleton-web-dial { height: 148px; border-radius: 14px; }
+.skeleton-web-board-day { cursor: default; gap: 8px; }
+.skeleton-web-board-plot { width: 80%; height: 150px; margin-top: 12px; border-radius: 12px; }
+.skeleton-web-hero { width: 40%; height: 34px; border-radius: 10px; }
+
+.skeleton-web-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.skeleton-web-para { width: 100%; height: 13px; }
+.skeleton-web-para--short { width: 62%; }
+
+.skeleton-web-day-row {
+  cursor: default;
+}
+.skeleton-web-day-icon { width: 44px; height: 44px; justify-self: center; }
+.skeleton-web-bar { width: 100%; height: 8px; border-radius: 4px; }
+
+/* Pollutant wells stack a name, its bar and a description. */
+.web-poll > .skeleton-line + .skeleton-line { margin-top: 10px; }
+.skeleton-web-track { width: 100%; height: 6px; border-radius: 999px; }
+
+.skeleton-web-radar {
+  flex: 1;
+  min-height: 320px;
+  border-radius: 0;
+}

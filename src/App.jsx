@@ -1,7 +1,7 @@
 import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef, useCallback, useReducer, useMemo } from 'react'
 import {
   Search, MapPin, MapPinOff, AlertCircle, HelpCircle, ArrowLeft, Building2, X, Navigation, Bookmark,
-  ArrowUpDown, Check, Plus,
+  ArrowUpDown, Check, Plus, TriangleAlert,
 } from 'lucide-react'
 import { ReorderList } from './components/ReorderListLazy'
 import { preloadReorderList } from './components/reorderChunk'
@@ -9,11 +9,10 @@ import { blockMeta } from './components/blockMeta'
 import { useCoverHistory } from './utils/detailCover'
 import { useWeather } from './hooks/useWeather'
 import { useStaleRefresh } from './hooks/useStaleRefresh'
-import { RADAR_ENHANCED_KEY, RADAR_SENSITIVITY, RADAR_SENSITIVITY_KEY } from './hooks/useRadarPrecip'
 import { radarReading } from './utils/radarReading'
 import { inMrmsDomain } from './utils/mrms'
 import { useSavedCities } from './hooks/useSavedCities'
-import { usePersistentSetting, onByDefault, orDefault } from './hooks/usePersistentSetting'
+import { usePersistentSetting } from './hooks/usePersistentSetting'
 import { useRecentSearches } from './hooks/useRecentSearches'
 import { SearchBar } from './components/SearchBar'
 import { StyleCoverArt } from './components/StyleCoverArt'
@@ -24,17 +23,15 @@ import { WeatherRadar } from './components/WeatherRadarLazy'
 import { WeatherCanvas } from './components/WeatherCanvas'
 import { SkyStage } from './components/SkyStage'
 import { PrecipNowcast } from './components/PrecipNowcast'
+import { RainSoon } from './components/RainSoon'
+import { rainSoon } from './utils/rainSoon'
 import { PrecipTotals } from './components/PrecipTotals'
-import { RADAR_SWEEP_KEY } from './components/RadarSweep'
 import { WeatherAlerts } from './components/WeatherAlerts'
-import { WeatherOverview } from './components/WeatherOverview'
 import { BriefingCard } from './components/BriefingCard'
-import { briefingDay, placeNow } from './utils/briefing'
 import { SettingsPage } from './components/SettingsPageLazy'
 // Kept out of the startup code: below the first screen, or opened on request.
 import { DailyForecast, WeatherDetails, HelpPage, SearchSheet, SavedCitiesPage } from './components/startupParts'
-import { preloadParts } from './components/lazyPart'
-import { StormCenterBanner, StormSheet } from './components/StormSheet'
+import { StormHeaderButton, StormSheet } from './components/StormSheet'
 import { ExplorePage } from './components/ExplorePageLazy'
 import { isStormAlert, sortAlerts, stormTint } from './utils/stormCenter'
 import { resolveStyle } from './utils/alertStyle'
@@ -42,130 +39,49 @@ import { useStormCenter, useStormView } from './hooks/useStormCenter'
 import { preloadSettings } from './components/settingsChunk'
 import { BuildingsIcon, GearIcon, SearchIcon } from './components/headerGlyphs'
 import { SlidersIcon } from './components/SlidersIcon'
-import { MAX_CARD_TRANSPARENCY, IOS_FULL_CLARITY_AT } from './utils/appearance'
 import { loadWebShell, loadedWebShell } from './components/web/webShellChunk'
+import { showHelpTip } from './utils/helpTips'
 import { STORM_TAB, TABS as WEB_TABS, useWebTab } from './components/web/tabs'
-import { placeFromUrl, tabFromUrl, writeUrl } from './utils/pageUrl'
-import { loadHiddenTiles, loadTileOrder, saveHiddenTiles, saveTileOrder } from './utils/detailTiles'
+import { tabFromUrl, writeUrl } from './utils/pageUrl'
 import { SplashCities } from './components/SplashCities'
 import { LoadingScreen } from './components/LoadingScreen'
 import { liveWeatherCode, getWeatherInfo, toTemp } from './utils/weatherCodes'
 import { isSnowing } from './utils/conditions'
 import { WeatherIcon } from './components/WeatherIcon'
-import { useIconSet, setIconSet } from './utils/iconSet'
+import { setIconSet } from './utils/iconSet'
 import { useLocalConditions, locatedPlace, localConditionsFailed } from './hooks/useLocalConditions'
 import { rememberConditions } from './hooks/placeConditions'
-import { loadUnits, saveUnit } from './utils/units'
-import { APP_VERSION_LABEL, IS_ANDROID_APP } from './utils/version'
+import { APP_VERSION_LABEL, IS_ANDROID_APP, SELF_UPDATES } from './utils/version'
 import { UpdateToast } from './components/UpdateToast'
 import { WebUpdateToast } from './components/WebUpdateToast'
 import { useWebUpdateReady } from './utils/webUpdate'
 import { SourceNote } from './components/SourceNote'
 import { ApkPrompt } from './components/ApkPrompt'
 import { IS_PHONE, IS_DESKTOP } from './utils/device'
+import { HOLD_LOADING } from './utils/devLoading'
 import { DESKTOP_MQ, PLATFORM_THEME_KEY, initialPlatformTheme } from './utils/platformTheme'
-import { applyMaterialTokens, DEFAULT_SEED, isValidSeed, resolveSeed, systemSeed, SYSTEM_SEED } from './utils/materialTheme'
 import { useNotifications } from './hooks/useNotifications'
 import { useNotificationOpen } from './hooks/useNotificationOpen'
 import { useOpenPlace } from './hooks/useOpenPlace'
 import {
-  OPEN_TO_KEY, MAX_FIX_AGE_MS, loadOpenTo, lastKnownFix, chooseOpenPlace, followedPlace,
-  canOpenToNearest, hasInstantFix, loadAutoPlace, hasLocationPermission, askLocationPermission,
+  OPEN_TO_KEY, followedPlace, canOpenToNearest, hasLocationPermission, askLocationPermission,
 } from './utils/openPlace'
 import { syncNotificationSettings, notificationPlace, notificationTargetPlace, samePlace } from './utils/notifications'
-import { liftNativeBoot, rememberBootLook } from './utils/bootStage'
-import { popHeroIcon } from './utils/iconHandoff'
 import { armPageTransition } from './utils/pageTransition'
 import { installTactilePress } from './utils/tactilePress'
-import { haptic, setHapticsEnabled, HAPTICS_KEY } from './utils/haptics'
+import { haptic } from './utils/haptics'
+import { skyClass, SKY_LEVEL, SKY_CARD_VARS, STARS } from './app/sky'
+import { LAUNCH, INITIAL_CITY, HAS_SAVED_CITY } from './app/launch'
+import { useCardLayout, REMOVABLE_BLOCKS } from './hooks/useCardLayout'
+import { useDisplaySettings, useRootAttributes } from './hooks/useDisplaySettings'
+import { useRadarSettings } from './hooks/useRadarSettings'
+import { useHeaderDock } from './hooks/useHeaderDock'
+import { usePressDip } from './hooks/usePressDip'
+import { useBootScreen } from './hooks/useBootScreen'
+import { useBarColors, useBootSkyMemory } from './hooks/useSkyChrome'
 import './App.css'
 import './PhoneShell.css'
 
-function skyClass(code, isDay) {
-  if (code == null) return ''
-  if (code === 95 || code === 96 || code === 99) return 'sky-storm'
-  if ((code >= 51 && code <= 65) || (code >= 80 && code <= 82)) return isDay ? 'sky-rain-day' : 'sky-rain-night'
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return isDay ? 'sky-snow-day' : 'sky-snow-night'
-  if (code === 45 || code === 48) return 'sky-fog'
-  if (code === 3) return isDay ? 'sky-overcast-day' : 'sky-overcast-night'
-  if (code === 2) return isDay ? 'sky-partly-day' : 'sky-partly-night'
-  return isDay ? 'sky-clear-day' : 'sky-clear-night'
-}
-
-const SKY_LEVEL = {
-  'sky-clear-day':     'sky-lvl-slight',
-  'sky-clear-night':   'sky-lvl-darkest',
-  'sky-partly-day':    'sky-lvl-slight',
-  'sky-partly-night':  'sky-lvl-dark',
-  'sky-overcast-day':  'sky-lvl-medium',
-  'sky-overcast-night':'sky-lvl-darkest',
-  'sky-fog':           'sky-lvl-slight',
-  'sky-rain-day':      'sky-lvl-dark',
-  'sky-rain-night':    'sky-lvl-darkest',
-  'sky-snow-day':      'sky-lvl-slight',
-  'sky-snow-night':    'sky-lvl-dark',
-  'sky-storm':         'sky-lvl-darkest',
-}
-
-const SKY_CARD_VARS = {
-  'sky-clear-day':      { '--sky-card': '#2a6cb4', '--sky-card-deep': '#235d9e' },
-  'sky-clear-night':    { '--sky-card': '#182452', '--sky-card-deep': '#111a3e' },
-  'sky-partly-day':     { '--sky-card': '#3d6f9f', '--sky-card-deep': '#335f8a' },
-  'sky-partly-night':   { '--sky-card': '#243447', '--sky-card-deep': '#1b2838' },
-  'sky-overcast-day':   { '--sky-card': '#4e6572', '--sky-card-deep': '#41545f' },
-  'sky-overcast-night': { '--sky-card': '#23343c', '--sky-card-deep': '#1a282e' },
-  'sky-fog':            { '--sky-card': '#6b7f8a', '--sky-card-deep': '#5b6d77' },
-  'sky-rain-day':       { '--sky-card': '#40535e', '--sky-card-deep': '#34454e' },
-  'sky-rain-night':     { '--sky-card': '#1c2930', '--sky-card-deep': '#151f25' },
-  'sky-snow-day':       { '--sky-card': '#647a89', '--sky-card-deep': '#556876' },
-  'sky-snow-night':     { '--sky-card': '#2a3a42', '--sky-card-deep': '#202d34' },
-  'sky-storm':          { '--sky-card': '#1a2038', '--sky-card-deep': '#12172a' },
-}
-
-const SKY_THEME_COLOR = {
-  'sky-clear-day':      ['#1565c0', '#081627'],
-  'sky-clear-night':    ['#050d1f', '#050d1f'],
-  'sky-partly-day':     ['#2e6da4', '#0d1926'],
-  'sky-partly-night':   ['#0d1520', '#0d1520'],
-  'sky-overcast-day':   ['#455a64', '#11181c'],
-  'sky-overcast-night': ['#121a1d', '#121a1d'],
-  'sky-fog':            ['#90a4ae', '#222b30'],
-  'sky-rain-day':       ['#263238', '#0d1316'],
-  'sky-rain-night':     ['#0d1418', '#0d1418'],
-  'sky-snow-day':       ['#78909c', '#161e23'],
-  'sky-snow-night':     ['#1c2529', '#1c2529'],
-  'sky-storm':          ['#0a0c14', '#0a0c14'],
-}
-
-const SKY_NAV_COLOR = {
-  'sky-clear-day':      ['#81d4fa', '#174a7c'],
-  'sky-clear-night':    ['#1a237e', '#1a237e'],
-  'sky-partly-day':     ['#a8cce8', '#2e4d63'],
-  'sky-partly-night':   ['#243040', '#243040'],
-  'sky-overcast-day':   ['#90a4ae', '#2d3e47'],
-  'sky-overcast-night': ['#243038', '#243038'],
-  'sky-fog':            ['#cfd8dc', '#4a575f'],
-  'sky-rain-day':       ['#546e7a', '#23323b'],
-  'sky-rain-night':     ['#1c272d', '#1c272d'],
-  'sky-snow-day':       ['#b0bec5', '#32424b'],
-  'sky-snow-night':     ['#2e3d44', '#2e3d44'],
-  'sky-storm':          ['#1a1f38', '#1a1f38'],
-}
-
-// The night sky's stars, scattered once per page load.
-const STARS = Array.from({ length: 40 }, () => ({
-  top:   `${Math.random() * 88 + 4}%`,
-  left:  `${Math.random() * 92 + 2}%`,
-  dur:   `${(Math.random() * 3 + 2).toFixed(1)}s`,
-  delay: `${-(Math.random() * 4).toFixed(1)}s`,
-}))
-
-const DOCK_LEAD_PX = 140
-
-const THEME_KEY = 'alek-weather-theme'
-const MATERIAL_COLOR_KEY = 'alek-weather-material-color' // seed hex for the Material You palette
-const CARD_TRANSPARENCY_KEY = 'alek-weather-card-transparency' // 0–90, percent of card fill removed
-const CARD_LAYOUT_KEY = 'alek-weather-layout' // 'connected' (one sheet) | 'separate' (a card each)
 
 const MOBILE_MQ = '(max-width: 939.98px)'
 
@@ -175,95 +91,25 @@ function nextIsDesktop(current) {
   return current
 }
 
-const ANDROID_THIN_SCALE = 0.65
 
 const SETTINGS_CLOSE_MS = 260
 const STYLE_COVER_IN_MS = 240
 // Long enough for the cover's art to play: the robot's wave, the apple's bite.
 const STYLE_COVER_HOLD_MS = 900
 const STYLE_COVER_OUT_MS = 380
-const STYLE_NAMES = { ios: 'iOS', android: 'Android', web: 'Web' }
+const STYLE_NAMES = { default: 'Default', ios: 'iOS', android: 'Android', web: 'Web' }
 const SETTINGS_OPEN_MS = 240
 const SEARCH_OPEN_MS = 240
 const SEARCH_CLOSE_MS = 220
 const SPLASH_ENTER_DROP_MS = 250
 const SPLASH_ENTER_MS = 340
-const PRESS_DIP_MIN_MS = 110
-const PRESS_DIP_SELECTOR = '.app-header .header-icon-btn, .app-header .settings-btn, .current-card .fav-btn, .current-card .save-btn'
 const LONG_PRESS_MS = 700
 
-function loadJSON(key) {
-  try { return JSON.parse(localStorage.getItem(key) ?? 'null') }
-  catch { return null }
-}
 
-// The place the app opens to: Home (or the first saved place), or with "Open to: Nearest
-// saved place" whichever saved place the device is near. Decided before anything draws, so
-// the boot screen and the cached reading are already the right place's. The Android app
-// knows the phone's last position at once; a browser only after a moment, so there it opens
-// to the place it opened to last time. Either way useOpenPlace checks a fresh position next.
-// A link to a place (?place=…&lat=…&lon=…) beats all of that, and nothing moves it off.
-const LAUNCH = (() => {
-  const linked = placeFromUrl()
-  if (linked) return { place: linked, byFix: false, at: Date.now(), linked: true }
-  try {
-    const home = JSON.parse(localStorage.getItem('alek-weather-home'))
-    const cities = JSON.parse(localStorage.getItem('alek-weather-saved')) ?? []
-    const openTo = loadOpenTo()
-    if (openTo === 'nearest' && !hasInstantFix()) {
-      const last = followedPlace({ openTo, autoPlace: loadAutoPlace(), home, cities })
-      return { place: last ?? chooseOpenPlace({ openTo, fix: null, home, cities }), byFix: false, at: Date.now() }
-    }
-    const fix = openTo === 'nearest' ? lastKnownFix() : null
-    const usable = !!fix && (fix.at == null || Date.now() - fix.at <= MAX_FIX_AGE_MS)
-    return { place: chooseOpenPlace({ openTo, fix, home, cities }), byFix: usable, at: Date.now() }
-  } catch { return { place: null, byFix: false, at: Date.now() } }
-})()
-const INITIAL_CITY = LAUNCH.place
-const HAS_SAVED_CITY = !!INITIAL_CITY
-
-// Launch boot screen timing (see the #boot effect in App), in ms since page start.
-// Kept short: the launch screen is a still logo, so it gets out of the way fast and,
-// when the forecast is slow, hands the wait to LoadingScreen rather than sit there.
-const BOOT_MIN_MS = 350
-const BOOT_MAX_MS = 1200    // from mount: longest it waits for the forecast
-const BOOT_PREP_MS = 150
-const BOOT_FADE_MS = 220    // index.html's #boot transition
-const BOOT_DONE_MS = 300
-const BOOT_SKY_KEY = 'alek-weather-boot-sky'
-
-const BLOCK_ORDER_KEY = 'alek-weather-block-order'
 // How many history entries a settings sub-page sits above Settings itself.
 // Enhanced accuracy only opens from the Radar page.
 const subViewDepth = (view) => (view === 'accuracy' ? 2 : view ? 1 : 0)
 
-const REMOVABLE_BLOCKS = ['overview', 'today', 'totals']
-const HIDDEN_BLOCKS_KEY = 'alek-weather-hidden-blocks'
-const DEFAULT_BLOCK_ORDER = ['today', 'overview', 'nowcast', 'totals', 'hourly', 'daily', 'details', 'radar']
-const SHOW_TODAY_KEY = 'alek-weather-show-today'
-
-// The 'today' block was At a Glance; it's now the Briefing card. Once, put it back on and
-// at the top, since a layout that hid or buried At a Glance says nothing about this card.
-// After that, hiding and reordering it stick as usual.
-const BRIEFING_MOVED_KEY = 'alek-weather-briefing-moved'
-;(() => {
-  try {
-    if (localStorage.getItem(BRIEFING_MOVED_KEY)) return
-    const order = JSON.parse(localStorage.getItem(BLOCK_ORDER_KEY) ?? 'null')
-    if (Array.isArray(order)) {
-      localStorage.setItem(BLOCK_ORDER_KEY, JSON.stringify(['today', ...order.filter(id => id !== 'today')]))
-    }
-    localStorage.removeItem(SHOW_TODAY_KEY)
-    localStorage.setItem(BRIEFING_MOVED_KEY, '1')
-  } catch { /* storage off */ }
-})()
-const NOWCAST_MODE_KEY  = 'alek-weather-nowcast-mode'
-const COLOR_CODING_KEY  = 'alek-weather-color-coding'
-const DEFAULT_COLOR_CODING = { current: false, hourly: true, daily: true, overview: true, details: true, glance: true, glow: true, frost: true }
-const ICON_MOTION_KEY   = 'alek-weather-icon-motion'
-const RADAR_MODE_KEY = 'alek-weather-radar-mode' // 'combined' | 'split'
-const RADAR_SOURCE_KEY = 'alek-weather-radar-source' // 'rainviewer' | 'auto' | 'mrms' | 'nexrad'
-const RADAR_SOURCES = ['rainviewer', 'auto', 'mrms', 'nexrad']
 
 const pressOnKey = (action) => (e) => {
   if (e.key !== 'Enter' && e.key !== ' ') return
@@ -271,47 +117,14 @@ const pressOnKey = (action) => (e) => {
   action()
 }
 
-// Moves the item at `from` to `to`, the rest shuffling up or down to make room.
-function arrayMove(list, from, to) {
-  const next = list.slice()
-  next.splice(to, 0, next.splice(from, 1)[0])
-  return next
-}
 
 function App() {
-  const [unit, changeUnit] = usePersistentSetting('alek-weather-unit', orDefault('F'))
-  const [units, setUnits] = useState(loadUnits)
-  const [darkMode, changeDarkMode] = usePersistentSetting(THEME_KEY, orDefault('system'))
+  const display = useDisplaySettings()
+  const {
+    unit, units, darkMode, materialColor, cardTransparency, cardLayout, nowcastMode,
+    weatherAnimations, gyroscope, haptics, iconMotion, radarSweep, iconSet, colorCoding,
+  } = display
   const [platformTheme, setPlatformTheme] = useState(initialPlatformTheme)
-  const [materialColor, setMaterialColor] = useState(() => {
-    const saved = localStorage.getItem(MATERIAL_COLOR_KEY)
-    if (saved === SYSTEM_SEED) return SYSTEM_SEED
-    if (isValidSeed(saved)) return saved.toLowerCase()
-    return systemSeed() ? SYSTEM_SEED : DEFAULT_SEED
-  })
-  const [cardTransparency, changeCardTransparency] = usePersistentSetting(CARD_TRANSPARENCY_KEY, (raw) => {
-    const saved = Number(raw)
-    return Number.isFinite(saved) ? Math.min(MAX_CARD_TRANSPARENCY, Math.max(0, saved)) : 0
-  })
-  const [cardLayout, changeCardLayout] = usePersistentSetting(CARD_LAYOUT_KEY, (raw) => (raw === 'separate' ? 'separate' : 'connected'))
-  const [showToday, changeShowToday] = usePersistentSetting(SHOW_TODAY_KEY, onByDefault)
-  const [nowcastMode, changeNowcastMode] = usePersistentSetting(NOWCAST_MODE_KEY, orDefault('auto'))
-  const [weatherAnimations, changeWeatherAnimations] = usePersistentSetting('alek-weather-animations', onByDefault)
-  const [gyroscope, storeGyroscope] = usePersistentSetting('alek-weather-gyroscope', onByDefault)
-  const [haptics, setHaptics] = useState(() => localStorage.getItem(HAPTICS_KEY) !== 'false')
-  const [iconMotion, changeIconMotion] = usePersistentSetting(ICON_MOTION_KEY, onByDefault)
-  const [radarSweep, changeRadarSweep] = usePersistentSetting(RADAR_SWEEP_KEY, onByDefault)
-  const iconSet = useIconSet()
-  const [radarEnhanced, changeRadarEnhanced] = usePersistentSetting(RADAR_ENHANCED_KEY, onByDefault)
-  const [radarMode, changeRadarMode] = usePersistentSetting(RADAR_MODE_KEY, (saved) => {
-    // Combined unless split was picked in Settings.
-    return saved === 'split' ? 'split' : 'combined'
-  })
-  const [radarSource, changeRadarSource] = usePersistentSetting(RADAR_SOURCE_KEY, (saved) => (RADAR_SOURCES.includes(saved) ? saved : 'auto'))
-  const [colorCoding, setColorCoding] = useState(() => {
-    const saved = loadJSON(COLOR_CODING_KEY)
-    return saved ? { ...DEFAULT_COLOR_CODING, ...saved, current: DEFAULT_COLOR_CODING.current } : DEFAULT_COLOR_CODING
-  })
   const [installPrompt, setInstallPrompt] = useState(null)
   const webUpdateReady = useWebUpdateReady()
   const [showSettings, setShowSettings] = useState(false)
@@ -362,7 +175,8 @@ function App() {
   const [searchInitialQuery, setSearchInitialQuery] = useState('')
   const [savedOpen, setSavedOpen] = useState(false)
   const [savedClosing, setSavedClosing] = useState(false)
-  const [splashPhase, setSplashPhase] = useState(HAS_SAVED_CITY ? 'done' : 'visible')
+  // Dev ?loading skips the start screen, which would sit over the loading screen.
+  const [splashPhase, setSplashPhase] = useState(HAS_SAVED_CITY || HOLD_LOADING === 'forecast' ? 'done' : 'visible')
   const [splashSaved, setSplashSaved] = useState(false)
   if (splashSaved && splashPhase === 'done') setSplashSaved(false)
 
@@ -376,48 +190,21 @@ function App() {
   const searchHoldTimer = useRef(null)
   const searchLongPressed = useRef(false)
   const [searchHolding, setSearchHolding] = useState(false)
-  const [blockOrder, setBlockOrder] = useState(() => {
-    const saved = loadJSON(BLOCK_ORDER_KEY)
-    if (!saved) return DEFAULT_BLOCK_ORDER
-    const order = [...saved]
-    DEFAULT_BLOCK_ORDER.forEach((id, i) => {
-      if (order.includes(id)) return
-      const after = DEFAULT_BLOCK_ORDER.slice(0, i).reverse().find(p => order.includes(p))
-      order.splice(after ? order.indexOf(after) + 1 : 0, 0, id)
-    })
-    return order
-  })
+  const {
+    blockOrder, moveBlock, isBlockShown, setBlockShown,
+    tileOrder, changeTileOrder, hiddenTiles, changeHiddenTiles, shownTiles,
+  } = useCardLayout()
 
   const [reordering, setReordering] = useState(false)
   const endReorder = useCoverHistory(reordering, () => setReordering(false))
 
-  // A row dropped onto another (see ReorderList).
-  // The Details card's tiles, in the order set in Settings > Tiles > Details.
-  const [tileOrder, setTileOrder] = useState(loadTileOrder)
-  const changeTileOrder = useCallback((next) => {
-    setTileOrder(next)
-    saveTileOrder(next)
-  }, [])
-  const [hiddenTiles, setHiddenTiles] = useState(loadHiddenTiles)
-  const changeHiddenTiles = useCallback((next) => {
-    setHiddenTiles(next)
-    saveHiddenTiles(next)
-  }, [])
-  const shownTiles = useMemo(() => tileOrder.filter((id) => !hiddenTiles.includes(id)), [tileOrder, hiddenTiles])
-
-  const moveBlock = (id, overId) => {
-    setBlockOrder(prev => {
-      const next = arrayMove(prev, prev.indexOf(id), prev.indexOf(overId))
-      localStorage.setItem(BLOCK_ORDER_KEY, JSON.stringify(next))
-      return next
-    })
-  }
-
   const {
-    location, weather, airQuality, alerts, lastUpdated, searchResults, loading, error,
+    location, weather, airQuality, alerts, lastUpdated, searchResults, loading: fetching, error,
     searchCity, selectCity, locateMe, setSearchResults, fetchWeather, restoreReading, reset, clearError, retry,
     reapplyRadar,
   } = useWeather(INITIAL_CITY)
+  // Dev ?loading keeps the forecast's loading screen up (utils/devLoading.js).
+  const loading = fetching || HOLD_LOADING === 'forecast'
 
   const placeKey = location ? `${location.latitude},${location.longitude}` : ''
   const [reorderPlace, setReorderPlace] = useState(placeKey)
@@ -441,13 +228,10 @@ function App() {
     if (weather && location && lastUpdated) rememberConditions(location, weather, lastUpdated.getTime())
   }, [lastUpdated, weather]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [radarSensitivity, storeRadarSensitivity] = usePersistentSetting(
-    RADAR_SENSITIVITY_KEY, (saved) => (Object.hasOwn(RADAR_SENSITIVITY, saved ?? '') ? saved : 'balanced'))
-  // Stored first, so the radar verdict run again reads the new level.
-  const changeRadarSensitivity = useCallback((next) => {
-    storeRadarSensitivity(next)
-    reapplyRadar()
-  }, [storeRadarSensitivity, reapplyRadar])
+  const {
+    radarEnhanced, changeRadarEnhanced, radarMode, changeRadarMode, radarSource, changeRadarSource,
+    radarSensitivity, changeRadarSensitivity,
+  } = useRadarSettings(reapplyRadar)
 
   const radarClear = radarEnhanced ? (weather?.radarClear ?? null) : null
   const radarTrend = radarEnhanced ? (weather?.current?.radar_trend ?? null) : null
@@ -537,82 +321,9 @@ function App() {
     }
   }, [])
 
-  useEffect(() => {
-    if (IS_ANDROID_APP) document.documentElement.setAttribute('data-native', 'android')
-  }, [])
-
-  useEffect(() => {
-    const root = document.documentElement
-    if (iconMotion) root.removeAttribute('data-icon-motion')
-    else root.setAttribute('data-icon-motion', 'off')
-  }, [iconMotion])
-
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    if (darkMode === 'on') root.setAttribute('data-theme', 'dark')
-    else if (darkMode === 'off') root.setAttribute('data-theme', 'light')
-    else root.removeAttribute('data-theme')
-  }, [darkMode])
-
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    root.setAttribute('data-shell', webLayout ? 'desktop' : 'mobile')
-    root.setAttribute('data-platform', platformTheme === 'ios' ? 'ios' : 'android')
-  }, [platformTheme, webLayout])
-
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    if (!webLayout && cardLayout === 'connected') root.setAttribute('data-layout', 'connected')
-    else root.removeAttribute('data-layout')
-  }, [cardLayout, webLayout])
-
-
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const paint = () => {
-      const dark = darkMode === 'on' || (darkMode === 'system' && mq.matches)
-      const seed = platformTheme === 'android' ? resolveSeed(materialColor) : null
-      applyMaterialTokens(root, seed, dark ? 'dark' : 'light')
-    }
-    paint()
-    mq.addEventListener('change', paint)
-    const onVisible = () => { if (materialColor === SYSTEM_SEED && !document.hidden) paint() }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      mq.removeEventListener('change', paint)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [materialColor, platformTheme, darkMode])
-
-  useEffect(() => {
-    let id = requestAnimationFrame(() => {
-      id = requestAnimationFrame(() => document.documentElement.removeAttribute('data-booting'))
-    })
-    return () => cancelAnimationFrame(id)
-  }, [])
-
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    const thinned = cardTransparency > 0 && weatherAnimations
-    if (thinned && platformTheme === 'android') {
-      root.style.setProperty('--md-card-alpha', `${100 - cardTransparency * ANDROID_THIN_SCALE}%`)
-      root.setAttribute('data-card-glass', 'on')
-    } else {
-      root.style.removeProperty('--md-card-alpha')
-      root.removeAttribute('data-card-glass')
-    }
-    if (thinned && platformTheme === 'ios') {
-      root.style.setProperty('--ios-glass-clarity', String(cardTransparency / IOS_FULL_CLARITY_AT))
-    } else {
-      root.style.removeProperty('--ios-glass-clarity')
-    }
-    if (thinned && platformTheme !== 'web') {
-      root.style.setProperty('--card-glass-t', String(cardTransparency / MAX_CARD_TRANSPARENCY))
-    } else {
-      root.style.removeProperty('--card-glass-t')
-    }
-  }, [cardTransparency, platformTheme, weatherAnimations])
+  useRootAttributes({
+    iconMotion, darkMode, platformTheme, webLayout, cardLayout, materialColor, cardTransparency, weatherAnimations,
+  })
 
   const firstOpenRef = useRef(true)
   const [splashHold, setSplashHold] = useState(false)
@@ -636,55 +347,8 @@ function App() {
   }, [weather, error]) // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  const bootReady = !HAS_SAVED_CITY || !!weather || !!error
-  const [bootHadReading] = useState(() => !!weather)
-  const [bootTimedOut, setBootTimedOut] = useState(false)
-  const [bootGone, setBootGone] = useState(() => !document.getElementById('boot'))
-  useEffect(() => {
-    const t = setTimeout(() => setBootTimedOut(true), BOOT_MAX_MS)
-    return () => clearTimeout(t)
-  }, [])
-  useEffect(() => {
-    if (!bootReady && !bootTimedOut) return
-    const root = document.documentElement
-    const boot = document.getElementById('boot')
-    if (!boot) { delete root.dataset.boot; liftNativeBoot(); return }
-    if (boot.classList.contains('boot--out')) return
-    const ric = window.requestIdleCallback
-    let t, idle
-    const lift = () => {
-      boot.classList.add('boot--out')
-      root.dataset.boot = 'lifting'
-      // The forecast's icon pops in as the launch screen fades.
-      popHeroIcon()
-      liftNativeBoot()
-      setTimeout(() => {
-        boot.remove()
-        delete root.dataset.boot
-        root.removeAttribute('data-boot-sky')
-        root.style.removeProperty('--boot-sky')
-        setBootGone(true)
-      }, Math.max(BOOT_FADE_MS, BOOT_DONE_MS))
-    }
-    // In the APK the native screen does the fade and has been up since before the page
-    // started, so there's no flash to hold off and no layer to prep: go once the
-    // page has painted.
-    if (root.hasAttribute('data-native-boot')) {
-      let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(lift) })
-      return () => cancelAnimationFrame(frame)
-    }
-    t = setTimeout(() => {
-      boot.classList.add('boot--prep')
-      t = setTimeout(() => {
-        if (ric) idle = ric(lift, { timeout: 300 })
-        else t = setTimeout(lift, 50)
-      }, BOOT_PREP_MS)
-    }, bootHadReading ? 0 : Math.max(0, BOOT_MIN_MS - performance.now()))
-    return () => {
-      clearTimeout(t)
-      if (idle) window.cancelIdleCallback?.(idle)
-    }
-  }, [bootReady, bootTimedOut, bootHadReading])
+
+  const bootGone = useBootScreen({ hasSavedCity: HAS_SAVED_CITY, weather, error })
 
   const firstPickRef = useRef(true)
   useEffect(() => { if (weather) firstPickRef.current = false }, [weather])
@@ -727,59 +391,6 @@ function App() {
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
   }, [isDesktop, weather, loading, searchOpen, webSplash, navPageUp])
-
-  const changeUnitGroup = (group, value) => {
-    setUnits(prev => ({ ...prev, [group]: value }))
-    saveUnit(group, value)
-  }
-
-  const [hiddenBlocks, setHiddenBlocks] = useState(() => {
-    const saved = loadJSON(HIDDEN_BLOCKS_KEY)
-    return Array.isArray(saved) ? saved : []
-  })
-  const isBlockShown = (id) => (!REMOVABLE_BLOCKS.includes(id) ? true
-    : id === 'today' ? showToday
-    : !hiddenBlocks.includes(id))
-  const setBlockShown = (id, shown) => {
-    if (id === 'today') { changeShowToday(shown); return }
-    setHiddenBlocks(prev => {
-      const next = shown ? prev.filter(b => b !== id) : [...prev.filter(b => b !== id), id]
-      localStorage.setItem(HIDDEN_BLOCKS_KEY, JSON.stringify(next))
-      return next
-    })
-  }
-
-  const setAllColorCoding = (on) => {
-    setColorCoding(prev => {
-      const next = { ...prev }
-      for (const key of Object.keys(DEFAULT_COLOR_CODING)) if (key !== 'current') next[key] = on
-      localStorage.setItem(COLOR_CODING_KEY, JSON.stringify(next))
-      return next
-    })
-  }
-
-  const toggleColorCoding = (key) => {
-    setColorCoding(prev => {
-      const next = { ...prev, [key]: !prev[key] }
-      localStorage.setItem(COLOR_CODING_KEY, JSON.stringify(next))
-      return next
-    })
-  }
-
-  const changeHaptics = (val) => {
-    setHaptics(val)
-    setHapticsEnabled(val)
-    // Turning them on answers with one, so you feel what you just chose.
-    if (val) haptic('tap')
-  }
-
-  const changeGyroscope = (val) => {
-    storeGyroscope(val)
-    if (val && typeof DeviceOrientationEvent !== 'undefined'
-        && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      DeviceOrientationEvent.requestPermission().catch(() => {})
-    }
-  }
 
   const changePlatformTheme = (mode) => {
     if (mode === 'web' && IS_PHONE) return
@@ -835,18 +446,6 @@ function App() {
         if (current()) lift()
       })
     }, STYLE_COVER_IN_MS))
-  }
-
-  const changeMaterialColor = (hex) => {
-    if (hex === SYSTEM_SEED) {
-      setMaterialColor(SYSTEM_SEED)
-      localStorage.setItem(MATERIAL_COLOR_KEY, SYSTEM_SEED)
-      return
-    }
-    if (!isValidSeed(hex)) return
-    const seed = hex.toLowerCase()
-    setMaterialColor(seed)
-    localStorage.setItem(MATERIAL_COLOR_KEY, seed)
   }
 
   const settingsReopen = useRef(false)
@@ -990,51 +589,10 @@ function App() {
 
   useEffect(() => () => clearTimeout(searchHoldTimer.current), [])
 
-  useEffect(() => {
-    if (!bootGone) return
-    const ric = window.requestIdleCallback
-    // Everything split out of the startup code, so nothing waits when it's first opened.
-    const preload = () => { preloadSettings(); preloadParts() }
-    if (ric) {
-      const id = ric(preload, { timeout: 3000 })
-      return () => window.cancelIdleCallback?.(id)
-    }
-    const t = setTimeout(preload, 1500)
-    return () => clearTimeout(t)
-  }, [bootGone])
 
   useEffect(() => installTactilePress(), [])
+  usePressDip()
 
-  useEffect(() => {
-    let pressed = null
-    let downAt = 0
-    let releaseTimer = 0
-    const release = () => {
-      const el = pressed
-      if (!el) return
-      pressed = null
-      const wait = Math.max(0, PRESS_DIP_MIN_MS - (performance.now() - downAt))
-      releaseTimer = setTimeout(() => el.removeAttribute('data-pressed'), wait)
-    }
-    const onDown = (e) => {
-      const el = e.target.closest?.(PRESS_DIP_SELECTOR)
-      if (!el) return
-      clearTimeout(releaseTimer)
-      if (pressed && pressed !== el) pressed.removeAttribute('data-pressed')
-      pressed = el
-      downAt = performance.now()
-      el.setAttribute('data-pressed', '')
-    }
-    document.addEventListener('pointerdown', onDown, { passive: true })
-    document.addEventListener('pointerup', release, { passive: true })
-    document.addEventListener('pointercancel', release, { passive: true })
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('pointerup', release)
-      document.removeEventListener('pointercancel', release)
-      clearTimeout(releaseTimer)
-    }
-  }, [])
 
   const openSaved = () => {
     history.pushState({ overlay: 'saved' }, '')
@@ -1166,17 +724,28 @@ function App() {
     setNotifyTarget(target)
   })
   const notifyTargetHere = notifyTarget && weather && !loading && samePlace(location, notifyTarget)
-  const alertOpenRequest = notifyTargetHere && notifyTarget.kind === 'alert' ? notifyTarget : null
+  // The header's alert button (phone, scrolled down) opens an alert the same way a
+  // notification does: as a request the alerts card acts on once.
+  const [alertTap, setAlertTap] = useState(null)
+  const notifyAlertRequest = notifyTargetHere && notifyTarget.kind === 'alert' ? notifyTarget : null
+  const alertOpenRequest = alertTap && (!notifyAlertRequest || alertTap.at > notifyAlertRequest.at) ? alertTap : notifyAlertRequest
   const scrolledFor = useRef(0)
   useEffect(() => {
     if (!notifyTargetHere || scrolledFor.current === notifyTarget.at) return
     // Tomorrow's summary opens the Briefing card, which is covering tomorrow by then.
-    const block = { rain: 'hourly', tomorrow: isBlockShown('today') ? 'today' : 'daily' }[notifyTarget.kind]
-    if (!block) return
+    // Rain starting soon opens the next hour's precipitation, or the hours if that card is off.
+    const blocks = {
+      rain: ['hourly'],
+      soon: ['nowcast', 'hourly'],
+      tomorrow: [isBlockShown('today') ? 'today' : 'daily'],
+    }[notifyTarget.kind]
+    if (!blocks) return
     scrolledFor.current = notifyTarget.at
     requestAnimationFrame(() => {
-      document.querySelector(`.sortable-block[data-block="${block}"]`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      const el = blocks
+        .map((b) => document.querySelector(`.sortable-block[data-block="${b}"]`))
+        .find(Boolean)
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     })
   }, [notifyTargetHere, notifyTarget]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1225,168 +794,9 @@ function App() {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [placeInHeader])
-  const heroTempRef = useRef(null)
-  const [heroUp, setHeroUp] = useState(false)
-  const setHeroTemp = useCallback((el) => {
-    heroTempRef.current = el
-    setHeroUp(!!el)
-  }, [])
-  const nowRef = useRef(null)
-  const nowSpaceRef = useRef(null)
-  const flyRef = useRef(null)
-  const flyIconRef = useRef(null)
-  const flyTempRef = useRef(null)
-  const flyUnitRef = useRef(null)
-  useEffect(() => {
-    const pill = nowRef.current
-    const space = nowSpaceRef.current
-    const fly = flyRef.current
-    const flyIcon = flyIconRef.current
-    const flyTemp = flyTempRef.current
-    const flyUnit = flyUnitRef.current
-    const heroTemp = heroTempRef.current
-    if (!placeInHeader || !heroUp || !heroTemp || !pill || !fly || !flyIcon || !flyTemp || reordering) return
-    const heroIcon = heroTemp.parentElement?.querySelector('.current-icon')
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const range = document.createRange()
-    let headerBottom = 0
-    let tempRatio = 1
-    let unitFrom = 1
-    let raf = 0
-    let docked = null
-    let lastP = -1
 
-    const spaceUnit = space?.querySelector('.header-now-unit')
-    const heroUnit = heroTemp.querySelector('.current-temp-unit')
-    // The flying reading wears the hero's own look (ink, glow, spacing, where the unit
-    // sits), so the hand-off between the two is invisible. Spacing and offsets go over
-    // in em, so they shrink with it on the way up.
-    const copyLook = () => {
-      const cs = getComputedStyle(heroTemp)
-      const size = parseFloat(cs.fontSize) || 1
-      const ls = cs.letterSpacing === 'normal' ? '' : `${parseFloat(cs.letterSpacing) / size}em`
-      for (const el of [flyTemp, space]) {
-        if (!el) continue
-        el.style.fontFamily = cs.fontFamily
-        el.style.fontWeight = cs.fontWeight
-        el.style.letterSpacing = ls
-      }
-      flyTemp.style.color = cs.color
-      // The glow is in px and the flying copy is scaled up to the hero's size: shrink it to match.
-      const k = size / (parseFloat(getComputedStyle(flyTemp).fontSize) || size)
-      flyTemp.style.textShadow = cs.textShadow === 'none'
-        ? ''
-        : cs.textShadow.replace(/(-?[\d.]+)px/g, (_, n) => `${n / k}px`)
-      if (heroUnit) {
-        const us = getComputedStyle(heroUnit)
-        const uSize = parseFloat(us.fontSize) || 1
-        for (const el of [flyUnit, spaceUnit]) {
-          if (!el) continue
-          el.style.top = `${(parseFloat(us.top) || 0) / uSize}em`
-          el.style.marginLeft = `${(parseFloat(us.marginLeft) || 0) / uSize}em`
-        }
-      }
-    }
-
-    const measure = () => {
-      headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0
-      copyLook()
-      const cs = getComputedStyle(heroTemp)
-      tempRatio = parseFloat(cs.fontSize) / (parseFloat(getComputedStyle(flyTemp).fontSize) || 1)
-      if (heroUnit && flyUnit) {
-        const heroShare = parseFloat(getComputedStyle(heroUnit).fontSize) / parseFloat(cs.fontSize)
-        const pillShare = parseFloat(getComputedStyle(flyUnit).fontSize) / parseFloat(getComputedStyle(flyTemp).fontSize)
-        unitFrom = heroShare / (pillShare || 1)
-      }
-    }
-
-    const apply = () => {
-      raf = 0
-      // Every read comes before any write, so a frame never forces a second layout.
-      const r = heroTemp.getBoundingClientRect()
-      const p = r.height === 0
-        ? 0
-        : Math.min(1, Math.max(0, (headerBottom + DOCK_LEAD_PX - r.top) / (DOCK_LEAD_PX + r.height / 2)))
-      if (p === lastP) return
-      // Taking off: the hero's ink may have changed with a new reading since the last flight.
-      if (lastP <= 0 && p > 0) copyLook()
-      lastP = p
-      const flying = !reduce && p > 0 && p < 1
-      const e = p * p * (3 - 2 * p)
-      let tempT = '', unitT = '', iconT = ''
-      if (flying) {
-        const box = fly.getBoundingClientRect()
-        range.selectNodeContents(heroTemp)
-        const ht = range.getBoundingClientRect()
-        const tx = box.left + flyTemp.offsetLeft
-        const ty = box.top + flyTemp.offsetTop + flyTemp.offsetHeight / 2
-        const ts = tempRatio + (1 - tempRatio) * e
-        unitT = `scale(${unitFrom + (1 - unitFrom) * e})`
-        tempT = `translate(${(ht.left - tx) * (1 - e)}px, ${(ht.top + ht.height / 2 - ty) * (1 - e)}px) scale(${ts})`
-
-        // The icon: centre onto centre, the glyph's own size onto the pill's.
-        const glyph = heroIcon?.firstElementChild
-        if (glyph) {
-          const hi = glyph.getBoundingClientRect()
-          const ix = box.left + flyIcon.offsetLeft + flyIcon.offsetWidth / 2
-          const iy = box.top + flyIcon.offsetTop + flyIcon.offsetHeight / 2
-          const k = hi.height / (flyIcon.offsetHeight || 1)
-          const is = k + (1 - k) * e
-          iconT = `translate(${(hi.left + hi.width / 2 - ix) * (1 - e)}px, ${(hi.top + hi.height / 2 - iy) * (1 - e)}px) scale(${is})`
-        }
-      }
-
-      // A clean swap, not a cross-fade: two copies half-visible at once show every
-      // pixel the flying one trails the scroll by, and a 60 Hz frame trails twice as far.
-      // Reduced motion keeps the soft fade: there the copy waits in the pill, clear of the hero.
-      const lift = reduce ? Math.min(1, p / 0.08) : p > 0 ? 1 : 0
-      heroTemp.style.opacity = String(1 - lift)
-      if (heroIcon) heroIcon.style.opacity = String(1 - lift)
-      fly.style.opacity = String(lift)
-      // The glass arrives around the reading as it lands.
-      const glass = Math.min(1, Math.max(0, (p - 0.55) / 0.4))
-      pill.style.opacity = String(glass)
-      flyTemp.style.transform = tempT
-      flyIcon.style.transform = iconT
-      if (flyUnit) flyUnit.style.transform = unitT
-      if (!reduce) pill.style.scale = flying ? String(0.9 + 0.1 * glass) : p === 1 ? '' : '0.9'
-
-      const nowIn = p > 0.6
-      if (nowIn !== docked) {
-        docked = nowIn
-        pill.classList.toggle('header-now--docked', nowIn)
-        pill.tabIndex = nowIn ? 0 : -1
-        if (nowIn) pill.removeAttribute('aria-hidden')
-        else pill.setAttribute('aria-hidden', 'true')
-      }
-    }
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(apply) }
-    const onResize = () => {
-      measure()
-      lastP = -1
-      onScroll()
-    }
-    measure()
-    apply()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onResize)
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onResize)
-      heroTemp.style.opacity = ''
-      if (heroIcon) heroIcon.style.opacity = ''
-      fly.style.opacity = ''
-      flyTemp.style.transform = ''
-      flyIcon.style.transform = ''
-      if (flyUnit) flyUnit.style.transform = ''
-      pill.style.opacity = ''
-      pill.style.scale = ''
-      pill.classList.remove('header-now--docked')
-      pill.tabIndex = -1
-      pill.setAttribute('aria-hidden', 'true')
-    }
-  }, [placeInHeader, heroUp, reordering])
+  const { setHeroTemp, nowRef, nowSpaceRef, flyRef, flyIconRef, flyTempRef, flyUnitRef } =
+    useHeaderDock({ placeInHeader, reordering, headerRef })
 
   const placeLine = location
     ? [location.name, location.admin1 && location.admin1 !== location.name ? location.admin1 : null].filter(Boolean).join(', ')
@@ -1445,6 +855,17 @@ function App() {
   const phoneStorm = !webLayout && !!brandEvent && !!weather
   const stormBannerTint = brandEvent ? stormTint(sortAlerts(stormAlerts).find(isStormAlert), brandEvent.kind) : null
   const phoneStormTint = phoneStorm ? stormBannerTint : null
+  const headerAlerts = !webLayout && weather && alerts?.length ? sortAlerts(alerts) : null
+  const headerAlert = headerAlerts?.[0] ?? null
+  const openHeaderAlert = () => {
+    if (!headerAlerts) return
+    if (headerAlerts.length === 1) {
+      setAlertTap({ id: headerAlert.id, event: headerAlert.properties?.event, at: Date.now() })
+      return
+    }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.querySelector('.alerts-card')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
+  }
   // The most pressing alert in effect here, for the Alek Weather mark's glow.
   const topAlert = webLayout ? sortAlerts(stormAlerts)[0] ?? null : null
 
@@ -1462,7 +883,7 @@ function App() {
   const skyC     = weather ? skyClass(liveCode, weather.current.is_day) : ''
   const skyLevel = SKY_LEVEL[skyC] ?? ''
   const skyToneLight = !!skyC && skyLevel !== 'sky-lvl-dark' && skyLevel !== 'sky-lvl-darkest'
-  const levelC   = platformTheme === 'android' || (platformTheme === 'ios' && skyToneLight) ? '' : skyLevel
+  const levelC   = platformTheme === 'android' || platformTheme === 'default' || (platformTheme === 'ios' && skyToneLight) ? '' : skyLevel
 
   const liveLocal   = useLocalConditions(splashPhase !== 'done', recents[0] ?? null)
   const holdSplash = !webLayout && (splashPhase === 'exit' || (splashPhase === 'visible' && (loading || !!weather)))
@@ -1514,71 +935,40 @@ function App() {
     : weather && weatherAnimations ? { c: skyC, code: liveCode } : null
 
   const barSkyC = webLayout ? (weather && weatherAnimations ? skyC : '') : (stageSky?.c ?? '')
-  useEffect(() => {
-    const metas = document.querySelectorAll('meta[name="theme-color"]')
-    const skyActive = barSkyC && SKY_THEME_COLOR[barSkyC]
-    const apply = (dark) => {
-      const color = skyActive ? SKY_THEME_COLOR[barSkyC][dark ? 1 : 0] : (dark ? '#000000' : '#f0f2f5')
-      metas.forEach(m => { m.content = color })
-      document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-      document.body.style.backgroundColor = skyActive ? SKY_NAV_COLOR[barSkyC][dark ? 1 : 0] : ''
-    }
-    if (darkMode === 'on')  { apply(true);  return }
-    if (darkMode === 'off') { apply(false); return }
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    apply(mq.matches)
-    const handler = (e) => apply(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [darkMode, barSkyC])
+
+  useBarColors({ barSkyC, darkMode })
 
   const skyBgRef = useRef(null)
-  const hasWeather = !!weather
-  const skyLat = location?.latitude
-  const skyLon = location?.longitude
-  useEffect(() => {
-    if (!hasWeather || splashOwnsSky) return
-    const save = () => {
-      const bg = skyBgRef.current ? getComputedStyle(skyBgRef.current).backgroundImage : ''
-      const sky = bg.includes('gradient(') ? bg : null
-      try {
-        if (sky && skyLat != null) {
-          const at = [Math.round(skyLat * 100) / 100, Math.round(skyLon * 100) / 100]
-          localStorage.setItem(BOOT_SKY_KEY, JSON.stringify({ bg: sky, at }))
-        } else localStorage.removeItem(BOOT_SKY_KEY)
-      } catch { /* not kept: the next boot screen is plain */ }
-      rememberBootLook()
-      if (!document.getElementById('boot')) return
-      const root = document.documentElement
-      if (sky) {
-        root.style.setProperty('--boot-sky', sky)
-        root.setAttribute('data-boot-sky', '')
-      } else root.removeAttribute('data-boot-sky')
-    }
-    save()
-    // On the System theme the sky's dark version follows the OS setting.
-    if (darkMode !== 'system') return
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    mq.addEventListener('change', save)
-    return () => mq.removeEventListener('change', save)
-  }, [darkMode, skyC, hasWeather, weatherAnimations, skyLat, skyLon, splashOwnsSky])
+  useBootSkyMemory({
+    skyBgRef, hasWeather: !!weather, splashOwnsSky, darkMode, skyC, weatherAnimations,
+    skyLat: location?.latitude, skyLon: location?.longitude,
+  })
 
-  const briefingShown = isBlockShown('today')
-  const briefingOnTomorrow = !!weather && briefingDay({ daily: weather.daily, ...placeNow(weather.timezone) }) === 'tomorrow'
+  // The phone's rain tile: shown by the Precipitation setting (Auto: only while rain is
+  // falling or due within two hours), and moved up over the briefing while it is.
+  const rainInfo = weather && !webLayout ? rainSoon({
+    minutely: weather.minutely_15, current: weather.current, liveCode, radarClear, radarTrend,
+  }) : null
+  const rainTile = nowcastMode === 'off' || !rainInfo || (nowcastMode === 'auto' && !rainInfo.wet) ? null : rainInfo
+
   const blockComponents = weather && !loading ? {
-    today:   <BriefingCard hourly={weather.hourly} daily={weather.daily} current={weather.current} yesterday={weather.yesterday} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCode={colorCoding.glance} />,
-    // With the Briefing card up, what to wear (and, in the evening, tomorrow) is said there.
-    overview: <WeatherOverview hourly={weather.hourly} daily={weather.daily} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} timezone={weather.timezone} hasActiveAlert={hasActiveAlert} unit={unit} units={units} airQuality={airQuality} colorCode={colorCoding.overview} showClothing={!briefingShown} skipTomorrow={briefingShown && briefingOnTomorrow} />,
+    today:   <BriefingCard hourly={weather.hourly} daily={weather.daily} current={weather.current} yesterday={weather.yesterday} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCode={colorCoding.glance} place={location} lean />,
     hourly:  <HourlyForecast hourly={weather.hourly} daily={weather.daily} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.hourly} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />,
     daily:   <DailyForecast daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.daily} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} yesterday={weather.yesterday} airQuality={airQuality} />,
     details: <WeatherDetails latitude={weather.latitude} longitude={weather.longitude} current={weather.current} daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding.details} order={shownTiles} />,
-    radar:   <WeatherRadar location={location} timezone={weather.timezone} mode={radarMode} source={radarSource} sky={weatherAnimations ? skyC : ''} rainFx={weatherAnimations && webLayout} snow={isSnowing(weather.current)} />,
-    nowcast: <PrecipNowcast minutely={weather.minutely_15} currentTime={weather.current.time} mode={nowcastMode} current={weather.current} radarClear={radarClear} radarTrend={radarTrend} />,
+    radar:   <WeatherRadar location={location} timezone={weather.timezone} mode={radarMode} source={radarSource} sky={weatherAnimations ? skyC : ''} rainFx={weatherAnimations && webLayout} snow={isSnowing(weather.current)} metric={units?.visibility === 'km'} />,
+    nowcast: webLayout
+      ? <PrecipNowcast minutely={weather.minutely_15} currentTime={weather.current.time} mode={nowcastMode} current={weather.current} radarClear={radarClear} radarTrend={radarTrend} />
+      : <RainSoon info={rainTile} />,
     totals:  <PrecipTotals hourly={weather.hourly} timezone={weather.timezone} units={units} liveCode={liveCode} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />,
   } : null
   const stackable = blockOrder.filter(id => id !== 'aqi'
-    && !(isDesktop && (id === 'nowcast' || id === 'overview' || id === 'today')))
+    && !(isDesktop && (id === 'nowcast' || id === 'today')))
   const stackBlocks = stackable.filter(isBlockShown)
+  // Rain on the way leads: the tile goes just above the briefing, wherever it was placed.
+  const shownBlocks = rainTile?.wet && stackBlocks.includes('today') && stackBlocks.includes('nowcast')
+    ? stackBlocks.filter(id => id !== 'nowcast').flatMap(id => (id === 'today' ? ['nowcast', id] : [id]))
+    : stackBlocks
   const removedBlocks = stackable.filter(id => !isBlockShown(id))
 
   const forecastFailed = !!error && !loading && !weather
@@ -1694,38 +1084,40 @@ function App() {
 
   const settingsProps = {
     onHelpOpen: () => openHelp(),
+    // Settings, About, Quick guides: back to Home with that ? card open.
+    onHelpTipOpen: webLayout ? (topic) => { showHelpTip(topic); handleNavTab('today') } : undefined,
     onExploreOpen: openExplore,
     darkMode,
-    onDarkModeChange: changeDarkMode,
+    onDarkModeChange: display.changeDarkMode,
     platformTheme,
     onPlatformThemeChange: changePlatformTheme,
     materialColor,
-    onMaterialColorChange: changeMaterialColor,
+    onMaterialColorChange: display.changeMaterialColor,
     cardTransparency,
-    onCardTransparencyChange: changeCardTransparency,
+    onCardTransparencyChange: display.changeCardTransparency,
     cardLayout,
-    onCardLayoutChange: changeCardLayout,
+    onCardLayoutChange: display.changeCardLayout,
     unit,
-    onUnitChange: changeUnit,
+    onUnitChange: display.changeUnit,
     units,
-    onUnitGroupChange: changeUnitGroup,
+    onUnitGroupChange: display.changeUnitGroup,
     nowcastMode,
-    onNowcastModeChange: changeNowcastMode,
+    onNowcastModeChange: display.changeNowcastMode,
     colorCoding,
-    onColorCodingToggle: toggleColorCoding,
-    onColorCodingAll: setAllColorCoding,
+    onColorCodingToggle: display.toggleColorCoding,
+    onColorCodingAll: display.setAllColorCoding,
     weatherAnimations,
-    onWeatherAnimationsChange: changeWeatherAnimations,
+    onWeatherAnimationsChange: display.changeWeatherAnimations,
     iconMotion,
-    onIconMotionChange: changeIconMotion,
+    onIconMotionChange: display.changeIconMotion,
     radarSweep,
-    onRadarSweepChange: changeRadarSweep,
+    onRadarSweepChange: display.changeRadarSweep,
     iconSet,
     onIconSetChange: setIconSet,
     gyroscope,
-    onGyroscopeChange: changeGyroscope,
+    onGyroscopeChange: display.changeGyroscope,
     haptics,
-    onHapticsChange: changeHaptics,
+    onHapticsChange: display.changeHaptics,
     radarEnhanced,
     onRadarEnhancedChange: changeRadarEnhanced,
     radarSensitivity,
@@ -1803,15 +1195,6 @@ function App() {
   ) : (
     <>
       <div className="weather-left" hidden={reordering}>
-        {phoneStorm && (
-          <StormCenterBanner
-            kind={brandEvent.kind}
-            label={brandEvent.label}
-            phase={brandEvent.mode}
-            tint={phoneStormTint}
-            onOpen={openStormCenter}
-          />
-        )}
         <WeatherAlerts
           alerts={alerts}
           location={location}
@@ -1821,7 +1204,9 @@ function App() {
         />
         <CurrentWeather
           hideHeader
+          compact
           tempRef={setHeroTemp}
+          daily={weather.daily}
           current={weather.current}
           minutely={weather.minutely_15}
           radarClear={radarClear}
@@ -1845,7 +1230,6 @@ function App() {
         />
         {isDesktop && isBlockShown('today') && blockComponents.today}
         {isDesktop && isBlockShown('nowcast') && blockComponents.nowcast}
-        {isDesktop && isBlockShown('overview') && blockComponents.overview}
       </div>
       <div className={`weather-right${reordering ? ' weather-right--reordering' : ''}`}>
         {reordering ? (
@@ -1881,20 +1265,25 @@ function App() {
               </div>
             )}
           </>
-        ) : stackBlocks.map(id => (
+        ) : shownBlocks.map(id => (
           <div key={id} className="sortable-block" data-block={id}>{blockComponents[id]}</div>
         ))}
         {/* Under the last card: the way into reorder mode, and out of it. */}
-        <button
-          type="button"
-          className={`card reorder-btn${reordering ? ' reorder-btn--done' : ''}`}
-          onPointerDown={reordering ? undefined : preloadReorderList}
-          onClick={reordering ? endReorder : () => setReordering(true)}
-        >
-          {reordering
-            ? <><Check size={18} aria-hidden="true" />Done</>
-            : <><ArrowUpDown size={18} aria-hidden="true" />Reorder cards</>}
-        </button>
+        {reordering ? (
+          <button type="button" className="card reorder-btn reorder-btn--done" onClick={endReorder}>
+            <Check size={18} aria-hidden="true" />Done
+          </button>
+        ) : (
+          // A once-in-a-while action: a quiet link, not a card of its own.
+          <button
+            type="button"
+            className="reorder-link"
+            onPointerDown={preloadReorderList}
+            onClick={() => setReordering(true)}
+          >
+            <ArrowUpDown size={14} aria-hidden="true" />Edit layout
+          </button>
+        )}
         {/* Where this forecast came from, at the foot of the page. */}
         {!reordering && <SourceNote current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />}
       </div>
@@ -1925,7 +1314,7 @@ function App() {
       style={weather && weatherAnimations ? SKY_CARD_VARS[skyC] : undefined}
       data-sky={weather && !weatherAnimations ? skyC : undefined}
     >
-      <header ref={headerRef} className={`app-header${!weather && !showNav ? ' app-header--no-city' : ''}${showNav ? ' app-header--tabs' : ''}${placeInHeader ? ' app-header--float' : ''}${placeInHeader && scrolledDown ? ' app-header--scrolled' : ''}`}>
+      <header ref={headerRef} className={`app-header${!weather && !showNav ? ' app-header--no-city' : ''}${showNav ? ' app-header--tabs' : ''}${placeInHeader ? ' app-header--float' : ''}${placeInHeader && scrolledDown ? ' app-header--scrolled' : ''}${phoneStorm && !navOwnsCorners ? ' app-header--storm' : ''}`}>
         <button
           className={`header-icon-btn${searchHolding ? ' header-icon-btn--holding' : ''}${searchSweeping ? ' is-searching' : ''}${navOwnsCorners ? ' header-btn--gone' : ''}`}
           style={{ '--long-press-ms': `${LONG_PRESS_MS}ms`, '--glass-sweep-ms': `${SEARCH_OPEN_MS}ms` }}
@@ -1950,6 +1339,22 @@ function App() {
             })()}
           </span>
         </button>
+        {headerAlert && placeInHeader && !navOwnsCorners && (
+          <button
+            type="button"
+            className={`header-icon-btn alert-hdr-btn${scrolledDown ? ' is-shown' : ''}`}
+            style={{ '--alert-color': resolveStyle(headerAlert.properties).color }}
+            onClick={openHeaderAlert}
+            tabIndex={scrolledDown ? 0 : -1}
+            aria-hidden={scrolledDown ? undefined : 'true'}
+            aria-label={headerAlerts.length === 1
+              ? `Weather alert: ${headerAlert.properties?.event ?? 'alert'}`
+              : `${headerAlerts.length} weather alerts`}
+          >
+            <TriangleAlert size={20} strokeWidth={2.3} aria-hidden="true" />
+            {headerAlerts.length > 1 && <span className="alert-hdr-count" aria-hidden="true">{headerAlerts.length}</span>}
+          </button>
+        )}
         <div className="app-title-wrapper">
           <span
             className={`app-title${placeInHeader ? ' app-title--behind-place' : ''}${splashPhase === 'visible' || splashPhase === 'enter' ? ' app-title--splash' : ''}${splashPhase === 'exit' ? ' app-title--splash-exit' : ''}${splashPhase === 'done' && weather ? ' app-title--home' : ''}${showNav ? ' app-title--handed-off' : ''}`}
@@ -1989,12 +1394,12 @@ function App() {
                   aria-hidden="true"
                   aria-label={`${t}°${unit}, ${now.label}. Back to top`}
                 >
-                  <span className="header-now-icon" />
                   <span className="header-now-temp" ref={nowSpaceRef}>{t}<span className="header-now-unit">°{unit}</span></span>
+                  <span className="header-now-icon" />
                 </button>
                 <span className="header-now-fly header-now-box" ref={flyRef} aria-hidden="true">
-                  <span className="header-now-icon" ref={flyIconRef}><WeatherIcon id={now.icon} /></span>
                   <span className="header-now-temp" ref={flyTempRef}>{t}<span className="header-now-unit" ref={flyUnitRef}>°{unit}</span></span>
+                  <span className="header-now-icon" ref={flyIconRef}><WeatherIcon id={now.icon} /></span>
                 </span>
               </span>
             )
@@ -2060,6 +1465,9 @@ function App() {
             onSetHome={setHomeCurrent}
             onUnsetHome={unsetHome}
           />
+        )}
+        {phoneStorm && !navOwnsCorners && (
+          <StormHeaderButton event={brandEvent} tint={phoneStormTint} onOpen={openStormCenter} />
         )}
         <button
           className={`settings-btn${settingsOpening ? ' is-opening' : ''}${navOwnsCorners ? ' header-btn--gone' : ''}`}
@@ -2263,6 +1671,7 @@ function App() {
                 onBack={closeSearch}
                 onSearch={searchCity}
                 results={searchResults}
+                unit={unit}
                 onClear={() => { setSearchResults([]); setSearchInitialQuery('') }}
                 onSelect={handleSelectCity}
                 onSelectPlace={handleSavedCitySelect}
@@ -2291,6 +1700,7 @@ function App() {
                 initialQuery={searchInitialQuery}
                 onSearch={searchCity}
                 results={searchResults}
+                unit={unit}
                 onSelect={handleSelectCity}
                 onUseLocation={handleUseLocation}
                 onClear={() => { setSearchResults([]); setSearchInitialQuery('') }}
@@ -2361,7 +1771,7 @@ function App() {
           closing={settingsClosing}
         />
       )}
-      {IS_ANDROID_APP && splashPhase === 'done' && <UpdateToast />}
+      {SELF_UPDATES && splashPhase === 'done' && <UpdateToast />}
       {!IS_ANDROID_APP && <WebUpdateToast />}
       {!IS_ANDROID_APP && !webUpdateReady && splashPhase === 'done' && <ApkPrompt />}
       {stormOpen && !webLayout && weather && location && (

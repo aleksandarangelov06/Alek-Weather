@@ -6,23 +6,22 @@ That check exists because forecast models are often wrong about right now. Open-
 
 [Web app](https://aleksandarangelov06.github.io/Alek-Weather/) · [Android APK](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) · [Releases](https://github.com/aleksandarangelov06/Alek-Weather/releases)
 
-Current release: web 4.0.8 Beta, Android 2.8 Beta.
+Current release: web 4.0.9 Beta, Android 2.9 Beta.
 
 ## What it does
 
-The main screen shows the current conditions with a stack of cards under them. By default, from the top:
+The main screen opens on the temperature, with the sky, its name and today's high and low beside it. "Feels like" only shows when it's 3° or more away from the reading. A stack of cards follows. By default, from the top:
 
-- **Briefing**: the day in words. A headline about what's different (rain and when, colder or warmer than the day before), what to wear when you head out, the morning, afternoon and evening, and anything to watch out for. It covers today until sunset, then tomorrow. **More** opens the comparison with the day before, ratings for being outdoors, driving and exercise, and the full list of what to expect. On a wide screen it sits under the current conditions (and the radar, in the web layout).
-- **Weather insight**: notes on the rest of today and tomorrow, a conditions summary and the air quality.
+- **Briefing**: the day in words. A headline about what's different (rain and when, colder or warmer than the day before), what to wear when you head out, and anything to watch out for. For tomorrow it also has the high, the low and the morning, afternoon and evening. It covers today until sunset, then tomorrow. **More** opens the comparison with the day before, ratings for being outdoors, driving and exercise, and the full list of what to expect. On a wide screen it sits under the current conditions (and the radar, in the web layout).
 - **Precipitation**: the next hour in 15-minute steps. It also says when rain or snow has just started or stopped.
-- **Hourly forecast**: a timeline you can switch between temperature, feels like, chance of rain, wind, humidity and UV.
-- **7-day forecast**: tap a day to see its hours.
-- **Details**: tiles for precipitation, storms, humidity, wind, pressure, visibility, sun & moon, UV index, air quality, and averages.
+- **Hourly forecast**: a timeline you can switch between temperature, feels like, chance of rain, wind, humidity and UV. A strip down its side shows the sky hour by hour, one band per stretch of the same weather, each named once.
+- **7-day forecast**: tap a day to see its hours. A day's chance of rain or snow shows from 20% up.
 - **Radar**: tap to open it full screen.
+- **Details**: a two-column list of precipitation, storms, humidity, wind, pressure, visibility, the next sunrise or sunset, UV index, air quality, pollen, and how today compares with normal. Pollen only shows where Open-Meteo publishes it, which is Europe. A reading is only colored when it's worth noticing, like air quality above 50 or UV of 6 and up.
 
-The order is yours. Tap "Reorder cards" at the bottom of the forecast to drag them around or hide the first two. The tiles inside Details can be put in any order too, under Settings > Tiles > Details.
+The order is yours. Tap "Edit layout" at the bottom of the forecast to drag them around or hide the first two. The rows inside Details can be put in any order too, under Settings > Tiles > Details.
 
-Each Details tile opens into a full page with more behind it: today's rain total and the peak over the next day, a storm risk level worked out from rain chance, gusts and CAPE, dew point, the pressure trend, the lowest visibility ahead, first light, golden hour and last light, and the AQI broken down by pollutant.
+Each Details row opens into a full page with more behind it: today's rain total and the peak over the next day, a storm risk level worked out from rain chance, gusts and CAPE, dew point, the pressure trend, the lowest visibility ahead, first light, golden hour and last light, and the AQI broken down by pollutant.
 
 **Averages** compares today with the last 30 years. The Temperature view draws today's forecast hour by hour over the range temperatures usually fall in on this date, with the average high and low and the warmest and coldest the date has been. The Precipitation view says how often it's wet this time of year and how much a typical day gets. Both end with monthly averages. The numbers come from ERA5 reanalysis through Open-Meteo's archive, and each date's normals use the 3 days either side of it. In the web layout, it's under Details > Past years.
 
@@ -63,10 +62,11 @@ Behind the forecast there's an animated sky that matches the weather (rain, snow
 
 The APK is the same web app in a native shell, with its own copy of the build. It doesn't load the website. It adds a few things the web can't do:
 
-- Notifications for rain, snow and storms on the way, NWS alerts, and a summary of tomorrow, all for your Home place (or your first saved place if there's no Home). The forecast is checked about once an hour in the background, even with the app closed. Between 10 pm and 7 am on your phone's clock, only severe weather and severe alerts come through. The summary arrives at a time you pick, and each kind has its own sound in system settings. Tapping a notification opens that alert, or the forecast it was about.
+- Notifications for rain, snow and storms on the way, rain or snow about to start where you are (from the 15-minute nowcast, up to 45 minutes ahead), NWS alerts, and a summary of tomorrow, all for your Home place (or your first saved place if there's no Home). The forecast is checked about once an hour in the background, even with the app closed. Between 10 pm and 7 am on your phone's clock, only severe weather and severe alerts come through. The summary arrives at a time you pick, and each kind has its own sound in system settings. Tapping a notification opens that alert, or the forecast it was about.
 - Home-screen widgets for the same place: Compact (2×2), Now + 3-day and Hourly (4×2), Details & conditions (4×3), and a Big combo (4×4) with any active NWS alert on top. On the smaller widgets an alert replaces the condition line in red, and the Weather icon widget gets a red dot; tapping the alert opens it in the app. Each one can be Sky (follows the weather like the app's background), Material You (your wallpaper's colors on Android 12 and later, in light, dark or following the system) or Frosted glass, picked when you add it and changed later by holding it. They refresh about every 30 minutes and whenever you open the app.
 - Updates from GitHub, automatically. Every few hours the app checks for a newer release in the background and downloads it. On Android 12 and later it installs itself when you're not using the app; on older versions a notification lets you install it. You can turn this off, or check any time, in Settings > App updates.
 - Haptics on presses, which you can turn off under Settings > Touch.
+- A Wear OS app with a tile and a watch face complication. It shows the same place as the widgets, which the phone app sends it, and fetches its own Open-Meteo forecast every 30 minutes. It's a separate APK, built with `build-apk.ps1 -Wear`; see [`android/README.md`](android/README.md#wear-os).
 - Android's predictive back gesture, a native launch screen, and status and navigation bars that match the sky.
 
 ### Speed and offline
@@ -126,7 +126,7 @@ On a phone, Settings is laid out like this. The Web style has the same options, 
   - Radar: timeline, Enhanced accuracy and source.
 - **Touch** (Android app): haptics.
 - **Places**: Open to Home, or to the nearest saved place: the one within about 15 miles, and Home anywhere else. It checks again after the app has been away 15 minutes. In the Android app it uses the phone's last known position, and notifications and widgets follow the place it last opened to. In a browser (the desktop site) it opens to the place it opened to last time, then moves within a few seconds if the browser's location says otherwise. Either way the position is only compared with your saved places, never sent anywhere.
-- **Notifications** (Android app): an on/off switch, then rain, snow and storms; weather alerts; tomorrow's weather and its time; a test notification; and a link to system notification settings.
+- **Notifications** (Android app): an on/off switch, then rain, snow and storms; rain starting soon; weather alerts; tomorrow's weather and its time; a test notification; and a link to system notification settings.
 - **Other**
   - App updates in the Android app, and an APK download link when you're in a browser on an Android phone.
   - Add to Home Screen, where the browser supports it.
@@ -173,15 +173,18 @@ vite.config.js           Vite, the PWA plugin and the Content Security Policy
 src/
   main.jsx               entry point
   App.jsx                app state, layout and navigation
-  App.css                phone styles (iOS and Android) and the sky
-  WebApp.css             the Web layout
+  App.css                phone styles (iOS and Android) and the sky: imports styles/app/*, in order
+  WebApp.css             the Web layout: imports styles/web/*, in order
+  app/                   the sky tables and the place the app opens to
   components/            cards, pages, radar, settings, search
+    settings/            the settings pages and their shared controls
     web/                 the Web layout's tabs and pages
   hooks/
     useWeather.js        the forecast pipeline (loadForecast) and the weather hook
     useRadarPrecip.js    radar sampling for Enhanced accuracy
+    use*Settings.js, useCardLayout.js, useBootScreen.js, ...  App's state, in parts
   utils/                 weather codes, units, themes, radar layers, haptics
-android/                 the Android shell (Kotlin and Gradle), with its own README
+android/                 the Android shell (Kotlin and Gradle) and the Wear OS app, with their own README
 .github/workflows/       GitHub Pages deploy
 ```
 
@@ -203,10 +206,13 @@ A few things that aren't obvious from the file names:
 - the radar's two-sweep logic, wet-bulb rain or snow, and intensity from radar strength
 - the Briefing's headline, outfit and parts of the day, and its comparisons and activity ratings
 - which US radar region a location falls in
+- pollen levels and the pollen outlook
+
+`gradlew test` in `android/` runs the Kotlin tests for the notification rules, including rain starting soon.
 
 ## Building the Android app
 
-The APK wraps the normal `vite build` output in a WebView served from `https://appassets.androidplatform.net`. [`android/README.md`](android/README.md) has the full toolchain setup: JDK 17, Gradle 8.7 and Android SDK 34, all under `~/android-tools`. Then:
+The APK wraps the normal `vite build` output in a WebView served from `https://appassets.androidplatform.net`. [`android/README.md`](android/README.md) has the full toolchain setup: JDK 17, Gradle 8.7 and Android SDK 35, all under `~/android-tools`. Then:
 
 ```powershell
 # debug build -> AlekWeather-debug.apk

@@ -1,0 +1,223 @@
+/* The header: search, title, settings button and the docked reading. Part of App.css; the parts load in order. */
+
+/* ── Header ── */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(16px + var(--sa-top)) max(16px, var(--sa-right)) 0 max(16px, var(--sa-left));
+  position: relative;
+  z-index: 6;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.app-header--no-city {
+  position: relative;
+}
+
+.app-header--no-city .app-title-wrapper {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.app-title-wrapper {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.app-title {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-tertiary);
+  letter-spacing: -0.3px;
+  padding: 6px 8px;
+  pointer-events: auto;
+}
+
+.app-title--home {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-title--home:active {
+  opacity: 0.6;
+}
+
+/* Header + search adapt to sky — white icons/text over any sky color */
+.sky-active .app-title { color: rgba(255,255,255,0.85); }
+.sky-active .header-icon-btn,
+.sky-active .settings-btn { color: rgba(255,255,255,0.70); }
+.sky-active :is(.settings-page, .settings-inline) .header-icon-btn { color: var(--text-secondary); }
+
+.sky-active :is(.search-overlay, .detail-page) { background: var(--sky-card-deep, #2d3f55); }
+.sky-active .search-overlay .search-bar { background: var(--sky-card, #3a5068); border-color: transparent; --text-primary: #fff; --temp-light: 0; --text-secondary: rgba(255,255,255,0.80); --text-tertiary: rgba(255,255,255,0.55); color: #fff; }
+.sky-active .search-dropdown { background: var(--sky-card, #3a5068); --text-primary: #fff; --temp-light: 0; --text-secondary: rgba(255,255,255,0.80); --text-tertiary: rgba(255,255,255,0.55); color: #fff; }
+
+[data-theme="dark"] .app {
+  --sky-card: var(--card-bg) !important;
+  --sky-card-deep: var(--bg) !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .app {
+    --sky-card: var(--card-bg) !important;
+    --sky-card-deep: var(--bg) !important;
+  }
+}
+
+/* Hidden while splash is centered */
+.app-title--splash {
+  opacity: 0;
+}
+
+/* Fades in as the splash logo arrives at the header position */
+.app-title--splash-exit {
+  opacity: 0;
+  animation: splashTitleReveal 0.22s ease 0.44s forwards;
+}
+
+@keyframes splashTitleReveal {
+  to { opacity: 1; }
+}
+
+
+.app-logo {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.header-icon-btn {
+  position: relative;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  padding: 7px;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  transition: color 0.15s, background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none; /* iOS: no callout menu on press-and-hold */
+  touch-action: manipulation; /* avoid long-press text selection / callout while holding */
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .header-icon-btn:hover {
+    background: var(--hover-subtle);
+  }
+}
+
+.header-icon-btn > svg,
+.header-icon-btn > .header-search-icons {
+  position: relative;
+  z-index: 1;
+}
+
+.header-search-icons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.header-search-icons > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: opacity 0.3s ease;
+}
+
+.header-search-icons {
+  transform-origin: 46% 46%;
+}
+
+.header-icon-btn.is-searching .header-search-icons {
+  animation: glass-sweep var(--glass-sweep-ms, 240ms) cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes glass-sweep {
+  0%   { transform: rotate(0deg)    scale(1); }
+  30%  { transform: rotate(-22deg)  scale(1.12); }
+  70%  { transform: rotate(13deg)   scale(1.12); }
+  100% { transform: rotate(0deg)    scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-icon-btn.is-searching .header-search-icons { animation: none; }
+}
+
+.header-icon-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(0);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.header-icon-btn--holding {
+  color: var(--accent);
+}
+
+.header-icon-btn--holding::before {
+  animation: header-hold-fill var(--long-press-ms, 700ms) linear forwards;
+}
+
+@keyframes header-hold-fill {
+  from { transform: scale(0.2); opacity: 0.12; }
+  to   { transform: scale(1.5); opacity: 0.38; }
+}
+
+.unit-switcher {
+  display: flex;
+  background: var(--card-bg);
+  border-radius: 10px;
+  padding: 3px;
+  box-shadow: var(--shadow);
+  gap: 2px;
+}
+
+.unit-opt {
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font);
+  transition: background 0.15s, color 0.15s;
+}
+
+.unit-opt.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.unit-opt:not(.active):hover {
+  background: var(--hover-medium);
+  color: var(--text-primary);
+}

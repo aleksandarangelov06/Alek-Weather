@@ -1,0 +1,129 @@
+/* ── DesktopLoader: the desktop's loading screen ── */
+
+.dl {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 48%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 40%),
+    var(--bg);
+  pointer-events: none;
+}
+
+/* The loading screen's own box for it, under the tab bar. */
+.dl-host {
+  position: relative;
+  flex: 1;
+  min-height: 320px;
+}
+
+/* ---- Weather layers --------------------------------------------------------
+   Four sheets (temperature, wind, rain, cloud) laid flat in perspective. Each
+   drops in and lands on the one below, a beat after it; the stack holds, then
+   lifts away from the top and the next round begins. */
+
+.dl-stack {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  perspective: 600px;
+  animation: dl-bob var(--dl-period) ease-in-out var(--dl-phase) infinite;
+}
+
+.dl-plane {
+  position: absolute;
+  inset: 34px;
+  transform-style: preserve-3d;
+  transform: rotateX(58deg) rotateZ(-45deg);
+}
+
+.dl-sheet {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 6px 18px -6px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  animation: dl-stack var(--dl-period) cubic-bezier(0.25, 0.9, 0.3, 1) infinite;
+  animation-delay: calc(var(--dl-phase) + var(--i) * 160ms);
+}
+
+@keyframes dl-stack {
+  0%   { opacity: 0; transform: translateZ(calc(var(--i) * 15px + 70px)); }
+  15%  { opacity: 1; transform: translateZ(calc(var(--i) * 15px)); }
+  68%  { opacity: 1; transform: translateZ(calc(var(--i) * 15px)); }
+  84%  { opacity: 0; transform: translateZ(calc(var(--i) * 15px + 46px)); }
+  100% { opacity: 0; transform: translateZ(calc(var(--i) * 15px + 46px)); }
+}
+
+/* Temperature: cold to hot. */
+.dl-sheet--temp {
+  background: linear-gradient(135deg, rgba(79, 195, 247, 0.85), rgba(255, 213, 79, 0.85) 52%, rgba(255, 112, 67, 0.9));
+}
+
+/* Wind: streaks drifting across. */
+.dl-sheet--wind {
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0 2px, transparent 2px 11px),
+    rgba(38, 198, 218, 0.38);
+  background-size: 30px 30px, auto;
+  animation:
+    dl-stack var(--dl-period) cubic-bezier(0.25, 0.9, 0.3, 1) calc(var(--dl-phase) + var(--i) * 160ms) infinite,
+    dl-wind 1.6s linear infinite;
+}
+
+@keyframes dl-wind { to { background-position: 30px 0, 0 0; } }
+
+/* Rain: a cell on the radar, green to red. */
+.dl-sheet--rain {
+  background:
+    radial-gradient(circle at 32% 36%, #ff5252 0 5%, #ffd54f 11%, #3ddc84 21%, transparent 33%),
+    radial-gradient(circle at 70% 66%, #ffd54f 0 4%, #3ddc84 13%, transparent 25%),
+    rgba(33, 150, 243, 0.3);
+}
+
+/* Cloud: soft white puffs. */
+.dl-sheet--cloud {
+  background:
+    radial-gradient(circle at 30% 60%, rgba(255, 255, 255, 0.85) 0 14%, transparent 30%),
+    radial-gradient(circle at 52% 45%, rgba(255, 255, 255, 0.9) 0 17%, transparent 34%),
+    radial-gradient(circle at 72% 58%, rgba(255, 255, 255, 0.8) 0 12%, transparent 28%),
+    rgba(255, 255, 255, 0.16);
+}
+
+/* The stack's shadow on the floor, darker as it fills. */
+.dl-shadow {
+  position: absolute;
+  left: 50%;
+  top: 74%;
+  width: 110px;
+  height: 34px;
+  margin-left: -55px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.35), transparent);
+  filter: blur(4px);
+  animation: dl-shadow var(--dl-period) ease-in-out var(--dl-phase) infinite;
+}
+
+@keyframes dl-shadow {
+  0%, 100% { opacity: 0.2; scale: 0.8; }
+  30%, 68% { opacity: 1; scale: 1; }
+}
+
+@keyframes dl-bob {
+  0%, 100% { translate: 0 2px; }
+  50% { translate: 0 -4px; }
+}
+
+/* ---- Reduced motion: the finished stack ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-stack, .dl-shadow { animation: none; }
+  .dl-sheet {
+    animation: none;
+    opacity: 1;
+    transform: translateZ(calc(var(--i) * 15px));
+  }
+}

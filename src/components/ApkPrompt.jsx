@@ -5,15 +5,32 @@ import { APK_URL, isAndroidWeb } from '../utils/apk'
 const DISMISSED_KEY = 'alek-weather-apk-prompt-dismissed'
 const DELAY_MS = 4000
 
+// First visits are for the forecast: the offer waits for a person's second visit.
+const VISITS_KEY = 'alek-weather-visits'
+const SHOW_FROM_VISIT = 2
+
 function wasDismissed() {
   try { return localStorage.getItem(DISMISSED_KEY) === '1' } catch { return false }
+}
+
+// Counts this visit once per browser session, and returns how many there have been.
+function countVisit() {
+  try {
+    let n = Number(localStorage.getItem(VISITS_KEY)) || 0
+    if (!sessionStorage.getItem(VISITS_KEY)) {
+      n += 1
+      localStorage.setItem(VISITS_KEY, String(n))
+      sessionStorage.setItem(VISITS_KEY, '1')
+    }
+    return n
+  } catch { return 0 }
 }
 
 export function ApkPrompt() {
   const [show, setShow] = useState(false)
 
   useEffect(() => {
-    if (!isAndroidWeb() || wasDismissed()) return
+    if (!isAndroidWeb() || wasDismissed() || countVisit() < SHOW_FROM_VISIT) return
     const t = setTimeout(() => setShow(true), DELAY_MS)
     return () => clearTimeout(t)
   }, [])

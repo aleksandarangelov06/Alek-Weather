@@ -1,0 +1,441 @@
+/* The Briefing card, and the day switch and entrance motion it shares. Part of App.css; the parts load in order. */
+
+.today-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.glance-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.glance-head .section-label { margin-bottom: 0; }
+
+.glance-switch {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+.glance-switch-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  transition: transform 0.34s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.glance-switch--tomorrow .glance-switch-pill { transform: translateX(100%); }
+.glance-switch-btn {
+  position: relative;
+  z-index: 1;
+  min-width: 78px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.glance-switch-btn[aria-pressed="true"] { color: var(--text-primary); }
+.glance-switch-btn:disabled { opacity: 0.35; cursor: default; }
+.glance-switch-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+@keyframes glance-in-next {
+  from { opacity: 0; transform: translateX(18px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes glance-in-prev {
+  from { opacity: 0; transform: translateX(-18px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── Briefing (BriefingCard.jsx): the day as three questions ──
+   How it feels, what to wear, what to watch for: stacked in a narrow card, side by
+   side once there's room (the web Today page and the desktop dialog). */
+.brief-card {
+  position: relative;
+  container-type: inline-size;
+}
+
+.brief-head { justify-content: flex-start; gap: 10px; }
+.brief-head > .glance-switch { margin-left: auto; }
+.brief-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--score-c) 15%, transparent);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.brief-score-num {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--score-c);
+  color: #111;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.brief-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* The first sentence leads; the rest is said more quietly. */
+.brief-headline {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.3px;
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+.brief-headline-rest { color: color-mix(in srgb, var(--text-primary) 50%, transparent); }
+
+.brief-qs {
+  display: grid;
+  gap: 12px;
+}
+.brief-q {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+.brief-q-title,
+.brief-wear-when,
+.brief-goodfor-label {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text-primary) 55%, transparent);
+}
+.brief-q-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* How it feels */
+.brief-temps {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.brief-temp-hi {
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -1.5px;
+  color: var(--text-primary);
+}
+.brief-temp-lo {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.brief-parts {
+  display: grid;
+  grid-template-columns: repeat(var(--parts, 3), minmax(0, 1fr));
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+.brief-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.brief-part-label {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--text-primary) 55%, transparent);
+}
+.brief-part-main {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.brief-part-icon { color: var(--text-secondary); }
+.brief-part-temp {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.brief-part-word {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* What to wear: each piece, then what to change into later. */
+.brief-wear-text {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+.brief-wear-now {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+.brief-wear-later {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+.brief-wear-arrow { color: color-mix(in srgb, var(--text-primary) 40%, transparent); }
+.brief-pieces {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
+}
+.brief-piece {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 48px;
+}
+.brief-piece-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  color: var(--wear-c, var(--accent));
+  background: color-mix(in srgb, var(--wear-c, var(--accent)) 14%, transparent);
+}
+.brief-piece-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+/* Later's pieces are smaller, their names beside them. */
+.brief-pieces--sm .brief-piece { flex-direction: row; gap: 7px; min-width: 0; }
+.brief-pieces--sm .brief-piece-icon { width: 34px; height: 34px; border-radius: 11px; }
+.brief-pieces--sm .brief-piece-label { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+
+/* Watch for */
+.brief-watch {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.brief-watch-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.brief-watch-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--watch-c);
+  background: color-mix(in srgb, var(--watch-c) 16%, transparent);
+}
+.brief-watch-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding-top: 1px;
+}
+.brief-watch-label {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+.brief-watch-when {
+  margin-left: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--watch-c) 70%, var(--text-primary));
+}
+.brief-watch-detail {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+.brief-q-fact {
+  margin: auto 0 0;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--text-primary) 55%, transparent);
+}
+
+/* Good for: the three activities, a line under the cards. */
+.brief-goodfor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 0 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.brief-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.brief-act-score {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.brief-act-icon { color: var(--text-secondary); }
+.brief-act-reason {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.brief-act-reason::before { content: '· '; }
+
+/* A narrow card: the activities without their reasons, so they stay on one line. */
+@container (max-width: 520px) {
+  .brief-act-reason { display: none; }
+  .brief-goodfor { justify-content: space-between; gap: 8px; }
+  .brief-goodfor-label { display: none; }
+}
+
+/* Wide: the three questions side by side. */
+@container (min-width: 760px) {
+  .brief-qs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .brief-q { padding: 18px 20px; }
+  .brief-headline { font-size: 26px; }
+  .brief-temp-hi { font-size: 56px; }
+}
+
+/* "More" under a card (DailyForecast). */
+.brief-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.brief-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.brief-more-chevron { transition: transform 0.25s ease; }
+.brief-more[aria-expanded="true"] .brief-more-chevron { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .glance-switch-pill { transition: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glance-anim {
+    animation: glance-rise 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+
+  /* Held on the first frame until the card is on screen. */
+  .glance-card:not(.glance-card--shown) .glance-anim {
+    animation-play-state: paused;
+  }
+
+  /* A day switch: quicker, and sideways from the pager's direction. */
+  .glance-pane--next .glance-anim { animation-name: glance-in-next; }
+  .glance-pane--prev .glance-anim { animation-name: glance-in-prev; }
+  :is(.glance-pane--next, .glance-pane--prev) .glance-anim {
+    animation-duration: 0.4s;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+}
+
+@keyframes glance-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.rain-umbrella .umbrella-drop {
+  animation: ov-umbrella-drop 1.5s ease-in infinite;
+}
+@keyframes ov-umbrella-drop {
+  0%   { transform: translateY(0); opacity: 0; }
+  20%  { opacity: 1; }
+  88%  { transform: translateY(var(--fall)); opacity: 1; }
+  100% { transform: translateY(var(--fall)); opacity: 0; }
+}
+[data-icon-motion="off"] .rain-umbrella .umbrella-drop { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rain-umbrella .umbrella-drop { display: none; }
+}
+
+

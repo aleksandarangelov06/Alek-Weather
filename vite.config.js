@@ -62,7 +62,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg}', '**/*-latin-wght-normal-*.woff2'],
         globIgnores: ['**/maplibre-gl-*', '**/leaflet-maplibre-gl-*'],
         runtimeCaching: [
           {

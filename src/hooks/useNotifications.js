@@ -4,18 +4,30 @@ import { getPermission, requestPermission, DEFAULT_SUMMARY_AT } from '../utils/n
 const NOTIFY_KEY = 'alek-weather-notify'
 const NOTIFY_TYPES_KEY = 'alek-weather-notify-types'
 const SUMMARY_AT_KEY = 'alek-weather-notify-summary-at'
-export const DEFAULT_TYPES = ['rain', 'alerts', 'tomorrow']
+export const DEFAULT_TYPES = ['rain', 'soon', 'alerts', 'tomorrow']
+// 'soon' (rain starting soon) came after the other types. Once, turn it on for anyone
+// whose choices were saved before it existed; after that, turning it off sticks.
+const SOON_ADDED_KEY = 'alek-weather-notify-soon-added'
+
+function loadTypes() {
+  try {
+    const stored = localStorage.getItem(NOTIFY_TYPES_KEY)
+    if (!stored) return DEFAULT_TYPES
+    const types = JSON.parse(stored)
+    if (!Array.isArray(types)) return DEFAULT_TYPES
+    if (localStorage.getItem(SOON_ADDED_KEY) || types.includes('soon')) return types
+    const next = [...types, 'soon']
+    localStorage.setItem(NOTIFY_TYPES_KEY, JSON.stringify(next))
+    localStorage.setItem(SOON_ADDED_KEY, '1')
+    return next
+  } catch { return DEFAULT_TYPES }
+}
 
 export function useNotifications() {
   const [notifyEnabled, setNotifyEnabled] = useState(() =>
     localStorage.getItem(NOTIFY_KEY) === 'on'
   )
-  const [notifyTypes, setNotifyTypes] = useState(() => {
-    try {
-      const stored = localStorage.getItem(NOTIFY_TYPES_KEY)
-      return stored ? JSON.parse(stored) : DEFAULT_TYPES
-    } catch { return DEFAULT_TYPES }
-  })
+  const [notifyTypes, setNotifyTypes] = useState(loadTypes)
   const [summaryAt, setSummaryAtState] = useState(() => {
     const stored = Number(localStorage.getItem(SUMMARY_AT_KEY))
     return Number.isFinite(stored) && stored > 0 ? stored : DEFAULT_SUMMARY_AT

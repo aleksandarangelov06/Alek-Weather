@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Alek Weather</string>
+    <string name="tile_label">Weather</string>
+    <string name="tile_description">Now, today\'s high and low, and the next few hours</string>
+    <string name="complication_label">Weather</string>
+</resources>
