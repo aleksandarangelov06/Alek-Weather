@@ -101,6 +101,9 @@
   font-weight: 500;
 }
 
+/* Under the recents and saved places, not only after another item. */
+.explore-item { border-top: 1px solid var(--border); }
+
 .city-name {
   font-size: 15px;
   font-weight: 500;

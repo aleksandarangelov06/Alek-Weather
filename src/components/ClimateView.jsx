@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { RotateCw } from 'lucide-react'
-import { useClimate, monthName } from '../utils/climate'
+import { useClimate, dateName, monthName } from '../utils/climate'
 import { tempInk, toTemp } from '../utils/weatherCodes'
 import { formatPrecip, unitSuffix, unitText } from '../utils/units'
 import { smoothPath, useMeasure } from './web/chartUtils'
@@ -56,7 +56,7 @@ function YTicks({ min, max, step, y, x, width }) {
 }
 
 // Today's forecast, hour by hour, over the range those hours usually fall in.
-function DayChart({ band, today, high, unit, colorCoding }) {
+function DayChart({ band, today, high, unit, colorCoding, dayName = 'Today' }) {
   const [ref, width] = useMeasure()
   const gradId = useId().replace(/:/g, '')
   const H = 230, top = 46, bottom = 26, right = 36
@@ -84,7 +84,7 @@ function DayChart({ band, today, high, unit, colorCoding }) {
   return (
     <div className="clim-chart" ref={ref}>
       {width > 0 && (
-        <svg width={width} height={H} role="img" aria-label={`Today's forecast against the normal range, ${range}${high != null ? `. Today's high ${toTemp(high, unit)}°` : ''}`}>
+        <svg width={width} height={H} role="img" aria-label={`${dayName}'s forecast against the normal range, ${range}${high != null ? `. ${dayName}'s high ${toTemp(high, unit)}°` : ''}`}>
           <defs><TempGradient id={gradId} y={y} min={min} max={max} unit={unit} colorCoding={colorCoding} /></defs>
           <YTicks min={min} max={max} step={step} y={y} x={plotW + 8} width={plotW} />
           <path className="clim-band" d={area} fill={`url(#${gradId})`} />
@@ -93,7 +93,7 @@ function DayChart({ band, today, high, unit, colorCoding }) {
           {peak >= 0 && (
             <g className="clim-peak">
               <circle cx={peakX} cy={y(shown[peak])} r="5" />
-              <text className="clim-peak-label" x={labelX} y={y(shown[peak]) - 30} textAnchor="middle">Today’s high</text>
+              <text className="clim-peak-label" x={labelX} y={y(shown[peak]) - 30} textAnchor="middle">{dayName}’s high</text>
               <text className="clim-peak-value" x={labelX} y={y(shown[peak]) - 11} textAnchor="middle">
                 {toTemp(high ?? today[peak], unit)}°
               </text>
@@ -242,23 +242,30 @@ function wetVerdict(share) {
 /**
  * Today and the months against the last 30 years. Loads the normals the first time it's
  * shown for a place (see utils/climate for what that costs and how long it's kept).
+ * `date` (YYYY-MM-DD) puts another day of the forecast, like tomorrow, in today's place.
  */
-export function ClimateView({ latitude, longitude, timezone, daily, hourly, unit, units, colorCoding = true }) {
+export function ClimateView({ latitude, longitude, timezone, daily, hourly, unit, units, colorCoding = true, date = null }) {
   const [tab, setTab] = useState('temp')
   const tabsId = useId()
   const c = useClimate({ latitude, longitude, timezone }, { fetch: true })
-  const n = c.today
-
   const isoToday = `${new Date().toLocaleDateString('en-CA', { timeZone: timezone })}`
+  const other = date && date !== isoToday ? date : null
+  const otherDay = other ? c.days?.[other.slice(5)] : null
+  // The stored normals cover a few days either side of today.
+  const n = !other ? c.today : otherDay && c.today ? { ...otherDay, from: c.today.from, to: c.today.to } : null
+  const dateLabel = other ? dateName(+other.slice(5, 7), +other.slice(8, 10)) : c.dateLabel
+  const dayName = other ? new Date(`${other}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : 'Today'
+  const dayIdx = other ? daily.time?.indexOf(other) ?? -1 : 0
+
   const todayHours = (() => {
-    const idx = hourIndexesForDate(hourly, isoToday)
+    const idx = hourIndexesForDate(hourly, other ?? isoToday)
     return Array.from({ length: 24 }, (_, h) => {
       const i = idx.find((j) => +hourly.time[j].slice(11, 13) === h)
       return i == null ? null : hourly.temperature_2m[i]
     })
   })()
-  const high = daily.temperature_2m_max?.[0] ?? null
-  const precipToday = daily.precipitation_sum?.[0] ?? null
+  const high = daily.temperature_2m_max?.[dayIdx] ?? null
+  const precipToday = daily.precipitation_sum?.[dayIdx] ?? null
   const ink = (f) => (colorCoding && finite(f) ? tempInk(f) : undefined)
   const deg = (f) => (finite(f) ? `${toTemp(f, unit)}°` : null)
 
@@ -292,10 +299,10 @@ export function ClimateView({ latitude, longitude, timezone, daily, hourly, unit
         ) : tab === 'temp' ? (
           <>
             <h3 className="clim-headline">{verdict(high, n)}</h3>
-            <p className="clim-sub">Normal range for {c.dateLabel}: {deg(rangeLo)} to {deg(rangeHi)}</p>
-            <DayChart band={n.band} today={todayHours} high={high} unit={unit} colorCoding={colorCoding} />
+            <p className="clim-sub">Normal range for {dateLabel}: {deg(rangeLo)} to {deg(rangeHi)}</p>
+            <DayChart band={n.band} today={todayHours} high={high} unit={unit} colorCoding={colorCoding} dayName={dayName} />
             <div className="clim-legend" aria-hidden="true">
-              <span><i className="clim-key clim-key--today" />Today</span>
+              <span><i className="clim-key clim-key--today" />{dayName}</span>
               <span><i className="clim-key clim-key--band" />Normal range</span>
               <span><i className="clim-key clim-key--mid" />Typical</span>
             </div>
@@ -308,15 +315,15 @@ export function ClimateView({ latitude, longitude, timezone, daily, hourly, unit
             ].filter(Boolean)} />
 
             <p className="clim-summary">
-              From {years}, hourly temperatures on {c.dateLabel} usually stayed between {deg(rangeLo)} and {deg(rangeHi)}.
+              From {years}, hourly temperatures on {dateLabel} usually stayed between {deg(rangeLo)} and {deg(rangeHi)}.
               {' '}The average high is {deg(n.avgHigh)} and the average low is {deg(n.avgLow)}.
               {vsAvg != null && (
                 vsAvg === 0
-                  ? ` Today’s high of ${deg(high)} is right on average.`
-                  : ` Today’s high of ${deg(high)} is ${Math.abs(vsAvg)}° ${vsAvg > 0 ? 'above' : 'below'} average.`
+                  ? ` ${dayName}’s high of ${deg(high)} is right on average.`
+                  : ` ${dayName}’s high of ${deg(high)} is ${Math.abs(vsAvg)}° ${vsAvg > 0 ? 'above' : 'below'} average.`
               )}
               {n.recordHigh && n.recordLow && (
-                ` The warmest ${c.dateLabel} in that time reached ${deg(n.recordHigh.value)} in ${n.recordHigh.year}, and the coldest fell to ${deg(n.recordLow.value)} in ${n.recordLow.year}.`
+                ` The warmest ${dateLabel} in that time reached ${deg(n.recordHigh.value)} in ${n.recordHigh.year}, and the coldest fell to ${deg(n.recordLow.value)} in ${n.recordLow.year}.`
               )}
             </p>
 
@@ -332,20 +339,20 @@ export function ClimateView({ latitude, longitude, timezone, daily, hourly, unit
           <>
             <h3 className="clim-headline">{wetVerdict(n.wetShare ?? 0)}</h3>
             <p className="clim-sub">
-              Rain or snow on {Math.round((n.wetShare ?? 0) * 100)}% of days around {c.dateLabel}
+              Rain or snow on {Math.round((n.wetShare ?? 0) * 100)}% of days around {dateLabel}
             </p>
             <Stats items={[
               { label: 'Typical day', value: formatPrecip(n.avgPrecip, units) },
               { label: 'Wet days', value: `${Math.round((n.wetShare ?? 0) * 10)} in 10` },
-              { label: 'Today', value: finite(precipToday) ? formatPrecip(precipToday, units) : null, sub: 'Forecast' },
+              { label: dayName, value: finite(precipToday) ? formatPrecip(precipToday, units) : null, sub: 'Forecast' },
             ]} />
             <p className="clim-summary">
-              From {years}, days around {c.dateLabel} averaged {formatPrecip(n.avgPrecip, units)} of rain and melted
+              From {years}, days around {dateLabel} averaged {formatPrecip(n.avgPrecip, units)} of rain and melted
               snow, and {Math.round((n.wetShare ?? 0) * 100)}% of them had some.
               {finite(precipToday) && (
                 precipToday >= 0.01
-                  ? ` Today, ${formatPrecip(precipToday, units)} is expected.`
-                  : ' Today looks dry.'
+                  ? ` ${dayName}, ${formatPrecip(precipToday, units)} is expected.`
+                  : ` ${dayName} looks dry.`
               )}
             </p>
 

@@ -53,6 +53,7 @@ export const ABOUT_APIS = [
   ['Germany Weather Alerts', 'maps.dwd.de'],
   ['Air Quality', 'air-quality-api.open-meteo.com'],
   ['Geocoding', 'geocoding-api.open-meteo.com'],
+  ['Radar Map Place Names', 'nominatim.openstreetmap.org'],
 ]
 
 export const RADAR_SENSITIVITY_OPTIONS = [

@@ -4,7 +4,7 @@
 export function skyClass(code, isDay) {
   if (code == null) return ''
   if (code === 95 || code === 96 || code === 99) return 'sky-storm'
-  if ((code >= 51 && code <= 65) || (code >= 80 && code <= 82)) return isDay ? 'sky-rain-day' : 'sky-rain-night'
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return isDay ? 'sky-rain-day' : 'sky-rain-night'
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return isDay ? 'sky-snow-day' : 'sky-snow-night'
   if (code === 45 || code === 48) return 'sky-fog'
   if (code === 3) return isDay ? 'sky-overcast-day' : 'sky-overcast-night'
@@ -27,7 +27,7 @@ export const SKY_LEVEL = {
   'sky-storm':         'sky-lvl-darkest',
 }
 
-export const SKY_CARD_VARS = {
+const SKY_CARD_VARS = {
   'sky-clear-day':      { '--sky-card': '#2a6cb4', '--sky-card-deep': '#235d9e' },
   'sky-clear-night':    { '--sky-card': '#182452', '--sky-card-deep': '#111a3e' },
   'sky-partly-day':     { '--sky-card': '#3d6f9f', '--sky-card-deep': '#335f8a' },
@@ -56,6 +56,13 @@ export const SKY_THEME_COLOR = {
   'sky-snow-night':     ['#1c2529', '#1c2529'],
   'sky-storm':          ['#0a0c14', '#0a0c14'],
 }
+
+// What the app carries while the sky is on: its card tints, and the color at the top of the
+// sky in the light and dark themes, for the phone header's cover.
+export const SKY_APP_VARS = Object.fromEntries(Object.entries(SKY_CARD_VARS).map(([sky, vars]) => {
+  const [light, dark] = SKY_THEME_COLOR[sky]
+  return [sky, { ...vars, '--sky-top-light': light, '--sky-top-dark': dark }]
+}))
 
 export const SKY_NAV_COLOR = {
   'sky-clear-day':      ['#81d4fa', '#174a7c'],

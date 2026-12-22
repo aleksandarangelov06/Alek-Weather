@@ -26,7 +26,7 @@ const Panel = memo(function Panel({ id, active, render }) {
 }, (prev, next) => !prev.active && !next.active)
 
 export function WebLayout(props) {
-  const { stormKind, onStormClose } = props
+  const { stormOpen: storm, onStormClose } = props
 
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 1500))
@@ -37,7 +37,6 @@ export function WebLayout(props) {
 
   // The Storm Center sits over Home rather than replacing it, so the map keeps its
   // place, zoom and open card while you look at the storm.
-  const storm = !!stormKind
   // A link in the Storm Center to a forecast card goes back to Home with that card open.
   const [homeOpen, setHomeOpen] = useState(null) // { id, n }
   const openOnHome = (id) => {
@@ -56,7 +55,7 @@ export function WebLayout(props) {
         <Panel
           id="storm"
           active
-          render={() => <StormCenterPage {...props} active onNavigate={openOnHome} />}
+          render={() => <StormCenterPage {...props} weather={props.stormWeather ?? props.weather} active onNavigate={openOnHome} />}
         />
       )}
     </div>

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alek Weather watch preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@400;500;600&display=swap">
+<!--
+  A browser mockup of the Wear OS module: the tile, the app and the complications.
+  "Redesign" is a proposal in the phone's 2026-12 Default style (23-default-style.css,
+  22-redesign.css): night navy, Space Grotesk numbers, the hero layout and the hourly
+  band colors. "Current" copies what the Kotlin code draws today (WeatherTileService,
+  WearMainActivity, WeatherComplicationService); keep it in step with them.
+  Open it from this folder: it loads the icons from src/main/res.
+-->
+<style>
+:root{color-scheme:dark;--bg:#0a1028;--panel:#141c3c;--panel2:#212a52;--ink:#eef1fa;--dim:#b9c0da;--line:#2a3460;--accent:#afc4ff;--on-accent:#0e1533;
+  --hero:'Space Grotesk',Inter,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#070b18 0%,#0e1533 100%) fixed;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;font-feature-settings:'cv11','ss01'}
+header{max-width:1240px;margin:0 auto;padding:28px 20px 4px}
+h1{font:600 34px/1.1 var(--hero);letter-spacing:-.01em;margin:0 0 6px}
+header p{margin:0;color:var(--dim);max-width:70ch}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:18px}
+label{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex}
+.seg button{border-radius:0;min-width:52px}
+.seg button:first-child{border-radius:12px 0 0 12px}
+.seg button:last-child{border-radius:0 12px 12px 0;margin-left:-1px}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.search{position:relative;width:260px}
+.search input{width:100%}
+#results{position:absolute;top:100%;left:0;right:0;z-index:5;margin:4px 0 0;padding:4px;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+#results:empty{display:none}
+#results button{width:100%;text-align:left;border:0;background:none;min-height:40px}
+#results button:hover{background:var(--panel2)}
+#status{font-size:14px;color:var(--dim);margin-top:12px;min-height:21px}
+main{max-width:1240px;margin:0 auto;padding:20px 20px 56px;display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:32px}
+figure{margin:0;display:grid;justify-items:center;align-content:start;gap:16px}
+figcaption{text-align:center;max-width:36ch}
+figcaption b{display:block;font:600 18px/1.3 var(--hero)}
+figcaption span{color:var(--dim);font-size:14px}
+
+/* The watch. Sizes inside .screen are in dp/sp; zoom scales them up. */
+.bezel{zoom:1.3;width:228px;height:228px;border-radius:50%;padding:12px;background:radial-gradient(circle at 30% 25%,#41464e,#14171b 70%);box-shadow:0 10px 30px #000a}
+.screen{width:204px;height:204px;border-radius:50%;background:#000;overflow:hidden;position:relative;color:#fff;font-family:Roboto,sans-serif;line-height:1.18}
+.grey{color:#b0bec5}
+
+/* ── Current: what the Kotlin code draws today ── */
+.tile{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;white-space:nowrap}
+.row{display:flex;align-items:center}
+.hours{display:flex;gap:8px;margin-top:6px}
+.hours div{display:flex;flex-direction:column;align-items:center}
+.app{position:absolute;inset:0;overflow-y:auto;padding:12%;display:flex;flex-direction:column;align-items:center;text-align:center;scrollbar-width:none}
+.app::-webkit-scrollbar,.r-app::-webkit-scrollbar{display:none}
+.app .btn{margin-top:8px;padding:10px 18px;border-radius:20px;background:#303336;font-size:14px;font-weight:500;flex:none;cursor:pointer}
+
+/* ── Redesign: the phone's Default style on the watch ── */
+.screen.r{background:linear-gradient(180deg,#070b18 0%,#0e1533 100%);color:#eef1fa;font-family:Inter,sans-serif;font-feature-settings:'cv11','ss01'}
+.r .dim{color:#b9c0da}
+.r-place{font:600 12px/1.2 var(--hero);letter-spacing:-.01em;color:#eef1fa}
+.r-temp{font-family:var(--hero);font-weight:400;letter-spacing:-.04em;line-height:.92}
+.r-cond{font-family:var(--hero);letter-spacing:-.01em;line-height:1.15}
+.r-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.r-tile{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0 18px}
+.r-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;width:150px}
+.r-main{display:flex;flex-direction:column;align-items:flex-start}
+.r-side{display:flex;flex-direction:column;align-items:flex-end;text-align:right;max-width:76px}
+.r-bands{display:flex;gap:3px;margin-top:2px}
+.r-band{width:34px;padding:4px 0 5px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--c);color:var(--k)}
+.r-band b{font-size:10px;font-weight:650;line-height:1.1}
+.r-band span{font:600 13px/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.r-app{position:absolute;inset:0;overflow-y:auto;padding:14% 13% 16%;display:flex;flex-direction:column;align-items:center;scrollbar-width:none}
+.r-app .r-hero{width:100%;margin-top:6px}
+.r-over{align-self:stretch;margin:12px 0 5px;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#b9c0da}
+.r-rows{align-self:stretch;display:grid;gap:3px}
+.r-hr{display:grid;grid-template-columns:36px 18px 1fr auto;align-items:center;gap:6px;padding:5px 9px;border-radius:10px;background:var(--c);color:var(--k);font-size:12px}
+.r-hr b{font-weight:650;font-size:11px}
+.r-hr span{font:600 13px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;justify-self:end}
+.r-hr i{font-style:normal;font-size:10.5px;font-weight:600;justify-self:end}
+.r-btn{margin-top:12px;padding:10px 22px;border-radius:22px;background:#afc4ff;color:#0e1533;font-size:13px;font-weight:600;flex:none;cursor:pointer}
+.r-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 30px;text-align:center;font-size:14px}
+
+/* ── Watch face for the complications (the face, not the app, picks its look) ── */
+.face{position:absolute;inset:0}
+.time{position:absolute;top:30px;left:0;right:0;text-align:center;font-size:40px;font-weight:400;letter-spacing:1px}
+.date{position:absolute;top:80px;left:0;right:0;text-align:center;font-size:11px;color:#b0bec5}
+.slot{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.short,.ranged{width:50px;height:50px;top:100px;border-radius:50%}
+.short{right:34px;background:var(--slot);font-size:13px}
+.ranged{left:34px;font-size:12px}
+.ranged svg.ring{position:absolute;inset:0}
+.long{left:32px;right:32px;bottom:22px;height:38px;border-radius:19px;background:var(--slot);flex-direction:row;gap:6px;padding:0 12px;justify-content:flex-start}
+.long div{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;white-space:nowrap;overflow:hidden}
+.nodata{color:#666;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Watch preview</h1>
+  <p>The Alek Weather tile, app and complications at watch size, with live Open-Meteo data. Redesign is a proposal in the phone's new Default style; Current is what the watch code draws today.</p>
+  <div class="controls">
+    <label>Style
+      <span class="seg"><button id="sR" type="button">Redesign</button><button id="sC" type="button">Current</button></span>
+    </label>
+    <label>Place
+      <span class="search"><input id="q" type="search" placeholder="Search a city" autocomplete="off"><ul id="results"></ul></span>
+    </label>
+    <label>Unit
+      <span class="seg"><button id="uF" type="button">°F</button><button id="uC" type="button">°C</button></span>
+    </label>
+    <label>Show as
+      <select id="show">
+        <option value="live">Live conditions</option>
+        <option value="0,1">Clear day</option>
+        <option value="0,0">Clear night</option>
+        <option value="2,1">Partly cloudy</option>
+        <option value="61,1">Light rain</option>
+        <option value="75,1">Heavy snow</option>
+        <option value="95,0">Thunderstorm</option>
+        <option value="45,1">Fog</option>
+        <option value="noplace">No place from the phone yet</option>
+        <option value="loading">First forecast loading</option>
+      </select>
+    </label>
+    <button id="refresh" type="button">Refresh</button>
+  </div>
+  <div id="status"></div>
+</header>
+<main>
+  <figure>
+    <div class="bezel"><div class="screen" id="tile"></div></div>
+    <figcaption><b>Tile</b><span>Swipe from the watch face. Tapping it opens the app.</span></figcaption>
+  </figure>
+  <figure>
+    <div class="bezel"><div class="screen" id="app"></div></div>
+    <figcaption><b>App</b><span>Scrolls. Rain chances of 20% or more show beside the hour.</span></figcaption>
+  </figure>
+  <figure>
+    <div class="bezel"><div class="screen" id="face"></div></div>
+    <figcaption><b>Complications</b><span>Ranged value (left), short text (right) and long text (bottom). The watch face picks the final colors and shapes.</span></figcaption>
+  </figure>
+</main>
+<script>
+{
+const IMG = 'src/main/res/drawable-nodpi/';
+// Conditions.kt: code -> [label, day icon, night icon]
+const C = {
+  0:['Clear Sky','wx_sun','wx_moon'], 1:['Mainly Clear','wx_sun_small','wx_moon'],
+  2:['Partly Cloudy','wx_sun_cloud','wx_cloud'], 3:['Overcast','wx_cloud'],
+  45:['Foggy','wx_fog_bright'], 48:['Rime Fog','wx_fog_bright'],
+  51:['Light Drizzle','wx_sun_rain','wx_rain'], 53:['Moderate Drizzle','wx_sun_rain','wx_rain'],
+  55:['Heavy Drizzle','wx_rain'], 56:['Light Freezing Drizzle','wx_rain'], 57:['Freezing Drizzle','wx_rain'],
+  61:['Light Rain','wx_rain_light'], 63:['Moderate Rain','wx_rain'], 65:['Heavy Rain','wx_rain_heavy'],
+  66:['Light Freezing Rain','wx_rain'], 67:['Freezing Rain','wx_rain'],
+  71:['Light Snow','wx_snow'], 73:['Moderate Snow','wx_snowflake'], 75:['Heavy Snow','wx_snowflake'],
+  77:['Snow Grains','wx_snow'], 80:['Light Showers','wx_sun_rain','wx_rain'], 81:['Moderate Showers','wx_rain'],
+  82:['Violent Showers','wx_storm'], 85:['Light Snow Showers','wx_snow'], 86:['Heavy Snow Showers','wx_snowflake'],
+  95:['Thunderstorm','wx_storm'], 96:['Heavy Thunderstorm','wx_storm_strong'], 99:['Severe Thunderstorm','wx_storm_strong'],
+};
+const label = c => C[c]?.[0] ?? 'Unknown';
+const icon = (c, d) => { const e = C[c]; return IMG + (e ? (d ? e[1] : (e[2] || e[1])) : 'wx_therm') + '.png'; };
+const img = (src, size, extra = '') => `<img src="${src}" width="${size}" height="${size}" alt="" style="flex:none;${extra}">`;
+
+// The phone's hourly band tones (HourlyForecast.jsx BAR_TONE) and their dark Default-style
+// colors (23-default-style.css, 06-hourly.css): [fill, ink].
+const TONE = {
+  0:'clear', 1:'mainly', 2:'partly', 3:'overcast', 45:'fog', 48:'fog',
+  51:'rain-light', 53:'rain-light', 55:'rain', 56:'ice', 57:'ice', 66:'ice', 67:'ice',
+  61:'rain-light', 63:'rain', 65:'rain-heavy', 80:'rain-light', 81:'rain', 82:'rain-heavy',
+  71:'snow-light', 73:'snow', 75:'snow-heavy', 77:'snow-light', 85:'snow-light', 86:'snow-heavy',
+  95:'storm', 96:'storm', 99:'storm',
+};
+const BAND = {
+  clear:['#1e2850','#eef1fa'], mainly:['#2c3660','#eef1fa'], partly:['#3e4870','#eef1fa'],
+  fog:['#555f80','#eef1fa'], overcast:['#6e7898','#0e1533'],
+  'rain-light':['#93c5fd','#0f1e3a'], rain:['#4f9cf7','#0f1e3a'], 'rain-heavy':['#2563eb','#fff'],
+  ice:['#67d3e6','#0f1e3a'], 'snow-light':['#c4c8fb','#0f1e3a'], snow:['#a3a8f6','#0f1e3a'],
+  'snow-heavy':['#7c83ec','#0f1e3a'], storm:['#8b5cf6','#fff'],
+};
+const band = c => { const [f, k] = BAND[TONE[c]] || BAND.clear; return `--c:${f};--k:${k}`; };
+
+// The one-color complication icons (res/drawable/ic_notify_*.xml, ic_wear_moon.xml).
+const CLOUD = 'M6.6,9.6a4.4,4.4 0 1,1 8.8,0a4.4,4.4 0 1,1 -8.8,0zM3.8,11.2a3,3 0 1,1 6,0a3,3 0 1,1 -6,0zM13.2,11.2a3,3 0 1,1 6,0a3,3 0 1,1 -6,0zM6.8,11.2H16.2V14.2H6.8z';
+const fill = d => `<path fill="currentColor" d="${d}"/>`;
+const line = (d, w = 2) => `<path fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" d="${d}"/>`;
+const MONO = {
+  sun: fill('M7.8,12a4.2,4.2 0 1,1 8.4,0a4.2,4.2 0 1,1 -8.4,0z') + line('M12,2.6L12,5M12,19L12,21.4M2.6,12L5,12M19,12L21.4,12M5.4,5.4L7.1,7.1M16.9,16.9L18.6,18.6M18.6,5.4L16.9,7.1M7.1,16.9L5.4,18.6'),
+  moon: fill('M14.5,3.2a8.8,8.8 0 1,0 6.3,12.9a7,7 0 0,1 -6.3,-12.9z'),
+  cloud: fill('M6,11.5a5,5 0 1,1 10,0a5,5 0 1,1 -10,0zM3,13.5a3.5,3.5 0 1,1 7,0a3.5,3.5 0 1,1 -7,0zM13,13.5a3.5,3.5 0 1,1 7,0a3.5,3.5 0 1,1 -7,0zM6.5,13.5H16.5V17H6.5z'),
+  rain: fill(CLOUD) + line('M8,16.5L6.8,20M12,16.5L10.8,20M16,16.5L14.8,20'),
+  snow: fill(CLOUD) + line('M9,16.8L9,20.4M7.44,17.7L10.56,19.5M10.56,17.7L7.44,19.5M15,16.8L15,20.4M13.44,17.7L16.56,19.5M16.56,17.7L13.44,19.5', 1.7),
+  storm: fill(CLOUD) + fill('M13.6,14.6L9.2,20.2L12,20.2L10.6,23.2L15.4,17.8L12.6,17.8z'),
+  ice: fill(CLOUD) + line('M9.4,16.5L8.2,20') + line('M15,16.8L15,20.4M13.44,17.7L16.56,19.5M16.56,17.7L13.44,19.5', 1.7),
+};
+function monoKey(c, d) {
+  if (c === 0 || c === 1) return d ? 'sun' : 'moon';
+  if (c === 2) return d ? 'sun' : 'cloud';
+  if ([56, 57, 66, 67].includes(c)) return 'ice';
+  if ([71, 73, 75, 77, 85, 86].includes(c)) return 'snow';
+  if ([95, 96, 99].includes(c)) return 'storm';
+  if (c >= 51 && c <= 82) return 'rain';
+  return 'cloud';
+}
+const mono = (c, d, size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${MONO[monoKey(c, d)]}</svg>`;
+
+// Forecast.kt
+const HOURS_AHEAD = 4;
+const FEELS_GAP_F = 3; // as CurrentWeather.jsx
+const temp = (f, unit) => (f == null || Number.isNaN(f)) ? '--' : Math.round(unit === 'C' ? (f - 32) * 5 / 9 : f) + '°';
+const hourLabel = h => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'AM' : 'PM'}`;
+const num = v => (v == null ? NaN : Number(v));
+function parse(data, fetchedAt) {
+  const cur = data.current;
+  if (!cur || cur.temperature_2m == null) return null;
+  const hours = [];
+  const h = data.hourly;
+  if (h?.time) {
+    for (let i = 1; i < h.time.length; i++) {
+      const hr = parseInt(h.time[i].substring(11, 13), 10);
+      const t = num(h.temperature_2m?.[i]);
+      if (Number.isNaN(hr) || Number.isNaN(t)) continue;
+      const pop = h.precipitation_probability?.[i];
+      hours.push({ hour: hr, tempF: t, code: h.weather_code?.[i] ?? -1, isDay: (h.is_day?.[i] ?? 1) === 1, pop: pop == null ? null : pop });
+    }
+  }
+  return {
+    tempF: cur.temperature_2m, feelsF: num(cur.apparent_temperature), code: cur.weather_code ?? -1, isDay: (cur.is_day ?? 1) === 1,
+    highF: num(data.daily?.temperature_2m_max?.[0]), lowF: num(data.daily?.temperature_2m_min?.[0]),
+    hours: hours.slice(0, HOURS_AHEAD), fetchedAt,
+  };
+}
+// Sample numbers for when Open-Meteo can't be reached.
+const SAMPLE = { tempF: 52, feelsF: 47, code: 2, isDay: true, highF: 58, lowF: 41, fetchedAt: Date.now(),
+  hours: [[14, 54, 2, 0], [15, 55, 3, 10], [16, 53, 61, 40], [17, 50, 63, 55]].map(([hour, tempF, code, pop]) => ({ hour, tempF, code, isDay: true, pop })) };
+
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const $ = id => document.getElementById(id);
+
+const store = (() => { try { return JSON.parse(localStorage.getItem('wearPreview')) || {}; } catch { return {}; } })();
+let place = store.place || { name: 'College Park', lat: 38.9807, lon: -76.9369 };
+let unit = store.unit || 'F';
+let style = store.style || 'redesign';
+let live = null, failed = false, busy = false;
+const save = () => { try { localStorage.setItem('wearPreview', JSON.stringify({ place, unit, style })); } catch {} };
+
+async function load() {
+  busy = true; $('refresh').disabled = true; draw();
+  const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + place.lat + '&longitude=' + place.lon +
+    '&current=temperature_2m,apparent_temperature,weather_code,is_day' +
+    '&hourly=temperature_2m,weather_code,is_day,precipitation_probability' +
+    '&daily=temperature_2m_max,temperature_2m_min' +
+    '&temperature_unit=fahrenheit&timezone=auto&forecast_days=2&forecast_hours=' + (HOURS_AHEAD + 1);
+  try {
+    const r = await fetch(u);
+    if (!r.ok) throw new Error(r.status);
+    const w = parse(await r.json(), Date.now());
+    if (!w) throw new Error('parse');
+    live = w; failed = false;
+  } catch { failed = true; }
+  busy = false; $('refresh').disabled = false; draw();
+}
+
+/** What the watch would have: { place, weather, failed } after the "Show as" choice. */
+function state() {
+  const show = $('show').value;
+  if (show === 'noplace') return { place: null, weather: null };
+  if (show === 'loading') return { place, weather: null };
+  let w = live || SAMPLE;
+  if (show !== 'live') {
+    const [code, day] = show.split(',').map(Number);
+    w = { ...w, code, isDay: day === 1, hours: w.hours.map(h => ({ ...h, code, isDay: day === 1 })) };
+  }
+  return { place, weather: w, failed };
+}
+const feelsApart = w => !Number.isNaN(w.feelsF) && Math.abs(w.feelsF - w.tempF) >= FEELS_GAP_F;
+const range = w => `H ${temp(w.highF, unit)}&nbsp; L ${temp(w.lowF, unit)}`;
+
+// ── Redesign ──
+
+function rTile({ place: p, weather: w }) {
+  if (!p || !w) return `<div class="r-msg"><span class="dim">${p ? 'Getting the forecast…' : 'Open Alek Weather on your phone'}</span></div>`;
+  const bands = w.hours.map(h => `<div class="r-band" style="${band(h.code)}"><b>${hourLabel(h.hour)}</b><span>${temp(h.tempF, unit)}</span></div>`).join('');
+  return `<div class="r-tile">
+    <div class="r-place">${esc(p.name || 'Weather')}</div>
+    <div class="r-hero">
+      <div class="r-main"><div class="r-temp" style="font-size:46px">${temp(w.tempF, unit)}</div>
+        ${feelsApart(w) ? `<div class="dim" style="font-size:10.5px;margin-top:4px">Feels ${temp(w.feelsF, unit)}</div>` : ''}</div>
+      <div class="r-side">${img(icon(w.code, w.isDay), 30)}<div class="r-cond" style="font-size:11.5px;margin-top:2px">${label(w.code)}</div>
+        <div class="r-num dim" style="font-size:10.5px;margin-top:2px">${range(w)}</div></div>
+    </div>
+    ${bands ? `<div class="r-bands">${bands}</div>` : ''}
+    <div class="dim" style="font-size:9.5px">Updated ${clock(w.fetchedAt)}</div>
+  </div>`;
+}
+
+function rApp({ place: p, weather: w, failed: f }) {
+  if (!p) return `<div class="r-msg"><span>Open Alek Weather on your phone to choose a place.</span></div>`;
+  let body = `<div class="r-place" style="font-size:14px">${esc(p.name || 'Weather')}</div>`;
+  if (!w) {
+    body += `<div class="dim" style="font-size:14px;margin-top:40px">Getting the forecast…</div>`;
+  } else {
+    const rows = w.hours.map(h => {
+      const rain = h.pop != null && h.pop >= 20 ? `<i>${h.pop}%</i>` : '<i></i>';
+      return `<div class="r-hr" style="${band(h.code)}"><b>${hourLabel(h.hour)}</b>${img(icon(h.code, h.isDay), 18)}${rain}<span>${temp(h.tempF, unit)}</span></div>`;
+    }).join('');
+    body += `<div class="r-hero">
+        <div class="r-main"><div class="r-temp" style="font-size:56px">${temp(w.tempF, unit)}</div>
+          ${feelsApart(w) ? `<div class="dim" style="font-size:12px;margin-top:6px">Feels like ${temp(w.feelsF, unit)}</div>` : ''}</div>
+        <div class="r-side">${img(icon(w.code, w.isDay), 40)}<div class="r-cond" style="font-size:13px;margin-top:2px">${label(w.code)}</div>
+          <div class="r-num dim" style="font-size:11.5px;margin-top:3px">${range(w)}</div></div>
+      </div>
+      ${rows ? `<div class="r-over">Next hours</div><div class="r-rows">${rows}</div>` : ''}
+      <div class="dim" style="font-size:10.5px;margin-top:10px">${f ? "Couldn't refresh. From " : 'Updated '}${clock(w.fetchedAt)}</div>`;
+  }
+  return `<div class="r-app">${body}<div class="r-btn" id="appRefresh" role="button" tabindex="0">Refresh</div></div>`;
+}
+
+// ── Current (the Kotlin code today) ──
+
+function cTile({ place: p, weather: w }) {
+  if (!p || !w) {
+    return `<div class="tile" style="padding:0 30px;white-space:normal"><div class="grey" style="font-size:14px">${p ? 'Getting the forecast…' : 'Open Alek Weather on your phone'}</div></div>`;
+  }
+  const hours = w.hours.map(h => `<div><span class="grey" style="font-size:11px">${hourLabel(h.hour)}</span>${img(icon(h.code, h.isDay), 18)}<span style="font-size:12px">${temp(h.tempF, unit)}</span></div>`).join('');
+  return `<div class="tile">
+    <div class="grey" style="font-size:13px">${esc(p.name || 'Weather')}</div>
+    <div class="row">${img(icon(w.code, w.isDay), 34)}<span style="width:6px"></span><b style="font-size:34px">${temp(w.tempF, unit)}</b></div>
+    <div style="font-size:14px">${label(w.code)}</div>
+    <div class="grey" style="font-size:13px">${range(w)}</div>
+    ${w.hours.length ? `<div class="hours">${hours}</div>` : ''}
+    <div class="grey" style="font-size:10px;margin-top:4px">Updated ${clock(w.fetchedAt)}</div>
+  </div>`;
+}
+
+function cApp({ place: p, weather: w, failed: f }) {
+  if (!p) return `<div class="app"><div style="font-size:15px">Open Alek Weather on your phone to choose a place.</div></div>`;
+  let body = `<div class="grey" style="font-size:13px">${esc(p.name || 'Weather')}</div>`;
+  if (!w) {
+    body += `<div style="font-size:15px">Getting the forecast…</div>`;
+  } else {
+    body += img(icon(w.code, w.isDay), 44, 'margin-top:4px') +
+      `<div style="font-size:36px">${temp(w.tempF, unit)}</div>
+       <div style="font-size:15px">${label(w.code)}</div>
+       <div class="grey" style="font-size:13px">${range(w)}</div>` +
+      w.hours.map(h => {
+        const rain = h.pop != null && h.pop >= 20 ? `&nbsp; ${h.pop}%` : '';
+        return `<div style="font-size:12px">${hourLabel(h.hour)}&nbsp; ${temp(h.tempF, unit)}&nbsp; ${label(h.code)}${rain}</div>`;
+      }).join('') +
+      `<div class="grey" style="font-size:11px">${f ? "Couldn't refresh. From " : 'Updated '}${clock(w.fetchedAt)}</div>`;
+  }
+  return `<div class="app">${body}<div class="btn" id="appRefresh" role="button" tabindex="0">Refresh</div></div>`;
+}
+
+// ── Complications, on a plain face. Redesign only tints them in the navy palette. ──
+
+function drawFace({ weather: w }, r) {
+  const now = new Date();
+  const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
+  const date = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const ink = r ? '#afc4ff' : '#fff', slot = r ? '#141c3c' : '#1c1e21', track = r ? '#212a52' : '#333';
+  const timeFont = r ? `font-family:var(--hero);letter-spacing:-.03em` : '';
+  let slots;
+  if (!w) {
+    slots = `<div class="slot ranged nodata" style="background:${slot}">--</div><div class="slot short nodata">--</div><div class="slot long nodata" style="justify-content:center">--</div>`;
+  } else {
+    const t = temp(w.tempF, unit);
+    let ranged = `<div class="slot ranged nodata" style="background:${slot}">--</div>`;
+    if (!Number.isNaN(w.highF) && !Number.isNaN(w.lowF) && w.highF > w.lowF) {
+      const v = (Math.min(Math.max(w.tempF, w.lowF), w.highF) - w.lowF) / (w.highF - w.lowF);
+      const rad = 22, len = 2 * Math.PI * rad;
+      ranged = `<div class="slot ranged">
+        <svg class="ring" viewBox="0 0 50 50"><circle cx="25" cy="25" r="${rad}" fill="${slot}" stroke="${track}" stroke-width="3"/>
+        <circle cx="25" cy="25" r="${rad}" fill="none" stroke="${r ? '#afc4ff' : '#4aa8e8'}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(v * len).toFixed(1)} ${len.toFixed(1)}" transform="rotate(-90 25 25)"/></svg>
+        <span style="position:relative;display:grid;justify-items:center;color:${ink}">${mono(w.code, w.isDay, 14)}<span style="color:#fff">${t}</span></span></div>`;
+    }
+    slots = ranged +
+      `<div class="slot short"><span style="color:${ink};display:flex">${mono(w.code, w.isDay, 16)}</span><span>${t}</span></div>
+       <div class="slot long"><span style="color:${ink};display:flex">${mono(w.code, w.isDay, 18)}</span><div><span class="grey" style="font-size:10px">${range(w)}</span><span style="font-size:13px">${t} ${label(w.code)}</span></div></div>`;
+  }
+  return `<div class="face" style="--slot:${slot}"><div class="time" style="${timeFont}">${time}</div><div class="date">${date}</div>${slots}</div>`;
+}
+
+function draw() {
+  const s = state(), r = style === 'redesign';
+  for (const id of ['tile', 'app']) $(id).classList.toggle('r', r);
+  $('tile').innerHTML = r ? rTile(s) : cTile(s);
+  $('app').innerHTML = r ? rApp(s) : cApp(s);
+  $('face').innerHTML = drawFace(s, r);
+  $('sR').setAttribute('aria-pressed', r);
+  $('sC').setAttribute('aria-pressed', !r);
+  $('uF').setAttribute('aria-pressed', unit === 'F');
+  $('uC').setAttribute('aria-pressed', unit === 'C');
+  const st = $('status');
+  if (busy) st.textContent = `Getting the forecast for ${place.name}…`;
+  else if (failed && !live) st.textContent = "Couldn't reach Open-Meteo, so this shows sample numbers.";
+  else if (failed) st.textContent = `Couldn't refresh. Showing the reading from ${clock(live.fetchedAt)}.`;
+  else if (live) st.textContent = `Live from Open-Meteo for ${place.name}, ${clock(live.fetchedAt)}.`;
+}
+
+// Place search (Open-Meteo geocoding, keyless).
+let timer = null, seq = 0;
+$('q').addEventListener('input', e => {
+  clearTimeout(timer);
+  const q = e.target.value.trim();
+  if (q.length < 2) { $('results').innerHTML = ''; return; }
+  timer = setTimeout(async () => {
+    const mine = ++seq;
+    try {
+      const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name=' + encodeURIComponent(q));
+      const list = (await r.json()).results || [];
+      if (mine !== seq) return;
+      $('results').innerHTML = list.map((p, i) => {
+        const where = [p.admin1, p.country].filter(Boolean).join(', ');
+        return `<li><button type="button" data-i="${i}">${esc(p.name)}<span style="color:var(--dim)">${where ? ', ' + esc(where) : ''}</span></button></li>`;
+      }).join('');
+      $('results').onclick = ev => {
+        const b = ev.target.closest('button'); if (!b) return;
+        const p = list[+b.dataset.i];
+        place = { name: p.name, lat: p.latitude, lon: p.longitude };
+        $('results').innerHTML = ''; $('q').value = '';
+        live = null; save(); load();
+      };
+    } catch { if (mine === seq) $('results').innerHTML = ''; }
+  }, 300);
+});
+$('q').addEventListener('keydown', e => { if (e.key === 'Escape') $('results').innerHTML = ''; });
+
+$('sR').addEventListener('click', () => { style = 'redesign'; save(); draw(); });
+$('sC').addEventListener('click', () => { style = 'current'; save(); draw(); });
+$('uF').addEventListener('click', () => { unit = 'F'; save(); draw(); });
+$('uC').addEventListener('click', () => { unit = 'C'; save(); draw(); });
+$('show').addEventListener('change', draw);
+$('refresh').addEventListener('click', load);
+$('app').addEventListener('click', e => { if (e.target.id === 'appRefresh' && !busy) load(); });
+$('app').addEventListener('keydown', e => { if (e.target.id === 'appRefresh' && (e.key === 'Enter' || e.key === ' ') && !busy) { e.preventDefault(); load(); } });
+setInterval(() => { if (!busy) $('face').innerHTML = drawFace(state(), style === 'redesign'); }, 30000);
+
+load();
+}
+</script>
+</body>
+</html>

@@ -311,7 +311,7 @@ export function dayHazards(hourly, win, { aqHourly, fmt: fmtIn } = {}) {
   const out = []
   const add = (item, hits, from, to) => {
     const { when, scattered } = whenOf(times, hits, from, to, win)
-    out.push({ ...item, when, scattered, first: hits[0] })
+    out.push({ ...item, when, scattered, first: hits[0], hits })
   }
   // "Up to 60% chance", unless the probability field has nothing to say.
   const chanceText = (p) => (p > 0 ? `Up to ${Math.round(p)}% chance` : null)

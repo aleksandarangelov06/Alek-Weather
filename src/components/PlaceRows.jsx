@@ -14,14 +14,16 @@ export function PlaceGlance({ glance, unit }) {
   )
 }
 
-export function PlaceRow({ icon: Icon, tone, name, sub, badge, onSelect, onRemove, removeLabel }) {
+// `note` is a second, quieter line under `sub`.
+export function PlaceRow({ icon: Icon, tone, name, sub, note, badge, onSelect, onRemove, removeLabel, disabled }) {
   return (
     <div className="ss-row">
-      <button className="ss-row-main" onClick={onSelect}>
+      <button className="ss-row-main" onClick={onSelect} disabled={disabled}>
         <span className={`ss-tile${tone ? ` ss-tile--${tone}` : ''}`}><Icon size={17} aria-hidden="true" /></span>
         <span className="ss-row-text">
           <span className="ss-row-name">{name}</span>
           {sub && <span className="ss-row-sub">{sub}</span>}
+          {note && <span className="ss-row-sub ss-row-note">{note}</span>}
         </span>
         {badge}
       </button>
@@ -34,10 +36,11 @@ export function PlaceRow({ icon: Icon, tone, name, sub, badge, onSelect, onRemov
   )
 }
 
-export function PlaceSection({ title, children }) {
+// `aside` sits at the far end of the title.
+export function PlaceSection({ title, aside, children }) {
   return (
     <section className="ss-section">
-      <h3 className="ss-section-title">{title}</h3>
+      <h3 className="ss-section-title">{title}{aside && <span className="ss-section-aside">{aside}</span>}</h3>
       <div className="ss-group">{children}</div>
     </section>
   )

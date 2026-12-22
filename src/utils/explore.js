@@ -51,13 +51,13 @@ export const PLACES = PLACE_ROWS.map(([name, admin1, country_code, latitude, lon
 }))
 
 export const CATEGORIES = [
-  { id: 'severe', label: 'Storms', tint: '#ffb020' },
-  { id: 'winter', label: 'Snow & ice', tint: '#8fd3ff' },
-  { id: 'flood', label: 'Rain & flood', tint: '#3b9cff' },
-  { id: 'tropical', label: 'Tropical', tint: '#c26bff' },
-  { id: 'heat', label: 'Heat & fire', tint: '#ff6a3d' },
-  { id: 'wind', label: 'Wind', tint: '#5fd4b0' },
-  { id: 'fog', label: 'Fog', tint: '#a8b3c4' },
+  { id: 'severe', label: 'Storms' },
+  { id: 'winter', label: 'Snow & ice' },
+  { id: 'flood', label: 'Rain & flood' },
+  { id: 'tropical', label: 'Tropical' },
+  { id: 'heat', label: 'Heat & fire' },
+  { id: 'wind', label: 'Wind' },
+  { id: 'fog', label: 'Fog' },
 ]
 
 const FREEZING_RAIN = new Set([56, 57, 66, 67])
@@ -88,7 +88,7 @@ function liveEvent(c) {
 
 const LIVE_KEY = 'alek-weather-explore-live'
 const REST_KEY = 'alek-weather-explore-rest-until'
-const LIVE_TTL_MS = 20 * 60 * 1000
+export const LIVE_TTL_MS = 20 * 60 * 1000
 const EXPLORE_REST_MS = 30 * 60 * 1000
 
 export class ExploreLimitError extends Error {
@@ -105,13 +105,8 @@ const writeStore = (key, value) => {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage off */ }
 }
 
-let inflight = null
-
-async function sweep() {
-  const cached = readStore(LIVE_KEY)
-  if (cached?.rows && Date.now() - cached.at < LIVE_TTL_MS && cached.rows.length === PLACES.length) {
-    return cached.rows
-  }
+/** What it's like at each of `places` now, in their order; null where there's no reading. */
+export async function fetchCurrent(places) {
   if (Date.now() < (readStore(REST_KEY) ?? 0)) throw new ExploreLimitError()
   try {
     assertOpenMeteoQuota()
@@ -119,8 +114,8 @@ async function sweep() {
     throw new ExploreLimitError()
   }
   const q = new URLSearchParams({
-    latitude: PLACES.map((p) => p.latitude).join(','),
-    longitude: PLACES.map((p) => p.longitude).join(','),
+    latitude: places.map((p) => p.latitude).join(','),
+    longitude: places.map((p) => p.longitude).join(','),
     current: 'temperature_2m,weather_code,wind_gusts_10m,is_day',
     temperature_unit: 'fahrenheit',
     wind_speed_unit: 'mph',
@@ -132,7 +127,17 @@ async function sweep() {
   }
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`)
   const body = await res.json()
-  const rows = (Array.isArray(body) ? body : [body]).map((r) => r?.current ?? null)
+  return (Array.isArray(body) ? body : [body]).map((r) => r?.current ?? null)
+}
+
+let inflight = null
+
+async function sweep() {
+  const cached = readStore(LIVE_KEY)
+  if (cached?.rows && Date.now() - cached.at < LIVE_TTL_MS && cached.rows.length === PLACES.length) {
+    return cached.rows
+  }
+  const rows = await fetchCurrent(PLACES)
   writeStore(LIVE_KEY, { at: Date.now(), rows })
   return rows
 }
@@ -157,7 +162,7 @@ export async function fetchLiveConditions() {
     coldest: by('temperature_2m', 1),
     windiest: by('wind_gusts_10m', -1),
   }
-  return { events, extremes, checked: readings.length }
+  return { readings, events, extremes, checked: readings.length }
 }
 
 const ALERT_EVENTS = {

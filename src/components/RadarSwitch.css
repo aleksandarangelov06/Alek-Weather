@@ -1,0 +1,92 @@
+/* The offer of another radar, over the player (RadarSwitch.jsx). On desktop it wears the map's
+   glass (.aw-glass); on the phone, the open radar's own. */
+.radar-switch {
+  position: absolute;
+  z-index: 720;
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 9px 9px 16px;
+  border-radius: 20px;
+  color: var(--text-primary);
+  font-family: var(--font);
+  animation: radar-switch-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.radar-expanded .radar-switch {
+  border: 0.5px solid var(--rx-rim, rgb(128 128 128 / 0.35));
+  background: var(--rx-fill, var(--card-bg));
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--rx-gloss, transparent), var(--rx-shadow, 0 8px 28px rgb(0 0 0 / 0.28));
+}
+@keyframes radar-switch-in { from { opacity: 0; transform: translateY(8px); } }
+
+.radar-switch-icon { flex: none; color: var(--accent); }
+.radar-switch-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.3;
+}
+.radar-switch-text b { font-size: 14.5px; font-weight: 650; }
+.radar-switch-text span { font-size: 12.5px; color: var(--text-secondary); }
+
+.radar-switch-go {
+  flex: none;
+  min-height: 36px;
+  margin-left: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.radar-switch-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .radar-switch-go:hover { background: color-mix(in srgb, var(--text-primary) 20%, transparent); }
+  .radar-switch-x:hover { background: color-mix(in srgb, var(--text-primary) 10%, transparent); color: var(--text-primary); }
+}
+.radar-switch-go:active { background: color-mix(in srgb, var(--text-primary) 24%, transparent); }
+.radar-switch :is(.radar-switch-go, .radar-switch-x):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* A phone's width: the words on top, the button the full width under them. */
+@media (max-width: 560px) {
+  .radar-switch {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 12px;
+    border-radius: 24px;
+  }
+  .radar-switch-icon { margin-left: 4px; }
+  .radar-switch-text { flex: 1 1 0; }
+  .radar-switch-go { order: 1; flex: 1 0 100%; min-height: 44px; margin: 0; border-radius: 14px; font-size: 15px; }
+  .radar-switch-x { width: 40px; height: 40px; margin: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-switch { animation: none; }
+}

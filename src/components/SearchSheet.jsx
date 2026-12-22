@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Bookmark, Clock, House, LocateFixed, MapPin, Search, SearchX, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, Clock, Compass, House, LocateFixed, MapPin, Search, SearchX, X } from 'lucide-react'
 import { sameCity, placeRegion } from '../utils/location'
 import { PlaceRow, PlaceSection, PlaceGlance } from './PlaceRows'
 import { useSearchConditions } from '../hooks/useSearchConditions'
@@ -23,7 +23,7 @@ const Section = PlaceSection
 
 export function SearchSheet({
   barRef, initialQuery, onBack, onSearch, results, onClear, unit = 'F',
-  onSelect, onSelectPlace, onUseLocation,
+  onSelect, onSelectPlace, onUseLocation, onExplore,
   recents = [], onRemoveRecent, cities = [], onRemoveSaved, home, onRemoveHome,
   isSaved, isHome, currentLocation,
   onSaveCurrent, onUnsaveCurrent, onSetHomeCurrent, onUnsetHomeCurrent,
@@ -203,6 +203,14 @@ export function SearchSheet({
                 <p>Search for any city to see its weather. Places you open will show up here.</p>
               </div>
             )}
+
+            <button className="ss-locate" onClick={onExplore}>
+              <span className="ss-tile"><Compass size={18} aria-hidden="true" /></span>
+              <span className="ss-row-text">
+                <span className="ss-row-name">Explore</span>
+                <span className="ss-row-sub">Find storms, snow and more around the world</span>
+              </span>
+            </button>
           </>
         )}
 

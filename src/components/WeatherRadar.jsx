@@ -1,28 +1,55 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
-import { Minimize2, Play, Pause, Navigation, ZoomIn, ZoomOut } from 'lucide-react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
+import { Minimize2, Play, Pause, Navigation, RadioTower, ZoomIn, ZoomOut } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { inMrmsDomain, usViewBounds } from '../utils/mrms'
+import { inMrmsDomain } from '../utils/mrms'
 import { HrrrLayer, focusHrrrLayer } from '../utils/hrrrLayer'
 import { noteTileSuccess } from '../utils/tileTrip'
 import { addBasemap } from '../utils/basemap'
 import { RadarRain } from './RadarRain'
 import { RadarSweep, SWEEP_PERIOD_MS } from './RadarSweep'
+import { RadarBackdrop } from './RadarBackdrop'
+import { RadarLoadingCard } from './RadarLoadingCard'
+import { RadarPlacePick } from './RadarPlacePick'
+import { ForecastGap, RadarSwitch } from './RadarSwitch'
+import { RadarPicker } from './RadarPicker'
+import { nextFrame } from '../utils/radarCoverage'
+
+// The longest the loading backdrop waits on the base map.
+const BACKDROP_MAX_MS = 6000
+// The radar sheet's way out (RadarPicker.css).
+const PICKER_OUT_MS = 220
+
+// How good each source of observed radar is, to tell a fallback from the one asked for.
+const RADAR_RANK = { rv: 0, mrms: 1, nexrad: 2, auto: 2 }
 import { DesktopLoader } from './DesktopLoader'
 import { fetchWithin } from '../utils/fetchTimeout'
 import { releasePress, springFrom } from '../utils/tactilePress'
-import { RADAR_LIST_TIMEOUT_MS, FRAMES_URL, MRMS_SRC_MAX_ZOOM, MRMS_BLUR_KM, MrmsLayer, fetchMrmsFrames, NEXRAD_SRC_MAX_ZOOM, NEXRAD_BLUR_KM, AUTO_HD_ZOOM, fetchNexradFrames, pairAutoFrames, drawnSrc, layerKey, HRRR_META_URL, HRRR_TILE_URL, HRRR_STEP_MIN, HRRR_MAX_MIN, HRRR_HORIZON_SEC, inHrrrDomain, MAP_MIN_ZOOM, MAP_MAX_ZOOM, RADAR_NATIVE_MAX, HOME_ZOOM, RADAR_OPACITY, RADAR_WINDOW, SCRUB_SETTLE_MS, ZOOM_SETTLE_MS, feedCache, feedKey, cachedFeed, LEGEND_RAINVIEWER, LEGEND_NWS, TICK_W, TAP_SLOP, WIDE_TRACK_MQ, clampIdx, useMediaQuery, idxAcrossTrack, WHEEL_PX_MOUSE, WHEEL_PX_TRACKPAD, isMouseWheel, retryTile, RainViewerLayer, fmtTime, fmtRelative, WINDOW_IN_MS, WINDOW_OUT_MS, CHROME_IN_MS, CHROME_OUT_MS, IRIS_OUT_MS, WINDOW_IN_EASE, WINDOW_OUT_EASE, FADE_FRAMES, ARM_TILE_WAIT_MS, SETTLE_MAX_MS, homeAlready, irisGeometry, snapshot, REVEAL_STYLES, revealAnimates } from './radarSources'
+import { RADAR_LIST_TIMEOUT_MS, FRAMES_URL, MRMS_SRC_MAX_ZOOM, MRMS_BLUR_KM, MrmsLayer, fetchMrmsFrames, NEXRAD_SRC_MAX_ZOOM, NEXRAD_BLUR_KM, AUTO_HD_ZOOM, fetchNexradFrames, pairAutoFrames, drawnSrc, layerKey, HRRR_META_URL, HRRR_TILE_URL, HRRR_STEP_MIN, HRRR_MAX_MIN, HRRR_HORIZON_SEC, inHrrrDomain, MAP_MIN_ZOOM, MAP_MAX_ZOOM, RADAR_NATIVE_MAX, HOME_ZOOM, RADAR_OPACITY, RADAR_WINDOW, SCRUB_SETTLE_MS, ZOOM_SETTLE_MS, feedCache, feedKey, cachedFeed, LEGEND_RAINVIEWER, LEGEND_NWS, LEGEND_NEXRAD, TICK_W, TAP_SLOP, WIDE_TRACK_MQ, clampIdx, useMediaQuery, idxAcrossTrack, WHEEL_PX_MOUSE, WHEEL_PX_TRACKPAD, isMouseWheel, retryTile, RainViewerLayer, fmtTime, fmtRelative, WINDOW_IN_MS, WINDOW_OUT_MS, CHROME_IN_MS, CHROME_OUT_MS, IRIS_OUT_MS, WINDOW_IN_EASE, WINDOW_OUT_EASE, FADE_FRAMES, ARM_TILE_WAIT_MS, SETTLE_MAX_MS, homeAlready, irisGeometry, growFrames, snapshot, REVEAL_STYLES, revealAnimates } from './radarSources'
 import { IrisShell } from './RadarIrisShell'
 import { nearbyRain, nearbyRainText } from '../utils/nearbyRain'
 
 // `site` pins the radar to one NEXRAD station (its 3-letter IEM id). `onMap`
 // is handed the Leaflet map whenever it is made or remade, and null when it
 // goes. `active` is false while a filled radar sits on a hidden page: it then
-// pauses and leaves the keyboard alone.
+// pauses and leaves the keyboard alone. With `onOpenPlace`, holding a spot on the
+// full-size map shows the place there and offers to open it. `onRadarPick` hands the page a radar
+// taken from the out-of-range prompt; without it the radar keeps the pick itself, while it's open.
+// With `onSourceChange` (which saves the source setting) the open radar has a button to choose one.
 export function WeatherRadar({
-  location, timezone, mode = 'split', source: sourcePref = 'auto', site = null, fill = false, sky = '',
-  rainFx = true, snow = false, metric = false, onOpen = null, onMap = null, active = true, help = null, onSource = null,
+  location, timezone, mode = 'split', source: sourceSetting = 'auto', site: siteProp = null, fill = false, sky = '',
+  rainFx = true, snow = false, metric = false, onOpen = null, onMap = null, active = true, onSource = null,
+  unit = 'F', onOpenPlace = null, onRadarPick = null, onSourceChange = null,
 }) {
+  const [ownPick, setOwnPick] = useState(null)
+  const placeKey = `${location.latitude},${location.longitude}`
+  const [pickFor, setPickFor] = useState(placeKey)
+  if (pickFor !== placeKey) {
+    setPickFor(placeKey)
+    setOwnPick(null)
+  }
+  const site = siteProp ?? ownPick?.id ?? null
+  const sourcePref = ownPick?.world ? 'rainviewer' : sourceSetting
   // A pinned station is NEXRAD, whatever the setting says.
   const source = site ? 'nexrad' : sourcePref
   const combined = mode === 'combined'
@@ -52,6 +79,7 @@ export function WeatherRadar({
   const [playing, setPlaying]     = useState(false)
   const [expanded, setExpanded]   = useState(false)
   const [mapReady, setMapReady]   = useState(false)
+  const [baseIn, setBaseIn]       = useState(false)
   // The loading sweep over the live map: 'loading' until the first radar frame
   // is in, 'reveal' while the beam paints it in, then 'done'. See startReveal.
   // revealRef holds the running reveal's teardown.
@@ -82,9 +110,14 @@ export function WeatherRadar({
   }, [fill])
 
   const { latitude: lat, longitude: lon } = location
+  // The feed that came back with nothing from any source, by its key.
+  const [emptyFeed, setEmptyFeed] = useState(null)
+  const feedEmpty = emptyFeed === feedKey(lat, lon, source, site)
   useEffect(() => {
     let cancelled = false
-    ;(async () => {
+    let timer = 0
+    // `had` is the rank of the radar already showing, when this is another go at a better one.
+    const load = async (had = -1, tries = 0) => {
       const wantMrms = inMrmsDomain(lat, lon)
       const wantHrrr = inHrrrDomain(lat, lon)
       const wantNexrad = !!site || (wantMrms && (source === 'auto' || source === 'nexrad'))
@@ -144,13 +177,33 @@ export function WeatherRadar({
         }
       }
 
-      if (cancelled || (past.length === 0 && rvCast.length === 0 && futFrames.length === 0)) return
-      const next = { past, cast: rvCast, fut: futFrames }
+      if (cancelled) return
+      // A feed that didn't answer leaves the radar on a lesser one: ask again shortly, and
+      // switch only once something better is there.
+      const rank = past.length ? RADAR_RANK[past[past.length - 1].src] ?? 0 : -1
+      const wanted = wantNexrad ? RADAR_RANK.nexrad : wantMrms && source !== 'rainviewer' ? RADAR_RANK.mrms : 0
+      const best = Math.max(rank, had)
+      if (best >= 0 && best < wanted) {
+        timer = setTimeout(() => load(best, tries + 1), Math.min(30_000 * 2 ** tries, 5 * 60_000))
+      }
+      if (had >= 0 && rank <= had) return
+      // Nothing from any source: the card goes away rather than loading forever.
+      if (past.length === 0 && rvCast.length === 0 && futFrames.length === 0) { setEmptyFeed(feedKey(lat, lon, source, site)); return }
+      const next = { past, cast: rvCast, fut: futFrames, key: feedKey(lat, lon, source, site) }
       feedCache.set(feedKey(lat, lon, source, site), { feed: next, at: Date.now() })
       setFeed(next)
-    })()
-    return () => { cancelled = true }
+    }
+    load()
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [lat, lon, source, site])
+
+  // Back to the radar the card is meant to show, at once if its frames are still at hand.
+  const dropOwnPick = () => {
+    if (!ownPick) return
+    setOwnPick(null)
+    const kept = cachedFeed(lat, lon, siteProp ? 'nexrad' : sourceSetting, siteProp)
+    if (kept) setFeed(kept)
+  }
 
   // Tells the page what the observed radar is: one NEXRAD site ({ site: 'LWX' }) or a
   // mosaic ({ mosaic: 'mrms' | 'rv' }), so it can name the station Automatic picked.
@@ -162,21 +215,19 @@ export function WeatherRadar({
   const nearbyFrame = !fill && newestPast ? { ...newestPast, src: drawnSrc(newestPast, hd) } : null
   const nearbyKey = nearbyFrame ? `${nearbyFrame.key}|${nearbyFrame.src}` : null
   const [nearby, setNearby] = useState(null)
+  const [nearbyRead, setNearbyRead] = useState(null) // the nearbyKey last read, found or not
   useEffect(() => {
     if (!nearbyKey) return
     let cancelled = false
     nearbyRain(lat, lon, nearbyFrame, { minDbz: snow ? 15 : 20, isCancelled: () => cancelled })
       .then((r) => { if (!cancelled) setNearby(r) })
       .catch(() => { if (!cancelled) setNearby(null) })
+      .finally(() => { if (!cancelled) setNearbyRead(nearbyKey) })
     return () => { cancelled = true }
     // nearbyKey stands for the frame.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lon, nearbyKey, snow])
   const nearbyText = nearbyRainText(nearby, { metric, snow })
-  // Named by what the map is drawing: an Automatic frame can be either NEXRAD or MRMS.
-  const stationText = nearbyFrame
-    ? `${nearbyFrame.src === 'nexrad' && nearbyFrame.site ? `NEXRAD ${nearbyFrame.site}` : nearbyFrame.src === 'mrms' ? 'MRMS' : 'RainViewer'} · ${fmtTime(nearbyFrame.time, timezone)}`
-    : null
 
   useEffect(() => {
     onSource?.(sourceSite ? { site: sourceSite } : sourceMosaic ? { mosaic: sourceMosaic } : null)
@@ -307,6 +358,19 @@ export function WeatherRadar({
   }, [rainMap])
   useEffect(() => () => onMapRef.current?.(null), [])
 
+  // Whether the forecast reaches where the map is.
+  const [forecastHere, setForecastHere] = useState(true)
+  useEffect(() => {
+    if (!rainMap) return
+    const look = () => {
+      const c = rainMap.getCenter().wrap()
+      setForecastHere(inHrrrDomain(c.lat, c.lng))
+    }
+    look()
+    rainMap.on('moveend', look)
+    return () => rainMap.off('moveend', look)
+  }, [rainMap])
+
   const [wasActive, setWasActive] = useState(active)
   if (active !== wasActive) {
     setWasActive(active)
@@ -317,10 +381,19 @@ export function WeatherRadar({
   useEffect(() => {
     const map = mapInst.current
     if (!map || !mapReady) return
-    const remove = addBasemap(L, map, (base) => { baseTileRef.current = base })
+    // The loading backdrop stays until the base map has drawn, or a few seconds at
+    // most (no basemap is survivable: the radar still draws on the card's ground).
+    const cap = setTimeout(() => setBaseIn(true), BACKDROP_MAX_MS)
+    const remove = addBasemap(L, map, (base) => {
+      baseTileRef.current = base
+      if (!base.isLoading?.()) setBaseIn(true)
+      else base.once('load', () => setBaseIn(true))
+    })
     return () => {
+      clearTimeout(cap)
       remove()
       baseTileRef.current = null
+      setBaseIn(false)
     }
   }, [mapReady])
 
@@ -529,12 +602,12 @@ export function WeatherRadar({
     let holds = 0
     const id = setInterval(() => {
       if (document.hidden) return
-      const next = (idx + 1) % frames.length
+      const next = nextFrame(frames, idx, forecastHere)
       const layer = layerCache.current.get(layerKey(frames[next], hd))
       if (layer?._radarLoaded || ++holds >= 4) setIdx(next)
     }, 450)
     return () => clearInterval(id)
-  }, [playing, frames, idx, hd])
+  }, [playing, frames, idx, hd, forecastHere])
 
   const expand = () => {
     pageScroll.current = window.scrollY
@@ -563,12 +636,46 @@ export function WeatherRadar({
   }
 
   const collapse = () => history.back()
+  const onLeave = useEffectEvent(dropOwnPick)
+
+  // The radar sheet has an entry too, so Back closes it before the radar.
+  const [picking, setPicking] = useState(null) // 'open', then 'closing' while it slides away
+  const pickerLeaving = useRef(false)
+  const openPicker = () => {
+    pickerLeaving.current = false
+    history.pushState({ overlay: 'radar-picker' }, '')
+    setPicking('open')
+  }
+  const closePicker = () => {
+    if (pickerLeaving.current) return
+    pickerLeaving.current = true
+    history.back()
+  }
+  const leavePicker = useEffectEvent(() => {
+    if (picking !== 'open') return false
+    setPicking(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : 'closing')
+    return true
+  })
+  useEffect(() => {
+    if (picking !== 'closing') return
+    const t = setTimeout(() => setPicking(null), PICKER_OUT_MS)
+    return () => clearTimeout(t)
+  }, [picking])
+
+  // Expanded, the radar has a history entry of its own: step out of it first.
+  const openPicked = (place) => {
+    if (!expanded) { onOpenPlace(place); return }
+    window.addEventListener('popstate', () => onOpenPlace(place), { once: true })
+    collapse()
+  }
 
   useEffect(() => {
     if (!expanded) return
     if (phase === 'out') return
     const handler = () => {
+      if (leavePicker()) return
       setPlaying(false)
+      onLeave()
       setOutFrozen(liveCtl.current)
       const t = snapFrameTime.current
       const back = t == null ? -1 : framesRef.current.findIndex(f => f.time === t)
@@ -626,7 +733,18 @@ export function WeatherRadar({
     const timing = opening
       ? { duration: WINDOW_IN_MS, easing: WINDOW_IN_EASE, fill: 'both' }
       : { duration: WINDOW_OUT_MS, delay: CHROME_OUT_MS, easing: WINDOW_OUT_EASE, fill: 'both' }
-    const anims = [circle.animate(order(FADE_FRAMES), timing)]
+    const card = placeholderRef.current?.querySelector('.radar-map-wrap')
+    const inner = irisInnerRef.current
+    const grow = card && inner && mapRef.current
+      ? growFrames({ layer: circle, card, full: mapRef.current, opening })
+      : null
+    const anims = grow
+      ? [
+          circle.animate(grow.window, timing),
+          inner.animate(grow.slide, timing),
+          circle.animate(grow.fade, { ...timing, easing: 'linear' }),
+        ]
+      : [circle.animate(order(FADE_FRAMES), timing)]
     if (scrim) anims.push(scrim.animate(order(FADE_FRAMES), { ...timing, easing: 'linear' }))
     if (opening) anims[0].onfinish = () => setPhase('chrome')
     return () => anims.forEach(a => a.cancel())
@@ -639,7 +757,9 @@ export function WeatherRadar({
     const home = [location.latitude, location.longitude]
     if (homeAlready(map, home)) return
     map.flyTo(home, HOME_ZOOM, { duration: IRIS_OUT_MS / 1000, easeLinearity: 0.5 })
-    return () => map.stop()
+    // Opening another place unmounts the radar mid-flight, and its map is removed
+    // before this runs. Leaflet throws if a removed map is told to stop.
+    return () => { if (mapInst.current === map) map.stop() }
   }, [phase, location.latitude, location.longitude])
 
   useEffect(() => {
@@ -709,7 +829,10 @@ export function WeatherRadar({
       if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
       if (!expanded && (document.querySelector('[aria-modal="true"]') || el?.closest?.('[data-map-keys="off"]'))) return
       if (e.key === 'Escape') {
-        if (expanded && phase !== 'out' && phase !== 'shrink') collapse()
+        if (picking === 'open') closePicker()
+        else if (expanded && phase !== 'out' && phase !== 'shrink') collapse()
+      } else if (picking === 'open') {
+        return // the sheet's own keys
       } else if (e.key === ' ' || e.code === 'Space') {
         e.preventDefault() // stop the page from scrolling
         setPlaying(v => !v)
@@ -731,7 +854,7 @@ export function WeatherRadar({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [expanded, fill, active, frames.length, phase])
+  }, [expanded, fill, active, frames.length, phase, picking])
 
   useEffect(() => {
     const map = mapInst.current
@@ -766,36 +889,12 @@ export function WeatherRadar({
     map.setView([location.latitude, location.longitude], HOME_ZOOM, { animate: false })
   }, [expanded, fill, mapReady, location.latitude, location.longitude])
 
-  const usOnly = frames.length > 0 && frames.every((f) => f.src !== 'rv')
-  const usBounds = useMemo(
-    () => (usOnly ? usViewBounds(location.latitude, location.longitude) : null),
-    [usOnly, location.latitude, location.longitude],
-  )
-  useEffect(() => {
-    const map = mapInst.current
-    if (!map || !usBounds) return
-    const bounds = L.latLngBounds(usBounds)
-    const fitMinZoom = () => {
-      map.setMinZoom(Math.min(MAP_MAX_ZOOM - 3, Math.max(MAP_MIN_ZOOM, map.getBoundsZoom(bounds, true))))
-    }
-    map.options.maxBoundsViscosity = 1 // a hard edge, not a rubber band
-    map.setMaxBounds(bounds)
-    fitMinZoom()
-    map.on('resize', fitMinZoom)
-    return () => {
-      map.off('resize', fitMinZoom)
-      // The map may already be gone (unmount removes it first).
-      if (mapInst.current !== map) return
-      map.setMaxBounds(null)
-      map.setMinZoom(MAP_MIN_ZOOM)
-    }
-  }, [mapReady, usBounds])
-
-  const handleLocate = useCallback(() => {
+  const handleLocate = () => {
     const map = mapInst.current
     if (!map) return
+    dropOwnPick()
     map.setView([location.latitude, location.longitude], HOME_ZOOM, { animate: true })
-  }, [location.latitude, location.longitude])
+  }
 
   // The radar layer currently on screen, for RadarRain to read its tiles from.
   const getActiveLayer = useCallback(() => layerCache.current.get(activeKey.current), [])
@@ -874,14 +973,21 @@ export function WeatherRadar({
   }, [attachSnapshot])
 
   if (frames.length === 0) {
-    return fill ? (
+    if (!fill) return feedEmpty ? null : <RadarLoadingCard location={location} mode={mode} source={source} />
+    const desktopLoader = document.documentElement.dataset.shell === 'desktop'
+    return (
       <div className="card radar-card radar-fill" aria-busy="true">
         <div className="radar-map-wrap">
           <div className="radar-map" />
-          {document.documentElement.dataset.shell === 'desktop' ? <DesktopLoader label="Loading the radar" /> : <RadarSweep />}
+          {desktopLoader ? <DesktopLoader label="Loading the radar" /> : (
+            <>
+              <RadarBackdrop />
+              <RadarSweep />
+            </>
+          )}
         </div>
       </div>
-    ) : null
+    )
   }
 
   const frozenCtl    = phase === 'out' ? outFrozen : null
@@ -889,7 +995,7 @@ export function WeatherRadar({
   const shownPlaying = frozenCtl ? frozenCtl.playing : playing
   const frameSrc     = frames[shownIdx] && drawnSrc(frames[shownIdx], hd)
   const frameRamp    = frameSrc === 'hrrr' ? frames[shownIdx].pal : frameSrc
-  const legendColors = frameRamp === 'rv' ? LEGEND_RAINVIEWER : LEGEND_NWS
+  const legendColors = frameRamp === 'rv' ? LEGEND_RAINVIEWER : frameRamp === 'nexrad' ? LEGEND_NEXRAD : LEGEND_NWS
 
   const showDivider = combined && pastCount > 0 && pastCount < frames.length
 
@@ -903,6 +1009,26 @@ export function WeatherRadar({
   const sourceLabel = shownIdx >= pastCount
     ? `Forecast · ${frameSrc === 'hrrr' ? SOURCE_NAMES.hrrr : 'RainViewer nowcast'}`
     : `Observed · ${SOURCE_NAMES[frameSrc] ?? SOURCE_NAMES.rv}`
+
+  const viewToggle = (expanded || fill) && canForecast && !combined && (
+    <div className="radar-view-toggle" role="group" aria-label="Radar timeline">
+      {[
+        { value: 'observed', label: 'Observed' },
+        { value: 'forecast', label: 'Forecast' },
+      ].map(opt => (
+        <button
+          key={opt.value}
+          className={`radar-view-btn${view === opt.value ? ' radar-view-btn--active' : ''}`}
+          onClick={() => setView(opt.value)}
+          aria-pressed={view === opt.value}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  const forecastGap = !forecastHere && frames[idx]?.src === 'hrrr'
 
   const irisOn = !!revealStyle && (phase === 'arm' || phase === 'in' || phase === 'out')
   const irisFramed = !!revealStyle && (expanded || irisOn)
@@ -944,9 +1070,13 @@ export function WeatherRadar({
       <div className="radar-map-stage">
       <div className="radar-map-wrap">
         <div ref={mapRef} className="radar-map" />
-        <RadarSweep done={sweep === 'done'} dot={false} enter={false} anchorRef={sweepRef} />
+        {document.documentElement.dataset.shell !== 'desktop' && <RadarBackdrop done={baseIn} />}
+        <RadarSweep done={sweep === 'done'} enter={false} anchorRef={sweepRef} />
         {rainFx && rainMap && (
           <RadarRain map={rainMap} getLayer={getActiveLayer} snow={snow} paused={irisOn} />
+        )}
+        {onOpenPlace && rainMap && fullSize && active && !phase && (
+          <RadarPlacePick map={rainMap} unit={unit} onOpen={openPicked} />
         )}
         {fill && (
           <div className="radar-map-tools" role="group" aria-label="Map">
@@ -977,10 +1107,9 @@ export function WeatherRadar({
             </div>
           </>
         )}
-        {!expanded && !fill && (nearbyText || stationText) && (
+        {!expanded && !fill && (nearbyText || !nearbyRead) && (
           <div className="radar-nearby">
-            <span className="radar-nearby-text" role="status">{nearbyText}</span>
-            {stationText && <span className="radar-nearby-station">{stationText}</span>}
+            <span className="radar-nearby-text" role="status">{nearbyText || 'Checking for rain nearby'}</span>
           </div>
         )}
         {!expanded && !fill && !phase && (
@@ -997,7 +1126,40 @@ export function WeatherRadar({
       </div>
       </div>
 
+      {expanded && picking && rainMap && (
+        <RadarPicker
+          map={rainMap}
+          home={{ lat, lon }}
+          source={sourceSetting}
+          site={site}
+          world={!!ownPick?.world}
+          onSource={(id) => { setOwnPick(null); onSourceChange(id) }}
+          onSite={setOwnPick}
+          closing={picking === 'closing'}
+          onClose={closePicker}
+        />
+      )}
+
+      {/* Not while another radar's frames are on their way, or over the forecast, which has none. */}
+      {fullSize && rainMap && active && !phase && forecastGap && (
+        <ForecastGap onObserved={() => { if (combined) setIdx(startIdx); else setView('observed') }} />
+      )}
+      {fullSize && rainMap && active && !phase && !forecastGap && (combined || view === 'observed') && (
+        <RadarSwitch
+          map={rainMap}
+          shownSite={newestPast && feed.key === feedKey(lat, lon, source, site) && drawnSrc(newestPast, hd) === 'nexrad' ? sourceSite : null}
+          mosaic={newestPast && feed.key === feedKey(lat, lon, source, site) ? drawnSrc(newestPast, hd) : null}
+          home={sourceSetting === 'auto' || sourceSetting === 'nexrad' ? { lat, lon } : null}
+          onPick={onRadarPick ?? setOwnPick}
+        />
+      )}
+
       <div className="radar-controls">
+        {expanded && onSourceChange && (
+          <button className="radar-locate-btn radar-source-btn" onClick={openPicker} disabled={!rainMap} aria-label="Choose a radar" aria-haspopup="dialog">
+            <RadioTower size={15} />
+          </button>
+        )}
         {expanded && (
           <button className="radar-locate-btn" onClick={handleLocate} aria-label="Center on location">
             <Navigation size={15} />
@@ -1028,7 +1190,7 @@ export function WeatherRadar({
               </div>
               <span className="radar-legend-lbl">Heavy</span>
             </div>
-            {help}
+            {viewToggle}
           </div>
         ) : (
           <div className="radar-main-row">
@@ -1043,23 +1205,7 @@ export function WeatherRadar({
           </div>
         )}
 
-        {(expanded || fill) && canForecast && !combined && (
-          <div className="radar-view-toggle" role="group" aria-label="Radar timeline">
-            {[
-              { value: 'observed', label: 'Observed' },
-              { value: 'forecast', label: 'Forecast' },
-            ].map(opt => (
-              <button
-                key={opt.value}
-                className={`radar-view-btn${view === opt.value ? ' radar-view-btn--active' : ''}`}
-                onClick={() => setView(opt.value)}
-                aria-pressed={view === opt.value}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        )}
+        {!fill && viewToggle}
 
         <div
           className={[

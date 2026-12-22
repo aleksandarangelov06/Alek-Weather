@@ -1,5 +1,9 @@
 /* Radar playback, map buttons and the rain legend. Part of App.css; the parts load in order. */
 
+/* ── Loading: the controls hold their places, inert, until the radar is in ── */
+.radar-card--loading .radar-controls { pointer-events: none; }
+.radar-card--loading .radar-big-time { opacity: 0.4; }
+
 /* ── Radar main row (time + play button) ── */
 .radar-main-row {
   display: flex;

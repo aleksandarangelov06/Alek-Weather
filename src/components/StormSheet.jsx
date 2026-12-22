@@ -1,7 +1,12 @@
-import { lazy, Suspense } from 'react'
-import { ArrowLeft, ChevronRight, CloudRain, Snowflake, TriangleAlert, Zap } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { ChevronRight, CloudRain, Snowflake, TriangleAlert, Zap } from 'lucide-react'
 import { loadStormCenter, preloadStormCenter } from './stormCenterChunk'
 import { ChunkBoundary, RetryButton } from './ChunkBoundary'
+import { StormBar } from './storm/StormBar'
+import { StormIntro } from './storm/StormIntro'
+import { stormIntroDue } from './storm/stormIntroOnce'
+import { StormMark } from './storm/StormMark'
+import { stormUrgency } from '../utils/stormCenter'
 import './StormSheet.css'
 
 const makeImpl = () => lazy(() => loadStormCenter().then((m) => ({ default: m.StormCenterPage })))
@@ -11,62 +16,73 @@ const freshImpl = () => { StormCenterImpl = makeImpl() }
 
 const KIND_ICON = { extreme: TriangleAlert, storm: Zap, rain: CloudRain, snow: Snowflake }
 
-// How loudly the header's storm button calls: still when a storm is only ahead, then a
-// glow, a pulse, and a flash for the worst (an extreme level or a warning in force).
-function stormUrgency({ mode, kind, level }) {
-  if (mode !== 'live') return 'ahead'
-  if (kind === 'extreme' || level.index >= 4) return 'flash'
-  if (level.index >= 2) return 'pulse'
-  return 'glow'
-}
+const URGENCY_WORDS = { ahead: 'storm ahead', steady: 'snow storm under way', glow: 'storm nearby', pulse: 'storm now', flash: 'dangerous storm now' }
 
-const URGENCY_WORDS = { ahead: 'storm ahead', glow: 'storm nearby', pulse: 'storm now', flash: 'dangerous storm now' }
+const stormWords = (event) =>
+  `Storm Center: ${event.label}, ${URGENCY_WORDS[stormUrgency(event)]}, ${event.level.label.toLowerCase()} risk`
 
-/** The phone's way into the Storm Center: a round button in the header, beside Settings. */
-export function StormHeaderButton({ event, tint, onOpen }) {
+/** The phone's storm line, under the place and date. Only there while a storm is on or near. */
+export function StormLine({ event, tint, onOpen }) {
   const Icon = KIND_ICON[event.kind] ?? Zap
-  const urgency = stormUrgency(event)
   return (
     <button
       type="button"
-      className={`header-icon-btn storm-hdr-btn storm-hdr-btn--${urgency}`}
+      className="storm-line"
       style={{ '--sc-tint': tint ?? event.level.color }}
       onPointerDown={preloadStormCenter}
       onClick={onOpen}
-      aria-label={`Storm Center: ${event.label}, ${URGENCY_WORDS[urgency]}, ${event.level.label.toLowerCase()} risk`}
-      title={`Storm Center: ${event.label}`}
+      aria-label={stormWords(event)}
     >
-      <Icon size={20} strokeWidth={2.3} aria-hidden="true" />
+      <Icon size={15} strokeWidth={2.2} className="storm-line-icon" aria-hidden="true" />
+      <span className="storm-line-text">{event.label}</span>
+      <ChevronRight size={15} className="storm-line-chevron" aria-hidden="true" />
     </button>
   )
 }
 
-export function StormCenterBanner({ kind, label, tint, phase, onOpen }) {
-  const Icon = KIND_ICON[kind] ?? Zap
+/** The same way in once the page has scrolled: a round button beside the header's reading.
+    Always the Storm Center's own mark, in the storm's color: a snowflake or rain cloud would repeat the weather icon next to it. */
+export function StormDockButton({ event, tint, still = false, onOpen }) {
+  const color = tint ?? event.level.color
   return (
     <button
       type="button"
-      className={`card storm-banner storm-banner--${kind}`}
-      style={{ '--sc-tint': tint }}
+      className="header-now-tail"
+      style={{ '--sc-tint': color }}
       onPointerDown={preloadStormCenter}
       onClick={onOpen}
+      aria-label={stormWords(event)}
     >
-      <span className="storm-banner-icon" aria-hidden="true"><Icon size={20} strokeWidth={2.4} /></span>
-      <span className="storm-banner-text">
-        <span className="storm-banner-title">
-          Storm Center
-          {phase === 'ahead' && <span className="storm-banner-tag">Get ready</span>}
-        </span>
-        <span className="storm-banner-sub">{label}</span>
-      </span>
-      <ChevronRight size={20} className="storm-banner-chevron" aria-hidden="true" />
+      <StormMark color={color} still={still} />
     </button>
   )
 }
 
-export function StormSheet({ onClose, ...pageProps }) {
+// The bar is clear over the sky and closes once the page slides under it; its crawl takes
+// over from the headline when that has gone under too.
+function trackBar(e) {
+  const scroll = e.currentTarget
+  const sheet = scroll.parentElement
+  const head = scroll.querySelector('.sc-hero h2')?.getBoundingClientRect()
+  const under = !!head && head.bottom <= sheet.querySelector('.sc-sheet-bar').getBoundingClientRect().bottom + 8
+  sheet.toggleAttribute('data-scrolled', scroll.scrollTop > 8)
+  sheet.toggleAttribute('data-crawl', under)
+}
+
+// Tells the opening there's something under it to show, when that's the error.
+function Shown({ onShown }) {
+  useEffect(() => { onShown() }, [onShown])
+  return null
+}
+
+export function StormSheet({ tint, onClose, ...pageProps }) {
+  const [crawlSlot, setCrawlSlot] = useState(null)
+  const [intro, setIntro] = useState(() => stormIntroDue({ animate: pageProps.weatherAnimations }))
+  const [shown, setShown] = useState(false)
+  const [markShown] = useState(() => () => setShown(true))
   const fallback = (retry, attempts) => (
     <div className="chunk-error chunk-error--page sc-sheet-error" role="alert">
+      <Shown onShown={markShown} />
       <p className="chunk-error-text">The Storm Center couldn&apos;t load.</p>
       <div className="chunk-error-actions">
         <RetryButton retry={retry} attempts={attempts} />
@@ -76,23 +92,15 @@ export function StormSheet({ onClose, ...pageProps }) {
   )
   return (
     <div className="sc-sheet" role="dialog" aria-modal="true" aria-label="Storm Center">
-      <header className="sc-sheet-bar">
-        <button type="button" className="sc-sheet-back" onClick={onClose} aria-label="Back">
-          <ArrowLeft size={18} aria-hidden="true" />
-          <span>Back</span>
-        </button>
-        <span className="sc-sheet-title">
-          <Zap size={16} aria-hidden="true" />
-          Storm Center
-        </span>
-      </header>
-      <div className="sc-sheet-scroll">
+      <StormBar tint={tint} still={!pageProps.weatherAnimations} crawlRef={setCrawlSlot} onClose={onClose} />
+      <div className="sc-sheet-scroll" onScroll={trackBar}>
         <ChunkBoundary fallback={fallback} onRetry={freshImpl}>
           <Suspense fallback={null}>
-            <StormCenterImpl {...pageProps} mobile active />
+            <StormCenterImpl {...pageProps} crawlSlot={crawlSlot} onShown={markShown} mobile active />
           </Suspense>
         </ChunkBoundary>
       </div>
+      {intro && <StormIntro tint={tint} label={pageProps.stormLabel} ready={shown} onDone={() => setIntro(false)} />}
     </div>
   )
 }

@@ -11,7 +11,7 @@ const MAX_CARDS = 3
 export function SplashHome({
   recents, savedCities, home, unit, exiting, busy, active, showSaved, onCloseSaved,
   onSelect, onRemoveRecent, onRemoveSaved, onRemoveHome,
-  onSearch, searchResults, onSelectResult, onUseLocation, onClearSearch,
+  onSearch, searchResults, onSelectResult, onUseLocation, onExplore, onClearSearch,
   isSaved, isHome, here,
 }) {
   const [seed, setSeed] = useState(null) // { char, n }
@@ -83,6 +83,7 @@ export function SplashHome({
           results={searchResults}
           onSelect={onSelectResult}
           onUseLocation={onUseLocation}
+          onExplore={onExplore}
           onClear={onClearSearch}
           onActivate={() => {}}
           recents={recents}

@@ -693,9 +693,6 @@
   scrollbar-gutter: auto;
   overflow: hidden;
 }
-:root[data-shell="desktop"] .app--web-radar .app-header {
-  padding-inline-end: calc(max(clamp(14px, 3.4vw, 48px), var(--sa-right)) + var(--scrollbar-w, 0px));
-}
 
 .app--web-radar .app-header--tabs .header-icon-btn,
 .app--web-radar .app-header--tabs .settings-btn {
@@ -762,14 +759,14 @@
   translate: -50% 0;
   width: min(1040px, calc(100% - 2 * var(--radar-gutter)));
   box-sizing: border-box;
-  /* One column: the Observed / Forecast switch on its own row at the top, so
-     the time, legend and timeline below it have the card's full width. */
+  /* Two rows: the time, legend and switch, then the timeline. */
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  row-gap: 12px;
-  padding: 14px 22px 4px;
-  border-radius: 24px;
+  row-gap: 6px;
+  padding: 10px 18px 0;
+  border-radius: 22px;
 }
 
 .radar-main-row--dock {
@@ -781,20 +778,20 @@
 }
 
 .radar-fill .radar-play-circle {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .radar-time-block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 
 .radar-fill .radar-big-time {
-  font-size: 24px;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.3px;
 }
@@ -820,15 +817,15 @@
 }
 
 .radar-time-src {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /* The legend, folded into the top row and pushed to its end. */
 .radar-legend--dock {
-  flex: 0 1 220px;
-  min-width: 140px;
+  flex: 0 1 170px;
+  min-width: 130px;
   margin: 0 0 0 auto;
 }
 
@@ -841,17 +838,15 @@
 }
 
 .radar-fill .radar-view-toggle {
-  order: -1;
-  justify-self: start;
-  width: min(100%, 320px);
+  flex: none;
   box-sizing: border-box;
   margin: 0;
-  border-radius: 12px;
+  border-radius: 11px;
 }
 
 .radar-fill .radar-view-btn {
-  padding: 7px 18px;
-  font-size: 13px;
+  padding: 5px 12px;
+  font-size: 12.5px;
   border-radius: 9px;
 }
 
@@ -859,17 +854,20 @@
   margin-top: -4px;
 }
 
+/* Not enough room in the row for both: the switch matters more than the legend's words. */
+@container (max-width: 640px) {
+  .radar-legend--dock .radar-legend-lbl { display: none; }
+  .radar-legend--dock { flex-basis: 90px; min-width: 70px; }
+}
+
 @media (max-width: 760px) {
   .radar-fill .radar-controls {
     bottom: 14px;
-    padding: 12px 16px 4px;
+    padding: 10px 14px 0;
     border-radius: 20px;
   }
-  /* The switch spans the card, each half an even target. */
-  .radar-fill .radar-view-toggle {
-    justify-self: stretch;
-    width: auto;
-  }
+  /* The switch takes a row of its own, each half an even target. */
+  .radar-fill .radar-view-toggle { flex: 1 0 100%; }
 }
 
 /* Too narrow for the legend beside the time: it takes a row of its own. */

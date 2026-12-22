@@ -8,7 +8,8 @@ import { isAndroidWeb } from '../../utils/apk'
 import { IS_PHONE, IS_DESKTOP } from '../../utils/device'
 import { UNIT_GROUPS, UNIT_GROUP_KEYS } from '../../utils/units'
 import { HELP_TOPICS } from '../../utils/helpTips'
-import { StudioMark, SegmentedControl, Toggle } from './controls'
+import { SegmentedControl, Toggle } from './controls'
+import { StudioMark } from './StudioMark'
 import { ApkSection, UpdateSection } from './sections'
 import { RadarReadout, NotificationsView, IconSetPreview, RadarCoverageNote } from './subViews'
 import {
@@ -75,8 +76,9 @@ export function WebSettings({
   radarOutsideUs, onRadarHelpOpen,
   weatherAnimations, onWeatherAnimationsChange, iconMotion, onIconMotionChange, iconSet, onIconSetChange,
   radarSweep, onRadarSweepChange,
-  colorCoding, onColorCodingToggle, onHelpOpen, onHelpTipOpen, onExploreOpen,
+  colorCoding, onColorCodingToggle, onHelpOpen, onHelpTipOpen,
   notifyEnabled, notifyTypes, notifyPermission, onNotifyEnabledChange, onNotifyTypeToggle, notifySummaryAt, onNotifySummaryAtChange, openTo, onOpenToChange,
+  onSecret,
 }) {
   const sections = [
     { id: 'appearance', label: 'Appearance', Icon: Palette, desc: 'How the app looks, and what moves.' },
@@ -349,7 +351,7 @@ export function WebSettings({
             ))}
           </WebGroup>
           <div className="ws-footer">
-            <StudioMark as="span" className="ws-studio" onExploreOpen={onExploreOpen} />
+            <StudioMark className="ws-studio" onSecret={onSecret} />
           </div>
         </>
       )

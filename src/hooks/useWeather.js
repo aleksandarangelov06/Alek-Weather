@@ -142,7 +142,12 @@ function currentHourKey(timezone) {
   return `${local.slice(0, 10)}T${local.slice(11, 13)}:00`
 }
 
+// Far out, the NWS forecasts in 6-hour blocks. It also merges equal neighboring hours, so
+// one long span may only be a calm night: the blocks start past the last hourly stretch.
 const BLOCK_SPAN_HOURS = 6
+const HOURLY_SPAN_HOURS = 2
+// Fewer fine hours in a row than this are a sliver between blocks, not hourly forecasting.
+const HOURLY_RUN_HOURS = 3
 
 const FIELD_ELEMENTS = {
   temperature_2m:            ['temperature'],
@@ -168,16 +173,26 @@ function fieldSpans(grid, elements, timezone) {
   return out
 }
 
-function nwsFieldHorizons(grid, timezone) {
+function lastHourlyKey(spans) {
+  let last = null
+  let run = 0
+  for (const [key, span] of spans) {
+    run = span <= HOURLY_SPAN_HOURS ? run + 1 : 0
+    if (run >= HOURLY_RUN_HOURS) last = key
+  }
+  return last
+}
+
+// Per field, the local hour where NWS block forecasting begins, or null if it never does.
+export function nwsFieldHorizons(grid, timezone) {
   const now = currentHourKey(timezone)
   const out = {}
   for (const [field, elements] of Object.entries(FIELD_ELEMENTS)) {
-    let horizon = null
-    for (const [key, span] of fieldSpans(grid, elements, timezone)) {
-      if (key < now || span < BLOCK_SPAN_HOURS) continue
-      if (horizon == null || key < horizon) horizon = key
-    }
-    out[field] = horizon
+    const spans = [...fieldSpans(grid, elements, timezone)].sort(([a], [b]) => (a < b ? -1 : 1))
+    const lastHourly = lastHourlyKey(spans)
+    const block = spans.find(([key, span]) =>
+      key >= now && span >= BLOCK_SPAN_HOURS && (lastHourly == null || key > lastHourly))
+    out[field] = block?.[0] ?? null
   }
   return out
 }
@@ -553,8 +568,8 @@ export function confirmCurrentCode(data, alerts) {
 }
 
 const PARAMS = [
-  'current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,dew_point_2m,uv_index,visibility,snow_depth',
-  'hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,is_day,uv_index,wind_speed_10m,wind_direction_10m,wind_gusts_10m,relative_humidity_2m,surface_pressure,visibility,snowfall,precipitation,cape,snow_depth,soil_temperature_0cm',
+  'current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,dew_point_2m,uv_index,visibility,snow_depth',
+  'hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,is_day,uv_index,wind_speed_10m,wind_direction_10m,wind_gusts_10m,relative_humidity_2m,pressure_msl,visibility,snowfall,precipitation,cape,snow_depth,soil_temperature_0cm',
   'daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max,wind_speed_10m_max,sunrise,sunset,snowfall_sum',
   'minutely_15=precipitation',
   'temperature_unit=fahrenheit',
@@ -577,10 +592,8 @@ const LITE_PARAMS = [
 ].join('&')
 
 const AQI_PARAMS = [
-  'current=us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,aerosol_optical_depth,alder_pollen,birch_pollen,olive_pollen,grass_pollen,mugwort_pollen,ragweed_pollen',
-  // Pollen by the hour for its few-day outlook. Open-Meteo has it for Europe only; elsewhere
-  // these come back empty and the Pollen tile stays off the card.
-  'hourly=us_aqi,pm2_5,alder_pollen,birch_pollen,olive_pollen,grass_pollen,mugwort_pollen,ragweed_pollen',
+  'current=us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,aerosol_optical_depth',
+  'hourly=us_aqi,pm2_5',
   'timezone=auto',
   'forecast_days=5',
 ].join('&')

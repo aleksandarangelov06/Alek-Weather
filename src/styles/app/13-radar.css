@@ -78,7 +78,7 @@
 :root[data-shell="mobile"] .radar-iris--on .radar-iris-circle {
   display: block;
   position: absolute;
-  will-change: opacity;
+  will-change: opacity, clip-path;
 }
 
 :root[data-shell="mobile"] .radar-iris--arm .radar-iris-circle {
@@ -88,6 +88,7 @@
 :root[data-shell="mobile"] .radar-iris--on .radar-iris-inner {
   display: block;
   position: absolute;
+  will-change: transform;
 }
 
 :root[data-shell="mobile"] .radar-iris--in .radar-expanded :is(.radar-controls, .radar-expand-btn--floating, .radar-zoom-btns) {
@@ -318,6 +319,8 @@
 
 .radar-sweep-dot {
   position: relative;
+  /* With the beam's pivot, wherever the map has the location (RadarSweep's anchorRef). */
+  translate: var(--sweep-dx, 0px) var(--sweep-dy, 0px);
   width: 12px;
   height: 12px;
   box-sizing: border-box;
@@ -325,6 +328,73 @@
   background: #3b82f6;
   border: 2px solid #fff;
   box-shadow: 0 0 2px rgba(0, 0, 0, 0.45);
+}
+
+/* ── While the radar loads: the redesign's map sketch with a storm crossing it, over
+      the map until the base map is in. Tinted from the play button, so it follows the theme
+      (Material's secondary container on Android, the accent elsewhere). Under the beam
+      (460), over the rain (450) and the map's panes. ── */
+.radar-backdrop {
+  --rbd-base: var(--md-secondary-container, var(--accent));
+  --rbd-ink: var(--md-on-secondary-container, var(--text-primary));
+  position: absolute;
+  inset: 0;
+  z-index: 455;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 50%,
+      color-mix(in srgb, var(--rbd-base) 62%, var(--card-bg, var(--bg))),
+      color-mix(in srgb, var(--rbd-base) 30%, var(--card-bg, var(--bg))));
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+/* iOS light over the sky: its words are white there, but this ground is pale. */
+:root[data-platform="ios"][data-theme="light"] .app.sky-active .radar-backdrop { --rbd-ink: #17386b; }
+@media (prefers-color-scheme: light) {
+  :root[data-platform="ios"]:not([data-theme]) .app.sky-active .radar-backdrop { --rbd-ink: #17386b; }
+}
+.radar-backdrop--done {
+  opacity: 0;
+  visibility: hidden;
+}
+.radar-backdrop svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.radar-backdrop-rings circle {
+  fill: none;
+  stroke: color-mix(in srgb, var(--rbd-ink) 22%, transparent);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 4;
+  vector-effect: non-scaling-stroke;
+  animation: rbd-ring 6s linear infinite;
+}
+.radar-backdrop-rings circle + circle { animation-direction: reverse; animation-duration: 9s; }
+.radar-backdrop-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--rbd-ink) 30%, transparent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+/* The storm passing over, drawn in RadarBackdrop.jsx: `color` is its ink, and
+   --storm-band how much of it each band lays over the one outside it. */
+.radar-backdrop-storm {
+  --storm-band: 0.17;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--rbd-ink);
+}
+.radar-backdrop .radar-sweep-dot { z-index: 1; }
+@keyframes rbd-ring { to { stroke-dashoffset: -14; } }
+@media (prefers-reduced-motion: reduce) {
+  .radar-backdrop-rings circle { animation: none; }
 }
 
 /* The angle of the radar pane's mask while the beam paints the first frame in

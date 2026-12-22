@@ -12,56 +12,60 @@
 /* ── Calm wash: weather effects off ──
    A still gradient in the current sky's color that fades into the page, so the
    screen keeps a sense of the weather with no motion and no canvas. Light-theme
-   tints stay pale enough for the dark text on top; a soft glow marks the sun. */
-.calm-wash {
+   tints stay pale enough for the dark text on top; a soft glow marks the sun.
+   The app carries it too, so the phone header's cover can be the same ground. */
+:is(.calm-wash, .app.no-effects) {
   --calm: #e3e8ee;
   --calm-glow: transparent;
+  --calm-ground:
+    radial-gradient(ellipse 70% 45% at 85% 0%, var(--calm-glow), transparent 70%),
+    linear-gradient(180deg, var(--calm) 0%, color-mix(in srgb, var(--calm) 45%, var(--bg)) 38%, var(--bg) 72%);
+}
+.calm-wash {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 70% 45% at 85% 0%, var(--calm-glow), transparent 70%),
-    linear-gradient(180deg, var(--calm) 0%, color-mix(in srgb, var(--calm) 45%, var(--bg)) 38%, var(--bg) 72%);
+  background: var(--calm-ground);
 }
-.calm-wash[data-sky="sky-clear-day"]      { --calm: #d4e9fa; --calm-glow: rgb(255 196 92 / 0.22); }
-.calm-wash[data-sky="sky-partly-day"]     { --calm: #dbe7f3; --calm-glow: rgb(255 204 112 / 0.14); }
-.calm-wash[data-sky="sky-clear-night"]    { --calm: #dadef0; }
-.calm-wash[data-sky="sky-partly-night"]   { --calm: #dfe2ec; }
-.calm-wash[data-sky="sky-overcast-day"]   { --calm: #e0e5e9; }
-.calm-wash[data-sky="sky-overcast-night"] { --calm: #dde1e7; }
-.calm-wash[data-sky="sky-fog"]            { --calm: #e6e9eb; }
-.calm-wash[data-sky="sky-rain-day"]       { --calm: #d6e0e8; }
-.calm-wash[data-sky="sky-rain-night"]     { --calm: #d8dde5; }
-.calm-wash[data-sky="sky-snow-day"]       { --calm: #e3eef7; }
-.calm-wash[data-sky="sky-snow-night"]     { --calm: #dfe5ee; }
-.calm-wash[data-sky="sky-storm"]          { --calm: #e0dcef; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-clear-day"]      { --calm: #d4e9fa; --calm-glow: rgb(255 196 92 / 0.22); }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-partly-day"]     { --calm: #dbe7f3; --calm-glow: rgb(255 204 112 / 0.14); }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-clear-night"]    { --calm: #dadef0; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-partly-night"]   { --calm: #dfe2ec; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-overcast-day"]   { --calm: #e0e5e9; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-overcast-night"] { --calm: #dde1e7; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-fog"]            { --calm: #e6e9eb; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-rain-day"]       { --calm: #d6e0e8; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-rain-night"]     { --calm: #d8dde5; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-snow-day"]       { --calm: #e3eef7; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-snow-night"]     { --calm: #dfe5ee; }
+:is(.calm-wash, .app.no-effects)[data-sky="sky-storm"]          { --calm: #e0dcef; }
 
-[data-theme="dark"] .calm-wash[data-sky="sky-clear-day"]      { --calm: #10304f; --calm-glow: rgb(255 180 70 / 0.10); }
-[data-theme="dark"] .calm-wash[data-sky="sky-partly-day"]     { --calm: #172d42; --calm-glow: rgb(255 190 90 / 0.06); }
-[data-theme="dark"] .calm-wash[data-sky="sky-clear-night"]    { --calm: #12173a; }
-[data-theme="dark"] .calm-wash[data-sky="sky-partly-night"]   { --calm: #151b2b; }
-[data-theme="dark"] .calm-wash[data-sky="sky-overcast-day"]   { --calm: #1e262c; }
-[data-theme="dark"] .calm-wash[data-sky="sky-overcast-night"] { --calm: #161c21; }
-[data-theme="dark"] .calm-wash[data-sky="sky-fog"]            { --calm: #232a2f; }
-[data-theme="dark"] .calm-wash[data-sky="sky-rain-day"]       { --calm: #16242e; }
-[data-theme="dark"] .calm-wash[data-sky="sky-rain-night"]     { --calm: #111a21; }
-[data-theme="dark"] .calm-wash[data-sky="sky-snow-day"]       { --calm: #1f2c36; }
-[data-theme="dark"] .calm-wash[data-sky="sky-snow-night"]     { --calm: #19222b; }
-[data-theme="dark"] .calm-wash[data-sky="sky-storm"]          { --calm: #1c1733; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-clear-day"]      { --calm: #10304f; --calm-glow: rgb(255 180 70 / 0.10); }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-partly-day"]     { --calm: #172d42; --calm-glow: rgb(255 190 90 / 0.06); }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-clear-night"]    { --calm: #12173a; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-partly-night"]   { --calm: #151b2b; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-overcast-day"]   { --calm: #1e262c; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-overcast-night"] { --calm: #161c21; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-fog"]            { --calm: #232a2f; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-rain-day"]       { --calm: #16242e; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-rain-night"]     { --calm: #111a21; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-snow-day"]       { --calm: #1f2c36; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-snow-night"]     { --calm: #19222b; }
+[data-theme="dark"] :is(.calm-wash, .app.no-effects)[data-sky="sky-storm"]          { --calm: #1c1733; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .calm-wash[data-sky="sky-clear-day"]      { --calm: #10304f; --calm-glow: rgb(255 180 70 / 0.10); }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-partly-day"]     { --calm: #172d42; --calm-glow: rgb(255 190 90 / 0.06); }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-clear-night"]    { --calm: #12173a; }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-partly-night"]   { --calm: #151b2b; }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-overcast-day"]   { --calm: #1e262c; }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-overcast-night"] { --calm: #161c21; }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-fog"]            { --calm: #232a2f; }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-rain-day"]       { --calm: #16242e; }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-rain-night"]     { --calm: #111a21; }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-snow-day"]       { --calm: #1f2c36; }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-snow-night"]     { --calm: #19222b; }
-  :root:not([data-theme]) .calm-wash[data-sky="sky-storm"]          { --calm: #1c1733; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-clear-day"]      { --calm: #10304f; --calm-glow: rgb(255 180 70 / 0.10); }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-partly-day"]     { --calm: #172d42; --calm-glow: rgb(255 190 90 / 0.06); }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-clear-night"]    { --calm: #12173a; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-partly-night"]   { --calm: #151b2b; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-overcast-day"]   { --calm: #1e262c; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-overcast-night"] { --calm: #161c21; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-fog"]            { --calm: #232a2f; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-rain-day"]       { --calm: #16242e; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-rain-night"]     { --calm: #111a21; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-snow-day"]       { --calm: #1f2c36; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-snow-night"]     { --calm: #19222b; }
+  :root:not([data-theme]) :is(.calm-wash, .app.no-effects)[data-sky="sky-storm"]          { --calm: #1c1733; }
 }
 
 /* Light theme, effects off: text takes a deep ink in the sky's hue instead of
@@ -114,6 +118,8 @@
   }
 }
 
+/* Laid over the sky so words read on it. */
+:root { --sky-dim: rgb(10 14 22 / 0.4); }
 .sky-layer {
   position: fixed;
   inset: 0;
@@ -127,7 +133,7 @@
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: rgba(10, 14, 22, 0.4);
+  background: var(--sky-dim);
   pointer-events: none;
 }
 
@@ -152,32 +158,34 @@
   pointer-events: none;
   background: var(--bg);
 }
-.sky-clear-day    { background: linear-gradient(180deg, #1565c0 0%, #1e88e5 40%, #81d4fa 100%); }
-.sky-clear-night  { background: linear-gradient(180deg, #050d1f 0%, #0d1b42 50%, #1a237e 100%); }
-.sky-partly-day   { background: linear-gradient(180deg, #2e6da4 0%, #5b9bd5 45%, #a8cce8 100%); }
-.sky-partly-night { background: linear-gradient(180deg, #0d1520 0%, #1a2a3a 55%, #243040 100%); }
-.sky-overcast-day { background: linear-gradient(180deg, #455a64 0%, #607d8b 50%, #90a4ae 100%); }
-.sky-overcast-night { background: linear-gradient(180deg, #121a1d 0%, #1c2a30 55%, #243038 100%); }
-.sky-fog          { background: linear-gradient(180deg, #90a4ae 0%, #b0bec5 55%, #cfd8dc 100%); }
-.sky-rain-day     { background: linear-gradient(180deg, #263238 0%, #37474f 50%, #546e7a 100%); }
-.sky-rain-night   { background: linear-gradient(180deg, #0d1418 0%, #161f24 55%, #1c272d 100%); }
-.sky-snow-day     { background: linear-gradient(180deg, #78909c 0%, #90a4ae 50%, #b0bec5 100%); }
-.sky-snow-night   { background: linear-gradient(180deg, #1c2529 0%, #263238 55%, #2e3d44 100%); }
-.sky-storm        { background: linear-gradient(180deg, #0a0c14 0%, #12172a 50%, #1a1f38 100%); }
+/* The header's cover (data-sky-on) paints itself with the same ground. */
+:is(.sky-clear-day, .sky-clear-night, .sky-partly-day, .sky-partly-night, .sky-overcast-day, .sky-overcast-night, .sky-fog, .sky-rain-day, .sky-rain-night, .sky-snow-day, .sky-snow-night, .sky-storm) { background: var(--sky-ground); }
+:is(.sky-clear-day, [data-sky-on="sky-clear-day"])    { --sky-ground: linear-gradient(180deg, #1565c0 0%, #1e88e5 40%, #81d4fa 100%); }
+:is(.sky-clear-night, [data-sky-on="sky-clear-night"])  { --sky-ground: linear-gradient(180deg, #050d1f 0%, #0d1b42 50%, #1a237e 100%); }
+:is(.sky-partly-day, [data-sky-on="sky-partly-day"])   { --sky-ground: linear-gradient(180deg, #2e6da4 0%, #5b9bd5 45%, #a8cce8 100%); }
+:is(.sky-partly-night, [data-sky-on="sky-partly-night"]) { --sky-ground: linear-gradient(180deg, #0d1520 0%, #1a2a3a 55%, #243040 100%); }
+:is(.sky-overcast-day, [data-sky-on="sky-overcast-day"]) { --sky-ground: linear-gradient(180deg, #455a64 0%, #607d8b 50%, #90a4ae 100%); }
+:is(.sky-overcast-night, [data-sky-on="sky-overcast-night"]) { --sky-ground: linear-gradient(180deg, #121a1d 0%, #1c2a30 55%, #243038 100%); }
+:is(.sky-fog, [data-sky-on="sky-fog"])          { --sky-ground: linear-gradient(180deg, #90a4ae 0%, #b0bec5 55%, #cfd8dc 100%); }
+:is(.sky-rain-day, [data-sky-on="sky-rain-day"])     { --sky-ground: linear-gradient(180deg, #263238 0%, #37474f 50%, #546e7a 100%); }
+:is(.sky-rain-night, [data-sky-on="sky-rain-night"])   { --sky-ground: linear-gradient(180deg, #0d1418 0%, #161f24 55%, #1c272d 100%); }
+:is(.sky-snow-day, [data-sky-on="sky-snow-day"])     { --sky-ground: linear-gradient(180deg, #78909c 0%, #90a4ae 50%, #b0bec5 100%); }
+:is(.sky-snow-night, [data-sky-on="sky-snow-night"])   { --sky-ground: linear-gradient(180deg, #1c2529 0%, #263238 55%, #2e3d44 100%); }
+:is(.sky-storm, [data-sky-on="sky-storm"])        { --sky-ground: linear-gradient(180deg, #0a0c14 0%, #12172a 50%, #1a1f38 100%); }
 
-[data-theme="dark"] .sky-clear-day    { background: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
-[data-theme="dark"] .sky-partly-day   { background: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
-[data-theme="dark"] .sky-overcast-day { background: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
-[data-theme="dark"] .sky-fog          { background: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
-[data-theme="dark"] .sky-rain-day     { background: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
-[data-theme="dark"] .sky-snow-day     { background: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
+[data-theme="dark"] :is(.sky-clear-day, [data-sky-on="sky-clear-day"])    { --sky-ground: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
+[data-theme="dark"] :is(.sky-partly-day, [data-sky-on="sky-partly-day"])   { --sky-ground: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
+[data-theme="dark"] :is(.sky-overcast-day, [data-sky-on="sky-overcast-day"]) { --sky-ground: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
+[data-theme="dark"] :is(.sky-fog, [data-sky-on="sky-fog"])          { --sky-ground: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
+[data-theme="dark"] :is(.sky-rain-day, [data-sky-on="sky-rain-day"])     { --sky-ground: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
+[data-theme="dark"] :is(.sky-snow-day, [data-sky-on="sky-snow-day"])     { --sky-ground: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .sky-clear-day    { background: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
-  :root:not([data-theme="light"]) .sky-partly-day   { background: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
-  :root:not([data-theme="light"]) .sky-overcast-day { background: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
-  :root:not([data-theme="light"]) .sky-fog          { background: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
-  :root:not([data-theme="light"]) .sky-rain-day     { background: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
-  :root:not([data-theme="light"]) .sky-snow-day     { background: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
+  :root:not([data-theme="light"]) :is(.sky-clear-day, [data-sky-on="sky-clear-day"])    { --sky-ground: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
+  :root:not([data-theme="light"]) :is(.sky-partly-day, [data-sky-on="sky-partly-day"])   { --sky-ground: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
+  :root:not([data-theme="light"]) :is(.sky-overcast-day, [data-sky-on="sky-overcast-day"]) { --sky-ground: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
+  :root:not([data-theme="light"]) :is(.sky-fog, [data-sky-on="sky-fog"])          { --sky-ground: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
+  :root:not([data-theme="light"]) :is(.sky-rain-day, [data-sky-on="sky-rain-day"])     { --sky-ground: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
+  :root:not([data-theme="light"]) :is(.sky-snow-day, [data-sky-on="sky-snow-day"])     { --sky-ground: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
 }
 
 .weather-canvas {
@@ -366,7 +374,7 @@
   margin-inline: auto;
 }
 :root[data-splash-sky="dark"] .splash-logo-icon {
-  --li-sun: #ffbd4a;
+  --li-sun: #ffd60a;
   --li-moon: #ffd970;
   --li-cloud: #d5dde8;
   --li-fog: #b8c2cf;

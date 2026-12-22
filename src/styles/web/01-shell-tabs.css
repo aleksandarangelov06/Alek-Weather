@@ -163,6 +163,9 @@
 [data-theme="dark"] :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card) {
   --tabs-rim: rgba(255, 255, 255, 0.16);
   --tabs-sheen: rgba(255, 255, 255, 0.06);
+  /* The dark theme's own grays are too faint on this glass. */
+  --text-secondary: #b6bfca;
+  --text-tertiary: #9ea8b4;
   --tabs-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 -1px 0 rgba(0, 0, 0, 0.3),
@@ -174,6 +177,9 @@
   :root:not([data-theme="light"]) :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card) {
     --tabs-rim: rgba(255, 255, 255, 0.16);
     --tabs-sheen: rgba(255, 255, 255, 0.06);
+    /* The dark theme's own grays are too faint on this glass. */
+    --text-secondary: #b6bfca;
+    --text-tertiary: #9ea8b4;
     --tabs-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.18),
       inset 0 -1px 0 rgba(0, 0, 0, 0.3),
@@ -201,16 +207,16 @@
 [data-theme="dark"] :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) :is(.aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools)) {
   --text-primary: inherit;
   --temp-light: inherit;
-  --text-secondary: inherit;
-  --text-tertiary: inherit;
+  --text-secondary: #b6bfca;
+  --text-tertiary: #9ea8b4;
   --glass-tint: var(--card-bg);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) :is(.aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools)) {
     --text-primary: inherit;
     --temp-light: inherit;
-    --text-secondary: inherit;
-    --text-tertiary: inherit;
+    --text-secondary: #b6bfca;
+    --text-tertiary: #9ea8b4;
     --glass-tint: var(--card-bg);
   }
 }

@@ -50,7 +50,24 @@ function DegreeMark() {
   )
 }
 
+// Testing: a sun a cloud slides over, then the bolt.
+function TestingSky() {
+  return (
+    <svg className="sca sca-testing" viewBox="0 0 100 100" aria-hidden="true">
+      <g className="sca-sun">
+        <circle cx="62" cy="36" r="15" />
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+          <line key={a} x1="62" y1="14" x2="62" y2="7" transform={`rotate(${a} 62 36)`} />
+        ))}
+      </g>
+      <path className="sca-cloud" d="M30 72 a15 15 0 0 1 -2 -29.8 A21 21 0 0 1 68 39 a16.6 16.6 0 0 1 4 33 Z" />
+      <path className="sca-bolt" d="M54 58 L40 78 H50 L45 96 L63 72 H52 L59 58 Z" />
+    </svg>
+  )
+}
+
 export function StyleCoverArt({ to }) {
+  if (to === 'testing') return <TestingSky />
   if (to === 'default') return <DegreeMark />
   if (to === 'android') return <AndroidRobot />
   if (to === 'ios') return <BittenApple />

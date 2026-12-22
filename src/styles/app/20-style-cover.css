@@ -86,6 +86,42 @@
   overflow: visible;
 }
 
+/* Testing: the weather changing. */
+.style-cover--testing { background: linear-gradient(170deg, #2b5f96 0%, #16243b 100%); }
+.sca-testing :is(.sca-sun, .sca-cloud, .sca-bolt) { transform-box: view-box; }
+.sca-sun {
+  fill: #ffd257;
+  stroke: #ffd257;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  transform-origin: 62px 36px;
+  animation: scaSun 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.sca-cloud {
+  fill: #eef3f9;
+  animation: scaCloud 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 0.28s both;
+}
+.sca-bolt {
+  fill: #ffb52e;
+  transform-origin: 54px 58px;
+  animation: scaBolt 0.4s ease-out 0.72s both;
+}
+@keyframes scaSun {
+  from { transform: rotate(-90deg) scale(0.5); opacity: 0; }
+  40%  { opacity: 1; }
+  to   { transform: none; opacity: 1; }
+}
+@keyframes scaCloud {
+  from { transform: translateX(-34px); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+@keyframes scaBolt {
+  0%   { transform: scaleY(0); opacity: 0; }
+  45%  { transform: none; opacity: 1; }
+  62%  { opacity: 0.35; }
+  100% { transform: none; opacity: 1; }
+}
+
 /* Android robot */
 .sca-android { fill: #3ddc84; }
 .sca-android .sca-eye { fill: #0b261f; }

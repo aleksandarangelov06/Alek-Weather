@@ -1,3 +1,5 @@
+import { pressureHours } from '../../utils/conditions'
+
 export function currentHourIndex(hourly, timezone) {
   const now = new Date()
   const hour = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone })
@@ -20,7 +22,7 @@ export function sliceHourly(hourly, start, count) {
     windDir: take(hourly.wind_direction_10m),
     humidity: take(hourly.relative_humidity_2m),
     uv: take(hourly.uv_index),
-    pressure: take(hourly.surface_pressure),
+    pressure: take(pressureHours(hourly)),
     visibility: take(hourly.visibility),
   }
 }

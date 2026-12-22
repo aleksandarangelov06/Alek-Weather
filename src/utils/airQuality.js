@@ -53,19 +53,3 @@ export function aqiDriver(airQuality) {
   const top = pollutantReadings(airQuality).sort((a, b) => b.aqi - a.aqi)[0]
   return top ?? null
 }
-
-export const POLLENS = [
-  { key: 'grass_pollen',   name: 'Grass' },
-  { key: 'birch_pollen',   name: 'Birch' },
-  { key: 'alder_pollen',   name: 'Alder' },
-  { key: 'olive_pollen',   name: 'Olive' },
-  { key: 'mugwort_pollen', name: 'Mugwort' },
-  { key: 'ragweed_pollen', name: 'Ragweed' },
-]
-
-export function pollenLevel(v) {
-  if (v < 10)  return { label: 'Low',       color: 'var(--cond-green)' }
-  if (v < 50)  return { label: 'Moderate',  color: 'var(--cond-yellow)' }
-  if (v < 200) return { label: 'High',      color: 'var(--cond-orange)' }
-  return              { label: 'Very high', color: 'var(--cond-red)' }
-}

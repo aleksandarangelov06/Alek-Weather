@@ -1,0 +1,119 @@
+/* The open radar's button for choosing a radar, and its sheet (RadarPicker.jsx), in the same
+   dark glass as the player it covers. */
+/* Over the player's left corner, across from the location button. */
+.radar-expanded .radar-controls .radar-locate-btn.radar-source-btn { left: 0; right: auto; }
+
+.radar-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 740;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 12px max(12px, var(--sa-right)) calc(12px + var(--sa-bottom)) max(12px, var(--sa-left));
+  font-family: var(--font);
+}
+.radar-picker-scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgb(0 0 0 / 0.35);
+  animation: radar-picker-fade 0.2s ease both;
+}
+.radar-picker-sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  max-height: min(78%, 620px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 30px;
+  border: 0.5px solid var(--rx-rim, rgb(255 255 255 / 0.12));
+  /* More solid than the player's: this one is for reading. */
+  background: rgb(22 24 31 / 0.92);
+  color: #fff;
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--rx-gloss, transparent), var(--rx-shadow, 0 8px 28px rgb(0 0 0 / 0.28));
+  animation: radar-picker-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* Out: down and away, a little quicker than in (PICKER_OUT_MS in WeatherRadar.jsx). */
+.radar-picker.is-closing { pointer-events: none; }
+.radar-picker.is-closing .radar-picker-scrim { animation: radar-picker-fade-out 0.22s ease both; }
+.radar-picker.is-closing .radar-picker-sheet { animation: radar-picker-out 0.22s cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes radar-picker-fade-out { to { opacity: 0; } }
+@keyframes radar-picker-out { to { opacity: 0; transform: translateY(60px); } }
+@keyframes radar-picker-fade { from { opacity: 0; } }
+@keyframes radar-picker-in { from { opacity: 0; transform: translateY(40px); } }
+
+.radar-picker header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 6px 22px;
+}
+.radar-picker h2 { margin: 0; font-size: 20px; font-weight: 650; }
+.radar-picker hr { margin: 6px 12px; border: 0; border-top: 1px solid rgb(255 255 255 / 0.12); }
+.radar-picker-x {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.85);
+}
+.radar-picker-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 10px 14px;
+}
+.radar-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.radar-picker-row:active { background: rgb(255 255 255 / 0.12); }
+.radar-picker-row.is-on { background: rgb(143 193 255 / 0.16); }
+.radar-picker-text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; line-height: 1.3; }
+.radar-picker-text b { font-size: 16px; font-weight: 600; }
+.radar-picker-text small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: rgb(255 255 255 / 0.72);
+}
+.radar-picker-check { flex: none; color: #8fc1ff; visibility: hidden; }
+.radar-picker-row.is-on .radar-picker-check { visibility: visible; }
+.radar-picker-note { margin: 6px 12px; font-size: 14px; line-height: 1.4; color: rgb(255 255 255 / 0.8); }
+.radar-picker-note button {
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: #8fc1ff;
+  font: inherit;
+  font-weight: 600;
+}
+.radar-picker :is(.radar-picker-row, .radar-picker-x, .radar-picker-note button):focus-visible { outline: 2px solid #8fc1ff; outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-picker-scrim, .radar-picker-sheet { animation: none; }
+}

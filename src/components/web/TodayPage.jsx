@@ -6,13 +6,12 @@ import { HouseFilled, UpdatedText } from '../CurrentWeather'
 import { BriefingCard } from '../BriefingCard'
 import { PrecipNowcast } from '../PrecipNowcast'
 import { PrecipTotals } from '../PrecipTotals'
-import { StormCenterBanner } from '../StormSheet'
 import { WeatherAlerts } from '../WeatherAlerts'
 import { WeatherIcon } from '../WeatherIcon'
 import { SourceNote } from '../SourceNote'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { HourGraph } from './HomeHours'
-import { isSnowing, getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
+import { isSnowing, dewPointF, getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
 import {
   getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, nowcastHourlyCode, precipTier,
   SNOW_CODES, SUN_ORANGE, tempInk, tempStyle, toTemp,
@@ -446,7 +445,7 @@ export function DetailTiles({ weather, unit, units, airQuality, colorCoding, now
         label="Humidity"
         value={humidity != null ? `${Math.round(humidity)}%` : '-'}
         sub={current.dew_point_2m != null ? `Dew point ${toTemp(current.dew_point_2m, unit)}°` : null}
-        color={tint(humidity != null ? getHumidityInfo(humidity).color : null)}
+        color={tint(humidity != null ? getHumidityInfo(humidity, current.dew_point_2m ?? dewPointF(current.temperature_2m, humidity)).color : null)}
         meter={humidity ?? 0}
         onOpen={open('humidity')}
       />
@@ -499,7 +498,6 @@ export function TodayPage(props) {
   const {
     weather, location, alerts, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
     onNavigate, onOpenDay, onOpenDetail,
-    stormOfferKind, stormOfferLabel, stormOfferPhase, stormOfferTint, onStormOpen,
   } = props
   const { current, hourly, daily, timezone } = weather
 
@@ -508,15 +506,6 @@ export function TodayPage(props) {
 
   return (
     <div className="web-page wh">
-      {stormOfferKind && (
-        <StormCenterBanner
-          kind={stormOfferKind}
-          label={stormOfferLabel}
-          phase={stormOfferPhase}
-          tint={stormOfferTint}
-          onOpen={onStormOpen}
-        />
-      )}
       <WeatherAlerts alerts={alerts} location={location} />
 
       <PlaceBar {...props} />

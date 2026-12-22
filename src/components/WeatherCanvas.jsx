@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef } from 'react'
 import { LOW_END } from '../utils/device'
 import { sceneFor } from '../utils/weatherScene'
+import { precipTier } from '../utils/weatherCodes'
 
 const REF_FRAME_MS = 1000 / 74
 // Capped so the first frame after a pause doesn't teleport every particle.
@@ -13,7 +14,9 @@ const CFG = {
   rain:     { count: 140, color: [90, 130, 190],  alpha: 0.55, speed: [5, 10],  angle: 0,  len: [12, 22] },
   downpour: { count: 340, color: [80, 120, 185],  alpha: 0.65, speed: [14, 22], angle: 6,  len: [16, 30] },
   storm:    { count: 325, color: [70, 110, 175],  alpha: 0.70, speed: [15, 24], angle: 12, len: [16, 32] },
-  snow:  { count: 70,  color: [180, 210, 240], alpha: 0.75, speed: [0.5, 1.6] },
+  // Soft and faint, as if out of focus: the forecast is read over it. `counts` are for
+  // light, moderate and heavy snow.
+  snow:  { counts: [24, 40, 64], color: [180, 210, 240], alpha: 0.45, speed: [0.5, 1.6] },
   fog: {
     color: [232, 236, 240],
     layers: [
@@ -27,6 +30,23 @@ const CFG = {
   },
   overcast: { count: 7, alpha: [0.10, 0.20], speed: [0.12, 0.32], width: [320, 620] },
   partly:   { count: 4, alpha: [0.10, 0.18], speed: [0.10, 0.26], width: [260, 480] },
+}
+
+// One blurred flake, drawn at every size. Blurred once here rather than each frame.
+const FLAKE_PX = 32
+function makeFlakeSprite([r, g, b]) {
+  const c = document.createElement('canvas')
+  c.width = c.height = FLAKE_PX
+  const ctx = c.getContext('2d')
+  const mid = FLAKE_PX / 2
+  const grad = ctx.createRadialGradient(mid, mid, 0, mid, mid, mid)
+  grad.addColorStop(0, `rgba(${r},${g},${b},1)`)
+  grad.addColorStop(0.3, `rgba(${r},${g},${b},0.75)`)
+  grad.addColorStop(0.65, `rgba(${r},${g},${b},0.25)`)
+  grad.addColorStop(1, `rgba(${r},${g},${b},0)`)
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, FLAKE_PX, FLAKE_PX)
+  return c
 }
 
 function makeCloudSprite(width, rand, alpha) {
@@ -160,6 +180,7 @@ const quantFactor = (v) => Math.round(v * ALPHA_STEPS) / ALPHA_STEPS
 
 export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, hold = false }) {
   const scene = sceneFor(code)
+  const flakes = scene === 'snow' ? CFG.snow.counts[Math.min(3, Math.max(1, precipTier(code))) - 1] : 0
   const ref = useRef(null)
   const holdRef = useRef(hold)
   useEffect(() => { holdRef.current = hold }, [hold])
@@ -208,6 +229,7 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
     // Reduced motion: the clouds are still drawn, they just hold still.
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+    const flake = scene === 'snow' ? makeFlakeSprite(cfg.color) : null
     let particles
     if (isCloudScene(scene)) {
       particles = Array.from({ length: cfg.count }, (_, i) => {
@@ -234,9 +256,10 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
         alpha: quantFactor(rand(0.4, 1)) * cfg.alpha,
       }))
     } else if (scene === 'snow') {
-      particles = Array.from({ length: cfg.count }, () => ({
+      particles = Array.from({ length: flakes }, () => ({
         x: rand(0, W()), y: rand(0, H()),
-        r: rand(2, 5), vy: rand(cfg.speed[0], cfg.speed[1]),
+        // The radius is out to the end of the blur.
+        r: rand(3.5, 8), vy: rand(cfg.speed[0], cfg.speed[1]),
         drift: rand(0, Math.PI * 2), ds: rand(0.004, 0.012),
         alpha: quantFactor(rand(0.4, 1)) * cfg.alpha,
       }))
@@ -271,12 +294,13 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
       else byAlpha.set(p.alpha, [p])
     }
     const buckets = [...byAlpha].map(([alpha, ps]) => ({
-      style: `rgba(${r},${g},${b},${alpha})`, ps,
+      style: `rgba(${r},${g},${b},${alpha})`, alpha, ps,
     }))
 
     let covered = false, coverCheckIn = 0
     const COVER_SEL =
       ':root[data-shell="mobile"] .settings-page.settled:not(.peeking):not(.settings-page--modal),' +
+      ' :root[data-storm][data-shell="mobile"],' +
       ' .radar-iris:not(.radar-iris--on) > .radar-iris-circle .radar-expanded,' +
       ' .radar-iris--on'
 
@@ -384,22 +408,20 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
         }
         clearAroundIcon()
       } else if (scene === 'snow') {
-        for (const { style, ps } of buckets) {
-          ctx.beginPath()
+        for (const { alpha, ps } of buckets) {
+          ctx.globalAlpha = alpha
           for (const p of ps) {
             p.drift += p.ds * k
             // Faster-falling flakes get carried further by the tilt, like real wind.
             p.x += (Math.sin(p.drift) * 0.4 + windX * (p.vy + 1) * 1.5) * k
             p.y += p.vy * k
-            if (p.y > H()) { p.y = -p.r; p.x = rand(0, W()) }
+            if (p.y > H() + p.r) { p.y = -p.r; p.x = rand(0, W()) }
             if (p.x < -p.r) p.x = W() + p.r
             if (p.x > W() + p.r) p.x = -p.r
-            ctx.moveTo(p.x + p.r, p.y)
-            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+            ctx.drawImage(flake, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2)
           }
-          ctx.fillStyle = style
-          ctx.fill()
         }
+        ctx.globalAlpha = 1
         clearAroundIcon()
       } else {
         fogClock += k * REF_FRAME_MS
@@ -429,7 +451,7 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
       window.removeEventListener('scroll', remeasure)
       window.removeEventListener('resize', resize)
     }
-  }, [scene])
+  }, [scene, flakes])
 
   if (!scene) return null
   return <canvas ref={ref} className={`weather-canvas${hold ? ' weather-canvas--held' : ''}`} />

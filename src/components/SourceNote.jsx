@@ -19,6 +19,7 @@ function conditionLine(source, current) {
 
 export function SourceNote({ current, minutely, radarClear }) {
   if (!current) return null
+  if (current.test) return <div className="source-note"><p>A made-up forecast, for testing</p></div>
   // nws_hourly alone is enough for readings saved before nws_forecast existed.
   const nws = current.nws_forecast || current.nws_hourly
   const source = liveWeatherSource(current, minutely, radarClear)

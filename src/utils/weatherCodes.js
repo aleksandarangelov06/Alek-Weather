@@ -40,6 +40,7 @@ export function getWeatherInfo(code, isNight = false, severe = false) {
 export const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99])
 export const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86])
 export const THUNDER_CODES = new Set([95, 96, 99])
+export const FREEZING_CODES = new Set([56, 57, 66, 67])
 
 // 0 none · 1 light · 2 moderate · 3 heavy · 4 severe
 const PRECIP_TIER = {

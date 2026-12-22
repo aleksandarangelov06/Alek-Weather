@@ -1,13 +1,13 @@
 import { memo, useState, useRef, useEffect } from 'react'
-import { Droplets, Eye, Flower2, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, ChevronRight, Navigation2, CloudRain, CloudLightning, CloudMoon, CloudSnow, CloudSun, History, SunMoon, Wind } from 'lucide-react'
+import { Droplets, Eye, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, ChevronRight, Navigation2, CloudRain, CloudLightning, CloudMoon, CloudSnow, CloudSun, History, SunMoon, Wind } from 'lucide-react'
 import { ClimateView } from './ClimateView'
 import { useClimateGlance } from '../utils/climate'
 import { DEFAULT_TILE_ORDER } from '../utils/detailTiles'
 import { WindTurbine } from './WindTurbine'
 import { getWindDirection, getUVLabel, formatTime, formatHour, toTemp, sunColor, SUN_ORANGE, MOON_TINT } from '../utils/weatherCodes'
 import {
-  getAQIInfo, getAQINote, getHumidityInfo, getHumidityNote, getPrecipInfo, getPressureInfo, getPressureTrend,
-  getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote, getPollenInfo, pollenOutlook,
+  dewPointF, getAQIInfo, getAQINote, getHumidityInfo, getHumidityNote, getPrecipInfo, getPressureInfo, getPressureTrend, pressureHours, pressureNow,
+  getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
 } from '../utils/conditions'
 import { formatPrecip, formatUnitDelta, unitSuffix, unitText, unitValue } from '../utils/units'
 import { coverAsPage, coverFrom, useCoverHistory } from '../utils/detailCover'
@@ -212,7 +212,7 @@ export function SunDial({ progress, sunFill }) {
 }
 
 // One reading in the Details list: its name, then the value with a short note after it.
-// Color only marks a reading worth noticing (`tint`); the rest stay in the text color.
+// The value takes its level's color (`tint`), the same one its opened page uses.
 function DetailRow({ label, value, note, tint, onClick, isExpanded }) {
   return (
     <button
@@ -309,11 +309,11 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
 
   const pollutants = pollutantReadings(airQuality)
 
-  // Pollen, only where it's published (Europe): its own tile, off the card elsewhere.
-  const pollen = getPollenInfo(airQuality)
-
-  const humInfo  = getHumidityInfo(current.relative_humidity_2m)
-  const presInfo = getPressureInfo(current.surface_pressure)
+  const dewNow   = current.dew_point_2m ?? dewPointF(current.temperature_2m, current.relative_humidity_2m)
+  const humInfo  = getHumidityInfo(current.relative_humidity_2m, dewNow)
+  const pressure = pressureNow(current)
+  const presSeries = pressureHours(hourly)
+  const presInfo = getPressureInfo(pressure)
   const visInfo  = getVisibilityInfo(visMi)
   const windInfo = getWindInfo(current.wind_speed_10m)
 
@@ -357,9 +357,10 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
 
   // Humidity
   const humValues = hourly?.relative_humidity_2m ? sliceNext(hourly.relative_humidity_2m, TIMELINE_HOURS) : []
+  const humTemps  = hourly?.temperature_2m ? sliceNext(hourly.temperature_2m, TIMELINE_HOURS) : []
   const humTimes  = humValues.length > 0 ? sliceNext(hourly.time, TIMELINE_HOURS) : []
 
-  const presValues = hourly?.surface_pressure ? sliceNext(hourly.surface_pressure, TIMELINE_HOURS) : []
+  const presValues = presSeries ? sliceNext(presSeries, TIMELINE_HOURS) : []
   const presTimes  = presValues.length > 0 ? sliceNext(hourly.time, TIMELINE_HOURS) : []
   const presTrend  = getPressureTrend(hourly, hStart)
 
@@ -455,8 +456,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const weekIcons = stormWeek.some(d => d.peak.level.index > 0 || d.thunder)
   const aqiPeakDay = aqiPeak ? weekDay(aqiPeak[0].slice(0, 10)) : null
 
-  const pollenDays = pollen ? pollenOutlook(airQuality?.hourly, todayStr) : []
-
   const cardDefs = {
     precip: {
       icon: <CloudRain size={19} />, label: 'Precipitation',
@@ -485,7 +484,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     pressure: {
       icon: <Gauge size={19} />, label: 'Pressure',
       // "29.92 inHg" is too wide for the tile at full size — shrink just the unit.
-      value: <>{unitText('pressure', current.surface_pressure, units)}<span className="detail-value-unit"> {unitSuffix('pressure', units)}</span></>,
+      value: <>{unitText('pressure', pressure, units)}<span className="detail-value-unit"> {unitSuffix('pressure', units)}</span></>,
       sub: <span style={{ color: presInfo.color, fontWeight: 600 }}>{presInfo.label}</span>,
       color: presInfo.color,
     },
@@ -539,12 +538,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
       sub: aqiInfo?.label,
       color: aqiInfo?.color,
     } : null,
-    pollen: pollen ? {
-      icon: <Flower2 size={19} />, label: 'Pollen',
-      value: pollen.worst.label,
-      sub: pollen.worst.level > 0 ? pollen.worst.name : 'Nothing in the air',
-      color: pollen.worst.color,
-    } : null,
     averages: latitude != null && longitude != null ? {
       icon: <History size={19} />, label: 'Averages',
       value: climate?.value ?? '30 yrs',
@@ -552,55 +545,56 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     } : null,
   }
 
-  // The same readings as one-line rows for the Details list (see DetailRow). A tint is
-  // kept only past a level that changes plans, so the list isn't a wall of color.
-  const notable = (on, c) => (colorCoding && on ? c : undefined)
+  // The same readings as one-line rows for the Details list (see DetailRow).
+  const tint = (c) => (colorCoding ? c : undefined)
   const windMph = current.wind_speed_10m
   const rowDefs = {
     precip: {
       label: 'Precipitation', value: `${Math.round(popNow)}%`, note: popInfo.label,
-      tint: notable(popNow >= 30, popInfo.color),
+      tint: tint(popInfo.color),
     },
     storm: stormNow ? {
       label: 'Storms', value: stormNow.level.label,
       note: stormNow.level.index > 0 ? STORM_KIND_NAME[stormNow.kind] : null,
-      tint: notable(stormNow.level.index > 0, stormNow.level.color),
+      tint: tint(stormNow.level.color),
     } : null,
     humidity: {
       label: 'Humidity', value: `${current.relative_humidity_2m}%`, note: null,
+      tint: tint(humInfo.color),
     },
     wind: {
       label: 'Wind', value: `${unitText('wind', windMph, units)} ${unitSuffix('wind', units)}`, note: windDir,
-      tint: notable(windMph >= 20, windInfo.color),
+      tint: tint(windInfo.color),
     },
     pressure: {
-      label: 'Pressure', value: unitText('pressure', current.surface_pressure, units),
+      label: 'Pressure', value: unitText('pressure', pressure, units),
       note: [unitSuffix('pressure', units), presTrend?.label?.toLowerCase()].filter(Boolean).join(', '),
+      tint: tint(presInfo.color),
     },
     visibility: {
       label: 'Visibility', value: `${unitText('visibility', current.visibility, units)} ${unitSuffix('visibility', units)}`,
       note: visMi < 3 ? visInfo.label : null,
-      tint: notable(visMi < 3, visInfo.color),
+      tint: tint(visInfo.color),
     },
     sun: {
       label: sunNext.label === 'until sunset' ? 'Sunset' : 'Sunrise',
       value: sunNext.label === 'until sunset' ? sunset : (nowMin < sun.rise ? sunrise : formatTime(daily.sunrise[1] ?? daily.sunrise[0], timezone)),
       note: `in ${formatSpan(sunNext.mins)}`,
+      tint: tint(skyTint),
     },
     uv: {
       label: 'UV index', value: Math.round(uvCurrent), note: uv.label,
-      tint: notable(uvCurrent >= 6, uv.color),
+      tint: tint(uv.color),
     },
     aqi: airQuality ? {
       label: 'Air quality', value: airQuality.us_aqi, note: aqiInfo?.label,
-      tint: notable(airQuality.us_aqi > 50, aqiInfo?.color),
-    } : null,
-    pollen: pollen ? {
-      label: 'Pollen', value: pollen.worst.label, note: pollen.worst.level > 0 ? pollen.worst.name : null,
-      tint: notable(pollen.worst.level >= 2, pollen.worst.color),
+      tint: tint(aqiInfo?.color),
     } : null,
     averages: latitude != null && longitude != null ? {
       label: 'Compared to normal', value: climate?.value ?? '30 yrs', note: climate?.note ? climate.note.toLowerCase() : 'past years',
+      // Warmer or colder than usual; plain until there is a figure.
+      tint: climate?.diff == null ? undefined
+        : tint(climate.diff > 0 ? 'var(--cond-orange)' : climate.diff < 0 ? 'var(--cond-info)' : 'var(--cond-green)'),
     } : null,
   }
 
@@ -779,7 +773,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
             <DetailSummary
               value={current.relative_humidity_2m} unit="%"
               label={humInfo.label} color={humInfo.color}
-              note={getHumidityNote(current.relative_humidity_2m)}
+              note={getHumidityNote(current.relative_humidity_2m, dewNow)}
             />
             <DetailChart
               values={day(hourly?.relative_humidity_2m)} times={hourlyTimes} timezone={timezone}
@@ -795,7 +789,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
                 <div className="uv-timeline hour-grid">
                 {humTimes.map((time, i) => {
                   const val  = humValues[i] ?? 0
-                  const info = getHumidityInfo(val)
+                  const info = getHumidityInfo(val, dewPointF(humTemps[i], val))
                   return (
                     <div key={i} className="uv-timeline-item">
                       <span className="uv-tl-time">{fmt(time, i)}</span>
@@ -861,12 +855,12 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
         return (
           <>
             <DetailSummary
-              value={unitText('pressure', current.surface_pressure, units)} unit={` ${unitSuffix('pressure', units)}`}
+              value={unitText('pressure', pressure, units)} unit={` ${unitSuffix('pressure', units)}`}
               label={presInfo.label} color={presInfo.color}
               note={presTrend?.note ?? 'Pressure is near the seasonal average.'}
             />
             <DetailChart
-              values={day(hourly?.surface_pressure)} times={hourlyTimes} timezone={timezone}
+              values={day(presSeries)} times={hourlyTimes} timezone={timezone}
               color={ink(presInfo.color)} step={2} format={v => unitText('pressure', v, units)}
             />
             <DetailStats items={[
@@ -1085,29 +1079,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
                   </span>
                 </div>
                 <AqiOutlookChart series={aqiSeries} dayName={weekDay} ink={ink} />
-              </div>
-            )}
-          </>
-        ) : null
-
-      case 'pollen':
-        return pollen ? (
-          <>
-            <DetailSummary
-              value={Math.round(pollen.worst.count)} unit=" grains/m³"
-              label={pollen.worst.level > 0 ? `${pollen.worst.label} · ${pollen.worst.name}` : pollen.worst.label}
-              color={pollen.worst.color}
-              note={pollen.note}
-            />
-            <DetailStats items={pollen.groups.map(g => ({ label: g.name, value: g.label, color: g.color }))} />
-            {pollenDays.length > 1 && (
-              <div className="detail-section">
-                <div className="detail-section-label">Pollen outlook</div>
-                <DetailStats items={pollenDays.map(d => ({
-                  label: weekDay(d.date),
-                  value: d.worst.level > 0 ? `${d.worst.label} · ${d.worst.name}` : d.worst.label,
-                  color: d.worst.color,
-                }))} />
               </div>
             )}
           </>

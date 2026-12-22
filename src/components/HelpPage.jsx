@@ -82,6 +82,7 @@ function OutsideUs() {
       <h3>What you only get in the US</h3>
       <ul>
         <li><strong>Weather alerts.</strong> Watches, warnings and advisories come from the NWS. Canada, Norway and Germany are the exceptions: there they come from Environment Canada, MET Norway and the German Weather Service (DWD). Germany's warnings keep the DWD's own text, which is in German. Everywhere else there are no alerts, and the Storm Center goes by the forecast alone.</li>
+        <li><strong>Official snow, ice and wind amounts.</strong> In a storm, the Storm Center leads with the range in the official alert when it gives one. The graph and the amounts by town come from the forecast model, so they can differ, and it says so when they do. Elsewhere it uses the model alone.</li>
         <li><strong>Forecaster details.</strong> The NWS forecast is blended in for temperature, feels-like, wind gusts, cloud cover, visibility, dew point and rain amounts.</li>
         <li><strong>Live readings from weather stations.</strong> Current conditions are checked against the nearest NWS station.</li>
         <li><strong>Sharper radar.</strong> In the US the radar map uses NOAA&apos;s own radar, drawn smoothly even zoomed in, plus a forecast radar for the next few hours. Elsewhere it uses RainViewer: past radar only, and blockier when zoomed in.</li>

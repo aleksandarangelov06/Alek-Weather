@@ -1,7 +1,7 @@
 // The order of the tiles in the Details card (iOS and Android styles), set in
 // Settings > Tiles > Details and kept on the device.
 
-export const DEFAULT_TILE_ORDER = ['precip', 'storm', 'humidity', 'wind', 'pressure', 'visibility', 'sun', 'uv', 'aqi', 'pollen', 'averages']
+export const DEFAULT_TILE_ORDER = ['precip', 'storm', 'humidity', 'wind', 'pressure', 'visibility', 'sun', 'uv', 'aqi', 'averages']
 
 const KEY = 'alek-weather-detail-tile-order'
 

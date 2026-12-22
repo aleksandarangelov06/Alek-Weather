@@ -1,3 +1,5 @@
+import { glideZoom } from './zoomGlide'
+
 const OFM = 'https://tiles.openfreemap.org/styles'
 
 export const BASEMAP_STYLE_LIGHT = `${OFM}/positron`
@@ -29,10 +31,33 @@ function wantedStyle(el) {
   return scheme === 'dark' ? BASEMAP_STYLE_DARK : BASEMAP_STYLE_LIGHT
 }
 
+// Keeps the GL map locked to the Leaflet layers over it (the radar, the pins). The plugin
+// moves its box at once but leaves the drawing inside to MapLibre's next frame, so through
+// every pan, fling and pinch the base map trailed the radar by a frame. Here each move is
+// drawn as it's made, and the browser shows the two together.
+function lockToMap(layer) {
+  const { _transformGL: aim, _zoomStart: zoomStart } = layer
+  layer._transformGL = function (gl) {
+    aim.call(this, gl)
+    gl.redraw()
+  }
+  layer._pinchZoom = function () { this._transformGL(this._glMap) }
+  // Zooms come a frame at a time (glideZoom), so there's no transition to set up.
+  layer._animateZoom = () => {}
+  // The box holds still while zooming: settle a pan still waiting on the throttle first,
+  // or the whole zoom would run that far off.
+  layer._zoomStart = function (e) {
+    this._update()
+    zoomStart.call(this, e)
+  }
+  return layer
+}
+
 export function addBasemap(L, map, onLayer) {
   let layer = null
   let gone = false
   let stopWatching = null
+  glideZoom(map)
 
   loadMapLibre().then((maplibreGL) => {
     if (gone) return
@@ -41,7 +66,7 @@ export function addBasemap(L, map, onLayer) {
     map.getContainer().appendChild(probe)
 
     let style = wantedStyle(probe)
-    layer = maplibreGL({
+    layer = lockToMap(maplibreGL({
       style,
       className: 'map-base-tiles',
       attribution: BASEMAP_ATTRIBUTION,
@@ -49,7 +74,9 @@ export function addBasemap(L, map, onLayer) {
       interactive: false,
       fadeDuration: 0,
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-    }).addTo(map)
+      // Every frame, not every other: a fast fling outran the map's spare edge.
+      updateInterval: 16,
+    })).addTo(map)
     const gl = layer.getMaplibreMap()
     layer.isLoading = () => !gl.loaded()
     gl.on('idle', () => layer?.fire('load'))

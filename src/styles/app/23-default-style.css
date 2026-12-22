@@ -32,8 +32,8 @@
   letter-spacing: -0.01em;
 }
 
-/* The radar's times share it too: the scan time on the map and the big time under it. */
-:root[data-style="default"] :is(.radar-nearby-station, .radar-big-time) {
+/* The radar's big time shares it too. */
+:root[data-style="default"] .radar-big-time {
   font-family: var(--font-hero);
 }
 
@@ -119,6 +119,17 @@
     background: linear-gradient(180deg, #070b18 0%, #0e1533 100%) fixed;
   }
 }
+
+/* ── Header cover: a solid bar in the page's color, closed off by a hairline ── */
+:root[data-style="default"] .app .app-header > .header-cover {
+  bottom: -10px;
+  background: var(--hdr-page);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 14%, transparent);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:root[data-style="default"] .app.sky-active .app-header > .header-cover { border-bottom-color: rgb(255 255 255 / 0.16); }
+:root[data-style="default"] .app .app-header > .header-cover::after { content: none; }
 
 /* ── Hourly bands: navy steps from clear to overcast, as in the redesign ── */
 [data-theme="dark"][data-style="default"] .app:not(.sky-active) .hourly-tl {

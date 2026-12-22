@@ -23,7 +23,7 @@ export const UNIT_GROUPS = {
     ],
   },
   visibility: {
-    label: 'Visibility',
+    label: 'Distance', // visibility, and how far off the radar card says rain is
     storageKey: 'alek-weather-unit-visibility',
     fallback: 'mi',
     canonical: 'm',

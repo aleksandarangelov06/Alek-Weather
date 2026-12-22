@@ -263,7 +263,17 @@ function paint(tile, rec, palette) {
   ctx.putImageData(img, 0, rec.y0)
 }
 
+// Leaflet fades a layer's newest tiles in whenever its opacity is set, even on a map with fading
+// off. Playback hides one frame as it shows the next, so that fade was a blink of bare map.
+export function setLayerOpacity() {
+  if (!this._map) return
+  if (this._map._fadeAnimated) L.GridLayer.prototype._updateOpacity.call(this)
+  else L.DomUtil.setOpacity(this._container, this.options.opacity)
+}
+
 export const HrrrLayer = L.GridLayer.extend({
+  _updateOpacity: setLayerOpacity,
+
   options: { palette: 'nws', run: '', srcMaxZoom: SRC_MAX_ZOOM, blurKm: BLUR_KM, coarseBelow: COARSE_BELOW },
 
   initialize(url, options) {

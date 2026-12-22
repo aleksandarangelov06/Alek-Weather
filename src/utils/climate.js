@@ -378,6 +378,7 @@ export function useClimateGlance({ latitude, longitude, timezone, high, unit }) 
   if (!c.today || !finite(high)) return null
   const diff = toTemp(high, unit) - toTemp(c.today.avgHigh, unit)
   return {
+    diff,
     value: diff === 0 ? 'Avg' : `${diff > 0 ? '+' : '−'}${Math.abs(diff)}°`,
     note: diff === 0 ? 'Average high today' : `${diff > 0 ? 'Above' : 'Below'} average high`,
   }

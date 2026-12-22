@@ -1,14 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EyeOff, X } from 'lucide-react'
-import { HELP_TOPICS, hideHelpTip, takeHelpTip, useHelpTip } from '../../utils/helpTips'
+import { HELP_TOPICS, hideHelpGuide, takeHelpTip, useHelpGuide } from '../../utils/helpTips'
 import { LayersArt, LogoArt, PlaceArt, RadarArt } from './HelpArt'
 import './HelpTip.css'
 
-// What each ? explains.
+// What the ? explains, a topic at a time.
 const TOPICS = {
   radar: {
-    body: 'Live radar around your place. Drag to look around and scroll to zoom. Press play to loop the last few hours and see where rain and storms are headed. Frames past Now show where they are expected next.',
+    body: 'Live radar around your place. Drag to look around and scroll to zoom. Right-click or hold any spot to see the place there and open its forecast. Press play to loop the last few hours and see where rain and storms are headed. Frames past Now show where they are expected next.',
     keys: [['Space', 'play or pause'], ['← →', 'step through time'], ['↑ ↓', 'zoom']],
     Art: RadarArt,
   },
@@ -35,27 +35,19 @@ const SETTLE_MS = 450
 
 const GAP = 10
 const EDGE = 12
-const OPEN_EVENT = 'aw-help-open'
 
-// A small ? that opens a card explaining one part of the page.
-export function HelpTip({ topic, className = '' }) {
-  const t = TOPICS[topic] && { ...TOPICS[topic], title: TITLES[topic] }
-  const { hidden, pending } = useHelpTip(topic)
+// The ? that opens a card explaining the page, with a tab for each part of it.
+export function HelpTip({ className = '' }) {
+  const [topic, setTopic] = useState(HELP_TOPICS[0].id)
+  const t = { ...TOPICS[topic], title: TITLES[topic] }
+  const { hidden, pending } = useHelpGuide()
   const id = useId()
   const btnRef = useRef(null)
   const cardRef = useRef(null)
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState(null)
 
-  // One card at a time.
-  useEffect(() => {
-    const other = (e) => { if (e.detail !== id) setOpen(false) }
-    window.addEventListener(OPEN_EVENT, other)
-    return () => window.removeEventListener(OPEN_EVENT, other)
-  }, [id])
-
   const show = () => {
-    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: id }))
     setOpen(true)
     setPos(null)
   }
@@ -68,14 +60,13 @@ export function HelpTip({ topic, className = '' }) {
   // Asked for from Settings ("Show" under Quick guides).
   useEffect(() => {
     if (!pending) return
-    const t = setTimeout(() => { if (takeHelpTip(topic)) show() }, SETTLE_MS)
+    const t = setTimeout(() => { if (takeHelpTip(pending)) { setTopic(pending); show() } }, SETTLE_MS)
     return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, topic])
+  }, [pending])
 
   const dismiss = () => {
     setOpen(false)
-    hideHelpTip(topic)
+    hideHelpGuide()
   }
 
   // Beside the ?: below it if there's room, above if not, and inside the window.
@@ -102,7 +93,7 @@ export function HelpTip({ topic, className = '' }) {
       clearTimeout(late)
       window.removeEventListener('resize', place)
     }
-  }, [open])
+  }, [open, topic])
 
   useEffect(() => {
     if (!open) return
@@ -126,7 +117,7 @@ export function HelpTip({ topic, className = '' }) {
     }
   }, [open])
 
-  if (!t || hidden) return null
+  if (hidden) return null
   const Art = t.Art
 
   return (
@@ -139,7 +130,7 @@ export function HelpTip({ topic, className = '' }) {
         onPointerDown={(e) => e.stopPropagation()}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`How it works: ${t.title.replace(/^The /, '').toLowerCase()}`}
+        aria-label="How this page works"
         title="How this works"
       >
         ?
@@ -154,6 +145,19 @@ export function HelpTip({ topic, className = '' }) {
           aria-label={t.title}
           data-map-keys="off"
         >
+          <div className="ht-tabs" role="group" aria-label="Help topics">
+            {HELP_TOPICS.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                className={h.id === topic ? 'is-on' : undefined}
+                aria-pressed={h.id === topic}
+                onClick={() => setTopic(h.id)}
+              >
+                {h.short}
+              </button>
+            ))}
+          </div>
           <div className="ht-art" aria-hidden="true"><Art /></div>
           <div className="ht-copy">
             <h3 className="ht-title">{t.title}</h3>
@@ -169,7 +173,7 @@ export function HelpTip({ topic, className = '' }) {
           <div className="ht-foot">
             <button type="button" className="ht-hide" onClick={dismiss}>
               <EyeOff size={14} aria-hidden="true" />
-              Hide this tip
+              Hide the ? button
             </button>
             <span className="ht-foot-note">Bring it back in Settings, under About.</span>
           </div>

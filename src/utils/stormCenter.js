@@ -1,8 +1,6 @@
-import { precipTier, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
+import { FREEZING_CODES, precipTier, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 import { stormHour, stormLevel } from './stormRisk'
 
-export const FREEZING_RAIN_CODES = new Set([56, 57, 66, 67])
-const FREEZING_CODES = FREEZING_RAIN_CODES
 
 // [value, score] points, joined by straight lines and flat past either end.
 function scale(points, v) {
@@ -84,7 +82,7 @@ export function sortAlerts(alerts) {
     || (SEVERITY_RANK[a.properties?.severity] ?? 4) - (SEVERITY_RANK[b.properties?.severity] ?? 4))
 }
 
-const HAZARD_ALERTS = {
+export const HAZARD_ALERTS = {
   thunder: /thunderstorm|tornado|lightning|hail/i,
   // Not coastal or lakeshore flooding: that is the tide, not rain.
   rain: /(?<!coastal |lakeshore )flood|heavy rain|rainfall|hydrologic|hurricane|tropical storm|storm surge|typhoon/i,
@@ -495,84 +493,6 @@ export function precipSpell({ hourly, toMs, now }) {
   return { start: toMs(times[from]) - HOUR_MS, end: toMs(times[to]), openEnded }
 }
 
-const STRONG_GUST = 40
-const DAMAGING_GUST = 58
-const LANE_ORDER = ['thunder', 'snow', 'ice', 'rain', 'wind']
-
-export function stormPhases({ hourly, liveCode, start, toMs, window: w, alerts = [], windowAlert = null }) {
-  const times = hourly?.time ?? []
-  const lanes = {}
-  const add = (id, slot, level) => {
-    const lane = (lanes[id] ??= [])
-    const last = lane[lane.length - 1]
-    if (last && last.endIndex === slot.i - 1) {
-      last.endIndex = slot.i
-      last.to = slot.to
-      last.toIso = slot.toIso
-      last.level = Math.max(last.level, level)
-    } else {
-      lane.push({ from: slot.from, to: slot.to, fromIso: slot.fromIso, toIso: slot.toIso, level, endIndex: slot.i })
-    }
-  }
-
-  for (let i = 0; i < times.length; i++) {
-    const t0 = toMs(times[i])
-    const t1 = t0 + HOUR_MS
-    if (t1 <= w.start || t0 >= w.end) continue
-    const code = i === start && liveCode != null ? liveCode : hourly.weather_code?.[i]
-    const tier = precipTier(code)
-    // The amount stamped at the *next* hour is the one that fell in this one.
-    const snowfall = hourly.snowfall?.[i + 1] ?? 0
-    const gust = hourly.wind_gusts_10m?.[i]
-    const slot = {
-      i,
-      from: Math.max(t0, w.start),
-      to: Math.min(t1, w.end),
-      fromIso: times[i],
-      toIso: times[i + 1] ?? null,
-    }
-    if (THUNDER_CODES.has(code)) add('thunder', slot, tier)
-    if (FREEZING_CODES.has(code)) add('ice', slot, Math.max(tier, 2))
-    else if (SNOW_CODES.has(code) || snowfall >= 0.01) add('snow', slot, Math.max(tier, 1))
-    else if (tier > 0) add('rain', slot, tier)
-    if (Number.isFinite(gust) && gust >= STRONG_GUST) add('wind', slot, gust >= DAMAGING_GUST ? 4 : 2)
-  }
-
-  const weather = LANE_ORDER.filter((id) => lanes[id]).map((id) => ({
-    id,
-    kind: 'weather',
-    spans: lanes[id].map((s) => ({ from: s.from, to: s.to, fromIso: s.fromIso, toIso: s.toIso, level: s.level })),
-  }))
-
-  const alertLanes = sortAlerts(alerts)
-    .filter((a) => a !== windowAlert && a.id !== windowAlert?.id && isStormAlert(a))
-    .map((a) => {
-      const p = a.properties
-      const from = +new Date(p.onset ?? p.effective ?? p.sent)
-      const to = +new Date(p.ends ?? p.expires)
-      // No end on the alert: it runs to the end of the window.
-      const end = Number.isFinite(to) ? to : w.end
-      if (!Number.isFinite(from) || end <= w.start || from >= w.end) return null
-      return {
-        id: a.id,
-        kind: 'alert',
-        alert: a,
-        spans: [{
-          from: Math.max(from, w.start),
-          to: Math.min(end, w.end),
-          fromIso: null,
-          toIso: null,
-          fromInstant: p.onset ?? p.effective ?? p.sent,
-          toInstant: p.ends ?? p.expires ?? null,
-          level: 4,
-        }],
-      }
-    })
-    .filter(Boolean)
-
-  return [...alertLanes, ...weather]
-}
-
 // What to call a storm in the outlook.
 export function outlookName(o) {
   const s = o.severity
@@ -610,6 +530,18 @@ function alertLook(event) {
   return 'storm'
 }
 
+// How loudly the header's storm button calls: still when a storm is only ahead, then a
+// glow, a pulse, and a flash for the worst (an extreme level or a warning in force).
+// Snow goes by how hard it is coming down now, not by its warning or the storm's total,
+// so light snow under a big warning keeps the button still.
+export function stormUrgency({ mode, kind, level, nowLevel, snowy }) {
+  if (mode !== 'live') return 'ahead'
+  if (snowy) return ['steady', 'steady', 'glow', 'pulse', 'flash'][nowLevel.index]
+  if (kind === 'extreme' || level.index >= 4) return 'flash'
+  if (level.index >= 2) return 'pulse'
+  return 'glow'
+}
+
 export function stormCenterState({ weather, alerts, liveCode, start }) {
   const ranked = sortAlerts(alerts)
   const storm = analyzeStorm({ weather, alerts: ranked, liveCode, start })
@@ -618,7 +550,11 @@ export function stormCenterState({ weather, alerts, liveCode, start }) {
   const nowScore = now?.score ?? 0
   const make = (mode, kind, label, score, alert = null) => {
     const s = Math.min(100, Math.max(0, score))
-    return { mode, kind, label, score: s, level: stormLevel(s), alert, outlook }
+    // Snow (not ice): from the alert when one leads, else from what the event is.
+    const event = alert?.properties?.event ?? ''
+    const icy = /\bice\b|freezing/i.test(event) || !!now?.freezing || FREEZING_CODES.has(liveCode)
+    const snowy = !icy && (kind === 'extreme' ? HAZARD_ALERTS.snow.test(event) : kind === 'snow')
+    return { mode, kind, label, score: s, level: stormLevel(s), nowLevel: stormLevel(nowScore), snowy, alert, outlook }
   }
 
   const lead = stormCenterAlert(ranked)
@@ -653,17 +589,4 @@ export function stormCenterState({ weather, alerts, liveCode, start }) {
     return make('ahead', alertLook(event), event, Math.max(storm.threat.score, alertFloor(watch.properties)), watch)
   }
   return null
-}
-
-export function outlookNote(o, { snowText, gustText } = {}) {
-  const when = whenText(o.startTime, o.nowTime)
-  const peak = o.peakIdx > o.startIdx
-    ? `, at its worst ${whenText(o.peakTime, o.nowTime).replace(/^by /, 'around ')}`
-    : ''
-  const parts = [`${outlookName(o)} expected ${when}${peak}.`]
-  if (o.kind === 'snow' && o.snowTotal >= 0.1 && snowText) parts.push(`About ${snowText(o.snowTotal)} in all.`)
-  else if (o.kind === 'ice') parts.push('Roads and power lines could ice over.')
-  else if (o.gustMax >= 40 && gustText) parts.push(`Gusts could reach ${gustText(o.gustMax)}.`)
-  parts.push('Now is the time to get ready.')
-  return parts.join(' ')
 }

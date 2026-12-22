@@ -3,7 +3,8 @@ import { ArrowLeft, ChevronRight, ChevronDown, X } from 'lucide-react'
 import { APP_VERSION_LABEL, ANDROID_VERSION_LABEL, IS_ANDROID_APP, SELF_UPDATES } from '../utils/version'
 import { UNIT_GROUP_KEYS, UNIT_SYSTEMS } from '../utils/units'
 import { armPageTransition } from '../utils/pageTransition'
-import { StudioMark, SettingRow, SegmentedControl, Toggle } from './settings/controls'
+import { StudioMark } from './settings/StudioMark'
+import { SettingRow, SegmentedControl, Toggle } from './settings/controls'
 import {
   ApkSection, InstallSection, ClearStorageSection, AboutSection, UpdateSection,
 } from './settings/sections'
@@ -17,7 +18,7 @@ import {
   accuracyViewProps, SUB_VIEW_TITLES,
 } from './settings/settingsData'
 
-function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, unit, onUnitChange, onUnitGroupChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, platformTheme, weatherAnimations, onWeatherAnimationsChange, haptics, onHapticsChange, installPrompt, onInstall, openTo, onOpenToChange }) {
+function SettingsBody({ onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, onUnitGroupChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, platformTheme, weatherAnimations, onWeatherAnimationsChange, haptics, onHapticsChange, installPrompt, onInstall, openTo, onOpenToChange, onSecret }) {
   const changeUnitSystem = (value) => {
     onUnitChange(value)
     for (const group of UNIT_GROUP_KEYS) onUnitGroupChange(group, UNIT_SYSTEMS[value][group])
@@ -152,7 +153,7 @@ function SettingsBody({ onHelpOpen, onExploreOpen, darkMode, onDarkModeChange, u
       <div className="settings-footer">
         <p className="settings-version">Version {APP_VERSION_LABEL}</p>
         {IS_ANDROID_APP && <p className="settings-version">Android {ANDROID_VERSION_LABEL}</p>}
-        <StudioMark className="settings-studio" onExploreOpen={onExploreOpen} />
+        <StudioMark className="settings-studio" onSecret={onSecret} />
       </div>
     </>
   )

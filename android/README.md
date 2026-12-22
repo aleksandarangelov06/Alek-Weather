@@ -219,7 +219,7 @@ Done: the `play` flavor builds an `.aab` without the self-updater (`build-apk.ps
 - **A privacy policy,** since the app asks for location.
 - **The watch app as a Play release** of its own, with the same package name and a higher `versionCode` than the phone's (it already starts at 1000001).
 
-The location question is worth getting ahead of in review. Location is only used for local weather. The coordinates go to the weather services the app reads from and to BigDataCloud to name the place, and nowhere else.
+The location question is worth getting ahead of in review. Location is only used for local weather. The coordinates go to the weather services the app reads from and to BigDataCloud to name the place, and nowhere else. (A spot held on the radar map goes to OpenStreetMap's Nominatim for its name, but that is a point the person picked, not their location.)
 
 ## Wear OS
 

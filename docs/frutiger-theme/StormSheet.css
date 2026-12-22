@@ -1,0 +1,179 @@
+.card.storm-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  /* It's a <button>: drop the browser's own border, which drew a ring round it. */
+  border: 0;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease;
+}
+
+.card.storm-banner:active {
+  transform: scale(0.985);
+}
+
+.storm-banner-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--sc-tint);
+  color: #0b0f1a;
+}
+
+.storm-banner--extreme .storm-banner-icon {
+  color: #fff;
+}
+
+.storm-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.storm-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* A storm ahead rather than here. */
+.storm-banner-tag {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sc-tint) 22%, transparent);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* On the web Home, over the forecast. */
+.web-page > .storm-banner {
+  margin-bottom: 16px;
+}
+
+.storm-banner-sub {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.storm-banner-chevron {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.sc-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 520;
+  display: flex;
+  flex-direction: column;
+  /* The Storm Center is always a night-blue desk, whatever the theme. */
+  background: #0b2942;
+  color: #fff;
+  animation: sc-sheet-in 0.22s ease both;
+}
+
+@keyframes sc-sheet-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.sc-sheet-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 52px;
+  padding: var(--sa-top, 0px) max(12px, var(--sa-right, 0px)) 0 max(12px, var(--sa-left, 0px));
+  background: linear-gradient(180deg, #164a78, #0b2942);
+  border-bottom: 1px solid rgba(190, 228, 255, 0.34);
+}
+
+.sc-sheet-back {
+  position: absolute;
+  left: max(12px, var(--sa-left, 0px));
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sc-sheet-back:active {
+  opacity: 0.6;
+}
+
+.sc-sheet-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  font-family: 'Fira Sans Condensed', 'Arial Narrow', var(--font, sans-serif);
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+/* The desk's mark: the bolt on a red glass bead, ringed like a radar scope. */
+.sc-sheet-title svg {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 7px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 46%, rgba(255, 255, 255, 0.55) 48%, transparent 54%),
+    radial-gradient(circle at 50% 12%, #ff9a94, #e0202f 46%, #8d0717);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.8);
+  fill: currentColor;
+}
+
+.sc-sheet-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-sheet { animation: none; }
+}
+
+.sc-sheet-error {
+  --text-primary: #fff;
+  --text-secondary: #c3d9ea;
+  color: #fff;
+}

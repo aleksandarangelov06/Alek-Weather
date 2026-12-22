@@ -20,6 +20,7 @@ import { SavedCities } from './components/SavedCities'
 import { CurrentWeather } from './components/CurrentWeather'
 import { HourlyForecast } from './components/HourlyForecast'
 import { WeatherRadar } from './components/WeatherRadarLazy'
+import { HeaderCover } from './components/HeaderCover'
 import { WeatherCanvas } from './components/WeatherCanvas'
 import { SkyStage } from './components/SkyStage'
 import { PrecipNowcast } from './components/PrecipNowcast'
@@ -31,7 +32,7 @@ import { BriefingCard } from './components/BriefingCard'
 import { SettingsPage } from './components/SettingsPageLazy'
 // Kept out of the startup code: below the first screen, or opened on request.
 import { DailyForecast, WeatherDetails, HelpPage, SearchSheet, SavedCitiesPage } from './components/startupParts'
-import { StormHeaderButton, StormSheet } from './components/StormSheet'
+import { StormDockButton, StormLine, StormSheet } from './components/StormSheet'
 import { ExplorePage } from './components/ExplorePageLazy'
 import { isStormAlert, sortAlerts, stormTint } from './utils/stormCenter'
 import { resolveStyle } from './utils/alertStyle'
@@ -56,6 +57,8 @@ import { UpdateToast } from './components/UpdateToast'
 import { WebUpdateToast } from './components/WebUpdateToast'
 import { useWebUpdateReady } from './utils/webUpdate'
 import { SourceNote } from './components/SourceNote'
+import { TestMenu } from './components/TestMenu'
+import { NEW_TEST, testForecast, testScene, testSplash } from './utils/testMode'
 import { ApkPrompt } from './components/ApkPrompt'
 import { IS_PHONE, IS_DESKTOP } from './utils/device'
 import { HOLD_LOADING } from './utils/devLoading'
@@ -70,9 +73,10 @@ import { syncNotificationSettings, notificationPlace, notificationTargetPlace, s
 import { armPageTransition } from './utils/pageTransition'
 import { installTactilePress } from './utils/tactilePress'
 import { haptic } from './utils/haptics'
-import { skyClass, SKY_LEVEL, SKY_CARD_VARS, STARS } from './app/sky'
+import { skyClass, SKY_LEVEL, SKY_APP_VARS, STARS } from './app/sky'
 import { LAUNCH, INITIAL_CITY, HAS_SAVED_CITY } from './app/launch'
 import { useCardLayout, REMOVABLE_BLOCKS } from './hooks/useCardLayout'
+import { askStormIntro } from './components/storm/stormIntroOnce'
 import { useDisplaySettings, useRootAttributes } from './hooks/useDisplaySettings'
 import { useRadarSettings } from './hooks/useRadarSettings'
 import { useHeaderDock } from './hooks/useHeaderDock'
@@ -97,7 +101,9 @@ const STYLE_COVER_IN_MS = 240
 // Long enough for the cover's art to play: the robot's wave, the apple's bite.
 const STYLE_COVER_HOLD_MS = 900
 const STYLE_COVER_OUT_MS = 380
-const STYLE_NAMES = { default: 'Default', ios: 'iOS', android: 'Android', web: 'Web' }
+const STYLE_NAMES = { default: 'Default', ios: 'iOS', android: 'Android', web: 'Web', testing: 'Testing' }
+// Where testing opens when there is no place to show yet.
+const TEST_PLACE = { name: 'New York', admin1: 'New York', country_code: 'US', latitude: 40.71, longitude: -74.01 }
 const SETTINGS_OPEN_MS = 240
 const SEARCH_OPEN_MS = 240
 const SEARCH_CLOSE_MS = 220
@@ -120,9 +126,13 @@ const pressOnKey = (action) => (e) => {
 
 function App() {
   const display = useDisplaySettings()
+  // The testing mode's picks (utils/testMode.js), or null. Never saved: closing the app ends it.
+  const [testing, setTesting] = useState(null)
+  const patchTest = (patch) => setTesting(t => t && { ...t, ...patch })
+  const darkMode = testing?.darkMode ?? display.darkMode
+  const weatherAnimations = testing ? testing.effects : display.weatherAnimations
   const {
-    unit, units, darkMode, materialColor, cardTransparency, cardLayout, nowcastMode,
-    weatherAnimations, gyroscope, haptics, iconMotion, radarSweep, iconSet, colorCoding,
+    unit, units, materialColor, cardTransparency, cardLayout, nowcastMode, gyroscope, haptics, iconMotion, radarSweep, iconSet, colorCoding,
   } = display
   const [platformTheme, setPlatformTheme] = useState(initialPlatformTheme)
   const [installPrompt, setInstallPrompt] = useState(null)
@@ -199,12 +209,18 @@ function App() {
   const endReorder = useCoverHistory(reordering, () => setReordering(false))
 
   const {
-    location, weather, airQuality, alerts, lastUpdated, searchResults, loading: fetching, error,
+    location, weather: liveWeather, airQuality, alerts: liveAlerts, lastUpdated, searchResults, loading: fetching, error,
     searchCity, selectCity, locateMe, setSearchResults, fetchWeather, restoreReading, reset, clearError, retry,
     reapplyRadar,
   } = useWeather(INITIAL_CITY)
   // Dev ?loading keeps the forecast's loading screen up (utils/devLoading.js).
   const loading = fetching || HOLD_LOADING === 'forecast'
+
+  // While testing, the app shows a made-up forecast in place of the real one, which only the
+  // refreshing and saving below still see.
+  const { weather, stormWeather, alerts } = useMemo(() => (testing && liveWeather
+    ? testForecast({ live: liveWeather, alerts: liveAlerts, test: testing })
+    : { weather: liveWeather, stormWeather: liveWeather, alerts: liveAlerts }), [testing, liveWeather, liveAlerts])
 
   const placeKey = location ? `${location.latitude},${location.longitude}` : ''
   const [reorderPlace, setReorderPlace] = useState(placeKey)
@@ -217,7 +233,7 @@ function App() {
   }, [reordering])
 
   // Launch load, background refresh, and refresh-after-restore (see the hook).
-  const refreshIfStale = useStaleRefresh({ initialCity: INITIAL_CITY, location, weather, lastUpdated, fetchWeather })
+  const refreshIfStale = useStaleRefresh({ initialCity: INITIAL_CITY, location, weather: liveWeather, lastUpdated, fetchWeather })
 
   useLayoutEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -225,8 +241,8 @@ function App() {
   }, [splashPhase, weather, loading, error, navPageUp])
 
   useEffect(() => {
-    if (weather && location && lastUpdated) rememberConditions(location, weather, lastUpdated.getTime())
-  }, [lastUpdated, weather]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (liveWeather && location && lastUpdated) rememberConditions(location, liveWeather, lastUpdated.getTime())
+  }, [lastUpdated, liveWeather]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const {
     radarEnhanced, changeRadarEnhanced, radarMode, changeRadarMode, radarSource, changeRadarSource,
@@ -239,6 +255,13 @@ function App() {
   const { cities, save, remove, isSaved, home, setHome, unsetHome, isHome } = useSavedCities()
   const { recents, addRecent, removeRecent } = useRecentSearches()
   const { notifyEnabled, notifyTypes, permission: notifyPermission, summaryAt: notifySummaryAt, toggleNotifyEnabled, toggleType, setSummaryAt: setNotifySummaryAt } = useNotifications()
+
+  // A place picked on the radar map. Stable, so the memoized radar keeps it.
+  const openRadarPlace = useCallback((place) => {
+    addRecent(place)
+    selectCity(place)
+    window.scrollTo(0, 0)
+  }, [addRecent, selectCity])
 
   const saveCurrent = useCallback(() => save(location), [save, location])
   const removeCurrent = useCallback(() => remove(location), [remove, location])
@@ -274,7 +297,7 @@ function App() {
   }
   const { autoPlace, stopAutoSwitch } = useOpenPlace({
     openTo, home, cities, location, launch: LAUNCH, fetchWeather,
-    busy: showSettings || searchOpen || savedOpen || stormOpen || exploreOpen || !!help,
+    busy: showSettings || searchOpen || savedOpen || stormOpen || exploreOpen || !!help || !!testing,
   })
 
   // Notifications (and the widgets) follow the place the app last opened to by nearest
@@ -392,41 +415,20 @@ function App() {
     return () => document.removeEventListener('keydown', handler)
   }, [isDesktop, weather, loading, searchOpen, webSplash, navPageUp])
 
-  const changePlatformTheme = (mode) => {
-    if (mode === 'web' && IS_PHONE) return
-    if (mode !== 'web' && IS_DESKTOP) return
-    if (mode === platformTheme) return
-    const apply = () => {
-      setPlatformTheme(mode)
-      localStorage.setItem(PLATFORM_THEME_KEY, mode)
-      if (mode === 'web' && showSettings) {
-        clearTimeout(settingsOpenTimer.current)
-        settingsOpenTimer.current = null
-        setSettingsOpening(false)
-        setSettingsClosing(false)
-        setShowSettings(false)
-        setSubView(null)
-        // The style picker lives under Appearance.
-        try { localStorage.setItem('alek-weather-web-settings-section', 'appearance') } catch { /* storage unavailable */ }
-        setWebPage('settings')
-        if (splashPhase !== 'done') setSplashPhase('done')
-        window.scrollTo({ top: 0, behavior: 'auto' })
-        history.go(-(1 + subViewDepth(subView)))
-      }
-    }
-    const ready = mode === 'web' ? loadWebShell() : Promise.resolve()
+  // The full-screen cover: up, `apply` behind it once `ready` has loaded, and away again.
+  const playCover = (to, apply, ready = null) => {
     const switchId = ++styleSwitchRef.current
     const current = () => switchId === styleSwitchRef.current
 
     // Reduced motion: no cover, just the switch.
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      if (mode !== 'web' || loadedWebShell()) apply()
-      else ready.then(() => { if (current()) apply() }, () => { /* stays on this style */ })
+      if (!ready) apply()
+      else ready.then(() => { if (current()) apply() }, () => { /* stays as it was */ })
       return
     }
 
     styleCoverTimers.current.forEach(clearTimeout)
-    setStyleCover({ to: mode, leaving: false })
+    setStyleCover({ to, leaving: false })
     const root = document.documentElement
     const timers = []
     styleCoverTimers.current = timers
@@ -436,9 +438,9 @@ function App() {
       timers.push(setTimeout(() => setStyleCover(null), STYLE_COVER_OUT_MS))
     }
     timers.push(setTimeout(() => {
-      ready.then(() => {
+      Promise.resolve(ready).then(() => {
         if (!current()) return
-        root.dataset.styleCover = mode
+        root.dataset.styleCover = to
         apply()
         // A beat after the switch, so the new style has painted before it shows.
         timers.push(setTimeout(lift, STYLE_COVER_HOLD_MS))
@@ -446,6 +448,68 @@ function App() {
         if (current()) lift()
       })
     }, STYLE_COVER_IN_MS))
+  }
+
+  // Takes Settings down at once, for a change made behind the cover. Returns how many
+  // history entries it leaves to go back over.
+  const dropSettings = () => {
+    if (!showSettings) return 0
+    clearTimeout(settingsOpenTimer.current)
+    settingsOpenTimer.current = null
+    setSettingsOpening(false)
+    setSettingsClosing(false)
+    setShowSettings(false)
+    setSubView(null)
+    return 1 + subViewDepth(subView)
+  }
+
+  const changePlatformTheme = (mode) => {
+    if (mode === 'web' && IS_PHONE) return
+    if (mode !== 'web' && IS_DESKTOP) return
+    if (mode === platformTheme) return
+    const apply = () => {
+      setPlatformTheme(mode)
+      // Testing puts the old style back when it ends.
+      if (!testing) localStorage.setItem(PLATFORM_THEME_KEY, mode)
+      if (mode === 'web' && showSettings) {
+        const steps = dropSettings()
+        // The style picker lives under Appearance.
+        try { localStorage.setItem('alek-weather-web-settings-section', 'appearance') } catch { /* storage unavailable */ }
+        setWebPage('settings')
+        if (splashPhase !== 'done') setSplashPhase('done')
+        window.scrollTo({ top: 0, behavior: 'auto' })
+        history.go(-steps)
+      }
+    }
+    playCover(mode, apply, mode === 'web' && !loadedWebShell() ? loadWebShell() : null)
+  }
+
+  // Three taps on the Alek Studios mark: to the forecast, with the testing menu over it.
+  const startTesting = () => {
+    if (testing) return
+    haptic('heavy')
+    playCover('testing', () => {
+      setTesting({ ...NEW_TEST, at: Date.now(), style: platformTheme, fromSplash: !weather })
+      const steps = dropSettings()
+      if (steps) history.go(-steps)
+      if (webLayout) { setWebPage(null); setWebTab('today', { replace: true }) }
+      if (!weather) handleSplashCitySelect(home ?? recents[0] ?? cities[0] ?? locatedPlace() ?? TEST_PLACE, { remember: false })
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    })
+  }
+
+  // Back to the real weather and the style it was in, behind that style's own cover.
+  const quitTesting = () => {
+    playCover(testing.style, () => {
+      setPlatformTheme(testing.style)
+      setTesting(null)
+      let steps = dropSettings()
+      if (stormOpen) { setStormOpen(false); steps++ }
+      if (steps) history.go(-steps)
+      if (webLayout) setWebPage(null)
+      if (testing.fromSplash) { reset(); setSplashPhase('visible') }
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    })
   }
 
   const settingsReopen = useRef(false)
@@ -489,14 +553,17 @@ function App() {
 
   const closeSubView = () => history.back()
 
+  // Opened from the search page, which stays underneath to come back to.
   const openExplore = () => {
+    if (searchClosing) return
+    document.activeElement?.blur() // puts the phone's keyboard away
     if (!exploreOpen) history.pushState({ overlay: 'explore' }, '')
     setExploreOpen(true)
   }
   const closeExplore = () => history.back()
   const exploreGo = (place) => {
     exploreGoTo.current = place
-    history.go(-(1 + (showSettings ? 1 + subViewDepth(subView) : 0)))
+    history.go(searchOpen ? -2 : -1)
   }
 
   const openHelp = (article = null) => {
@@ -660,7 +727,7 @@ function App() {
         const place = exploreGoTo.current
         exploreGoTo.current = null
         if (place) {
-          if (showSettings) doCloseSettings()
+          if (searchOpen) doCloseSearch()
           // closeNavPage, which is declared further down.
           if (webPage != null) { setWebPage(null); setSubView(null) }
           landFirstPick()
@@ -778,9 +845,9 @@ function App() {
     selectCity(city)
   }
 
-  const handleSplashCitySelect = (city) => {
+  const handleSplashCitySelect = (city, { remember = true } = {}) => {
     landFirstPick()
-    addRecent(city)
+    if (remember) addRecent(city)
     const updated = restoreReading(city)
     if (updated == null) { fetchWeather(city); return }
     refreshIfStale(city, updated)
@@ -801,9 +868,7 @@ function App() {
   const placeLine = location
     ? [location.name, location.admin1 && location.admin1 !== location.name ? location.admin1 : null].filter(Boolean).join(', ')
     : ''
-  const placeDate = weather
-    ? new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...(weather.timezone ? { timeZone: weather.timezone } : {}) })
-    : ''
+  const placeDay = (style) => new Date().toLocaleDateString('en-US', { weekday: style, month: style, day: 'numeric', ...(weather?.timezone ? { timeZone: weather.timezone } : {}) })
 
   // Also the way out of a failed fetch, which has no forecast to drop.
   const handleLogoClick = () => {
@@ -848,13 +913,18 @@ function App() {
       ? `${toTemp(tabTemp, unit)}° ${tabCond} · ${tabPlace} · Alek Weather`
       : 'Alek Weather'
   }, [weather, tabTemp, tabCond, tabPlace, unit])
-  const { state: brandEvent, alerts: stormAlerts } = useStormCenter({ weather, alerts, liveCode, placeKey })
-  const [stormPageOpen, setStormPageOpen] = useStormView(brandEvent, placeKey)
-  const stormMode = webLayout && !!brandEvent && !!weather && stormPageOpen
-  const stormOffer = webLayout && !!brandEvent && !!weather && !stormPageOpen
-  const phoneStorm = !webLayout && !!brandEvent && !!weather
-  const stormBannerTint = brandEvent ? stormTint(sortAlerts(stormAlerts).find(isStormAlert), brandEvent.kind) : null
-  const phoneStormTint = phoneStorm ? stormBannerTint : null
+  // The Storm Center holds on to a storm for a while after it goes, so each one tested
+  // counts as a place of its own.
+  const stormKey = testing ? `${placeKey}#${testing.storm}#${testing.sky}` : placeKey
+  const stormClear = radarEnhanced ? (stormWeather?.radarClear ?? null) : null
+  const stormCode = stormWeather ? liveWeatherCode(stormWeather.current, stormWeather.minutely_15, stormClear) : null
+  const { state: stormState, alerts: stormAlerts } = useStormCenter({ weather: stormWeather, alerts, liveCode: stormCode, placeKey: stormKey })
+  const brandEvent = testing?.storm === 'off' ? null : stormState
+  const [stormPageOpen, setStormPageOpen] = useStormView(brandEvent, stormKey)
+  const stormMode = webLayout && !!weather && stormPageOpen
+  const phoneStorm = !webLayout && !!weather
+  const stormColor = stormTint(sortAlerts(stormAlerts).find(isStormAlert), brandEvent?.kind)
+  const phoneStormTint = phoneStorm && brandEvent ? stormColor : null
   const headerAlerts = !webLayout && weather && alerts?.length ? sortAlerts(alerts) : null
   const headerAlert = headerAlerts?.[0] ?? null
   const openHeaderAlert = () => {
@@ -866,6 +936,24 @@ function App() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     document.querySelector('.alerts-card')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
   }
+  // Beside the docked reading: the official alerts first, else the storm. An alert's own
+  // page leads on to the Storm Center.
+  const dockTail = webLayout ? null : headerAlert ? (
+    <button
+      type="button"
+      className="header-now-tail"
+      style={{ '--sc-tint': resolveStyle(headerAlert.properties).color }}
+      onClick={openHeaderAlert}
+      aria-label={headerAlerts.length === 1
+        ? `Weather alert: ${headerAlert.properties?.event ?? 'alert'}`
+        : `${headerAlerts.length} weather alerts`}
+    >
+      <TriangleAlert size={19} strokeWidth={2.2} aria-hidden="true" />
+      {headerAlerts.length > 1 && <span className="header-now-count" aria-hidden="true">{headerAlerts.length}</span>}
+    </button>
+  ) : brandEvent ? (
+    <StormDockButton event={brandEvent} tint={phoneStormTint} still={!weatherAnimations} onOpen={openStormCenter} />
+  ) : null
   // The most pressing alert in effect here, for the Alek Weather mark's glow.
   const topAlert = webLayout ? sortAlerts(stormAlerts)[0] ?? null : null
 
@@ -891,7 +979,8 @@ function App() {
   if (!holdSplash && shownLocal !== liveLocal) setShownLocal(liveLocal)
   const [shownRecents, setShownRecents] = useState(recents)
   if (!holdSplash && shownRecents !== recents) setShownRecents(recents)
-  const localCond     = holdSplash ? shownLocal : liveLocal
+  const splashCond    = holdSplash ? shownLocal : liveLocal
+  const localCond     = splashCond && testing ? testSplash(splashCond, testing) : splashCond
   const splashRecents = holdSplash ? shownRecents : recents
   const splashSkyC  = localCond && weatherAnimations ? skyClass(localCond.code, localCond.isDay) : ''
   const splashIcon  = localCond ? getWeatherInfo(localCond.code, !localCond.isDay, localCond.severe) : null
@@ -940,7 +1029,7 @@ function App() {
 
   const skyBgRef = useRef(null)
   useBootSkyMemory({
-    skyBgRef, hasWeather: !!weather, splashOwnsSky, darkMode, skyC, weatherAnimations,
+    skyBgRef, hasWeather: !!weather && !testing, splashOwnsSky, darkMode, skyC, weatherAnimations,
     skyLat: location?.latitude, skyLon: location?.longitude,
   })
 
@@ -956,7 +1045,7 @@ function App() {
     hourly:  <HourlyForecast hourly={weather.hourly} daily={weather.daily} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.hourly} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />,
     daily:   <DailyForecast daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.daily} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} yesterday={weather.yesterday} airQuality={airQuality} />,
     details: <WeatherDetails latitude={weather.latitude} longitude={weather.longitude} current={weather.current} daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding.details} order={shownTiles} />,
-    radar:   <WeatherRadar location={location} timezone={weather.timezone} mode={radarMode} source={radarSource} sky={weatherAnimations ? skyC : ''} rainFx={weatherAnimations && webLayout} snow={isSnowing(weather.current)} metric={units?.visibility === 'km'} />,
+    radar:   <WeatherRadar location={location} timezone={weather.timezone} mode={radarMode} source={radarSource} sky={weatherAnimations ? skyC : ''} rainFx={weatherAnimations && webLayout} snow={isSnowing(weather.current)} metric={units?.visibility === 'km'} unit={unit} onOpenPlace={openRadarPlace} onSourceChange={changeRadarSource} />,
     nowcast: webLayout
       ? <PrecipNowcast minutely={weather.minutely_15} currentTime={weather.current.time} mode={nowcastMode} current={weather.current} radarClear={radarClear} radarTrend={radarTrend} />
       : <RainSoon info={rainTile} />,
@@ -981,15 +1070,16 @@ function App() {
   // Home is the radar map too (but not while the Storm Center stands in for it).
   const radarPageUp = webLayout && !!weather && !navPageUp && webTab === 'today' && !stormMode && (headerTabs || splashPhase === 'exit')
   const tabsDisabled = !weather && !navCity && !forecastFailed
-  // While a storm is on, the Storm Center gets its own tab to the right of Home.
+  // The Storm Center has its own tab to the right of Home. It glows while a storm is on.
   const stormTabKind = webLayout && brandEvent && weather ? brandEvent.kind : null
   const stormTabLabel = stormTabKind ? brandEvent.label : null
+  const stormTabReady = webLayout && !!weather
   const navTabs = useMemo(() => {
-    const tabs = stormTabKind
-      ? [...WEB_TABS, { id: STORM_TAB, label: 'Storm Center', title: stormTabLabel, className: `web-tab--event web-tab--${stormTabKind}` }]
+    const tabs = stormTabReady
+      ? [...WEB_TABS, { id: STORM_TAB, label: 'Storm Center', title: stormTabLabel ?? undefined, className: stormTabKind ? `web-tab--event web-tab--${stormTabKind}` : undefined }]
       : WEB_TABS
     return tabsDisabled ? tabs.map((t) => ({ ...t, disabled: true })) : tabs
-  }, [tabsDisabled, stormTabKind, stormTabLabel])
+  }, [tabsDisabled, stormTabReady, stormTabKind, stormTabLabel])
   const navActive = navPageUp ? webPage
     : webSplash && splashPhase === 'visible' && !loading && !splashHold ? 'home'
     : stormMode ? STORM_TAB : webTab
@@ -999,6 +1089,7 @@ function App() {
     firstPickRef.current = false
     // The Storm Center tab is Home's other view, not a tab of its own in the address.
     if (id === STORM_TAB) {
+      askStormIntro()
       if (!stormMode) setStormPageOpen(true)
       if (webTab !== 'today') setWebTab('today')
       return
@@ -1058,20 +1149,6 @@ function App() {
   const navOwnsCorners = webLayout && showNav
 
   useEffect(() => {
-    if (!webLayout) return
-    const root = document.documentElement
-    const ro = new ResizeObserver(() => {
-      const gutter = Math.max(0, Math.round(window.innerWidth - root.getBoundingClientRect().width))
-      if (gutter > 0) root.style.setProperty('--scrollbar-w', `${gutter}px`)
-    })
-    ro.observe(root)
-    return () => {
-      ro.disconnect()
-      root.style.removeProperty('--scrollbar-w')
-    }
-  }, [webLayout])
-
-  useEffect(() => {
     const el = headerRef.current
     if (!el || !headerTabs) return
     const ro = new ResizeObserver(([entry]) => {
@@ -1084,11 +1161,11 @@ function App() {
 
   const settingsProps = {
     onHelpOpen: () => openHelp(),
+    onSecret: startTesting,
     // Settings, About, Quick guides: back to Home with that ? card open.
     onHelpTipOpen: webLayout ? (topic) => { showHelpTip(topic); handleNavTab('today') } : undefined,
-    onExploreOpen: openExplore,
     darkMode,
-    onDarkModeChange: display.changeDarkMode,
+    onDarkModeChange: testing ? (v) => patchTest({ darkMode: v }) : display.changeDarkMode,
     platformTheme,
     onPlatformThemeChange: changePlatformTheme,
     materialColor,
@@ -1107,7 +1184,7 @@ function App() {
     onColorCodingToggle: display.toggleColorCoding,
     onColorCodingAll: display.setAllColorCoding,
     weatherAnimations,
-    onWeatherAnimationsChange: display.changeWeatherAnimations,
+    onWeatherAnimationsChange: testing ? (v) => patchTest({ effects: v }) : display.changeWeatherAnimations,
     iconMotion,
     onIconMotionChange: display.changeIconMotion,
     radarSweep,
@@ -1152,6 +1229,8 @@ function App() {
       tab={webTab}
       onNavigate={setWebTab}
       weather={weather}
+      stormWeather={stormWeather}
+      testScene={testing ? testScene(testing) : null}
       location={location}
       airQuality={airQuality}
       alerts={alerts}
@@ -1171,6 +1250,7 @@ function App() {
       places={cities}
       home={home}
       onPlaceSelect={(city) => { addRecent(city); fetchWeather(city) }}
+      onOpenPlace={openRadarPlace}
       saved={isSaved(location)}
       onSave={saveCurrent}
       onRemove={removeCurrent}
@@ -1180,21 +1260,17 @@ function App() {
       onSetHome={setHomeCurrent}
       onUnsetHome={unsetHome}
       onRefresh={refreshInPlace}
-      stormKind={stormMode ? brandEvent.kind : null}
-      stormLabel={stormMode ? brandEvent.label : null}
-      stormPhase={stormMode ? brandEvent.mode : null}
-      stormScore={stormMode ? brandEvent.score : null}
+      stormOpen={stormMode}
+      stormKind={brandEvent?.kind ?? null}
+      stormLabel={brandEvent?.label ?? null}
+      stormColor={stormColor}
       onStormClose={() => setStormPageOpen(false)}
-      stormOfferKind={stormOffer ? brandEvent.kind : null}
-      stormOfferLabel={stormOffer ? brandEvent.label : null}
-      stormOfferPhase={stormOffer ? brandEvent.mode : null}
-      stormOfferTint={stormOffer ? stormBannerTint : null}
-      onStormOpen={() => setStormPageOpen(true)}
       homeReset={homeReset}
     />
   ) : (
     <>
       <div className="weather-left" hidden={reordering}>
+        {phoneStorm && brandEvent && <StormLine event={brandEvent} tint={phoneStormTint} onOpen={openStormCenter} />}
         <WeatherAlerts
           alerts={alerts}
           location={location}
@@ -1311,10 +1387,17 @@ function App() {
       {weather && !weatherAnimations && <div className="calm-wash" data-sky={skyC} aria-hidden="true" />}
     <div
       className={`app${weatherAnimations && levelC ? ` ${levelC}` : ''}${!weatherAnimations ? ' no-effects' : ''}${weather && weatherAnimations ? ' sky-active' : ''}${weather && weatherAnimations && skyToneLight ? ' sky-tone-light' : ''}${headerTabs ? ' app--web-tabs' : ''}${radarPageUp ? ' app--web-radar' : ''}${webSplash ? ' app--web-splash' : ''}${webSplash && splashPhase === 'exit' ? ' app--web-splash-exit' : ''}${webLayout && splashPhase !== 'visible' ? ' app--revealed' : ''}${!webLayout && splashPhase === 'visible' ? ' app--splash-cover' : ''}${!webLayout && splashPhase === 'exit' ? ' app--splash-exit' : ''}${splashPhase === 'enter' ? ' app--splash-enter' : ''}${!webLayout && (splashPhase === 'exit' || splashPhase === 'enter' || (splashPhase === 'visible' && weather)) ? ' app--splash-handoff' : ''}${headerOnSplash ? ' app--on-splash' : ''}`}
-      style={weather && weatherAnimations ? SKY_CARD_VARS[skyC] : undefined}
+      style={weather && weatherAnimations ? SKY_APP_VARS[skyC] : undefined}
       data-sky={weather && !weatherAnimations ? skyC : undefined}
     >
-      <header ref={headerRef} className={`app-header${!weather && !showNav ? ' app-header--no-city' : ''}${showNav ? ' app-header--tabs' : ''}${placeInHeader ? ' app-header--float' : ''}${placeInHeader && scrolledDown ? ' app-header--scrolled' : ''}${phoneStorm && !navOwnsCorners ? ' app-header--storm' : ''}`}>
+      <header ref={headerRef} className={`app-header${!weather && !showNav ? ' app-header--no-city' : ''}${showNav ? ' app-header--tabs' : ''}${placeInHeader ? ' app-header--float' : ''}${placeInHeader && scrolledDown ? ' app-header--scrolled' : ''}`}>
+        {placeInHeader && (
+          <HeaderCover
+            sky={weatherAnimations ? skyC : ''}
+            mirror={weatherAnimations && platformTheme === 'android'}
+            shown={scrolledDown}
+          />
+        )}
         <button
           className={`header-icon-btn${searchHolding ? ' header-icon-btn--holding' : ''}${searchSweeping ? ' is-searching' : ''}${navOwnsCorners ? ' header-btn--gone' : ''}`}
           style={{ '--long-press-ms': `${LONG_PRESS_MS}ms`, '--glass-sweep-ms': `${SEARCH_OPEN_MS}ms` }}
@@ -1339,22 +1422,6 @@ function App() {
             })()}
           </span>
         </button>
-        {headerAlert && placeInHeader && !navOwnsCorners && (
-          <button
-            type="button"
-            className={`header-icon-btn alert-hdr-btn${scrolledDown ? ' is-shown' : ''}`}
-            style={{ '--alert-color': resolveStyle(headerAlert.properties).color }}
-            onClick={openHeaderAlert}
-            tabIndex={scrolledDown ? 0 : -1}
-            aria-hidden={scrolledDown ? undefined : 'true'}
-            aria-label={headerAlerts.length === 1
-              ? `Weather alert: ${headerAlert.properties?.event ?? 'alert'}`
-              : `${headerAlerts.length} weather alerts`}
-          >
-            <TriangleAlert size={20} strokeWidth={2.3} aria-hidden="true" />
-            {headerAlerts.length > 1 && <span className="alert-hdr-count" aria-hidden="true">{headerAlerts.length}</span>}
-          </button>
-        )}
         <div className="app-title-wrapper">
           <span
             className={`app-title${placeInHeader ? ' app-title--behind-place' : ''}${splashPhase === 'visible' || splashPhase === 'enter' ? ' app-title--splash' : ''}${splashPhase === 'exit' ? ' app-title--splash-exit' : ''}${splashPhase === 'done' && weather ? ' app-title--home' : ''}${showNav ? ' app-title--handed-off' : ''}`}
@@ -1373,10 +1440,10 @@ function App() {
                 role="button"
                 tabIndex={0}
                 onKeyDown={pressOnKey(handleLogoClick)}
-                aria-label={`${placeLine}, ${placeDate}. Go to home`}
+                aria-label={`${placeLine}, ${placeDay('long')}. Go to home`}
               >
-                <span className="app-place-name">{placeLine}</span>
-                <span className="app-place-date">{placeDate}</span>
+                <span className="app-place-name" style={{ '--place-len': placeLine.length }}>{placeLine}</span>
+                <span className="app-place-date">{placeDay('short')}</span>
               </span>
             </span>
           )}
@@ -1385,19 +1452,20 @@ function App() {
             const t = toTemp(weather.current.temperature_2m, unit)
             return (
               <span className="header-now-wrap">
-                <button
-                  ref={nowRef}
-                  type="button"
-                  className="header-now header-now-box"
-                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  aria-label={`${t}°${unit}, ${now.label}. Back to top`}
-                >
-                  <span className="header-now-temp" ref={nowSpaceRef}>{t}<span className="header-now-unit">°{unit}</span></span>
-                  <span className="header-now-icon" />
-                </button>
-                <span className="header-now-fly header-now-box" ref={flyRef} aria-hidden="true">
+                {/* useHeaderDock lifts `inert` once the reading has landed. */}
+                <span ref={nowRef} className="header-now header-now-box" inert>
+                  <button
+                    type="button"
+                    className="header-now-read"
+                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                    aria-label={`${t}°${unit}, ${now.label}. Back to top`}
+                  >
+                    <span className="header-now-temp" ref={nowSpaceRef}>{t}<span className="header-now-unit">°{unit}</span></span>
+                    <span className="header-now-icon" />
+                  </button>
+                  {dockTail}
+                </span>
+                <span className={`header-now-fly header-now-box${dockTail ? ' header-now-fly--tail' : ''}`} ref={flyRef} aria-hidden="true">
                   <span className="header-now-temp" ref={flyTempRef}>{t}<span className="header-now-unit" ref={flyUnitRef}>°{unit}</span></span>
                   <span className="header-now-icon" ref={flyIconRef}><WeatherIcon id={now.icon} /></span>
                 </span>
@@ -1465,9 +1533,6 @@ function App() {
             onSetHome={setHomeCurrent}
             onUnsetHome={unsetHome}
           />
-        )}
-        {phoneStorm && !navOwnsCorners && (
-          <StormHeaderButton event={brandEvent} tint={phoneStormTint} onOpen={openStormCenter} />
         )}
         <button
           className={`settings-btn${settingsOpening ? ' is-opening' : ''}${navOwnsCorners ? ' header-btn--gone' : ''}`}
@@ -1584,7 +1649,7 @@ function App() {
                 unit={unit}
                 exiting={splashPhase === 'exit'}
                 busy={loading || splashHold}
-                active={splashPhase === 'visible' && !showSettings && !savedOpen && !searchOpen && !splashSaved}
+                active={splashPhase === 'visible' && !showSettings && !savedOpen && !searchOpen && !splashSaved && !exploreOpen}
                 showSaved={splashSaved}
                 onCloseSaved={closeSplashSaved}
                 onSelect={handleSplashCitySelect}
@@ -1594,6 +1659,7 @@ function App() {
                 searchResults={searchResults}
                 onSelectResult={handleSplashSearchSelect}
                 onUseLocation={() => { landFirstPick(); locateMe() }}
+                onExplore={openExplore}
                 onClearSearch={() => setSearchResults([])}
                 isSaved={isSaved}
                 isHome={isHome}
@@ -1676,6 +1742,7 @@ function App() {
                 onSelect={handleSelectCity}
                 onSelectPlace={handleSavedCitySelect}
                 onUseLocation={handleUseLocation}
+                onExplore={openExplore}
                 recents={recents}
                 onRemoveRecent={removeRecent}
                 cities={cities}
@@ -1703,6 +1770,7 @@ function App() {
                 unit={unit}
                 onSelect={handleSelectCity}
                 onUseLocation={handleUseLocation}
+                onExplore={openExplore}
                 onClear={() => { setSearchResults([]); setSearchInitialQuery('') }}
                 onActivate={() => {}}
                 recents={recents}
@@ -1776,18 +1844,18 @@ function App() {
       {!IS_ANDROID_APP && !webUpdateReady && splashPhase === 'done' && <ApkPrompt />}
       {stormOpen && !webLayout && weather && location && (
         <StormSheet
+          tint={stormColor}
           onClose={closeStormCenter}
           onNavigate={stormNavigate}
           stormKind={brandEvent?.kind ?? null}
           stormLabel={brandEvent?.label ?? null}
-          stormPhase={brandEvent?.mode ?? null}
-          stormScore={brandEvent?.score ?? null}
-          weather={weather}
+          weather={stormWeather}
+          testScene={testing ? testScene(testing) : null}
           location={location}
           alerts={stormAlerts}
           unit={unit}
           units={units}
-          radarClear={radarClear}
+          radarClear={stormClear}
           radarTrend={radarTrend}
           nowcastMode={nowcastMode}
           radarMode={radarMode}
@@ -1805,7 +1873,10 @@ function App() {
         />
       )}
       {exploreOpen && (
-        <ExplorePage unit={unit} units={units} onClose={closeExplore} onGo={exploreGo} />
+        <ExplorePage
+          unit={unit} units={units} onClose={closeExplore} onGo={exploreGo}
+          sheet={!webLayout} sky={splashOwnsSky} backdrop={!searchOpen}
+        />
       )}
       {help && (
         <HelpPage
@@ -1816,16 +1887,30 @@ function App() {
       )}
       <div id="alert-portal-root" />
     </div>
+      {testing && (
+        <TestMenu
+          test={testing}
+          onChange={patchTest}
+          look={{ style: platformTheme, darkMode, effects: weatherAnimations }}
+          onStyle={webLayout ? null : changePlatformTheme}
+          stormOpen={webLayout ? stormMode : stormOpen}
+          onStorm={webLayout
+            ? () => handleNavTab(stormMode ? 'today' : STORM_TAB)
+            : stormOpen ? closeStormCenter : openStormCenter}
+          ready={!!weather && !!location && !loading}
+          onQuit={quitTesting}
+        />
+      )}
       {styleCover && (
         <div
           className={`style-cover style-cover--${styleCover.to}${styleCover.leaving ? ' leaving' : ''}`}
           style={{ '--style-cover-in': `${STYLE_COVER_IN_MS}ms`, '--style-cover-out': `${STYLE_COVER_OUT_MS}ms` }}
           role="status"
-          aria-label={`Switching to the ${STYLE_NAMES[styleCover.to]} style`}
+          aria-label={styleCover.to === 'testing' ? 'Switching to testing' : `Switching to the ${STYLE_NAMES[styleCover.to]} style`}
         >
           <div className="style-cover-inner">
             <StyleCoverArt to={styleCover.to} />
-            <span className="style-cover-mark">Theme switching to…</span>
+            <span className="style-cover-mark">{styleCover.to === 'testing' ? 'Switching to…' : 'Theme switching to…'}</span>
             <span className="style-cover-name">{STYLE_NAMES[styleCover.to]}</span>
           </div>
         </div>

@@ -1,0 +1,179 @@
+/* The pages behind the Briefing's chips (ChipDetails.jsx): what to wear through the day,
+   and the hours or days behind a hazard or a heads-up. */
+/* ── Clothing: straight on the page, no cards, so the charts get its full width ── */
+.wear-switch .glance-switch-btn {
+  min-height: 38px;
+  font-size: 14px;
+}
+.wear-switch .glance-switch-btn[aria-pressed="false"] { color: var(--text-secondary); }
+.wear-lead {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+.wear-note {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.wear-chart-wrap {
+  min-height: 202px; /* the chart's, so nothing moves when it's measured */
+  margin-top: 20px;
+}
+/* Morning, afternoon and evening over the hours they cover. */
+.wear-parts {
+  display: flex;
+  height: 20px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-secondary);
+}
+.wear-parts > span { flex: none; white-space: nowrap; }
+.wear-chart { position: relative; }
+.wear-chart > svg {
+  display: block;
+  border-radius: 0 0 12px 12px;
+}
+.wear-block-fill { fill: color-mix(in srgb, var(--wear-c) 36%, transparent); }
+.wear-part-line {
+  stroke: var(--text-primary);
+  stroke-opacity: 0.18;
+  stroke-dasharray: 3 4;
+}
+.wear-curve {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.wear-dot { fill: var(--text-primary); }
+.wear-temp {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-primary);
+}
+.wear-blocks {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  height: 56px;
+}
+.wear-block {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.wear-block > svg { flex: none; }
+.wear-hours {
+  position: relative;
+  height: 18px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.wear-hour {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.wear-hour--start { transform: none; }
+.wear-hour--end { transform: translateX(-100%); }
+
+/* What each icon is: every piece the day shown calls for. */
+.wear-key {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 14px 10px;
+  margin: 0;
+  padding: 18px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+  list-style: none;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.wear-key > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.wear-key svg { flex: none; color: var(--text-primary); }
+
+/* One row per hour or day: when, a mark, the reading. */
+.chip-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.chip-rows--sub .chip-row { grid-template-columns: 46px minmax(0, 1fr) 46px 62px; }
+.chip-row--on { color: var(--text-primary); }
+.chip-row-value {
+  text-align: right;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chip-row--on :is(.chip-row-when, .chip-row-value) { font-weight: 700; }
+.chip-row-sub {
+  text-align: right;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+.chip-row-track {
+  position: relative;
+  height: 8px;
+}
+.chip-row-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--chip-c, var(--accent)) 35%, transparent);
+}
+/* A temperature has no zero to grow from, so it's a dot on a line. */
+.chip-row-track--dot::before {
+  content: '';
+  position: absolute;
+  inset: 3.5px 0 auto;
+  height: 1px;
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+}
+.chip-row-dot {
+  position: absolute;
+  top: -1px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--chip-c, var(--accent)) 45%, var(--text-tertiary));
+}
+.chip-row--on :is(.chip-row-bar, .chip-row-dot) { background: var(--chip-c, var(--accent)); }

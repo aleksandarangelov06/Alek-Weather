@@ -1,23 +1,24 @@
 import { useSyncExternalStore } from 'react'
 
-// The ? help cards on the desktop layout: which ones the person has hidden,
-// and the one Settings asked to show next. Kept apart from the cards themselves
-// so Settings can list them without loading their pictures.
+// The desktop layout's help: one ? on the map, whose card covers these topics. Here is
+// whether the person has hidden it, and the topic Settings asked to show next. Kept apart
+// from the card itself so Settings can list the topics without loading their pictures.
 
 export const HELP_TOPICS = [
-  { id: 'radar', title: 'The radar map', desc: 'Moving around the map and playing the radar loop.' },
-  { id: 'layers', title: 'Radar sites and layers', desc: 'Locking onto a radar site, alert areas and the storm outlook.' },
-  { id: 'logo', title: 'The Alek Weather logo', desc: 'Getting back to Home, and how it shows the weather and alerts.' },
-  { id: 'place', title: 'The location card', desc: 'Saving a place, making it Home and switching places.' },
+  { id: 'radar', short: 'Radar', title: 'The radar map', desc: 'Moving around the map and playing the radar loop.' },
+  { id: 'layers', short: 'Layers', title: 'Radar sites and layers', desc: 'Locking onto a radar site, alert areas and the storm outlook.' },
+  { id: 'logo', short: 'Logo', title: 'The Alek Weather logo', desc: 'Getting back to Home, and how it shows the weather and alerts.' },
+  { id: 'place', short: 'Location', title: 'The location card', desc: 'Saving a place, making it Home and switching places.' },
 ]
 
 const KEY = 'alek-weather-help-hidden'
 
+// Kept as a list from when every topic had a ? of its own: hiding them all counts.
 let hidden = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return new Set(Array.isArray(v) ? v : [])
-  } catch { return new Set() }
+    return Array.isArray(v) && HELP_TOPICS.every((h) => v.includes(h.id))
+  } catch { return false }
 })()
 let pending = null
 let version = 0
@@ -28,32 +29,28 @@ const changed = () => {
   subs.forEach((fn) => fn())
 }
 const save = () => {
-  try { localStorage.setItem(KEY, JSON.stringify([...hidden])) } catch { /* storage off */ }
+  try { localStorage.setItem(KEY, JSON.stringify(hidden ? HELP_TOPICS.map((h) => h.id) : [])) } catch { /* storage off */ }
 }
 const subscribe = (fn) => {
   subs.add(fn)
   return () => subs.delete(fn)
 }
 
-export function useHelpTip(topic) {
+export function useHelpGuide() {
   useSyncExternalStore(subscribe, () => version)
-  return { hidden: hidden.has(topic), pending: pending === topic }
+  return { hidden, pending }
 }
 
-// "Hide this tip": the ? goes away until Settings brings it back.
-export function hideHelpTip(topic) {
-  hidden = new Set(hidden).add(topic)
+// The ? goes away until Settings brings it back.
+export function hideHelpGuide() {
+  hidden = true
   save()
   changed()
 }
 
-// From Settings: bring the ? back and open its card as soon as it's on screen.
+// From Settings: bring the ? back and open its card on this topic as soon as it's on screen.
 export function showHelpTip(topic) {
-  if (hidden.has(topic)) {
-    hidden = new Set(hidden)
-    hidden.delete(topic)
-    save()
-  }
+  if (hidden) { hidden = false; save() }
   pending = topic
   changed()
 }

@@ -6,18 +6,18 @@ That check exists because forecast models are often wrong about right now. Open-
 
 [Web app](https://aleksandarangelov06.github.io/Alek-Weather/) · [Android APK](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) · [Releases](https://github.com/aleksandarangelov06/Alek-Weather/releases)
 
-Current release: web 4.0.9 Beta, Android 2.9 Beta.
+Current release: web 4.1.0 Beta, Android 3.0 Beta.
 
 ## What it does
 
 The main screen opens on the temperature, with the sky, its name and today's high and low beside it. "Feels like" only shows when it's 3° or more away from the reading. A stack of cards follows. By default, from the top:
 
-- **Briefing**: the day in words. A headline about what's different (rain and when, colder or warmer than the day before), what to wear when you head out, and anything to watch out for. For tomorrow it also has the high, the low and the morning, afternoon and evening. It covers today until sunset, then tomorrow. **More** opens the comparison with the day before, ratings for being outdoors, driving and exercise, and the full list of what to expect. On a wide screen it sits under the current conditions (and the radar, in the web layout).
+- **Briefing**: the day in words. A headline about what's different (rain and when, colder or warmer than the day before), what to wear when you head out, and anything to watch out for. For tomorrow it also has the high, the low and the morning, afternoon and evening. It covers today until sunset, then tomorrow. **More** opens the comparison with the day before, ratings for being outdoors, driving and exercise, and the full list of what to expect. On a phone, tap a chip for more: the clothing opens what to wear through the day, "Unusually warm" opens Averages, and a hazard opens its hours. On a wide screen it sits under the current conditions (and the radar, in the web layout).
 - **Precipitation**: the next hour in 15-minute steps. It also says when rain or snow has just started or stopped.
 - **Hourly forecast**: a timeline you can switch between temperature, feels like, chance of rain, wind, humidity and UV. A strip down its side shows the sky hour by hour, one band per stretch of the same weather, each named once.
-- **7-day forecast**: tap a day to see its hours. A day's chance of rain or snow shows from 20% up.
+- **7-day forecast**: tap a day for its page: a sentence on what it's like, then its hours on the same timeline as the hourly forecast, one reading at a time. Today starts from now. A day's chance of rain or snow shows from 20% up.
 - **Radar**: tap to open it full screen.
-- **Details**: a two-column list of precipitation, storms, humidity, wind, pressure, visibility, the next sunrise or sunset, UV index, air quality, pollen, and how today compares with normal. Pollen only shows where Open-Meteo publishes it, which is Europe. A reading is only colored when it's worth noticing, like air quality above 50 or UV of 6 and up.
+- **Details**: a two-column list of precipitation, storms, humidity, wind, pressure, visibility, the next sunrise or sunset, UV index, air quality, and how today compares with normal. With color coding on, each reading takes the color of its level, the same one its full page uses.
 
 The order is yours. Tap "Edit layout" at the bottom of the forecast to drag them around or hide the first two. The rows inside Details can be put in any order too, under Settings > Tiles > Details.
 
@@ -27,7 +27,7 @@ Each Details row opens into a full page with more behind it: today's rain total 
 
 ### Places and alerts
 
-Search for anywhere, or use your current location. Holding the search button skips the search page and locates you. You can save places and make one Home, which is what the app opens on.
+Search for anywhere, or use your current location. Holding the search button skips the search page and locates you. You can save places and make one Home, which is what the app opens on. **Explore**, at the bottom of the search page, finds places by the weather they're having now, from heavy rain to clear nights, and lists the notable US alerts.
 
 With no forecast open, the home screen shows your location and saved places as cards with their current weather. Hold a card for more options.
 
@@ -36,6 +36,8 @@ Active NWS alerts show up above the forecast. Open one to read it in full and se
 ### Radar
 
 In the US the radar timeline plays observed frames first, then carries on into the HRRR model's forecast. By default it uses NOAA's MRMS national mosaic when zoomed out and switches to the nearest NEXRAD station up close. Outside the US it's RainViewer, observed frames only.
+
+Hold a spot on the full-size map (or right-click it) to see the place there and its weather now, and to open its forecast.
 
 You can pin it to one source in Settings > Radar:
 
@@ -47,7 +49,7 @@ The same screen has the timeline setting (observed and forecast on one scrubber,
 
 ### Looks
 
-There are three styles: iOS, with frosted-glass cards; Android, using Material You colors; and Web, a desktop and tablet layout built around Home, a full-window radar map with the forecast beside it. During a storm a Storm Center tab appears next to Home. Web isn't offered on phones because its header doesn't fit.
+There are three styles: iOS, with frosted-glass cards; Android, using Material You colors; and Web, a desktop and tablet layout built around Home, a full-window radar map with the forecast beside it. Next to Home is the Storm Center tab, which glows while a storm is on or near. On the other two styles it opens from a line under the date while a storm is on or near. Web isn't offered on phones because its header doesn't fit.
 
 Each style has light and dark themes. On Android 12 and later, the Android app can also take its colors from your wallpaper.
 
@@ -108,6 +110,7 @@ Everything is free and public, and nothing needs an API key.
 | [RainViewer](https://www.rainviewer.com/api.html) | Radar outside the US, and the fallback |
 | [OpenFreeMap](https://openfreemap.org/) | The map under the radar |
 | [BigDataCloud](https://www.bigdatacloud.com/) | The name of the place you're standing in |
+| [Nominatim](https://nominatim.org/) (OpenStreetMap) | The name of a spot picked on the radar map |
 | Google Fonts | Google Sans and Inter |
 
 ## Settings
@@ -120,7 +123,7 @@ On a phone, Settings is laid out like this. The Web style has the same options, 
   - Color Coding: per card (hourly, 7-day, insight, details), plus a heat glow and a frozen effect at the extremes.
   - Weather Effects: the animated sky, and gyroscope tilt on phones.
   - Icons: color or line, animated or not.
-- **Units**: °F/°C; wind in mph, km/h, m/s or knots; pressure in inHg, hPa or mmHg; visibility in miles or km; precipitation in inches or mm. Switching doesn't refetch anything.
+- **Units**: °F/°C; wind in mph, km/h, m/s or knots; pressure in inHg, hPa or mmHg; distance (visibility, and how far away rain is on the radar card) in miles or km; precipitation in inches or mm. Switching doesn't refetch anything.
 - **Tiles**
   - Precipitation: on, off, or auto (only when it's raining or about to be).
   - Radar: timeline, Enhanced accuracy and source.
@@ -205,8 +208,6 @@ A few things that aren't obvious from the file names:
 - reading dBZ out of MRMS colors, using real colors from the calibration
 - the radar's two-sweep logic, wet-bulb rain or snow, and intensity from radar strength
 - the Briefing's headline, outfit and parts of the day, and its comparisons and activity ratings
-- which US radar region a location falls in
-- pollen levels and the pollen outlook
 
 `gradlew test` in `android/` runs the Kotlin tests for the notification rules, including rain starting soon.
 
@@ -253,11 +254,11 @@ For the Android app:
 
 There are no accounts, ads or analytics. Settings, places and cached forecasts stay in the browser's or app's own storage, and Settings > Delete all data wipes them.
 
-To get a forecast, the app sends the place's coordinates to the weather services in the table above. If you use your current location, the coordinates also go to BigDataCloud to get the place's name. The Android app only asks for location so it can show local weather, and its notifications are worked out on the phone from the same public services.
+To get a forecast, the app sends the place's coordinates to the weather services in the table above. If you use your current location, the coordinates also go to BigDataCloud to get the place's name. A spot you hold on the radar map goes to OpenStreetMap's Nominatim for its name. The Android app only asks for location so it can show local weather, and its notifications are worked out on the phone from the same public services.
 
 ## Credits
 
-Weather data from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), the [National Weather Service](https://www.weather.gov/) and NOAA, the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/) at Iowa State, and [RainViewer](https://www.rainviewer.com/). Maps from [OpenFreeMap](https://openfreemap.org/), using [OpenMapTiles](https://openmaptiles.org/) and [OpenStreetMap](https://www.openstreetmap.org/copyright) data. Place names from [BigDataCloud](https://www.bigdatacloud.com/).
+Weather data from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), the [National Weather Service](https://www.weather.gov/) and NOAA, the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/) at Iowa State, and [RainViewer](https://www.rainviewer.com/). Maps from [OpenFreeMap](https://openfreemap.org/), using [OpenMapTiles](https://openmaptiles.org/) and [OpenStreetMap](https://www.openstreetmap.org/copyright) data. Place names from [BigDataCloud](https://www.bigdatacloud.com/) and OpenStreetMap.
 
 Built with React, Vite, vite-plugin-pwa, Leaflet, MapLibre GL, dnd-kit, Lucide and Vitest.
 

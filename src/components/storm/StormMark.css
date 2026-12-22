@@ -1,0 +1,75 @@
+.storm-mark {
+  --mark: #e5333f;
+  --size: 32px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  /* The scope's dark face, and its glow. */
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--mark) 34%, #14060a) 99%, transparent);
+  box-shadow: 0 0 calc(var(--size) * 0.36) color-mix(in srgb, var(--mark) 45%, transparent);
+  color: color-mix(in srgb, var(--mark) 60%, #14060a);
+}
+
+.storm-mark svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.storm-mark-lit {
+  position: absolute;
+  inset: 0;
+  color: color-mix(in srgb, var(--mark) 72%, #fff);
+  /* Bright at the beam, fading behind it. The beam goes round by turning this layer, with
+     the rings turned back inside it: plain turns cost nothing to draw, and moving the mask
+     would redraw the mark, and restyle the page, every frame. */
+  -webkit-mask: conic-gradient(transparent 40%, rgb(0 0 0 / 0.3) 72%, #000 99.5%, transparent);
+  mask: conic-gradient(transparent 40%, rgb(0 0 0 / 0.3) 72%, #000 99.5%, transparent);
+  transform: rotate(235deg);
+  animation: storm-beam 4s linear infinite;
+}
+
+.storm-mark-lit svg { transform: rotate(-235deg); animation: storm-beam 4s linear infinite reverse; }
+
+/* The light the bolt throws as it flickers. */
+.storm-mark::after {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.28) 55%, transparent);
+  opacity: 0;
+  animation: storm-glow 4s linear infinite;
+}
+
+.storm-mark svg.storm-mark-sign {
+  inset: 31%;
+  width: 38%;
+  height: 38%;
+  color: #fff;
+  animation: storm-flash 4s linear infinite;
+}
+
+.storm-mark.is-still :is(.storm-mark-lit, .storm-mark-lit svg, .storm-mark-sign),
+.storm-mark.is-still::after { animation: none; }
+
+@keyframes storm-beam {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* A flicker as the beam comes round, like lightning far off. */
+@keyframes storm-flash {
+  0%, 86%, 100% { opacity: 0.86; }
+  89%, 95%      { opacity: 1; }
+  92%           { opacity: 0.7; }
+}
+@keyframes storm-glow {
+  0%, 86%, 92%, 100% { opacity: 0; }
+  89%                { opacity: 0.7; }
+  95%                { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storm-mark :is(.storm-mark-lit, .storm-mark-lit svg, .storm-mark-sign),
+  .storm-mark::after { animation: none; }
+}

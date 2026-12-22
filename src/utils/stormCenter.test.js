@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alertFacts, analyzeStorm, sortAlerts, stormCenterAlert, stormPhases, stormPrecip } from './stormCenter'
-import { preparedness } from './preparedness'
+import { alertFacts, analyzeStorm, sortAlerts, stormCenterAlert, stormCenterState, stormPrecip, stormUrgency } from './stormCenter'
 
 function forecast({ codes, gusts = [], pops = [], cape = [], snowfall = [] }) {
   const n = codes.length
@@ -92,6 +91,26 @@ describe('analyzeStorm', () => {
   })
 })
 
+describe('stormUrgency', () => {
+  const urgency = (weather, alerts, liveCode) => stormUrgency(stormCenterState({ weather, alerts, liveCode, start: 0 }))
+  const lightSnow = { ...forecast({ codes: Array(24).fill(71), pops: Array(24).fill(90), snowfall: Array(24).fill(0.05) }), latitude: 45 }
+
+  it('stays still in light snow, even under a top-level winter warning', () => {
+    expect(urgency(lightSnow, [alert('Snow Squall Warning')], 71)).toBe('steady')
+    expect(urgency(lightSnow, [alert('Snowfall Warning', 'Extreme')], 71)).toBe('steady')
+  })
+
+  it('moves when the snow is heavy', () => {
+    const weather = { ...lightSnow, ...forecast({ codes: Array(24).fill(75), pops: Array(24).fill(100), snowfall: Array(24).fill(2) }) }
+    expect(['pulse', 'flash']).toContain(urgency(weather, [alert('Blizzard Warning', 'Extreme')], 75))
+  })
+
+  it('still flashes for tornado and ice storm warnings', () => {
+    expect(urgency(forecast({ codes: [3, 3, 3] }), [alert('Tornado Warning', 'Extreme')], 3)).toBe('flash')
+    expect(urgency(lightSnow, [alert('Ice Storm Warning', 'Extreme')], 71)).toBe('flash')
+  })
+})
+
 describe('sortAlerts', () => {
   it('puts warnings before watches before advisories', () => {
     const sorted = sortAlerts([
@@ -128,7 +147,6 @@ describe('false alarms', () => {
     expect(s.hazards.snow.alert).toBeNull()
     expect(s.hazards.rain.alert).toBeNull()
     expect(s.threat.level.index).toBe(0)
-    expect(preparedness(s, 40).level.id).not.toBe('act')
   })
 
   it('opens the Storm Center for warnings around the storm, not zone-wide ones', () => {
@@ -195,53 +213,5 @@ describe('stormPrecip', () => {
   it('leaves out a gauge for a trace', () => {
     const p = stormPrecip({ hourly: hourly([0.01, 0.02]), toMs, start: 0, end: 2 * H, now: H })
     expect(p.rain).toBeNull()
-  })
-})
-
-describe('stormPhases', () => {
-  const H = 3600000
-  // Hour i is stamped i, so it covers i to i + 1 hours.
-  const hourly = (codes, { snowfall = [], gusts = [] } = {}) => ({
-    time: codes.map((_, i) => `t${i}`),
-    weather_code: codes,
-    snowfall: codes.map((_, i) => snowfall[i] ?? 0),
-    wind_gusts_10m: codes.map((_, i) => gusts[i] ?? 10),
-  })
-  const toMs = (t) => Number(t.slice(1)) * H
-  const lane = (phases, id) => phases.find((l) => l.id === id)
-
-  it('joins hours of the same weather into spans', () => {
-    const p = stormPhases({ hourly: hourly([3, 71, 73, 75, 3, 71]), start: 0, toMs, window: { start: 0, end: 6 * H } })
-    const snow = lane(p, 'snow')
-    expect(snow.spans.map((s) => [s.from / H, s.to / H])).toEqual([[1, 4], [5, 6]])
-    expect(snow.spans[0].level).toBe(3)
-  })
-
-  it('takes the live reading for the current hour', () => {
-    // The model has snow from 2; the radar says it is snowing now (hour 0).
-    const p = stormPhases({ hourly: hourly([3, 3, 71, 71]), liveCode: 71, start: 0, toMs, window: { start: 0, end: 4 * H } })
-    expect(lane(p, 'snow').spans.map((s) => s.from / H)).toEqual([0, 2])
-  })
-
-  it('counts snowfall the code does not show, and strong gusts', () => {
-    const p = stormPhases({
-      hourly: hourly([3, 3, 3], { snowfall: [0, 0, 0.3], gusts: [10, 45, 62] }),
-      start: 0, toMs, window: { start: 0, end: 3 * H },
-    })
-    expect(lane(p, 'snow').spans[0].from / H).toBe(1)
-    expect(lane(p, 'wind').spans[0].level).toBe(4)
-  })
-
-  it('gives storm alerts their own lane, leaving out the one that set the window', () => {
-    const at = (h) => new Date(h * H).toISOString()
-    const winter = alert('Winter Storm Warning', 'Severe', { onset: at(0), ends: at(10) })
-    const tornado = alert('Tornado Warning', 'Extreme', { onset: at(3), ends: at(4) })
-    const p = stormPhases({
-      hourly: hourly([3, 3]), start: 0, toMs, window: { start: 0, end: 10 * H },
-      alerts: [winter, tornado], windowAlert: winter,
-    })
-    expect(p[0].id).toBe('Tornado Warning')
-    expect([p[0].spans[0].from / H, p[0].spans[0].to / H]).toEqual([3, 4])
-    expect(p.some((l) => l.id === 'Winter Storm Warning')).toBe(false)
   })
 })

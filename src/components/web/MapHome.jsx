@@ -2,14 +2,13 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import {
-  CalendarDays, ChevronLeft, ChevronRight, Droplets, Gauge, Layers, LineChart, Maximize2, Newspaper,
-  RadioTower, Thermometer, TriangleAlert, X, Zap,
+  CalendarDays, ChevronLeft, ChevronRight, CloudRain, Droplets, Gauge, Layers, LineChart, Maximize2, Newspaper,
+  RadioTower, Snowflake, Thermometer, TriangleAlert, X, Zap,
 } from 'lucide-react'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { BriefingCard } from '../BriefingCard'
 import { PrecipNowcast } from '../PrecipNowcast'
 import { PrecipTotals } from '../PrecipTotals'
-import { StormCenterBanner } from '../StormSheet'
 import { WeatherAlerts, AlertModal } from '../WeatherAlerts'
 import { WeatherIcon } from '../WeatherIcon'
 import { SourceNote } from '../SourceNote'
@@ -24,8 +23,9 @@ import { resolveStyle } from '../../utils/alertStyle'
 import { getWeatherInfo, liveWeatherCode, tempInk, toTemp } from '../../utils/weatherCodes'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import {
-  OUTLOOK_LEVELS, alertsMapLayer, fetchAlertCount, fetchAlertTypesIn, fetchAlertsAt, fetchOutlook, fetchRadarSites, outlookLayer,
+  OUTLOOK_LEVELS, alertsMapLayer, fetchAlertTypesIn, fetchAlertsAt, fetchOutlook, fetchRadarSites, outlookLayer,
 } from '../../utils/mapLayers'
+import { inMrmsDomain } from '../../utils/mrms'
 import { localNow, weekdayLabel } from './webData'
 import './HomePage.css'
 import './MapHome.css'
@@ -48,9 +48,6 @@ const DOCK_CARDS = [
 const OVERLAY_OUT_MS = 160
 // Below this zoom the radar site labels shrink, so the country isn't buried in them.
 const SITES_SMALL_ZOOM = 6
-
-// The ? in the radar's time bar: one element, so the memoized radar keeps it.
-const RADAR_HELP = <HelpTip topic="radar" className="ht-btn--inline" />
 
 // The map's own panes, between the basemap (200) and the radar (250).
 const PANES = [['wm-outlook', 230], ['wm-alerts', 240]]
@@ -156,12 +153,11 @@ function useMapLayers({ map, layers, sites, site, autoSite, onSite }) {
 
 // ---- The panel of layers ---------------------------------------------------
 
-function Toggle({ on, onChange, icon: Icon, label, extra = null }) {
+function Toggle({ on, onChange, icon: Icon, label }) {
   return (
     <button type="button" className={`wm-toggle${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => onChange(!on)}>
       <Icon size={16} aria-hidden="true" />
       <span className="wm-toggle-label">{label}</span>
-      {extra}
       <span className="wm-switch" aria-hidden="true"><i /></span>
     </button>
   )
@@ -170,40 +166,48 @@ function Toggle({ on, onChange, icon: Icon, label, extra = null }) {
 // The alert types with an area in the map's view, looked up again after each pan or zoom.
 function useAlertTypes(map, on) {
   const [state, setState] = useState(null) // { types, failed }
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     if (!map || !on) return
     let gone = false
     let timer = 0
-    const load = () => fetchAlertTypesIn(map.getBounds())
-      .then((types) => { if (!gone) setState({ types, failed: false }) })
-      .catch(() => { if (!gone) setState((s) => ({ types: s?.types ?? [], failed: true })) })
-    const later = () => { clearTimeout(timer); timer = setTimeout(load, 350) }
-    load()
+    let asked = 0
+    // `moved`: the last answer was for another view, so it doesn't stand in for this one.
+    const load = (moved) => {
+      const mine = ++asked
+      fetchAlertTypesIn(map.getBounds())
+        .then((types) => { if (!gone && mine === asked) setState({ types, failed: false }) })
+        .catch(() => { if (!gone && mine === asked) setState((s) => ({ types: moved ? [] : s?.types ?? [], failed: true })) })
+    }
+    const later = () => { clearTimeout(timer); timer = setTimeout(() => load(true), 350) }
+    load(true)
     map.on('moveend', later)
-    const id = setInterval(load, 5 * 60 * 1000)
+    const id = setInterval(() => load(false), 5 * 60 * 1000)
     return () => {
       gone = true
       clearTimeout(timer)
       clearInterval(id)
       map.off('moveend', later)
     }
-  }, [map, on])
-  return state
+  }, [map, on, tries])
+  const retry = useCallback(() => { setState(null); setTries((n) => n + 1) }, [])
+  return [state, retry]
 }
 
-const ALERT_KEY_ROWS = 6
+const ALERT_KEY_ROWS = 4
 
 // What each color on the map is: the alert types in view, most serious first.
-function AlertKey({ state }) {
+function AlertKey({ state, onRetry }) {
   const [all, setAll] = useState(false)
   if (!state) return <p className="wm-layers-note">Finding the alerts in view</p>
   const { types, failed } = state
   if (!types.length) {
-    return (
-      <p className="wm-layers-note">
-        {failed ? 'Couldn’t load the alert key. Try again in a bit.' : 'No alerts in this part of the map.'}
+    return failed ? (
+      <p className="wm-layers-note" role="alert">
+        Couldn’t load the alerts in view.{' '}
+        <button type="button" className="wm-retry" onClick={onRetry}>Try again</button>
       </p>
-    )
+    ) : <p className="wm-layers-note">No alerts in this part of the map.</p>
   }
   const shown = all ? types : types.slice(0, ALERT_KEY_ROWS)
   return (
@@ -227,49 +231,49 @@ function AlertKey({ state }) {
 // where there isn't one.
 const MOSAIC_NAMES = { mrms: 'NOAA MRMS mosaic', rv: 'RainViewer mosaic' }
 
-function AutoSite({ source, sites }) {
+function AutoSite({ source, sites, setting, place }) {
   const found = source?.site ? sites.find((s) => s.id === source.site) : null
-  const label = found?.label ?? source?.site ?? MOSAIC_NAMES[source?.mosaic] ?? null
-  if (!label) {
-    return <p className="wm-layers-note">Automatic. Pick a site on the map to lock onto it.</p>
-  }
+  const label = found?.label ?? source?.site ?? MOSAIC_NAMES[source?.mosaic] ?? 'Automatic'
+  const picked = setting === 'rainviewer' || setting === 'mrms'
+  const note = source?.site ? [found?.name, 'nearest radar'].filter(Boolean).join(' · ')
+    : !source ? 'Finding the nearest radar'
+    : picked ? 'Chosen in Settings, under Radar'
+    // Automatic only lands on a mosaic here when the nearest radar couldn't be read.
+    : inMrmsDomain(place.latitude, place.longitude) ? 'The nearest radar isn’t available right now'
+    : 'A combined map of many radars'
   return (
-    <>
-      <div className="wm-site-pick wm-site-pick--auto">
-        <RadioTower size={16} aria-hidden="true" />
-        <span>
-          <b>{label}</b>
-          <small>{found ? `${found.name} · Automatic` : 'Automatic'}</small>
-        </span>
-      </div>
-      <p className="wm-layers-note">
-        {source?.site
-          ? 'The nearest radar to this place. Pick another site on the map to lock onto it.'
-          : 'A combined map of many radars. Pick a site on the map to lock onto one.'}
-      </p>
-    </>
+    <div className="wm-site-pick wm-site-pick--auto" title="Click a site on the map to lock onto it">
+      <RadioTower size={16} aria-hidden="true" />
+      <span>
+        <b>{label}</b>
+        <small>{note}</small>
+      </span>
+    </div>
   )
 }
 
-function LayerPanel({ map, layers, setLayers, alertCount, site, onClearSite, outlook, autoSource, sites }) {
+function LayerPanel({ map, layers, setLayers, site, onClearSite, outlook, autoSource, radarSetting, place, sites }) {
   const [open, setOpen] = useStored(PANEL_KEY, true)
-  const alertTypes = useAlertTypes(map, open && layers.alerts)
+  const [alertTypes, retryAlerts] = useAlertTypes(map, layers.alerts)
   const set = (k) => (v) => setLayers((l) => ({ ...l, [k]: v }))
+  const known = layers.alerts && alertTypes && (alertTypes.types.length > 0 || !alertTypes.failed)
+  const inView = known ? alertTypes.types.reduce((sum, t) => sum + t.n, 0) : null
 
   return (
     <div className="wm-layers" data-map-keys="off">
       <div className="wm-layers-bar">
-        <HelpTip topic="layers" className="aw-glass ht-btn--bar" />
+        <HelpTip className="aw-glass ht-btn--bar" />
         <button
           type="button"
           className={`aw-glass wm-count${layers.alerts ? ' is-on' : ''}`}
           onClick={() => set('alerts')(!layers.alerts)}
           aria-pressed={layers.alerts}
-          title={layers.alerts ? 'Hide alerts on the map' : 'Show alerts on the map'}
+          title={!layers.alerts ? 'Show alerts on the map'
+            : inView != null ? `${inView} ${inView === 1 ? 'alert' : 'alerts'} in view. Click to hide` : 'Hide alerts on the map'}
         >
           <TriangleAlert size={16} aria-hidden="true" />
-          {alertCount != null && <span>{alertCount}</span>}
-          <span className="wm-sr">{alertCount != null ? ' active alerts in the US' : 'Alerts'}</span>
+          {inView != null && <span>{inView}</span>}
+          <span className="wm-sr">{inView != null ? ` ${inView === 1 ? 'alert' : 'alerts'} in view` : 'Alerts'}</span>
         </button>
         <button
           type="button"
@@ -285,7 +289,6 @@ function LayerPanel({ map, layers, setLayers, alertCount, site, onClearSite, out
 
       {open && (
         <div className="aw-glass wm-card wm-layers-body" id="wm-layers-body">
-          <p className="wm-layers-kicker">Radar station</p>
           {site ? (
             <div className="wm-site-pick">
               <RadioTower size={16} aria-hidden="true" />
@@ -298,36 +301,29 @@ function LayerPanel({ map, layers, setLayers, alertCount, site, onClearSite, out
               </button>
             </div>
           ) : (
-            <AutoSite source={autoSource} sites={sites} />
+            <AutoSite source={autoSource} sites={sites} setting={radarSetting} place={place} />
           )}
 
-          <p className="wm-layers-kicker">Layers</p>
-          <Toggle
-            on={layers.alerts}
-            onChange={set('alerts')}
-            icon={TriangleAlert}
-            label="Alerts"
-            extra={alertCount != null && <span className="wm-toggle-count">{alertCount}</span>}
-          />
-          {layers.alerts && <AlertKey state={alertTypes} />}
           <Toggle on={layers.stations} onChange={set('stations')} icon={RadioTower} label="Radar sites" />
 
-          <p className="wm-layers-kicker">
-            <Zap size={13} aria-hidden="true" />
-            Storm outlook
-          </p>
-          <div className="wm-seg" role="group" aria-label="Storm Prediction Center outlook">
-            {[0, 1, 2, 3].map((d) => (
-              <button
-                key={d}
-                type="button"
-                className={layers.outlook === d ? 'is-on' : ''}
-                aria-pressed={layers.outlook === d}
-                onClick={() => set('outlook')(d)}
-              >
-                {d === 0 ? 'Off' : `Day ${d}`}
-              </button>
-            ))}
+          <div className="wm-outlook-row">
+            <Zap size={16} aria-hidden="true" />
+            <span>Storm outlook</span>
+            <div className="wm-seg" role="group" aria-label="Storm Prediction Center outlook, by day">
+              {[0, 1, 2, 3].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={layers.outlook === d ? 'is-on' : ''}
+                  aria-pressed={layers.outlook === d}
+                  aria-label={d === 0 ? 'Off' : `Day ${d}`}
+                  title={['Off', 'Day 1: today', 'Day 2: tomorrow', 'Day 3'][d]}
+                  onClick={() => set('outlook')(d)}
+                >
+                  {d === 0 ? 'Off' : d}
+                </button>
+              ))}
+            </div>
           </div>
           {layers.outlook > 0 && outlook.day === layers.outlook && (
             outlook.failed ? (
@@ -342,6 +338,10 @@ function LayerPanel({ map, layers, setLayers, alertCount, site, onClearSite, out
               <p className="wm-layers-note">No thunderstorms expected on day {layers.outlook}.</p>
             )
           )}
+
+          {/* Last: its key is the one part that grows. */}
+          <Toggle on={layers.alerts} onChange={set('alerts')} icon={TriangleAlert} label="Alerts" />
+          {layers.alerts && <AlertKey state={alertTypes} onRetry={retryAlerts} />}
         </div>
       )}
     </div>
@@ -425,6 +425,19 @@ function BriefLine({ weather, unit }) {
   return (
     <p className="wm-tile-text">
       <b>{brief.day === 'tomorrow' ? 'Tomorrow' : 'Today'}</b> {brief.headline}
+    </p>
+  )
+}
+
+const STORM_ICON = { extreme: TriangleAlert, storm: Zap, rain: CloudRain, snow: Snowflake }
+
+// The storm on now or on its way, above the day's words. The way in is the Storm Center tab.
+function StormNote({ kind, label, color }) {
+  const Icon = STORM_ICON[kind] ?? Zap
+  return (
+    <p className="wm-storm-note" style={{ '--storm': color }}>
+      <Icon size={16} strokeWidth={2.3} aria-hidden="true" />
+      <span>{label}</span>
     </p>
   )
 }
@@ -539,7 +552,8 @@ export function MapHome(props) {
   const {
     weather, location, alerts, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
     radarMode, radarSource, weatherAnimations, active = true,
-    stormOfferKind, stormOfferLabel, stormOfferPhase, stormOfferTint, onStormOpen, openRequest = null, homeReset = 0,
+    openRequest = null, homeReset = 0, onOpenPlace,
+    stormKind, stormLabel, stormColor,
   } = props
   const { current, hourly, daily, timezone } = weather
   const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
@@ -578,15 +592,16 @@ export function MapHome(props) {
 
   const outlook = useMapLayers({ map, layers, sites, site, autoSite: radarSourceNow?.site ?? null, onSite: pickSite })
 
-  const [alertCount, setAlertCount] = useState(null)
+  // The player's height, so the layers panel can end above it.
+  const rootRef = useRef(null)
   useEffect(() => {
-    if (!layers.alerts) return
-    let gone = false
-    const load = () => fetchAlertCount().then((n) => { if (!gone) setAlertCount(n) }).catch(() => { /* keep the last count */ })
-    load()
-    const id = setInterval(load, 5 * 60 * 1000)
-    return () => { gone = true; clearInterval(id) }
-  }, [layers.alerts])
+    const root = rootRef.current
+    const player = root?.querySelector('.radar-controls')
+    if (!map || !player) return
+    const ro = new ResizeObserver(() => root.style.setProperty('--wm-player-h', `${player.offsetHeight}px`))
+    ro.observe(player)
+    return () => ro.disconnect()
+  }, [map])
 
   // ---- Overlays
   const [overlay, setOverlay] = useState(null) // { id, n, day? }
@@ -639,7 +654,7 @@ export function MapHome(props) {
     const ro = new ResizeObserver(edges)
     ro.observe(dock)
     for (const card of dock.children) ro.observe(card)
-    // Cards come and go (an alert, the Storm Center banner): watch those too.
+    // Cards come and go (an alert): watch those too.
     const mo = new MutationObserver(() => {
       for (const card of dock.children) ro.observe(card)
       edges()
@@ -688,10 +703,10 @@ export function MapHome(props) {
     }
     const drop = () => { token++; setPop(null) }
     map.on('click', onClick)
-    map.on('movestart zoomstart', drop)
+    map.on('movestart zoomstart placepick', drop)
     return () => {
       map.off('click', onClick)
-      map.off('movestart zoomstart', drop)
+      map.off('movestart zoomstart placepick', drop)
     }
   }, [map, layers.alerts, closeOverlay])
 
@@ -811,27 +826,26 @@ export function MapHome(props) {
   const view = overlayView()
 
   return (
-    <div className={`web-page web-page--radar wm${dockOpen ? '' : ' wm--dock-closed'}${view ? ' wm--overlay' : ''}`}>
+    <div ref={rootRef} className={`web-page web-page--radar wm${dockOpen ? '' : ' wm--dock-closed'}${view ? ' wm--overlay' : ''}`}>
       <WeatherRadar
         location={location}
         timezone={timezone}
         mode={radarMode}
-        source={radarSource}
+        source={site?.world ? 'rainviewer' : radarSource}
         site={site?.id ?? null}
+        onRadarPick={setSite}
         rainFx={weatherAnimations}
         snow={isSnowing(current)}
         onMap={setMap}
         active={active && !view}
         fill
-        help={RADAR_HELP}
         onSource={setRadarSource}
+        unit={unit}
+        onOpenPlace={onOpenPlace}
       />
 
       {dockOpen ? (
         <aside className="wm-dock" aria-label="Forecast" data-map-keys="off" ref={dockRef}>
-          {stormOfferKind && (
-            <StormCenterBanner kind={stormOfferKind} label={stormOfferLabel} phase={stormOfferPhase} tint={stormOfferTint} onOpen={onStormOpen} />
-          )}
           <WeatherAlerts alerts={alerts} location={location} />
 
           <DockCard
@@ -857,6 +871,7 @@ export function MapHome(props) {
           </div>
 
           <DockCard id="briefing" title="Briefing" icon={Newspaper} onOpen={openOverlay}>
+            {stormLabel && <StormNote kind={stormKind} label={stormLabel} color={stormColor} />}
             <BriefLine weather={weather} unit={unit} />
           </DockCard>
 
@@ -930,10 +945,11 @@ export function MapHome(props) {
         map={map}
         layers={layers}
         setLayers={setLayers}
-        alertCount={layers.alerts ? alertCount : null}
         site={site}
         onClearSite={() => setSite(null)}
         autoSource={radarSourceNow}
+        radarSetting={radarSource}
+        place={location}
         sites={sites}
         outlook={outlook}
       />

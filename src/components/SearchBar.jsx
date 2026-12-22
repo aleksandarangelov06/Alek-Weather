@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { Search, MapPin, X, Clock, Bookmark, House } from 'lucide-react'
+import { Search, MapPin, X, Clock, Bookmark, House, Compass } from 'lucide-react'
 import { sameCity } from '../utils/location'
 import { PlaceGlance } from './PlaceRows'
 import { useSearchConditions } from '../hooks/useSearchConditions'
 import { placeKey } from '../hooks/placeConditions'
 
-export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocation, onClear, onActivate, autoFocus, initialQuery, recents, onRemoveRecent, isSaved, isHome, children }) {
+export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocation, onExplore, onClear, onActivate, autoFocus, initialQuery, recents, onRemoveRecent, isSaved, isHome, children }) {
   const [query, setQuery] = useState(initialQuery ?? '')
   const [open, setOpen] = useState(!!initialQuery)
   const [pendingSearch, setPendingSearch] = useState(false)
@@ -109,6 +109,13 @@ export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocati
           )}
 
           {!hasQuery && children}
+
+          {!hasQuery && onExplore && (
+            <button className="dropdown-item location-item explore-item" onClick={onExplore}>
+              <Compass size={15} aria-hidden="true" />
+              <span>Explore the weather</span>
+            </button>
+          )}
 
           {hasQuery && dedupedResults.map((city, i) => {
             const home = isHome?.(city)

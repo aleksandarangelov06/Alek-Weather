@@ -72,6 +72,7 @@
   text-overflow: ellipsis;
 }
 .wp-dot { opacity: 0.7; }
+.wp-meta .updated-text { font-size: inherit; line-height: inherit; color: inherit; }
 
 .wp-now {
   display: flex;
@@ -222,8 +223,7 @@
   height: calc(var(--wp-h, 52px) - 14px);
   max-width: 40px;
   max-height: 40px;
-  /* The logo's cloud weighs it low and the name's caps sit high: nudged
-     toward each other, the two center on the pill together. */
+  /* The art sits low in its box: this centers it. */
   translate: 0 -1.5px;
 }
 .wb-logo { position: relative; }
@@ -262,7 +262,7 @@
 @media (hover: hover) and (pointer: fine) {
   .wb-card:not(:disabled):hover .wb-logo img { animation: wb-hop 0.65s cubic-bezier(0.3, 0.7, 0.4, 1) both; }
   .wb-card:not(:disabled):hover .wb-logo::before { opacity: 1; scale: 1; }
-  .wb-card:not(:disabled):hover .wb-name { translate: 2px 1.5px; }
+  .wb-card:not(:disabled):hover .wb-name { translate: 2px 0.8px; }
 }
 .wb-name { transition: translate 0.35s cubic-bezier(0.34, 1.5, 0.64, 1); }
 @keyframes wb-hop {
@@ -288,7 +288,8 @@
   line-height: 1;
   letter-spacing: -0.3px;
   white-space: nowrap;
-  translate: 0 1.5px;
+  /* The capitals' middle on the pill's, level with the tab names. */
+  translate: 0 0.8px;
 }
 .wb-name b { font-weight: 800; }
 

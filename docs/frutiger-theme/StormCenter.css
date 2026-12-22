@@ -1,0 +1,544 @@
+/* The Storm Center: a TV storm desk over a live wind farm. The scene behind is the weather
+   of the hour picked on the graph; everything in front of it sits on dark glass, so it
+   reads the same by day, by night and in either theme. */
+
+:root[data-storm],
+:root[data-storm] body {
+  background: #0b2942;
+}
+
+.sc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.sc-sheet .sc-backdrop { z-index: 0; }
+
+.sc-sky { position: absolute; inset: 0; overflow: hidden; background: #0b2942; }
+.sc-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Where the shader can't run: the same view, plainly. */
+.sc-sky.is-plain {
+  --ground: 42%;
+  background: linear-gradient(to top, #2c6a10, #7fb52a var(--ground), #cdeef7 var(--ground), #2f7fc4 100%);
+}
+.sc-sky.is-plain.is-wide { --ground: 43%; }
+.sc-sky.is-plain[data-night] { background: linear-gradient(to top, #0b1d12, #1c3a24 var(--ground), #1b3a5c var(--ground), #050d1f 100%); }
+
+/* ── Page ── */
+
+.sc {
+  --text-primary: #fff;
+  --text-secondary: var(--sc-dim);
+  --sc-dim: #c3d9ea;
+  --sc-glass: linear-gradient(180deg, rgba(20, 62, 98, 0.86), rgba(8, 32, 56, 0.9));
+  --sc-edge: rgba(190, 228, 255, 0.34);
+  --sc-air: 'Fira Sans Condensed', 'Arial Narrow', var(--font, sans-serif);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.sc :is(h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+.sc ul { list-style: none; }
+
+.sc button {
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sc :focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Two classes, so these beat .web-page whichever stylesheet loads first. */
+.web-page.sc--desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
+  gap: 18px 22px;
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+}
+
+.web-page.sc--desk.is-calm { grid-template-columns: minmax(0, 1fr); }
+.sc--desk .sc-foot { grid-column: 1 / -1; }
+
+/* The graph sits along the foot of the first screen, with the field in view above it. */
+.sc--desk .sc-stage {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  min-height: calc(100dvh - var(--web-header-h, 92px) - 40px);
+}
+
+/* Holds still beside a longer column, wherever it fits on the screen. */
+@media (min-width: 1100px) and (min-height: 820px) {
+  .sc--desk .sc-stage { position: sticky; top: calc(var(--web-header-h, 92px) + 16px); }
+}
+
+.sc--desk .sc-side { display: grid; align-content: start; gap: 18px; }
+
+.sc--mobile {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 12px calc(20px + var(--sa-bottom, 0px));
+}
+
+.sc--mobile :is(.sc-stage, .sc-side) { display: flex; flex-direction: column; gap: 14px; }
+
+/* ── The answer, over the open sky ── */
+
+.sc-hero {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  text-shadow: 0 1px 2px rgba(2, 20, 40, 0.55), 0 2px 18px rgba(2, 20, 40, 0.5);
+}
+
+/* Deepens the sky behind the words only. */
+.sc-hero::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -160px -20% 30% -40%;
+  background: radial-gradient(closest-side, rgba(3, 26, 54, 0.6), transparent);
+  pointer-events: none;
+}
+
+.sc--desk .sc-hero::before { inset: -140px auto auto -260px; width: 900px; height: 560px; }
+/* A clear day stays clear: only a breath of shade, right behind the words. */
+.sc.is-calm .sc-hero::before { opacity: 0.62; }
+.sc--desk.is-calm .sc-hero::before { height: 440px; }
+
+.sc--mobile .sc-hero { flex: none; min-height: calc(64svh - 52px - var(--sa-top, 0px)); padding: 14px 4px 0; }
+.sc--mobile.is-calm .sc-hero { min-height: calc(100svh - 170px - var(--sa-top, 0px)); }
+.sc--desk .sc-hero { padding: 14px 0 22px; }
+
+.sc-place { font-size: 17px; font-weight: 600; }
+
+.sc-hero h2 {
+  font-family: var(--sc-air);
+  font-size: clamp(46px, 14.4vw, 60px);
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.sc-hero h2 > * { display: block; }
+.sc-hero h2 small { max-width: 13em; margin-top: 8px; font-size: 0.5em; line-height: 1; color: #d9ecfa; }
+.sc-hero h2.is-long { max-width: 11em; font-size: clamp(36px, 11vw, 48px); }
+.sc--desk .sc-hero h2 { font-size: clamp(56px, 6vw, 88px); }
+.sc--desk .sc-hero h2.is-long { font-size: clamp(48px, 5vw, 72px); }
+.sc--desk .sc-hero h2 small { font-size: 0.46em; }
+
+.sc-hero-note { max-width: 30em; margin-top: 14px !important; font-size: 17px; }
+
+/* ── The two figures ── */
+
+.sc-slabs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px !important; }
+
+.sc-slabs li {
+  padding: 9px 16px 9px 14px;
+  border: 1px solid var(--sc-edge);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.07) 49%, rgba(255, 255, 255, 0) 51%), rgba(12, 50, 84, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  text-shadow: 0 1px 2px rgba(2, 20, 40, 0.6);
+}
+
+.sc-slabs :is(b, span) { display: block; }
+
+.sc-slabs b {
+  font-family: var(--sc-air);
+  font-size: 32px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.sc-slabs span { max-width: 13em; font-size: 14px; line-height: 1.25; }
+.sc--desk .sc-slabs b { font-size: 42px; }
+.sc--desk .sc-slabs span { font-size: 15px; }
+
+/* ── Alerts: the bar across the foot of a TV forecast ── */
+
+.sc-thirds { display: grid; gap: 8px; width: 100%; margin-top: auto !important; padding-top: 24px !important; }
+
+.sc-third { --tone: #1766b8; --tone-ink: #fff; }
+
+.sc .sc-third {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 0 24px 0 0;
+  border: 0;
+  background: none;
+  text-shadow: none;
+  isolation: isolate;
+}
+
+/* Leaning ends, the way the graphics of a storm desk are cut. */
+.sc-third::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fff, #e3edf6 49%, #cddce9 51%, #eaf2f9);
+  box-shadow: 0 6px 18px rgba(2, 20, 40, 0.4);
+  transform: skewX(-12deg);
+}
+
+.sc-third i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  flex: none;
+  width: 50px;
+  margin-right: 16px;
+  color: var(--tone-ink);
+}
+
+.sc-third i::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 5px 0 0 5px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 62%, #fff), var(--tone) 49%, color-mix(in srgb, var(--tone) 84%, #000) 51%, var(--tone));
+  transform: skewX(-12deg);
+}
+
+.sc-third--warning { --tone: #d3132b; }
+.sc-third--watch { --tone: #f07d00; --tone-ink: #231000; }
+.sc-third--advisory { --tone: #ffc61a; --tone-ink: #2b1d00; }
+
+.sc-third b {
+  color: #0b2036;
+  font-family: var(--sc-air);
+  font-size: 21px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.sc-third span { margin-left: 14px; color: #21405c; font-size: 14px; font-weight: 600; line-height: 1.2; }
+
+.sc--mobile .sc-third { flex-wrap: nowrap; }
+.sc--mobile .sc-third b { font-size: 18px; }
+.sc--mobile .sc-third i { width: 42px; margin-right: 12px; }
+.sc--mobile .sc-third span { margin-left: 10px; font-size: 13px; }
+
+/* ── Glass ── */
+
+.sc-panel {
+  overflow: hidden;
+  border: 1px solid var(--sc-edge);
+  border-radius: 14px;
+  background: var(--sc-glass);
+  box-shadow: 0 10px 30px rgba(2, 18, 36, 0.35);
+}
+
+/* Blurring a moving picture is too much to ask of a phone. */
+.sc--desk .sc-panel {
+  --sc-glass: linear-gradient(180deg, rgba(20, 62, 98, 0.7), rgba(8, 32, 56, 0.78));
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+
+.sc-panel h3 {
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(4, 24, 46, 0.7);
+  background: linear-gradient(180deg, #6db6ea, #2c7fc4 49%, #1763a8 51%, #2378bf);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  font-family: var(--sc-air);
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.2;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px rgba(4, 30, 60, 0.7);
+}
+
+.sc-panel--steps h3 { background: linear-gradient(180deg, #f0707f, #d3132b 49%, #ae0c21 51%, #cc152c); }
+.sc-body { padding: 14px 16px 16px; }
+.sc-sub { font-size: 14px; color: var(--sc-dim); }
+
+.sc .sc-link {
+  min-height: 44px;
+  margin: 2px 0 -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ── The graph ── */
+
+.sc-graph-head { display: flex; align-items: center; gap: 14px; }
+.sc-graph-head :is(b, span) { display: block; }
+.sc-graph-head b { font-size: 17px; line-height: 1.25; }
+/* Room for two lines, so the graph doesn't jump as the words change. */
+.sc--mobile .sc-graph-head p { display: grid; align-content: center; min-height: 64px; }
+.sc-graph-head span { font-size: 15px; line-height: 1.35; color: var(--sc-dim); font-variant-numeric: tabular-nums; }
+
+/* A glass bead of a button, lit from above. */
+.sc .sc-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid rgba(6, 40, 14, 0.7);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 108%, #d7ff8a, #63bd1f 42%, #26790f 78%);
+  box-shadow: 0 2px 8px rgba(2, 20, 40, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.sc-orb::before {
+  content: '';
+  position: absolute;
+  inset: 2px 7px 52%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.12));
+}
+
+.sc-orb svg { position: relative; stroke-width: 1; filter: drop-shadow(0 1px 1px rgba(6, 50, 10, 0.7)); }
+.sc-orb:active { scale: 0.95; }
+
+.sc-plot {
+  position: relative;
+  height: 128px;
+  margin-top: 14px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sc--desk .sc-plot { height: 150px; }
+.sc-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+.sc-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 33.34%;
+  padding: 3px 0 0 2px;
+  border-top: 1px dotted rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 0 3px #0a2c4a, 0 0 3px #0a2c4a;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.sc-past {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(8, 34, 58, 0.55);
+}
+
+.sc-head {
+  position: absolute;
+  top: -8px;
+  bottom: -1px;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(2, 20, 40, 0.8);
+  transition: left 0.3s linear;
+}
+
+.sc-plot:active .sc-head { transition: none; }
+
+.sc-head::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: -6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 25%, #fff, #b9d6ea);
+  box-shadow: 0 1px 4px rgba(2, 20, 40, 0.7);
+}
+
+/* The keyboard's way along the graph; a pointer uses the graph itself. */
+.sc-plot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sc-plot:has(input:focus-visible) { outline: 3px solid #fff; outline-offset: 4px; }
+
+.sc-ticks { display: flex; justify-content: space-between; margin-top: 7px; font-size: 13px; color: var(--sc-dim); }
+.sc-story { margin-top: 12px !important; font-size: 16px; }
+.sc-story:empty { display: none; }
+
+/* ── Getting around ── */
+
+.sc-strip {
+  display: flex;
+  height: 20px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.sc-strip i {
+  flex: 1 1 0;
+  min-width: 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--level) 55%, #fff), var(--level) 49%, color-mix(in srgb, var(--level) 86%, #000) 51%, var(--level));
+}
+
+.sc-level--0 { --level: #58b947; --level-ink: #06210a; }
+.sc-level--1 { --level: #ffcf33; --level-ink: #2b1d00; }
+.sc-level--2 { --level: #ff8a24; --level-ink: #2a1100; }
+.sc-level--3 { --level: #d3132b; --level-ink: #fff; }
+
+.sc-travel { margin-top: 6px !important; }
+.sc-travel li + li { border-top: 1px solid rgba(190, 228, 255, 0.2); }
+
+.sc-travel li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 10px 0;
+}
+
+.sc-travel li:last-child { padding-bottom: 0; }
+.sc-travel span { grid-column: 1 / -1; font-size: 14px; color: var(--sc-dim); }
+
+.sc-travel strong {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--level);
+  color: var(--level-ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sc-steps { padding-inline-start: 22px !important; }
+.sc-steps li { padding: 7px 0 7px 6px; }
+.sc-steps li::marker { font-weight: 700; }
+.sc-steps :is(b, span) { display: block; line-height: 1.35; }
+.sc-steps b { font-size: 17px; }
+.sc-steps span { margin-top: 2px; font-size: 15px; color: var(--sc-dim); }
+
+/* ── The map ── */
+
+.sc-towns-frame { margin-top: 12px; }
+
+/* Past the maps' own background, which follows the theme. */
+:root .sc.sc .sc-towns {
+  font-family: inherit;
+  isolation: isolate;
+  height: 300px;
+  border-radius: 10px;
+  background: #2a76b4;
+  box-shadow: 0 0 0 1px var(--sc-edge);
+  pointer-events: none;
+}
+
+.sc--desk .sc-towns { height: 330px; }
+
+/* Weighted past the sky's own basemap rules, which light mode sets by the time of day. */
+:root .sc.sc.sc .map-base-tiles {
+  --map-scheme: dark;
+  filter: none;
+  opacity: 0.62;
+}
+
+.sc .sc-map-area { fill: #ff5f93; }
+.sc .leaflet-overlay-pane:has(.sc-map-area) { opacity: 0.34; }
+
+.sc-town > span {
+  position: absolute;
+  bottom: -5px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  transform: translate(-50%, 50%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-shadow: 0 0 3px #0a1c2e, 0 0 3px #0a1c2e, 0 1px 2px #0a1c2e;
+}
+
+.sc-town b { min-height: 1.1em; font-family: var(--sc-air); font-size: 20px; font-style: italic; font-weight: 800; }
+
+.sc-town--home > span {
+  bottom: 0;
+  padding: 4px 11px 5px;
+  border: 1px solid #fff;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #6db6ea, #2c7fc4 49%, #1763a8 51%, #2378bf);
+}
+
+.sc-arrow i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  background: rgba(255, 255, 255, 0.72);
+  clip-path: polygon(50% 0, 92% 46%, 62% 40%, 62% 100%, 38% 100%, 38% 40%, 8% 46%);
+}
+
+.sc-fine { margin-top: 10px !important; font-size: 14px; color: var(--sc-dim); }
+
+/* ── Foot ── */
+
+.sc-foot {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(8, 32, 56, 0.72);
+  font-size: 13px;
+}
+
+.sc-foot .updated-text { display: block; color: inherit; font-size: 13px; }
+
+/* ── In between ── */
+
+@media (max-width: 1099px) {
+  .web-page.sc--desk { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-head { transition: none; }
+}

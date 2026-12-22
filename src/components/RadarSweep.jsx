@@ -66,7 +66,7 @@ function drawTrail(ctx, c) {
   }
 }
 
-export function RadarSweep({ done = false, dot = true, enter = true, anchorRef = null }) {
+export function RadarSweep({ done = false, enter = true, anchorRef = null }) {
   const rotorRef = useRef(null)
   const beamRef = useRef(null)
   const turn = useRef(null)
@@ -106,7 +106,8 @@ export function RadarSweep({ done = false, dot = true, enter = true, anchorRef =
           <canvas ref={beamRef} className="radar-sweep-beam" width={BEAM_PX} height={BEAM_PX} />
         </div>
       )}
-      {dot && <span className="radar-sweep-dot" />}
+      {/* The location, over the beam: the map's own marker is under it. */}
+      <span className="radar-sweep-dot" />
     </div>
   )
 }

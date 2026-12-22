@@ -29,10 +29,6 @@
 
 .daily-row--active { background: var(--accent-light); }
 
-.card--daily .detail-cover .hourly-item:first-child {
-  background: transparent;
-}
-
 .daily-day {
   grid-area: day;
   align-self: end;

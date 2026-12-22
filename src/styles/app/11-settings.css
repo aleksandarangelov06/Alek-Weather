@@ -590,26 +590,15 @@
   margin: 0 0 4px;
 }
 
+.studio-mark { display: inline-block; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
 .settings-studio {
+  display: inline-block;
+  padding: 6px 12px;
   font-size: 15px;
   font-weight: 600;
   color: var(--text-secondary);
   margin: 0;
-}
-
-.studio-mark {
-  display: inline-block;
-  cursor: default;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.studio-mark--nudge1 { animation: studio-nudge 0.32s ease; --nudge: 1.06; }
-.studio-mark--nudge2 { animation: studio-nudge2 0.36s ease; --nudge: 1.12; }
-@keyframes studio-nudge  { 50% { transform: scale(var(--nudge)); } }
-@keyframes studio-nudge2 { 50% { transform: scale(var(--nudge)) rotate(-2deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .studio-mark--nudge1, .studio-mark--nudge2 { animation: none; }
 }
 
 @media (min-width: 768px) {

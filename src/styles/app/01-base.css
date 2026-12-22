@@ -127,6 +127,10 @@
     --font-display: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
   }
 }
+/* The iOS style keeps the system font for display text at every width. */
+:root[data-platform="ios"] {
+  --font-display: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+}
 
 [data-platform="ios"] .app-title,
 [data-platform="ios"] .splash-logo-text {

@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+import { briefCountdown, briefHead, leadWords, stormBrief, whenWords } from './stormBrief'
+import { hourWords } from './stormScene'
+
+const briefTitle = (b, now) => briefHead(b, now).filter(Boolean).join(' ')
+
+// Hourly from midnight Monday December 21, 2026, on a clock that is UTC for simplicity.
+const DAY0 = Date.UTC(2026, 11, 21)
+const H = 3600000
+const iso = (i) => new Date(DAY0 + i * H).toISOString().slice(0, 16)
+const toMs = (t) => Date.parse(`${t}:00Z`)
+
+function place({ snow = {}, rain = {}, gusts = {}, codes = {}, n = 120 }) {
+  const row = (map, base = 0) => Array.from({ length: n }, (_, i) => map[i] ?? base)
+  return {
+    latitude: 41.6, elevation: 290,
+    current: { wind_gusts_10m: 10, weather_code: 3 },
+    hourly: {
+      time: Array.from({ length: n }, (_, i) => iso(i)),
+      weather_code: Array.from({ length: n }, (_, i) => codes[i] ?? (snow[i] ? 75 : rain[i] ? 65 : 3)),
+      snowfall: row(snow), precipitation: Array.from({ length: n }, (_, i) => rain[i] ?? (snow[i] ?? 0) / 10),
+      precipitation_probability: Array.from({ length: n }, (_, i) => (snow[i] || rain[i] ? 95 : 0)),
+      wind_gusts_10m: row(gusts, 10), visibility: row({}, 16000), apparent_temperature: row({}, 20), cape: row({}),
+    },
+    daily: { time: [iso(0).slice(0, 10)], precipitation_sum: [0] },
+  }
+}
+const alert = (event, onset, ends, description = '', severity = 'Severe') => ({
+  id: event, properties: { event, severity, description, onset: `${iso(onset)}:00Z`, ends: `${iso(ends)}:00Z` },
+})
+const read = (weather, alerts, at) => stormBrief({ weather, alerts, liveCode: weather.hourly.weather_code[at], start: at, now: DAY0 + at * H, toMs })
+
+// The real Des Moines storm: most of it in one hour, before the warning begins.
+const SNOW = { 46: 0.3, 47: 6.3, 48: 1.6, 49: 1.4, 50: 0.9, 51: 0.7, 52: 0.4, 53: 0.3, 54: 0.2, 55: 0.1, 56: 0.1, 57: 0.1, 58: 0.1 }
+const TOTAL = Object.values(SNOW).reduce((a, b) => a + b, 0)
+const WARNING = alert('Winter Storm Warning', 48, 78, '* WHAT...Total snow accumulations between 3 and 7 inches with localized totals up to around 10 inches.')
+
+describe('stormBrief', () => {
+  it('counts snow that falls before the warning starts', () => {
+    const b = read(place({ snow: SNOW }), [WARNING], 21)
+    expect(b.phase).toBe('ahead')
+    expect(b.total).toBeCloseTo(TOTAL)
+    expect(b.hours.reduce((s, h) => s + h.value, 0)).toBeCloseTo(b.total)
+    expect(b.official.value).toMatchObject({ lo: 3, hi: 7, local: 10 })
+    expect(b.worst.from >= b.onset).toBe(true)
+    expect(briefTitle(b, iso(21))).toBe('Heavy snow starts around 10 PM Tuesday')
+  })
+
+  it('keeps the same total once the storm is under way', () => {
+    const b = read(place({ snow: SNOW }), [WARNING], 50)
+    expect(b.phase).toBe('now')
+    expect(b.total).toBeCloseTo(TOTAL)
+    expect(b.fallen).toBeCloseTo(0.3 + 6.3 + 1.6 + 1.4 + 0.9)
+    expect(b.hours[b.nowAt].time).toBe(iso(50))
+    expect(briefTitle(b, iso(50))).toMatch(/^Heavy snow until about \d+ AM today$/)
+  })
+
+  it('leads with what to do in a tornado warning', () => {
+    const b = read(place({}), [alert('Tornado Warning', 10, 11, '', 'Extreme')], 10)
+    expect(b.phase).toBe('act')
+    expect(briefTitle(b, iso(10))).toBe('Take shelter now')
+  })
+
+  it('names the alert when the forecast has no storm to time', () => {
+    const b = read(place({}), [alert('High Wind Warning', 30, 40)], 10)
+    expect(b.phase).toBe('alert')
+    expect(briefTitle(b, iso(10))).toBe('High Wind Warning starts at 6 AM Tuesday')
+  })
+
+  it('does not merge a warning now with a storm days away', () => {
+    const b = read(place({ snow: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [60 + i, 1])) }), [alert('Severe Thunderstorm Warning', 10, 11)], 10)
+    expect(b.kind).toBe('thunder')
+    expect(b.finish).toBeLessThan(DAY0 + 40 * H)
+  })
+
+  it('times a wind storm by its gusts', () => {
+    const b = read(place({ gusts: { 30: 45, 31: 62, 32: 65, 33: 60, 34: 44 } }), [], 21)
+    expect(b.kind).toBe('wind')
+    expect(b.total).toBeNull()
+    expect(b.gustMax).toBe(65)
+    expect(b.worst).toEqual({ from: iso(31), to: iso(34) })
+  })
+
+  it('counts the rain in an hour that has some snow in it, and says when it turns', () => {
+    // Bel Air, Maryland, December 24, 2026: heavy rain that ends as wet snow.
+    const rain = Object.fromEntries(Array.from({ length: 9 }, (_, k) => [30 + k, 0.4]))
+    const w = place({ rain: { ...rain, 39: 0.205, 40: 0.15, 41: 0.142, 42: 0.063 }, snow: { 39: 0.028, 40: 0.303, 41: 0.303, 42: 0.276 } })
+    w.hourly.temperature_2m = w.hourly.time.map((_, i) => (i < 39 ? 45 : 36))
+    const b = read(w, [], 21)
+    const at = (i) => b.hours.find((h) => h.i === i)
+    expect(b.kind).toBe('rain')
+    expect(at(39).value).toBeCloseTo(0.201)
+    expect(hourWords(b.kind, at(39))).toBe('Steady rain mixed with snow')
+    expect(hourWords(b.kind, at(35))).toBe('Heavy rain')
+    expect(at(42)).toBeTruthy()
+    expect(b.turn).toMatchObject({ to: 'snow', at: iso(40) })
+    expect(b.turn.amount).toBeCloseTo(0.882)
+  })
+
+  it('has no rain in snow that falls in the cold', () => {
+    const w = place({ snow: SNOW })
+    w.hourly.precipitation = w.hourly.snowfall.map((v) => v / 4)
+    w.hourly.temperature_2m = w.hourly.time.map(() => 25)
+    const b = read(w, [], 21)
+    expect(b.turn).toBeNull()
+    expect(b.hours.every((h) => h.rain === 0)).toBe(true)
+  })
+
+  it('is null when nothing is coming', () => {
+    expect(read(place({}), [alert('Freeze Watch', 30, 40)], 10)).toBeNull()
+  })
+})
+
+describe('whenWords', () => {
+  it('gives a time and a day', () => {
+    expect(whenWords('2026-12-21T22:00', '2026-12-21T09:00')).toBe('10 PM tonight')
+    expect(whenWords('2026-12-23T06:45', '2026-12-21T09:00')).toBe('6:45 AM Wednesday')
+  })
+})
+
+describe('the countdown', () => {
+  it('is no more exact than the forecast', () => {
+    expect(leadWords(3)).toBe('5 min')
+    expect(leadWords(42)).toBe('40 min')
+    expect(leadWords(6 * 60 + 12)).toBe('6 hr')
+    expect(leadWords(50 * 60)).toBe('2 days')
+  })
+  it('counts to the start, then to the end', () => {
+    const b = { onset: '2026-12-22T22:00', ease: '2026-12-23T05:00', end: '2026-12-23T09:00' }
+    expect(briefCountdown({ ...b, phase: 'ahead' }, '2026-12-22T10:00')).toEqual(['2026-12-22T22:00', 'until it starts'])
+    expect(briefCountdown({ ...b, phase: 'now' }, '2026-12-23T01:00')[0]).toBe('2026-12-23T05:00')
+    expect(briefCountdown({ ...b, phase: 'now' }, '2026-12-23T06:00')[0]).toBe('2026-12-23T09:00')
+    expect(briefCountdown({ ...b, phase: 'now' }, '2026-12-23T10:00')).toBeNull()
+  })
+})

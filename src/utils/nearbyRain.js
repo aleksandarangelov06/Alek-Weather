@@ -17,15 +17,26 @@ const CACHE_MS = 5 * 60 * 1000
 
 export const NEARBY_RADIUS_KM = 160.9 // 100 miles
 
-// NEXRAD's reflectivity colours (the NWS ramp the RIDGE tiles use), in dBZ.
-const NWS_RAMP = [
-  [5, 4, 233, 231], [10, 1, 159, 244], [15, 3, 0, 244], [20, 2, 253, 2], [25, 1, 197, 1],
-  [30, 0, 142, 0], [35, 253, 248, 2], [40, 229, 188, 0], [45, 253, 149, 0], [50, 253, 0, 0],
-  [55, 212, 0, 0], [60, 188, 0, 0], [65, 248, 0, 253], [70, 152, 84, 198], [75, 253, 253, 253],
+// The colours IEM's RIDGE tiles paint reflectivity in (its N0Q ramp, read off
+// mesonet.agron.iastate.edu/GIS/legends/N0Q.gif), in dBZ. Below about 0 dBZ (clutter, birds,
+// haze) it runs through greys and beiges, which have to read as dry: matched against the old
+// NWS ramp they came out nearest its 75 dBZ white, and the card said "Rain here now".
+const IEM_RAMP = [
+  [-27.5, 132, 110, 144], [-25, 137, 121, 135], [-22.5, 142, 131, 126], [-20, 150, 145, 83],
+  [-17.5, 163, 160, 104], [-15, 178, 178, 131], [-12.5, 191, 193, 153], [-10, 204, 208, 175],
+  [-7.5, 195, 199, 180], [-5, 179, 185, 180], [-2.5, 164, 171, 180], [0, 145, 154, 180],
+  [2.5, 128, 140, 176], [5, 108, 125, 170], [7.5, 83, 106, 163], [10, 65, 91, 158],
+  [12.5, 79, 132, 182], [15, 91, 166, 203], [17.5, 106, 208, 228], [20, 75, 214, 144],
+  [22.5, 17, 209, 23], [25, 15, 188, 21], [27.5, 13, 166, 18], [30, 12, 145, 16],
+  [32.5, 10, 119, 13], [35, 9, 94, 9], [37.5, 91, 136, 7], [40, 214, 199, 4],
+  [42.5, 255, 206, 0], [45, 255, 182, 0], [47.5, 255, 153, 0], [50, 255, 128, 0],
+  [52.5, 220, 0, 0], [55, 184, 0, 0], [57.5, 141, 0, 0], [60, 255, 255, 255],
+  [62.5, 255, 190, 255], [65, 255, 117, 255], [67.5, 240, 64, 241], [70, 178, 0, 255],
+  [72.5, 147, 0, 239], [75, 121, 0, 226],
 ]
-function nwsDbz(r, g, b) {
+function iemDbz(r, g, b) {
   let best = Infinity, dbz = null
-  for (const [d, rr, gg, bb] of NWS_RAMP) {
+  for (const [d, rr, gg, bb] of IEM_RAMP) {
     const dist = (r - rr) ** 2 + (g - gg) ** 2 + (b - bb) ** 2
     if (dist < best) { best = dist; dbz = d }
   }
@@ -128,7 +139,7 @@ export async function nearbyRain(lat, lon, frame, { minDbz = 20, isCancelled = (
     if (!a) continue
     if (frame.src === 'rv') wet[p] = a >= RV_SOLID_ALPHA ? 1 : 0
     else if (frame.src === 'mrms') wet[p] = (mrmsDbz(`${data[i]} ${data[i + 1]} ${data[i + 2]} ${a}`) ?? -1) >= minDbz ? 1 : 0
-    else wet[p] = a >= 128 && nwsDbz(data[i], data[i + 1], data[i + 2]) >= minDbz ? 1 : 0
+    else wet[p] = a >= 128 && iemDbz(data[i], data[i + 1], data[i + 2]) >= minDbz ? 1 : 0
   }
   const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? wet[y * w + x] : 0)
 

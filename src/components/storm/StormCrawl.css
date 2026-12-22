@@ -1,0 +1,46 @@
+.storm-crawl {
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 28px), transparent);
+  mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 28px), transparent);
+}
+
+.storm-crawl-run { display: flex; width: max-content; min-width: 200%; }
+
+/* Never narrower than the window it runs in, or the loop would show a gap. */
+.storm-crawl-copy { flex: 1 0 50%; padding-left: 10px; white-space: nowrap; }
+
+.storm-crawl-copy > span::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 12px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+  vertical-align: 0.18em;
+}
+
+/* Waits a beat before it first moves off, so the first words can be read. Out of sight it
+   holds its place, and picks up from there. */
+.storm-crawl-run { animation: storm-crawl var(--lap) linear 1.4s infinite paused; }
+[data-crawl] .storm-crawl-run { animation-play-state: running; }
+.storm-crawl:active .storm-crawl-run { animation-play-state: paused; }
+
+@keyframes storm-crawl { to { transform: translateX(-50%); } }
+
+.storm-crawl.is-still {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+  line-height: 1.25;
+  -webkit-mask: none;
+  mask: none;
+}
+
+.storm-crawl.is-still .storm-crawl-copy { padding: 0; white-space: normal; }
+.storm-crawl.is-still .storm-crawl-copy > span::after { width: 4px; height: 4px; margin: 0 7px; }
+.storm-crawl.is-still .storm-crawl-copy > span:last-child::after { display: none; }

@@ -3,6 +3,7 @@ import {
   parseNWSIcon, pickMoreSevere, parseWindMph, nwsLocalKey,
   dedupeAlerts, collapseAlerts, distanceKm,
   obsToWmoCode, obsIsDry, preferForecastHour, confirmCurrentCode,
+  nwsFieldHorizons,
 } from './useWeather'
 
 const NOW = new Date('2026-07-16T18:00:00Z')
@@ -44,6 +45,47 @@ describe('nwsLocalKey', () => {
   it('converts an offset timestamp to the local hour key Open-Meteo uses', () => {
     expect(nwsLocalKey('2026-07-16T18:00:00-04:00', 'America/New_York')).toBe('2026-07-16T18:00')
     expect(nwsLocalKey('2026-07-16T22:00:00Z', 'America/New_York')).toBe('2026-07-16T18:00')
+  })
+})
+
+describe('nwsFieldHorizons', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
+  afterEach(() => { vi.useRealTimers() })
+
+  // Back-to-back spans of the given lengths, from NOW (18:00Z) unless told otherwise.
+  const series = (spans, from = NOW) => {
+    let at = from.getTime()
+    return {
+      values: spans.map((hours, i) => {
+        const validTime = `${new Date(at).toISOString()}/PT${hours}H`
+        at += hours * 3600000
+        return { validTime, value: i }
+      }),
+    }
+  }
+  const hourly = (n) => Array(n).fill(1)
+  const gustHorizon = (spans, from) =>
+    nwsFieldHorizons({ windGust: series(spans, from) }, 'UTC').wind_gusts_10m
+
+  it('reads past a calm run that hourly values follow', () => {
+    expect(gustHorizon([...hourly(5), 7, ...hourly(12)])).toBeNull()
+  })
+  it('reads past a calm run that is already under way', () => {
+    expect(gustHorizon([11, ...hourly(12)], new Date('2026-07-16T15:00:00Z'))).toBeNull()
+  })
+  it('stops where the 6-hour blocks begin, not at the calm run before them', () => {
+    // 5 + 7 + 6 hours after 18:00
+    expect(gustHorizon([...hourly(5), 7, ...hourly(6), 6, 6, 12, 6])).toBe('2026-07-17T12:00')
+  })
+  it('is not carried through the blocks by shorter pieces among them', () => {
+    expect(gustHorizon([...hourly(6), 6, 3, 3, 6, 1, 1, 6, 4])).toBe('2026-07-17T00:00')
+  })
+  it('starts at the current hour when it is all blocks', () => {
+    expect(gustHorizon([12, 6, 6], new Date('2026-07-16T12:00:00Z'))).toBe('2026-07-16T18:00')
+  })
+  it('goes by the finest element behind a field', () => {
+    const grid = { weather: series([24, 6, 6]), skyCover: series([...hourly(24), 6, 6]) }
+    expect(nwsFieldHorizons(grid, 'UTC').weather_code).toBe('2026-07-17T18:00')
   })
 })
 

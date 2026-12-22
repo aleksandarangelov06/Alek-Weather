@@ -82,3 +82,18 @@ export function meterPosition(inHr) {
   }
   return 1
 }
+
+const MELTS = 7        // inches of snow in the forecast to an inch of water, Open-Meteo's own ratio
+const RAIN_ABOVE_F = 33 // colder than this, what falls with snow is snow
+
+/**
+ * The rain in an hour of the forecast, in inches. `precipitation` counts melted snow too, so
+ * when both fall the snow's share comes out of it.
+ */
+export function rainAt(hourly, i) {
+  const water = hourly.precipitation?.[i]
+  const snow = hourly.snowfall?.[i]
+  if (!(water > 0)) return 0
+  if (!(snow > 0)) return water
+  return hourly.temperature_2m?.[i] > RAIN_ABOVE_F ? Math.max(0, water - snow / MELTS) : 0
+}

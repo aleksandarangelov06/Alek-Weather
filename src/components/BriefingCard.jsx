@@ -1,25 +1,21 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   CloudLightning, CloudHail, CloudSnow, CloudRain, CloudDrizzle, CloudFog,
   Wind, Sun, Moon, CloudSun, CloudMoon, Cloud, Shirt, Snowflake, ThermometerSun, ThermometerSnowflake,
-  TreePine, Car, Footprints, ArrowRight, ArrowLeft,
+  TreePine, Car, Footprints, ArrowRight, ArrowLeft, History,
 } from 'lucide-react'
-import {
-  TankTop, Shorts, LongSleeve, Hoodie, Jacket, Coat, Beanie, Mitten, Scarf, Boot, RainUmbrella,
-} from './clothingGlyphs'
+import { PieceIcon, Pieces } from './ClothingPieces'
+import { DetailCover } from './DetailCover'
+import { ChipDetails } from './startupParts'
 import { LEVEL_COLOR, MONO_INK, hazardIcon, hazardFmt } from './glanceShared'
 import { toTemp, tempInk } from '../utils/weatherCodes'
 import { todayWindow, tomorrowWindow, dayHazards, rateActivities, scoreColor, scoreLabel } from '../utils/todayOutlook'
-import { briefingDay, afterSunset, buildBriefing, placeNow, outfitPieces, PIECE_LABELS } from '../utils/briefing'
+import { briefingDay, afterSunset, buildBriefing, placeNow, outfitChipText, outfitPieces, PIECE_LABELS } from '../utils/briefing'
 import { dayHeadsUp } from '../utils/headsUp'
 import { useClimate } from '../utils/climate'
-
-const PIECE_ICONS = {
-  tank: TankTop, tshirt: Shirt, shorts: Shorts, longsleeve: LongSleeve, hoodie: Hoodie,
-  jacket: Jacket, coat: Coat, beanie: Beanie, scarf: Scarf, gloves: Mitten,
-  umbrella: RainUmbrella, boots: Boot,
-}
+import { opensAverages } from '../utils/chipDetail'
+import { useCoverHistory } from '../utils/detailCover'
 
 const HEADS_ICONS = { hot: ThermometerSun, cold: ThermometerSnowflake, wet: CloudRain, snow: Snowflake, wind: Wind }
 const HEADS_COLOR = {
@@ -27,11 +23,22 @@ const HEADS_COLOR = {
   wind: 'color-mix(in srgb, var(--text-primary) 72%, transparent)',
 }
 
+// A chip's ground goes by the weather it names, not by how bad it is: deep shades, all dark
+// enough for white words. Only a severe one is red.
+const CHIP_FILL = {
+  snow: '#1f6b8a', ice: '#3a62a8', cold: '#2c4aa6', rain: '#22599f', wet: '#22599f',
+  storm: '#5b3da3', wind: '#3a6266', fog: '#566272', heat: '#b04a1a', hot: '#b04a1a',
+  uv: '#9c5a12', air: '#7a5a34',
+}
+const SEVERE_FILL = '#a82a30'
+
 const ACTIVITIES = [
   { id: 'driving',  label: 'Driving',  Icon: Car },
   { id: 'exercise', label: 'Exercise', Icon: Footprints },
   { id: 'outside',  label: 'Outdoors', Icon: TreePine },
 ]
+
+const CHIP_OUT_MS = 400
 
 /** At most this many lines under Watch for: the serious first, then what's unusual. */
 const WATCH_MAX = 4
@@ -67,22 +74,6 @@ function partOfMonth(dateStr) {
   return `${d <= 10 ? 'early' : d <= 20 ? 'mid' : 'late'} ${m}`
 }
 
-function Pieces({ ids, size }) {
-  return (
-    <ul className={`brief-pieces brief-pieces--${size}`}>
-      {ids.map(id => {
-        const Icon = PIECE_ICONS[id]
-        return (
-          <li key={id} className="brief-piece">
-            <span className="brief-piece-icon" aria-hidden="true">{Icon && <Icon size={size === 'sm' ? 20 : 24} />}</span>
-            <span className="brief-piece-label">{PIECE_LABELS[id]}</span>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 /**
  * Today's or tomorrow's weather as three questions: how it feels (the high and low, now,
  * against yesterday, and the morning to evening), what to wear (each piece, and what to
@@ -104,6 +95,28 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
   const stackRef = useRef(null)
   const fromH = useRef(0)
 
+  // The page a tapped chip opens, holding what the chip stood for at the time.
+  const [chipPage, setChipPage] = useState(null)
+  const [chipClosing, setChipClosing] = useState(false)
+  const chipTimer = useRef(null)
+  const closeChip = useCoverHistory(chipPage !== null && !chipClosing, () => {
+    setChipClosing(true)
+    clearTimeout(chipTimer.current)
+    chipTimer.current = setTimeout(() => { setChipPage(null); setChipClosing(false) }, CHIP_OUT_MS)
+  })
+  const openChip = (snap) => {
+    clearTimeout(chipTimer.current)
+    setChipClosing(false)
+    setChipPage(snap)
+  }
+  useEffect(() => () => clearTimeout(chipTimer.current), [])
+  useEffect(() => {
+    if (!chipPage) return
+    const onKey = (e) => { if (e.key === 'Escape') closeChip() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [chipPage]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const tomorrowWin = tomorrowWindow(hourly, todayStr)
   const wanted = picked && picked.auto === autoDay && picked.today === todayStr ? picked.day : autoDay
   const day = wanted === 'tomorrow' && tomorrowWin ? 'tomorrow' : 'today'
@@ -117,8 +130,9 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
     fmt: (f) => `${toTemp(f, unit)}°`,
   })
 
-  // What's unusual is judged against the normals for the date, loaded once a week per place.
-  const climate = useClimate({ latitude: place?.latitude, longitude: place?.longitude, timezone }, { fetch: !!place })
+  // What's unusual is judged against the normals for the date, when this place has them stored.
+  // They're only loaded by opening Averages: 150 requests is too many to spend on every place.
+  const climate = useClimate({ latitude: place?.latitude, longitude: place?.longitude, timezone })
   const dayIdx = brief ? Math.max(0, daily?.time?.indexOf(brief.dateStr) ?? 0) : 0
   const normals = brief ? climate.days?.[brief.dateStr.slice(5)] ?? null : null
   const headsFmt = {
@@ -219,9 +233,7 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
 
   // The phone styles: the day in one sentence, then chips for what to watch and wear.
   if (lean) {
-    const named = (ids) => ids.map(id => PIECE_LABELS[id]).filter(Boolean)
-      .map((name, i) => (i ? name.toLowerCase() : name))
-    const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '')
+    const listed = (ids) => ids.map(id => PIECE_LABELS[id]).join(', ')
     const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : '')
     const todayLabel = afterSunset({ daily, todayStr, nowIso }) ? 'Tonight' : 'Today'
 
@@ -248,21 +260,37 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
       ].slice(0, WATCH_MAX)
       const dNight = !tmr && Number(hourStr) >= 18
       const chips = []
+      const snap = {
+        live: !tmr, dateStr: dBrief.dateStr, win: dWin, fromHour: Number(hourStr), nowIso,
+        hourly, daily, aqHourly: airQuality?.hourly, place, timezone,
+      }
       // An all-clear ("Dry rest of the day") is already in the sentence: chips are for what to watch.
       for (const w of dWatch.filter(x => x.kind !== 'hazard' || x.h.level !== 'good').slice(0, 2)) {
         if (w.kind === 'heads') {
-          chips.push({ id: w.x.id, Icon: HEADS_ICONS[w.x.tone] ?? ThermometerSun, c: HEADS_COLOR[w.x.tone], text: w.x.title })
+          chips.push({ id: w.x.id, Icon: HEADS_ICONS[w.x.tone] ?? ThermometerSun, fill: CHIP_FILL[w.x.tone], text: w.x.title,
+            page: opensAverages(w.x.id)
+              ? { ...snap, kind: 'averages', title: 'Averages', Icon: History }
+              : { ...snap, kind: 'heads', item: w.x, title: w.x.title, Icon: HEADS_ICONS[w.x.tone] ?? ThermometerSun, color: HEADS_COLOR[w.x.tone] },
+          })
         } else {
-          chips.push({ id: w.h.id, Icon: hazardIcon(w.h, dNight), c: LEVEL_COLOR[w.h.level], text: `${w.h.label} ${lowerFirst(w.h.when)}` })
+          chips.push({ id: w.h.id, Icon: hazardIcon(w.h, dNight), fill: w.h.level === 'severe' ? SEVERE_FILL : CHIP_FILL[w.h.id], text: `${w.h.label} ${lowerFirst(w.h.when)}`,
+            page: { ...snap, kind: 'hazard', item: w.h, title: w.h.label, Icon: hazardIcon(w.h, dNight), color: LEVEL_COLOR[w.h.level] },
+          })
         }
       }
       const dOutfit = dBrief.outfit
       const first = dOutfit ? outfitPieces(dOutfit.item, dOutfit.accessory) : []
       const later = dOutfit?.later ? outfitPieces(dOutfit.later.item, dOutfit.accessory) : []
-      const wearNow = listed(named(first))
-      if (wearNow) chips.push({ id: 'wear', text: `${wearNow} ${dOutfit.when === 'Now' ? 'now' : lowerFirst(dOutfit.when)}` })
-      const wearLater = listed(named(later))
-      if (wearLater) chips.push({ id: 'wear-later', text: `${wearLater} by ${dOutfit.later.when}` })
+      const wearPage = { ...snap, kind: 'wear', title: 'Clothing', Icon: Shirt }
+      if (first.length) {
+        // Tomorrow's chip needs no time: the sentence above already names the day.
+        const when = tmr ? '' : dOutfit.when === 'Now' ? ' now' : ` ${lowerFirst(dOutfit.when)}`
+        chips.push({ id: 'wear', pieces: first, label: `${listed(first)}${when}`, text: `${outfitChipText(dOutfit.item, dOutfit.accessory)}${when}`, page: wearPage })
+      }
+      if (later.length) {
+        const by = ` by ${dOutfit.later.when}`
+        chips.push({ id: 'wear-later', pieces: later, label: `${listed(later)}${by}`, text: `${outfitChipText(dOutfit.later.item, dOutfit.accessory)}${by}`, page: wearPage })
+      }
       const dWeekday = new Date(`${dBrief.dateStr}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
       const otherDay = tmr
         ? { id: 'today', label: todayLabel, back: true }
@@ -291,10 +319,24 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
                     {p.brief.headline}
                   </p>
                   <ul className={`brief-chips${active ? ' glance-anim' : ''}`} style={{ '--i': 1 }}>
-                    {p.chips.map(({ id, Icon, c, text }) => (
-                      <li key={id} className={`brief-chip${c ? ' brief-chip--tint' : ''}`} style={c && !mono ? { '--chip-c': c } : undefined}>
-                        {Icon && <Icon size={14} aria-hidden="true" />}
-                        {text}
+                    {p.chips.map(({ id, Icon, pieces, fill, text, label, page }) => (
+                      <li key={id}>
+                        <button
+                          type="button"
+                          className={`brief-chip brief-chip--open${fill && !mono ? ' brief-chip--fill' : ''}`}
+                          style={fill && !mono ? { '--chip-fill': fill } : undefined}
+                          aria-haspopup="dialog"
+                          aria-label={label}
+                          onClick={() => openChip(page)}
+                        >
+                          {Icon && <Icon size={14} aria-hidden="true" />}
+                          {pieces && (
+                            <span className="brief-chip-pieces">
+                              {pieces.map(piece => <PieceIcon key={piece} id={piece} size={15} />)}
+                            </span>
+                          )}
+                          {text}
+                        </button>
                       </li>
                     ))}
                     {p.otherDay && (
@@ -311,6 +353,19 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
               )
             })}
           </div>
+        )}
+        {chipPage && (
+          <DetailCover
+            page
+            variant="details"
+            closing={chipClosing}
+            title={chipPage.title}
+            icon={<chipPage.Icon size={28} />}
+            onClose={closeChip}
+            bodyClass={`detail-cover-body--${chipPage.kind}`}
+          >
+            <ChipDetails snap={chipPage} unit={unit} units={units} mono={mono} />
+          </DetailCover>
         )}
       </div>
     )

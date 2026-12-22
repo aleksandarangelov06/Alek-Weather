@@ -1,0 +1,356 @@
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { TriangleAlert } from 'lucide-react'
+import '@fontsource/fira-sans-condensed/latin-800-italic.css'
+import { AlertModal } from '../WeatherAlerts'
+import { UpdatedText } from '../CurrentWeather'
+import { StormGraph } from '../storm/StormGraph'
+import { StormSky } from '../storm/StormSky'
+import { StormTowns } from '../storm/StormTowns'
+import { activeAlerts, sortAlerts } from '../../utils/stormCenter'
+import { briefCountdown, briefHead, clock, dayWord, isWindKind, leadWords, stormBrief, whenWords } from '../../utils/stormBrief'
+import { stormScene } from '../../utils/stormScene'
+import { stormSteps } from '../../utils/stormSteps'
+import { stormTravel, TRAVEL_WORDS } from '../../utils/stormTravel'
+import { alertAgency } from '../../utils/worldAlerts'
+import { liveWeatherCode, THUNDER_CODES } from '../../utils/weatherCodes'
+import { formatPrecip, formatVisibility, formatWind, snowText } from '../../utils/units'
+import { currentHourIndex, localNow, naiveMinutes } from './webData'
+import './StormCenter.css'
+
+// How far past the official top the model has to run before the page says so.
+const OUTLIER = 1.3
+const REDUCED = '(prefers-reduced-motion: reduce)'
+// Behind the phone's system bars while the page is up, so their icons turn white.
+const BAR_COLOR = '#0b2942'
+
+// Re-renders every `ms`.
+function useClock(ms) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms)
+    return () => clearInterval(id)
+  }, [ms])
+  return now
+}
+
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(() => window.matchMedia(REDUCED).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(REDUCED)
+    const read = () => setReduced(mq.matches)
+    mq.addEventListener('change', read)
+    return () => mq.removeEventListener('change', read)
+  }, [])
+  return reduced
+}
+
+function alertTime(iso, timezone) {
+  const d = new Date(iso ?? NaN)
+  if (Number.isNaN(+d)) return null
+  const tz = timezone ? { timeZone: timezone } : {}
+  const day = (x) => x.toLocaleDateString('en-CA', tz)
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '')
+  return day(d) === day(new Date()) ? time : `${time} ${d.toLocaleDateString('en-US', { weekday: 'long', ...tz })}`
+}
+
+function alertWhen(p, timezone, now) {
+  const startIso = p.onset ?? p.effective
+  const end = alertTime(p.ends ?? p.expires, timezone)
+  const start = +new Date(startIso ?? NaN) > now ? alertTime(startIso, timezone) : null
+  if (start) return end ? `${start} to ${end}` : `Starts ${start}`
+  return end ? `Until ${end}` : 'In effect now'
+}
+
+function Backdrop({ inline = false, ...sky }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.storm = ''
+    return () => { delete root.dataset.storm }
+  }, [])
+  useEffect(() => {
+    if (!inline) return
+    const metas = [...document.querySelectorAll('meta[name="theme-color"]')]
+    const had = metas.map((m) => m.content)
+    const body = document.body.style.backgroundColor
+    metas.forEach((m) => { m.content = BAR_COLOR })
+    document.body.style.backgroundColor = BAR_COLOR
+    return () => {
+      metas.forEach((m, k) => { m.content = had[k] })
+      document.body.style.backgroundColor = body
+    }
+  }, [inline])
+  const backdrop = <div className="sc-backdrop" aria-hidden="true"><StormSky {...sky} /></div>
+  return inline ? backdrop : createPortal(backdrop, document.body)
+}
+
+function Panel({ id, title, sub, children }) {
+  return (
+    <section className={`sc-panel sc-panel--${id}`} aria-labelledby={`sc-${id}`}>
+      <h3 id={`sc-${id}`}>{title}</h3>
+      <div className="sc-body">
+        {sub && <p className="sc-sub">{sub}</p>}
+        {children}
+      </div>
+    </section>
+  )
+}
+
+const plain = (v) => (Number.isInteger(+v.toFixed(1)) ? String(Math.round(v)) : v.toFixed(1))
+
+// "3 to 7 in", "Up to 4 in", "Over 8 in", in the reader's units.
+function rangeText({ lo, hi }, kind, units) {
+  const metric = units?.precip === 'mm'
+  const snow = kind === 'snow'
+  const unit = !metric ? 'in' : snow ? 'cm' : 'mm'
+  const per = !metric ? 1 : snow ? 2.54 : 25.4
+  const n = (v) => (metric ? String(Math.round(v * per)) : kind === 'ice' ? String(v) : plain(v))
+  if (lo == null) return `Up to ${n(hi)} ${unit}`
+  if (hi == null) return `Over ${n(lo)} ${unit}`
+  return n(lo) === n(hi) ? `About ${n(lo)} ${unit}` : `${n(lo)} to ${n(hi)} ${unit}`
+}
+
+// The storm's one figure and what it is, with a word on the model where it and the
+// official forecast part ways.
+function headlineAmount(b, units) {
+  if (b.phase === 'act') return null
+  if (isWindKind(b.kind)) {
+    if (b.official) return { big: formatWind(b.official.value, units), sub: 'top gusts, official forecast' }
+    return b.gustMax >= 25 ? { big: formatWind(b.gustMax, units), sub: 'top gusts' } : null
+  }
+  const amount = (v) => (b.kind === 'snow' ? snowText(v, units) : formatPrecip(v, units))
+  const least = b.kind === 'snow' ? 0.1 : 0.02
+  const o = b.official?.value
+  const hasModel = b.total >= least
+  const high = o && b.kind !== 'ice' && b.total > (o.hi ?? Infinity) * OUTLIER
+  const low = o && b.kind !== 'ice' && hasModel && b.total < (o.lo ?? 0) / OUTLIER
+  const note = high || low ? `The model behind this graph totals ${amount(b.total)}. Plan on the official figure.` : ''
+
+  if (b.phase === 'now' && hasModel && b.kind !== 'ice') {
+    const left = Math.max(0, b.total - b.fallen)
+    const official = o ? `Official ${o.additional ? 'forecast from here' : 'total'}: ${rangeText(o, b.kind, units).toLowerCase()}.` : ''
+    const text = [official, note].filter(Boolean).join(' ')
+    return left < least ? { big: amount(b.total), sub: 'in all, nearly done', note: text } : { big: amount(left), sub: 'still to come', note: text }
+  }
+  if (o) {
+    const spots = o.local ? `, locally ${rangeText({ lo: null, hi: o.local }, b.kind, units).toLowerCase()}` : ''
+    return { big: rangeText(o, b.kind, units), sub: `${b.kind === 'ice' ? 'of ice, ' : o.additional ? 'more, ' : ''}official forecast${spots}`, note }
+  }
+  return hasModel ? { big: amount(b.total), sub: b.kind === 'ice' ? 'of rain that freezes on contact' : 'in all', note } : null
+}
+
+// The storm in a line, under its graph.
+function storyLine(b, units, nowIso) {
+  const parts = []
+  if (b.worst && b.onset) {
+    const { from, to } = b.worst
+    const peak = isWindKind(b.kind) ? 'Strongest' : 'Heaviest'
+    parts.push(`${peak} ${from === to ? `around ${whenWords(from, nowIso)}` : `from ${whenWords(from, nowIso)} to ${clock(to)}`}`)
+    const ease = b.ease ?? b.end
+    // While it's on, the headline already says when it eases.
+    if (b.phase === 'ahead' && ease > to) parts.push(`easing around ${whenWords(ease, nowIso)}`)
+  }
+  const gusts = b.gustMax >= 25 && !isWindKind(b.kind) ? `Gusts to ${formatWind(b.gustMax, units)}.` : ''
+  return [parts.length ? `${parts.join(', ')}.` : '', gusts].filter(Boolean).join(' ')
+}
+
+const TIER = (event) => event.match(/(warning|watch|advisory|statement)$/i)?.[1].toLowerCase() ?? 'alert'
+
+// The alerts, as the bar across the foot of a TV forecast. Each opens in full.
+function LowerThirds({ alerts, lead, timezone, now, onRead }) {
+  if (!alerts.length) return null
+  const list = lead ? [lead, ...alerts.filter((a) => a !== lead)] : alerts
+  return (
+    <ul className="sc-thirds" aria-label="Alerts in effect">
+      {list.map((a) => (
+        <li key={a.id}>
+          <button type="button" className={`sc-third sc-third--${TIER(a.properties.event)}`} onClick={() => onRead(a.id)}>
+            <i><TriangleAlert size={20} strokeWidth={2.6} aria-hidden="true" /></i>
+            <b>{a.properties.event}</b>
+            <span>{alertWhen(a.properties, timezone, now)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Hero({ place, head: [what, when], slabs, note, long, children }) {
+  return (
+    <section className="sc-hero" aria-label="The storm here">
+      {place && <p className="sc-place">{place}</p>}
+      <h2 className={long ? 'is-long' : undefined}><span>{what}</span>{when && <> <small>{when}</small></>}</h2>
+      {slabs.some(Boolean) && (
+        <ul className="sc-slabs">
+          {slabs.filter(Boolean).map(({ big, sub }) => <li key={sub}><b>{big}</b><span>{sub}</span></li>)}
+        </ul>
+      )}
+      {note && <p className="sc-hero-note">{note}</p>}
+      {children}
+    </section>
+  )
+}
+
+const isBig = (daily, i) => (daily.snowfall_sum?.[i] ?? 0) >= 1 || (daily.precipitation_sum?.[i] ?? 0) >= 0.5 || THUNDER_CODES.has(daily.weather_code?.[i])
+
+// With nothing on or near: only what to keep an eye on, if there is anything.
+function calmHead({ daily, easing, units }) {
+  if (easing) return { head: ['All clear', 'quiet again for now'] }
+  const days = Math.min(7, daily.time?.length ?? 0)
+  const big = Array.from({ length: days }, (_, i) => i).find((i) => i > 0 && isBig(daily, i))
+  if (big == null) return { head: ['All clear', 'no storms here this week'] }
+  const snow = daily.snowfall_sum?.[big] ?? 0
+  const rain = daily.precipitation_sum?.[big] ?? 0
+  const what = snow >= 1 ? `${snowText(snow, units)} of snow` : rain >= 0.5 ? `${formatPrecip(rain, units)} of rain` : 'Thunderstorms'
+  return { head: ['All clear', 'for now'], note: `Next to watch: ${what} on ${dayWord(daily.time[big])}.` }
+}
+
+// When to go out and when not to: one bar for the shape of it, then the hours.
+function Travel({ rows }) {
+  return (
+    <Panel id="travel" title="Getting around" sub="Based on the weather, not road reports.">
+      <div className="sc-strip" aria-hidden="true">
+        {rows.map((r) => <i key={r.when} className={`sc-level--${r.level}`} style={{ flexGrow: r.hours }} />)}
+      </div>
+      <ul className="sc-travel">
+        {rows.map((r) => (
+          <li key={r.when}>
+            <b>{r.when}</b>
+            <strong className={`sc-level--${r.level}`}>{TRAVEL_WORDS[r.level]}</strong>
+            <span>{r.why}{r.rush && `. Covers ${r.rush}`}.</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  )
+}
+
+function Steps({ steps }) {
+  return (
+    <Panel id="steps" title="Do this now">
+      <ol className="sc-steps">
+        {steps.map(([step, why]) => <li key={step}><b>{step}</b><span>{why}</span></li>)}
+      </ol>
+    </Panel>
+  )
+}
+
+function Towns({ brief: b, location, units }) {
+  const windy = isWindKind(b.kind)
+  const format = (v) => (windy ? formatWind(v, units)
+    : b.kind === 'snow' ? (v < 0.05 ? '0' : snowText(v, units)) : v < 0.005 ? '0' : formatPrecip(v, units))
+  return (
+    <Panel
+      id="map"
+      title={windy ? 'Where it blows hardest' : 'Who gets the most'}
+      sub={`${windy ? 'Top gusts' : b.kind === 'snow' ? 'Snow' : 'Rain'} by town, from the model. Arrows show which way ${windy ? 'the wind blows' : 'the storm is heading'}.${b.alert ? ` The shaded area is under the ${TIER(b.alert.properties.event)}.` : ''}`}
+    >
+      <StormTowns location={location} brief={b} homeValue={format(windy ? b.gustMax ?? 0 : b.total ?? 0)} format={format} />
+    </Panel>
+  )
+}
+
+export function StormCenterPage({
+  stormKind, onStormClose = null, active = true, weather, location, alerts: allAlerts, units,
+  radarClear, weatherAnimations = true, lastUpdated, onNavigate, mobile = false,
+}) {
+  const now = useClock(30000)
+  const reduced = useReducedMotion()
+  const [reading, setReading] = useState(null)
+  // The hour picked on the graph, by its time, so it stays put as the forecast moves on.
+  const [picked, setPicked] = useState(null)
+  const { current, hourly, daily, timezone } = weather
+  const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
+  const start = currentHourIndex(hourly, timezone)
+  const nowIso = localNow(timezone)
+  const toMs = (iso) => Math.round((now + (naiveMinutes(iso) - naiveMinutes(nowIso)) * 60000) / 60000) * 60000
+  // Only alerts still in effect: a cached feed can hold on to ended ones.
+  const alerts = sortAlerts(activeAlerts(allAlerts, now))
+  const agency = alertAgency(location, alerts)
+  const brief = stormBrief({ weather, alerts, liveCode, start, now, toMs })
+  const lead = brief?.alert ?? null
+  const place = [location.name, location.admin1 && location.admin1 !== location.name ? location.admin1 : null]
+    .filter(Boolean).join(', ')
+
+  const act = brief?.phase === 'act'
+  const pickedHour = picked ? brief?.hours.find((h) => h.time === picked) : null
+  const seen = stormScene({
+    hourly,
+    daily,
+    i: pickedHour?.i ?? start,
+    onset: brief?.onset ?? (brief?.alertFrom > nowIso ? brief.alertFrom : null),
+    kind: brief?.kind,
+    live: pickedHour ? null : liveCode,
+  })
+  if (act && !pickedHour) {
+    seen.dark = 1
+    seen.cloud = 1
+    if (/tornado|thunder/i.test(brief.event)) seen.thunder = 1
+  }
+
+  const fmt = { wind: (v) => formatWind(v, units), visibility: (m) => formatVisibility(m, units).replace('.0 ', ' ') }
+  const steps = act ? stormSteps(brief.event) : null
+  const travel = brief && !steps ? stormTravel({ hourly, start, end: brief.hours[brief.hours.length - 1].i, fmt }) : null
+  const main = brief && headlineAmount(brief, units)
+  const count = brief && briefCountdown(brief, nowIso)
+  const calm = brief ? null : calmHead({ daily, easing: !!stormKind, units })
+  const live = brief?.phase === 'now' || act
+
+  const readingAlert = alerts.find((a) => a.id === reading)
+  const thirds = <LowerThirds alerts={alerts} lead={lead} timezone={timezone} now={now} onRead={setReading} />
+
+  return (
+    <>
+      {active && <Backdrop inline={mobile} scene={seen} animate={weatherAnimations && !reduced} wide={!mobile} />}
+      <div className={`${mobile ? 'sc sc--mobile' : 'web-page sc sc--desk'}${brief ? '' : ' is-calm'}`}>
+        <div className="sc-stage">
+          <Hero
+            place={mobile ? place : null}
+            head={brief ? briefHead(brief, nowIso) : calm.head}
+            long={act}
+            slabs={[
+              count && { big: leadWords(naiveMinutes(count[0]) - naiveMinutes(nowIso)), sub: count[1] },
+              main,
+            ]}
+            note={calm?.note}
+          >
+            {thirds}
+          </Hero>
+          {steps && mobile && <Steps steps={steps} />}
+          {brief && (
+            <Panel id="graph" title={isWindKind(brief.kind) ? 'How hard it blows' : 'How hard it hits'}>
+              <StormGraph brief={brief} units={units} picked={picked} onPick={setPicked}>
+                <p className="sc-story">{[storyLine(brief, units, nowIso), main?.note].filter(Boolean).join(' ')}</p>
+                {live && (
+                  <button type="button" className="sc-link" onClick={() => (mobile ? onNavigate?.('radar') : onStormClose?.())}>
+                    See it on the radar
+                  </button>
+                )}
+              </StormGraph>
+            </Panel>
+          )}
+        </div>
+        {brief && (
+          <div className="sc-side">
+            {steps && !mobile && <Steps steps={steps} />}
+            {travel && <Travel rows={travel} />}
+            <Towns brief={brief} location={location} units={units} />
+          </div>
+        )}
+        <footer className="sc-foot">
+          {mobile && <UpdatedText date={lastUpdated} />}
+          <p>
+            {agency
+              ? <>Alerts come from {agency.the ? `the ${agency.name}` : agency.name}. </>
+              : <>Official weather alerts aren&apos;t available for this area. </>}
+            Always follow official guidance.{brief && ' Map data from OpenStreetMap.'}
+          </p>
+        </footer>
+      </div>
+      {readingAlert && createPortal(
+        <AlertModal alert={readingAlert} location={location} onClose={() => setReading(null)} />,
+        document.getElementById('alert-portal-root') ?? document.body,
+      )}
+    </>
+  )
+}

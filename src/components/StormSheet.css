@@ -1,92 +1,11 @@
-.card.storm-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  /* It's a <button>: drop the browser's own border, which drew a ring round it. */
-  border: 0;
-  color: var(--text-primary);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.15s ease;
-}
-
-.card.storm-banner:active {
-  transform: scale(0.985);
-}
-
-.storm-banner-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--sc-tint);
-  color: #0b0f1a;
-}
-
-.storm-banner--extreme .storm-banner-icon {
-  color: #fff;
-}
-
-.storm-banner-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.storm-banner-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-/* A storm ahead rather than here. */
-.storm-banner-tag {
-  padding: 1px 7px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--sc-tint) 22%, transparent);
-  color: var(--text-primary);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-/* On the web Home, over the forecast. */
-.web-page > .storm-banner {
-  margin-bottom: 16px;
-}
-
-.storm-banner-sub {
-  overflow: hidden;
-  font-size: 13px;
-  color: var(--text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.storm-banner-chevron {
-  flex-shrink: 0;
-  color: var(--text-tertiary);
-}
-
 .sc-sheet {
   position: fixed;
   inset: 0;
   z-index: 520;
   display: flex;
   flex-direction: column;
-  background: #141518;
-  color: #f1f0ec;
+  background: #101a26;
+  color: #fff;
   animation: sc-sheet-in 0.22s ease both;
 }
 
@@ -96,22 +15,32 @@
 }
 
 .sc-sheet-bar {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 2;
-  display: flex;
+  /* The title sits in the middle; the crawl fills the room to the right of Back. */
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+  gap: 8px;
   min-height: 52px;
   padding: var(--sa-top, 0px) max(12px, var(--sa-right, 0px)) 0 max(12px, var(--sa-left, 0px));
-  background: #141518;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid transparent;
+  text-shadow: 0 1px 3px rgba(6, 14, 26, 0.5);
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+/* The app's header cover: the page's color, closed off by a hairline. */
+.sc-sheet[data-scrolled] .sc-sheet-bar {
+  background-color: var(--sky-card-deep, #1b2734);
+  border-bottom-color: rgb(255 255 255 / 0.16);
+  text-shadow: none;
 }
 
 .sc-sheet-back {
-  position: absolute;
-  left: max(12px, var(--sa-left, 0px));
-  bottom: 0;
+  justify-self: start;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -119,7 +48,7 @@
   padding: 0 4px;
   border: none;
   background: none;
-  color: #f1f0ec;
+  color: inherit;
   font: inherit;
   font-size: 15px;
   font-weight: 500;
@@ -132,20 +61,44 @@
 }
 
 .sc-sheet-title {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 52px;
-  font-size: 16px;
+  gap: 10px;
+  min-width: 0;
+  height: 52px;
+  font-family: var(--font-hero, inherit);
+  font-size: 17px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.sc-sheet-title svg {
-  color: #a9abb0;
+/* As wide as whichever of the two is showing, so the mark glides as they trade places. */
+.sc-sheet-words {
+  position: relative;
+  width: var(--name-w, auto);
+  min-width: 0;
+  height: 100%;
+  line-height: 1.4;
+  transition: width 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+
+.sc-sheet-words > * {
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: fit-content;
+  margin-block: auto;
+  transition: opacity 0.2s ease, translate 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sc-sheet-crawl { width: var(--crawl-w); opacity: 0; translate: 0 12px; pointer-events: none; transition-duration: 0.08s; }
+
+[data-crawl] .sc-sheet-words { width: var(--crawl-w); }
+[data-crawl] .sc-sheet-name { opacity: 0; translate: 0 -12px; }
+[data-crawl] .sc-sheet-crawl { opacity: 1; translate: none; pointer-events: auto; transition-duration: 0.2s, 0.36s; }
 
 .sc-sheet-scroll {
   flex: 1;
+  padding-top: calc(52px + var(--sa-top, 0px));
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -153,12 +106,14 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.sc-sheet-error {
-  --text-primary: #fff;
-  --text-secondary: rgba(255, 255, 255, 0.72);
-  color: #fff;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .sc-sheet { animation: none; }
+  .sc-sheet-words, .sc-sheet-words > * { transition: none; }
+}
+
+.sc-sheet-error {
+  --text-primary: #fff;
+  --text-secondary: #c3d9ea;
+  color: #fff;
 }

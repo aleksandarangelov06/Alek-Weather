@@ -169,11 +169,6 @@
 .detail-cover-body--aqi .aqi-scale { margin-bottom: 0; padding: 4px 0; }
 .detail-cover-body--aqi .detail-section { gap: 8px; }
 .detail-cover-body--aqi .detail-section + .detail-section { padding-top: 0; border-top: 0; }
-/* Pollen (Europe only) is the one optional row, so it runs slim. */
-.detail-cover-body--aqi .detail-stats { gap: 6px; }
-.detail-cover-body--aqi .detail-stat { padding: 7px 10px; gap: 2px; }
-.detail-cover-body--aqi .detail-stat-label { font-size: 10px; letter-spacing: 0.4px; }
-.detail-cover-body--aqi .detail-stat-value { font-size: 14px; }
 
 /* Pollutants: name and reading over a level bar, with what it is under it. */
 .aqi-polls {
@@ -403,7 +398,7 @@ button.card.reorder-tile--hidden:focus-visible { outline: 2px solid var(--accent
 .about-api-url {
   font-size: 12px;
   color: var(--accent);
-  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, 'Fira Code', monospace;
 }
 
 .sortable-block {

@@ -1,6 +1,8 @@
 import { lazy, memo, Suspense, useState } from 'react'
 import { loadWeatherRadar, loadedWeatherRadar } from './radarChunk'
 import { RadarSweep } from './RadarSweep'
+import { RadarBackdrop } from './RadarBackdrop'
+import { RadarLoadingCard } from './RadarLoadingCard'
 import { DesktopLoader } from './DesktopLoader'
 import { ChunkBoundary, RetryButton } from './ChunkBoundary'
 
@@ -19,7 +21,12 @@ function RadarSkeleton({ fill, children }) {
       )}
       <div className="radar-map-wrap">
         <div className="radar-map" />
-        {children ?? (fill && document.documentElement.dataset.shell === 'desktop' ? <DesktopLoader label="Loading the radar" /> : <RadarSweep />)}
+        {children ?? (fill && document.documentElement.dataset.shell === 'desktop' ? <DesktopLoader label="Loading the radar" /> : (
+          <>
+            <RadarBackdrop />
+            <RadarSweep />
+          </>
+        ))}
       </div>
     </div>
   )
@@ -39,7 +46,7 @@ export const WeatherRadar = memo(function WeatherRadar(props) {
   return (
     <ChunkBoundary fallback={fallback} onRetry={freshImpl}>
       {Loaded ? <Loaded {...props} /> : (
-        <Suspense fallback={<RadarSkeleton fill={props.fill} />}>
+        <Suspense fallback={props.fill ? <RadarSkeleton fill /> : <RadarLoadingCard {...props} />}>
           <WeatherRadarImpl {...props} />
         </Suspense>
       )}

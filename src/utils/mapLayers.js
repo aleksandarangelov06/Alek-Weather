@@ -1,6 +1,7 @@
 // The extra layers on the Home map: national alerts, SPC outlooks and the
 // NEXRAD sites. Each is free and needs no key.
 import L from 'leaflet'
+import { askAgain, countAlertTypes } from './alertTypes'
 import { fetchWithin } from './fetchTimeout'
 
 const LIST_TIMEOUT_MS = 10000
@@ -26,14 +27,6 @@ const NWS_ALERTS = 'https://api.weather.gov/alerts/active'
 const ALERT_REFRESH_MS = 5 * 60 * 1000
 
 const alertCache = cached(ALERT_REFRESH_MS)
-
-// How many alerts are out across the country.
-export function fetchAlertCount() {
-  return alertCache('count', () =>
-    fetchWithin(`${NWS_ALERTS}/count`, LIST_TIMEOUT_MS, { headers: { Accept: 'application/geo+json' } })
-      .then((r) => { if (!r.ok) throw new Error(`alerts ${r.status}`); return r.json() })
-      .then((d) => d.total ?? null))
-}
 
 // The alerts in effect at one spot (the NWS takes at most 4 decimals).
 export function fetchAlertsAt(lat, lon) {
@@ -125,8 +118,9 @@ const colorCache = cached(24 * 60 * 60 * 1000)
 // The fill the map draws each alert type in, read from the service's own style.
 export function fetchAlertColors() {
   return colorCache('colors', () =>
-    fetchWithin(`${ALERT_AREAS}?f=json`, LIST_TIMEOUT_MS)
+    askAgain(() => fetchWithin(`${ALERT_AREAS}?f=json`, LIST_TIMEOUT_MS)
       .then((r) => { if (!r.ok) throw new Error(`alert styles ${r.status}`); return r.json() })
+      .then((d) => { if (d.error) throw new Error('alert styles query'); return d }))
       .then((d) => {
         const infos = d.drawingInfo?.renderer?.uniqueValueInfos
         if (!Array.isArray(infos)) throw new Error('alert styles missing')
@@ -139,15 +133,8 @@ export function fetchAlertColors() {
       }))
 }
 
-// Warnings first, then watches, advisories and the rest.
-const ALERT_RANK = [/warning$/i, /watch$/i, /advisory$/i]
-const alertRank = (name) => {
-  const i = ALERT_RANK.findIndex((re) => re.test(name))
-  return i < 0 ? ALERT_RANK.length : i
-}
-
 // The alert types with an area in the given bounds, most serious first, each
-// with its map color and how many areas it covers there.
+// with its map color and how many alerts of it there are.
 export function fetchAlertTypesIn(bounds) {
   const r = (v) => v.toFixed(2)
   const box = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].map(r).join(',')
@@ -158,20 +145,19 @@ export function fetchAlertTypesIn(bounds) {
       geometryType: 'esriGeometryEnvelope',
       inSR: '4326',
       spatialRel: 'esriSpatialRelIntersects',
-      groupByFieldsForStatistics: 'prod_type',
-      outStatistics: JSON.stringify([{ statisticType: 'count', onStatisticField: 'objectid', outStatisticFieldName: 'n' }]),
+      // An alert has an area per county or zone: distinct ids count it once.
+      outFields: 'prod_type,cap_id',
+      returnDistinctValues: 'true',
+      returnGeometry: 'false',
       f: 'json',
     })
     return Promise.all([
-      fetchWithin(`${ALERT_AREAS}/query?${q}`, LIST_TIMEOUT_MS)
+      askAgain(() => fetchWithin(`${ALERT_AREAS}/query?${q}`, LIST_TIMEOUT_MS)
         .then((res) => { if (!res.ok) throw new Error(`alert types ${res.status}`); return res.json() })
-        .then((d) => { if (d.error) throw new Error('alert types query'); return d.features ?? [] }),
+        .then((d) => { if (d.error) throw new Error('alert types query'); return d.features ?? [] })),
       fetchAlertColors(),
-    ]).then(([features, colors]) => features
-      .map((f) => ({ name: f.attributes?.prod_type, n: Number(f.attributes?.n) || 0 }))
-      .filter((t) => t.name)
-      .map((t) => ({ ...t, color: colors.get(t.name) ?? '#c0c0c0' }))
-      .sort((a, b) => alertRank(a.name) - alertRank(b.name) || b.n - a.n || a.name.localeCompare(b.name)))
+    ]).then(([features, colors]) => countAlertTypes(features.map((f) => f.attributes ?? {}))
+      .map((t) => ({ ...t, color: colors.get(t.name) ?? '#c0c0c0' })))
   })
 }
 

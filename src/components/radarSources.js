@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import L from 'leaflet'
 import { MRMS_BASE } from '../utils/mrms'
-import { HrrrLayer, RETRY_MS } from '../utils/hrrrLayer'
+import { HrrrLayer, RETRY_MS, setLayerOpacity } from '../utils/hrrrLayer'
 import { tileWait, noteTileFailure } from '../utils/tileTrip'
 import { fetchWithin } from '../utils/fetchTimeout'
 
@@ -193,9 +193,12 @@ export function cachedFeed(lat, lon, source, site) {
   return hit && Date.now() - hit.at < FEED_CACHE_MS ? hit.feed : null
 }
 
-export const LEGEND_RAINVIEWER = ['#43a4c3', '#326985', '#ffd900', '#ff3300', '#d193c9']
 
-export const LEGEND_NWS        = ['#02fd02', '#0173c5', '#fdf802', '#fd9500', '#fd0000']
+
+// NEXRAD tiles come from IEM, painted in its own N0Q ramp (the one nearbyRain reads):
+// 15, 25, 42.5, 50 and 55 dBZ.
+
+export { LEGEND_RAINVIEWER, LEGEND_NWS, LEGEND_NEXRAD } from '../utils/radarLegend'
 
 export const TICK_W   = 16
 
@@ -223,7 +226,7 @@ export const idxAcrossTrack = (clientX, el, len) => {
 
 export const WHEEL_PX_MOUSE    = 150
 
-export const WHEEL_PX_TRACKPAD = 10
+export const WHEEL_PX_TRACKPAD = 60
 
 export function isMouseWheel(e) {
   if (e.deltaMode !== 0) return true
@@ -242,6 +245,8 @@ export function retryTile({ tile }) {
 }
 
 export const RainViewerLayer = L.TileLayer.extend({
+  _updateOpacity: setLayerOpacity,
+
   createTile(coords, done) {
     const tile = document.createElement('img')
     L.DomEvent.on(tile, 'load', L.Util.bind(this._tileOnLoad, this, done, tile))
@@ -280,12 +285,13 @@ export function fmtRelative(unixSec, nowSec) {
   return mins < 0 ? `${span} ago` : `in ${span}`
 }
 
-export const WINDOW_IN_MS  = 200
+// The map grows out of the card, and shrinks back into it.
+export const WINDOW_IN_MS  = 400
 
-export const WINDOW_OUT_MS = 180
+export const WINDOW_OUT_MS = 280
 
 // The controls: fade in after the map is up, out before it fades.
-export const CHROME_IN_MS  = 200
+export const CHROME_IN_MS  = 280
 
 export const CHROME_OUT_MS = 100
 
@@ -294,11 +300,12 @@ export const IRIS_OUT_MS = CHROME_OUT_MS + WINDOW_OUT_MS
 
 export const WINDOW_IN_EASE  = 'cubic-bezier(0.2, 0, 0, 1)'
 
-export const WINDOW_OUT_EASE = 'cubic-bezier(0.3, 0, 0.8, 0.15)'
+export const WINDOW_OUT_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'
 
 export const FADE_FRAMES = [{ opacity: 0 }, { opacity: 1 }]
 
-export const ARM_TILE_WAIT_MS = 400
+// Kept short: the part under the card, where the map starts, has its tiles already.
+export const ARM_TILE_WAIT_MS = 150
 
 export const SETTLE_MAX_MS = 700
 
@@ -311,6 +318,33 @@ export function homeAlready(map, home) {
 export function irisGeometry(box) {
   const size = { left: '0px', top: '0px', width: `${box.width}px`, height: `${box.height}px` }
   return { circle: size, inner: size }
+}
+
+// Keyframes for the full map (`full`) growing out of the card's (`card`), or shrinking back.
+// Both show the same spot at the same zoom, so a window the shape of the card's map opens to the
+// whole layer while the layer slides from the card's centre to its own: nothing is scaled,
+// and the map under the finger stays put. `layer` is the box being clipped.
+export function growFrames({ layer, card, full, opening }) {
+  const l = layer.getBoundingClientRect()
+  const c = card.getBoundingClientRect()
+  const f = full.getBoundingClientRect()
+  if (!c.width || !f.width) return null
+  // The card may still be springing back from the tap: its own size, about its centre.
+  const w = card.offsetWidth, h = card.offsetHeight
+  const cx = c.left + c.width / 2, cy = c.top + c.height / 2
+  const inset = [
+    cy - h / 2 - l.top, l.right - (cx + w / 2), l.bottom - (cy + h / 2), cx - w / 2 - l.left,
+  ].map((v) => `${v}px`).join(' ')
+  const radius = parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0
+  const slide = `translate(${cx - (f.left + f.width / 2)}px, ${cy - (f.top + f.height / 2)}px)`
+  const small = { clipPath: `inset(${inset} round ${radius}px)` }
+  const whole = { clipPath: 'inset(0px 0px 0px 0px round 0px)' }
+  const there = { transform: slide }
+  const home = { transform: 'translate(0px, 0px)' }
+  // A short cross-fade at the card's end hides what differs there (its rain line).
+  return opening
+    ? { window: [small, whole], slide: [there, home], fade: [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1 }] }
+    : { window: [whole, small], slide: [home, there], fade: [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }] }
 }
 
 export function snapshot(el) {

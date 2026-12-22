@@ -7,7 +7,7 @@ export const TABS = [
   { id: 'today', label: 'Home' },
 ]
 
-// Not one of TABS: it shows beside Home only while a storm is on.
+// Not one of TABS: Home's other view, not a tab with an address of its own.
 export const STORM_TAB = 'storm'
 
 // The tab named in the address wins; with none, the one used last.

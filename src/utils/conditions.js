@@ -23,14 +23,33 @@ export function getWindInfo(speed) {
   return               { color: 'var(--cond-purple)',   size: 23 }
 }
 
-export function getHumidityInfo(pct) {
-  if (pct < 25) return { color: 'var(--cond-blue)',   label: 'Dry'       }
-  if (pct < 50) return { color: 'var(--cond-green)',  label: 'Good'      }
-  if (pct < 65) return { color: 'var(--cond-yellow)', label: 'Fair'      }
-  if (pct < 80) return { color: 'var(--cond-orange)', label: 'High'      }
-  return              { color: 'var(--cond-red)',     label: 'Very High' }
+/** Dew point (°F) from the air temperature (°F) and relative humidity, by the Magnus formula. */
+export function dewPointF(tempF, pct) {
+  if (!Number.isFinite(tempF) || !(pct > 0)) return null
+  const t = (tempF - 32) / 1.8
+  const g = Math.log(Math.min(pct, 100) / 100) + (17.625 * t) / (243.04 + t)
+  return ((243.04 * g) / (17.625 - g)) * 1.8 + 32
 }
 
+// How the air feels goes by its dew point (°F), as the National Weather Service puts it:
+// comfortable to 55, sticky to 65, oppressive past that. Relative humidity alone calls any
+// cold or rainy morning humid; it only says here whether mild air is dry or damp.
+export function getHumidityInfo(pct, dewF) {
+  const dew = Number.isFinite(dewF) ? dewF : 0
+  if (dew >= 70) return { color: 'var(--cond-red)',    label: 'Oppressive' }
+  if (dew >= 65) return { color: 'var(--cond-orange)', label: 'Muggy'      }
+  if (dew >= 60) return { color: 'var(--cond-yellow)', label: 'Sticky'     }
+  if (dew >= 55) return { color: 'var(--cond-lime)',   label: 'Fair'       }
+  if (pct < 25)  return { color: 'var(--cond-blue)',   label: 'Dry'        }
+  if (pct >= 80) return { color: 'var(--cond-green)',  label: 'Damp'       }
+  return                { color: 'var(--cond-green)',  label: 'Good'       }
+}
+
+/** Sea level pressure, now and by the hour. An older saved forecast only has the ground's. */
+export const pressureNow = (current) => current?.pressure_msl ?? current?.surface_pressure
+export const pressureHours = (hourly) => hourly?.pressure_msl ?? hourly?.surface_pressure
+
+// For pressure at sea level: at the ground it falls with height, and would call Denver stormy.
 export function getPressureInfo(hpa) {
   if (hpa < 980)  return { color: 'var(--cond-red)',    label: 'Stormy'   }
   if (hpa < 1000) return { color: 'var(--cond-orange)', label: 'Low'      }
@@ -48,12 +67,16 @@ export function getVisibilityInfo(miles) {
 }
 
 // Plain-language notes explaining what each current reading actually means.
-export function getHumidityNote(pct) {
-  if (pct < 25) return 'Very dry air; expect static and dry skin.'
-  if (pct < 50) return 'Comfortable; sweat evaporates easily.'
-  if (pct < 65) return 'Slightly humid but still manageable.'
-  if (pct < 80) return 'Humid; it will feel muggy outside.'
-  return 'Very humid; sweat barely evaporates.'
+export function getHumidityNote(pct, dewF) {
+  switch (getHumidityInfo(pct, dewF).label) {
+    case 'Oppressive': return 'Oppressive; sweat barely evaporates.'
+    case 'Muggy':      return 'Muggy; it will feel warmer than it is.'
+    case 'Sticky':     return 'A little sticky, more so if you are active.'
+    case 'Fair':       return 'Slightly humid but still comfortable.'
+    case 'Dry':        return 'Very dry air; expect static and dry skin.'
+    case 'Damp':       return 'Damp air, but too cool to feel muggy.'
+    default:           return 'Comfortable; sweat evaporates easily.'
+  }
 }
 
 export function getWindNote(speed) {
@@ -114,72 +137,8 @@ export function getSnowInfo(inches) {
   return                { color: 'var(--cond-red)',     label: 'Very Heavy' }
 }
 
-const POLLEN_GROUPS = {
-  Tree:  { keys: ['alder_pollen', 'birch_pollen', 'olive_pollen'], bands: [15, 90, 1500] },
-  Grass: { keys: ['grass_pollen'],                                 bands: [5, 20, 200] },
-  Weed:  { keys: ['mugwort_pollen', 'ragweed_pollen'],             bands: [10, 50, 500] },
-}
-const POLLEN_LEVELS = [
-  { label: 'None',      color: 'var(--cond-green)'  },
-  { label: 'Low',       color: 'var(--cond-green)'  },
-  { label: 'Moderate',  color: 'var(--cond-yellow)' },
-  { label: 'High',      color: 'var(--cond-orange)' },
-  { label: 'Very High', color: 'var(--cond-red)'    },
-]
-const POLLEN_NOTES = [
-  'No pollen in the air right now.',
-  'Low; only the most sensitive will notice.',
-  'Moderate; allergy sufferers may feel it.',
-  'High; most allergy sufferers will have symptoms.',
-  'Very high; keep windows shut and limit time outside.',
-]
-
-export function getPollenInfo(aq) {
-  if (!aq) return null
-  return pollenFrom((k) => [aq[k]])
-}
-
-// The tree, grass and weed groups from `readings(key)`, a list of grains/m³ per pollen
-// type (one reading now, or a day's worth of hours). Null where none are published.
-function pollenFrom(readings) {
-  const groups = []
-  for (const [name, { keys, bands }] of Object.entries(POLLEN_GROUPS)) {
-    const values = keys.flatMap(readings).filter((v) => v != null && Number.isFinite(v))
-    if (!values.length) continue
-    const count = Math.max(...values)
-    const level = count < 1 ? 0 : 1 + bands.filter((b) => count >= b).length
-    groups.push({ name, count, level, ...POLLEN_LEVELS[level] })
-  }
-  if (!groups.length) return null
-  const worst = groups.reduce((a, b) => (b.level > a.level ? b : a))
-  return { groups, worst, note: POLLEN_NOTES[worst.level] }
-}
-
-const POLLEN_KEYS = Object.values(POLLEN_GROUPS).flatMap((g) => g.keys)
-
-// Each day's worst pollen from the hourly forecast (Open-Meteo publishes about 4 days, in
-// Europe only), from `today` (YYYY-MM-DD, the place's date) on. Each entry is
-// getPollenInfo's shape plus its date. Empty where there's no pollen forecast.
-export function pollenOutlook(hourly, today) {
-  const times = hourly?.time
-  if (!Array.isArray(times) || !POLLEN_KEYS.some((k) => Array.isArray(hourly[k]))) return []
-  const days = new Map()
-  times.forEach((t, i) => {
-    const date = t.slice(0, 10)
-    if (date < today) return
-    if (!days.has(date)) days.set(date, [])
-    days.get(date).push(i)
-  })
-  const out = []
-  for (const [date, idx] of days) {
-    const info = pollenFrom((k) => idx.map((i) => hourly[k]?.[i]))
-    if (info) out.push({ date, ...info })
-  }
-  return out
-}
-
 export function getPressureTrend(hourly, hStart) {
-  const series = hourly?.surface_pressure
+  const series = pressureHours(hourly)
   if (!series || hStart < 3) return null
   const now  = series[hStart]
   const past = series[hStart - 3]

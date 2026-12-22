@@ -46,6 +46,10 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
     let raf = 0
     let docked = null
     let lastP = -1
+    let coded = false
+    let heroInk = ''
+    let pillInk = ''
+    let lastInk = null
 
     const spaceUnit = space?.querySelector('.header-now-unit')
     const heroUnit = heroTemp.querySelector('.current-temp-unit')
@@ -62,9 +66,15 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
         el.style.fontWeight = cs.fontWeight
         el.style.letterSpacing = ls
       }
-      // Only a color-coded reading carries its ink over. Otherwise the pill keeps its own
-      // text color: the hero's white over the sky would vanish on iOS's white glass pill.
-      flyTemp.style.color = heroTemp.style.color ? cs.color : ''
+      // A color-coded reading carries its ink all the way. Otherwise the copy leaves in the
+      // hero's ink and takes on the pill's as the glass arrives: the hero's white would
+      // vanish on iOS's white glass pill, and the pill's slate would look grey over the sky.
+      coded = !!heroTemp.style.color
+      heroInk = cs.color
+      flyTemp.style.color = ''
+      pillInk = getComputedStyle(flyTemp).color
+      flyTemp.style.color = coded ? heroInk : ''
+      lastInk = null
       // The glow is in px and the flying copy is scaled up to the hero's size: shrink it to match.
       const k = size / (parseFloat(getComputedStyle(flyTemp).fontSize) || size)
       flyTemp.style.textShadow = cs.textShadow === 'none'
@@ -141,6 +151,13 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
       // The glass arrives around the reading as it lands.
       const glass = Math.min(1, Math.max(0, (p - 0.55) / 0.4))
       pill.style.opacity = String(glass)
+      if (!coded && heroInk !== pillInk) {
+        const ink = glass >= 1 ? '' : `color-mix(in srgb, ${pillInk} ${Math.round(glass * 100)}%, ${heroInk})`
+        if (ink !== lastInk) {
+          flyTemp.style.color = ink
+          lastInk = ink
+        }
+      }
       flyTemp.style.transform = tempT
       flyIcon.style.transform = iconT
       if (flyUnit) flyUnit.style.transform = unitT
@@ -150,9 +167,7 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
       if (nowIn !== docked) {
         docked = nowIn
         pill.classList.toggle('header-now--docked', nowIn)
-        pill.tabIndex = nowIn ? 0 : -1
-        if (nowIn) pill.removeAttribute('aria-hidden')
-        else pill.setAttribute('aria-hidden', 'true')
+        pill.inert = !nowIn
       }
     }
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(apply) }
@@ -173,13 +188,13 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
       if (heroIcon) heroIcon.style.opacity = ''
       fly.style.opacity = ''
       flyTemp.style.transform = ''
+      flyTemp.style.color = ''
       flyIcon.style.transform = ''
       if (flyUnit) flyUnit.style.transform = ''
       pill.style.opacity = ''
       pill.style.scale = ''
       pill.classList.remove('header-now--docked')
-      pill.tabIndex = -1
-      pill.setAttribute('aria-hidden', 'true')
+      pill.inert = true
     }
   }, [placeInHeader, heroUp, reordering, headerRef])
 

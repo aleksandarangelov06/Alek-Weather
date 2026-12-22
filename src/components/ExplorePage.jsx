@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowLeft, ChevronRight, Compass, Flame, LoaderCircle, RefreshCw, Snowflake, Wind,
+  ArrowLeft, CloudFog, CloudLightning, CloudRain, Flame, MapPin, RefreshCw, Snowflake, Tornado, Wind,
 } from 'lucide-react'
-import { WeatherIcon } from './WeatherIcon'
+import { PlaceGlance, PlaceRow, PlaceSection } from './PlaceRows'
 import { getWeatherInfo, toTemp } from '../utils/weatherCodes'
 import { formatWind } from '../utils/units'
 import { alertPlace, CATEGORIES, ExploreLimitError, fetchLiveConditions, fetchNotableAlerts, PLACES } from '../utils/explore'
+import { WeatherFinder } from './WeatherFinder'
 import './ExplorePage.css'
 
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]))
+const CAT_ICON = {
+  severe: CloudLightning, winter: Snowflake, flood: CloudRain, tropical: Tornado,
+  heat: Flame, wind: Wind, fog: CloudFog,
+}
 const ALERTS_SHOWN = 5
 
 let regionNames = null
@@ -58,126 +63,111 @@ function useLoad(load) {
 
 function SectionError({ text, onRetry }) {
   return (
-    <div className="explore-empty explore-empty--error" role="alert">
+    <div className="explore-line" role="alert">
       <span>{text}</span>
-      <button type="button" className="explore-retry" onClick={onRetry}>Try again</button>
+      <button type="button" className="ss-chip explore-chip" onClick={onRetry}>Try again</button>
     </div>
   )
 }
 
-function Skeleton({ rows = 4 }) {
+function Checking({ text }) {
   return (
-    <div className="explore-skeleton" aria-hidden="true">
-      {Array.from({ length: rows }, (_, i) => <span key={i} style={{ '--i': i }} />)}
+    <div className="ss-status explore-status" role="status">
+      <span className="spinner ss-spinner" aria-hidden="true" />
+      {text}
     </div>
   )
 }
 
-// A place where something is happening now.
-function EventCard({ reading, unit, units, onGo }) {
+const GUSTY = 20
+
+// A place and what it's like there now. `event` is why it's listed; a found place goes by its weather.
+function LiveRow({ reading, unit, units, onGo }) {
   const { place, current, event } = reading
-  const info = getWeatherInfo(current.weather_code, !current.is_day)
-  const cat = CAT[event.category]
+  const Icon = CAT_ICON[event?.category] ?? MapPin
+  const gusts = current.wind_gusts_10m >= GUSTY ? `gusts ${formatWind(current.wind_gusts_10m, units)}` : null
   return (
-    <button
-      type="button"
-      className="explore-card explore-event"
-      style={{ '--tint': cat.tint }}
-      onClick={() => onGo(place)}
-    >
-      <span className="explore-event-top">
-        <span className="explore-badge">{event.label}</span>
-        <span className="explore-event-temp">{toTemp(current.temperature_2m, unit)}°</span>
-      </span>
-      <span className="explore-event-icon"><WeatherIcon id={info.icon} alt="" /></span>
-      <span className="explore-event-name">{place.name}</span>
-      <span className="explore-event-where">{placeLine(place)}</span>
-      {current.wind_gusts_10m != null && current.wind_gusts_10m >= 20 && (
-        <span className="explore-event-meta">Gusts {formatWind(current.wind_gusts_10m, units)}</span>
-      )}
-    </button>
+    <PlaceRow
+      icon={Icon}
+      name={place.name}
+      sub={placeLine(place)}
+      note={[event?.label ?? getWeatherInfo(current.weather_code, !current.is_day).label, gusts].filter(Boolean).join(', ')}
+      badge={<PlaceGlance glance={{ temp: current.temperature_2m, code: current.weather_code, isDay: current.is_day }} unit={unit} />}
+      onSelect={() => onGo(place)}
+    />
   )
 }
 
 const EXTREMES = [
-  { key: 'hottest', label: 'Hottest', Icon: Flame, tint: '#ff6a3d', category: 'heat' },
-  { key: 'coldest', label: 'Coldest', Icon: Snowflake, tint: '#8fd3ff', category: 'winter' },
-  { key: 'windiest', label: 'Windiest', Icon: Wind, tint: '#5fd4b0', category: 'wind' },
+  { key: 'hottest', label: 'Hottest', Icon: Flame, category: 'heat' },
+  { key: 'coldest', label: 'Coldest', Icon: Snowflake, category: 'winter' },
+  { key: 'windiest', label: 'Windiest', Icon: Wind, category: 'wind' },
 ]
 
 function Extremes({ extremes, unit, units, filter, onGo }) {
   const shown = EXTREMES.filter((x) => extremes[x.key] && (filter === 'all' || filter === x.category))
   if (!shown.length) return null
   return (
-    <div className="explore-extremes">
-      {shown.map(({ key, label, Icon, tint }) => {
+    <PlaceSection title="Extremes right now">
+      {shown.map(({ key, label, Icon }) => {
         const { place, current } = extremes[key]
-        const value = key === 'windiest'
-          ? formatWind(current.wind_gusts_10m, units)
-          : `${toTemp(current.temperature_2m, unit)}°`
         return (
-          <button key={key} type="button" className="explore-card explore-extreme" style={{ '--tint': tint }} onClick={() => onGo(place)}>
-            <span className="explore-extreme-label"><Icon size={14} aria-hidden="true" />{label}</span>
-            <span className="explore-extreme-value">{value}</span>
-            <span className="explore-extreme-place">{place.name}, {placeLine(place)}</span>
-          </button>
+          <PlaceRow
+            key={key}
+            icon={Icon}
+            name={label}
+            sub={`${place.name}, ${placeLine(place)}`}
+            badge={(
+              <span className="place-glance">
+                <span className="place-glance-temp">
+                  {key === 'windiest' ? formatWind(current.wind_gusts_10m, units) : `${toTemp(current.temperature_2m, unit)}°`}
+                </span>
+              </span>
+            )}
+            onSelect={() => onGo(place)}
+          />
         )
       })}
-    </div>
+    </PlaceSection>
   )
 }
 
-function AlertRow({ alert, pending, onOpen }) {
-  const ends = endsText(alert.ends)
-  return (
-    <li>
-      <button type="button" className={`explore-alert explore-alert--t${alert.tier}`} onClick={() => onOpen(alert)} disabled={pending}>
-        <span className="explore-alert-bar" aria-hidden="true" />
-        <span className="explore-alert-text">
-          <span className="explore-alert-event">{alert.event}</span>
-          <span className="explore-alert-area">
-            {areaText(alert.areas)}{alert.states.length ? ` · ${alert.states.join(', ')}` : ''}
-          </span>
-          {(ends || alert.office) && (
-            <span className="explore-alert-meta">{[ends, alert.office].filter(Boolean).join(' · ')}</span>
-          )}
-        </span>
-        {pending
-          ? <LoaderCircle size={18} className="explore-spin" aria-label="Finding the place" />
-          : <ChevronRight size={18} className="explore-chevron" aria-hidden="true" />}
-      </button>
-    </li>
-  )
-}
+const TIER_TONE = ['warning', 'watch']
 
 function AlertGroup({ category, alerts, pendingId, onOpen }) {
   const [all, setAll] = useState(false)
-  const cat = CAT[category]
-  const warnings = alerts.filter((a) => a.tier === 0).length
   const shown = all ? alerts : alerts.slice(0, ALERTS_SHOWN)
   return (
-    <div className="explore-card explore-group" style={{ '--tint': cat.tint }}>
-      <div className="explore-group-head">
-        <span className="explore-dot" aria-hidden="true" />
-        <span className="explore-group-name">{cat.label}</span>
-        <span className="explore-group-count">
-          {alerts.length} {alerts.length === 1 ? 'alert' : 'alerts'}
-          {warnings > 0 && `, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`}
-        </span>
-      </div>
-      <ul className="explore-alerts">
-        {shown.map((a) => <AlertRow key={a.id} alert={a} pending={pendingId === a.id} onOpen={onOpen} />)}
-      </ul>
+    <PlaceSection title={`US alerts: ${CAT[category].label}`} aside={alerts.length}>
+      {shown.map((a) => (
+        <PlaceRow
+          key={a.id}
+          icon={CAT_ICON[category]}
+          tone={TIER_TONE[a.tier]}
+          name={a.event}
+          sub={[areaText(a.areas), a.states.join(', ')].filter(Boolean).join(' · ')}
+          note={endsText(a.ends)}
+          badge={pendingId === a.id && <span className="spinner ss-spinner" role="status" aria-label="Finding the place" />}
+          disabled={pendingId === a.id}
+          onSelect={() => onOpen(a)}
+        />
+      ))}
       {alerts.length > ALERTS_SHOWN && (
-        <button type="button" className="explore-more" onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : `Show all ${alerts.length}`}
-        </button>
+        <div className="ss-row">
+          <button type="button" className="ss-row-main explore-all" onClick={() => setAll(!all)}>
+            {all ? 'Show fewer' : `Show all ${alerts.length}`}
+          </button>
+        </div>
       )}
-    </div>
+    </PlaceSection>
   )
 }
 
-export function ExplorePage({ unit, units, onClose, onGo }) {
+/**
+ * Places by the weather they're having. On the phone it's drawn as the search page is, on
+ * the same surface (`sheet`); `sky` and `backdrop` say what is behind it, as for search.
+ */
+export function ExplorePage({ unit, units, onClose, onGo, sheet = false, sky = false, backdrop = false }) {
   const [live, reloadLive] = useLoad(fetchLiveConditions)
   const [nws, reloadNws] = useLoad(fetchNotableAlerts)
   const [filter, setFilter] = useState('all')
@@ -219,102 +209,93 @@ export function ExplorePage({ unit, units, onClose, onGo }) {
   const total = events.length + alerts.length
 
   return (
-    <div className="explore" role="dialog" aria-modal="true" aria-label="Explore the weather">
-      <header className="help-page-header explore-bar">
-        <button type="button" className="back-btn help-back" onClick={onClose} aria-label="Back">
-          <ArrowLeft size={18} aria-hidden="true" />
-          <span>Back</span>
-        </button>
-        <span className="help-page-title">
-          <Compass size={18} aria-hidden="true" />
-          Explore
-        </span>
-        <button
-          type="button"
-          className={`header-icon-btn explore-refresh${refreshing ? ' is-spinning' : ''}`}
-          onClick={refresh}
-          disabled={refreshing}
-          aria-label="Refresh"
-        >
-          <RefreshCw size={18} />
-        </button>
-      </header>
-
-      <div className="explore-scroll">
-        <div className="explore-inner">
-          <p className="explore-lede">
-            Storms, snow and extremes around the world right now, and the notable alerts in force
-            across the US. Tap a place to open its forecast.
-          </p>
-          <div className="explore-chips" role="group" aria-label="Show">
+    <>
+      {sheet && backdrop && <div className="search-backdrop" />}
+      <div
+        className={`explore${sheet ? ' search-overlay search-overlay--sheet' : ''}${sheet && sky ? ' search-overlay--sky' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Explore the weather"
+      >
+        <div className="ss">
+          <div className="ss-bar">
+            <button type="button" className="ss-back" onClick={onClose} aria-label="Back">
+              <ArrowLeft size={20} />
+            </button>
+            <h1 className="explore-title">Explore</h1>
             <button
               type="button"
-              className={`explore-chip${filter === 'all' ? ' is-on' : ''}`}
-              aria-pressed={filter === 'all'}
-              onClick={() => setFilter('all')}
+              className={`ss-back explore-refresh${refreshing ? ' is-spinning' : ''}`}
+              onClick={refresh}
+              disabled={refreshing}
+              aria-label="Refresh"
             >
-              All <span className="explore-chip-count">{total}</span>
+              <RefreshCw size={18} />
             </button>
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`explore-chip${filter === c.id ? ' is-on' : ''}${counts[c.id] ? '' : ' is-empty'}`}
-                style={{ '--tint': c.tint }}
-                aria-pressed={filter === c.id}
-                onClick={() => setFilter(filter === c.id ? 'all' : c.id)}
-              >
-                <span className="explore-dot" aria-hidden="true" />
-                {c.label}
-                <span className="explore-chip-count">{counts[c.id]}</span>
-              </button>
-            ))}
           </div>
 
-          <section className="explore-section" aria-labelledby="explore-now">
-            <h2 id="explore-now" className="section-label explore-section-label">
-              HAPPENING NOW
-              <span>{live.data?.checked ?? PLACES.length} places checked</span>
-            </h2>
-            {live.status === 'loading' && !live.data ? (
-              <Skeleton rows={6} />
-            ) : live.status === 'error' && !live.data ? (
-              live.error instanceof ExploreLimitError ? (
-                <div className="explore-empty explore-empty--error" role="alert">
-                  The free weather service&apos;s request limit is used up for now, so the world check is
-                  resting. Your own forecasts aren&apos;t affected. Try again in about half an hour.
+          <div className="ss-body">
+            <WeatherFinder
+              readings={live.data?.readings}
+              ready={live.status !== 'loading' || !!live.data}
+              renderPlace={(r) => (
+                <LiveRow key={`${r.place.latitude},${r.place.longitude}`} reading={r} unit={unit} units={units} onGo={onGo} />
+              )}
+            />
+
+            <section className="ss-section" aria-labelledby="explore-now">
+              <h2 id="explore-now" className="ss-section-title">
+                Happening now
+                <span className="ss-section-aside">{live.data?.checked ?? PLACES.length} places checked</span>
+              </h2>
+              <div className="explore-chips explore-chips--row" role="group" aria-label="Show">
+                {[{ id: 'all', label: 'All' }, ...CATEGORIES].map((c) => {
+                  const n = c.id === 'all' ? total : counts[c.id]
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`ss-chip explore-chip${filter === c.id ? ' is-on' : ''}${n ? '' : ' is-empty'}`}
+                      aria-pressed={filter === c.id}
+                      onClick={() => setFilter(filter === c.id ? 'all' : c.id)}
+                    >
+                      {c.label}
+                      <span className="explore-chip-count">{n}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              {live.status === 'loading' && !live.data ? (
+                <Checking text="Checking the world’s weather…" />
+              ) : live.status === 'error' && !live.data ? (
+                live.error instanceof ExploreLimitError ? (
+                  <p className="explore-line" role="alert">
+                    The free weather service&apos;s request limit is used up for now, so the world check is
+                    resting. Your own forecasts aren&apos;t affected. Try again in about half an hour.
+                  </p>
+                ) : (
+                  <SectionError text="Couldn’t check the world’s weather right now." onRetry={reloadLive} />
+                )
+              ) : shownEvents.length ? (
+                <div className="ss-group">
+                  {shownEvents.map((r) => (
+                    <LiveRow key={r.place.name} reading={r} unit={unit} units={units} onGo={onGo} />
+                  ))}
                 </div>
               ) : (
-                <SectionError text="Couldn’t check the world’s weather right now." onRetry={reloadLive} />
-              )
-            ) : (
-              <>
-                {shownEvents.length ? (
-                  <div className="explore-events">
-                    {shownEvents.map((r) => (
-                      <EventCard key={r.place.name} reading={r} unit={unit} units={units} onGo={onGo} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="explore-empty">
-                    {filter === 'all'
-                      ? 'Quiet skies everywhere on the list right now. Check back in a bit.'
-                      : `Nothing like that at any of the ${live.data.checked} places right now.`}
-                  </div>
-                )}
-                <Extremes extremes={live.data.extremes} unit={unit} units={units} filter={filter} onGo={onGo} />
-              </>
-            )}
-          </section>
+                <p className="explore-line">
+                  {filter === 'all'
+                    ? 'Quiet skies everywhere on the list right now. Check back in a bit.'
+                    : `Nothing like that at any of the ${live.data.checked} places right now.`}
+                </p>
+              )}
+            </section>
 
-          <section className="explore-section" aria-labelledby="explore-alerts">
-            <h2 id="explore-alerts" className="section-label explore-section-label">
-              US ALERTS
-              <span>National Weather Service</span>
-            </h2>
-            {placeError && <div className="explore-empty explore-empty--error" role="alert">{placeError}</div>}
+            {live.data && <Extremes extremes={live.data.extremes} unit={unit} units={units} filter={filter} onGo={onGo} />}
+
+            {placeError && <p className="explore-line" role="alert">{placeError}</p>}
             {nws.status === 'loading' && !nws.data ? (
-              <Skeleton rows={5} />
+              <Checking text="Checking US alerts…" />
             ) : nws.status === 'error' && !nws.data ? (
               <SectionError text="Couldn’t reach the National Weather Service." onRetry={reloadNws} />
             ) : groups.length ? (
@@ -322,17 +303,17 @@ export function ExplorePage({ unit, units, onClose, onGo }) {
                 <AlertGroup key={id} category={id} alerts={list} pendingId={pendingId} onOpen={openAlert} />
               ))
             ) : (
-              <div className="explore-empty">
-                {filter === 'all' ? 'No notable alerts anywhere in the US right now.' : 'No alerts of that kind in force right now.'}
-              </div>
+              <p className="explore-line">
+                {filter === 'all' ? 'No notable alerts anywhere in the US right now.' : 'No US alerts of that kind right now.'}
+              </p>
             )}
-          </section>
 
-          <p className="explore-foot">
-            Conditions from Open-Meteo, alerts from the National Weather Service. Alek Studios&#8482;
-          </p>
+            <p className="explore-foot">
+              Conditions from Open-Meteo, alerts from the National Weather Service. Alek Studios&#8482;
+            </p>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   )
 }

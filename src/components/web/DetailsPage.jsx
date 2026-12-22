@@ -1,5 +1,5 @@
 import {
-  CloudLightning, CloudRain, CloudSun, Droplets, Eye, Flower2, Gauge, History, Leaf, Moon, Snowflake,
+  CloudLightning, CloudRain, CloudSun, Droplets, Eye, Gauge, History, Leaf, Moon, Snowflake,
   Sun, Sunrise, Sunset, TrendingDown, TrendingUp, Minus, Wind,
 } from 'lucide-react'
 import { AirQualityCard } from './AirQualityCard'
@@ -9,8 +9,8 @@ import { SunPath } from '../SunPath'
 import { WindTurbine } from '../WindTurbine'
 import { formatHour, getUVLabel, getWindDirection, sunColor, toTemp, SUN_ORANGE, MOON_TINT } from '../../utils/weatherCodes'
 import {
-  getAQIInfo, getHumidityInfo, getHumidityNote, getPollenInfo, pollenOutlook, getPrecipInfo,
-  getPressureInfo, getPressureTrend, getSnowInfo,
+  dewPointF, getAQIInfo, getHumidityInfo, getHumidityNote, getPrecipInfo,
+  getPressureInfo, getPressureTrend, pressureHours, pressureNow, getSnowInfo,
   getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
 } from '../../utils/conditions'
 import { getMoonInfo } from '../../utils/moon'
@@ -26,7 +26,7 @@ const SECTIONS = [
   { id: 'rain',       title: 'Rain & storms',     icon: CloudRain, cards: ['precip', 'snow', 'storm'] },
   { id: 'atmosphere', title: 'Wind & atmosphere', icon: Wind,      cards: ['wind', 'humidity', 'pressure', 'visibility'] },
   { id: 'sky',        title: 'Sun, UV & moon',    icon: Sun,       cards: ['sun', 'uv', 'moon'] },
-  { id: 'air',        title: 'Air quality',       icon: Leaf,      cards: ['air', 'pollen'] },
+  { id: 'air',        title: 'Air quality',       icon: Leaf,      cards: ['air'] },
   { id: 'past',       title: 'Past years',        icon: History,   cards: ['averages'] },
 ]
 
@@ -188,11 +188,12 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
   const chart = (props) => <DetailChart times={aheadTimes} night={aheadNight} timezone={timezone} {...props} />
 
   const humidity = current.relative_humidity_2m
-  const humInfo = getHumidityInfo(humidity)
+  const dewNow = current.dew_point_2m ?? dewPointF(current.temperature_2m, humidity)
+  const humInfo = getHumidityInfo(humidity, dewNow)
   const windSpeed = current.wind_speed_10m
   const windInfo = getWindInfo(windSpeed)
   const windDir = getWindDirection(current.wind_direction_10m)
-  const pressure = current.surface_pressure
+  const pressure = pressureNow(current)
   const presInfo = getPressureInfo(pressure)
   const presTrend = getPressureTrend(hourly, hStart)
   const visMi = current.visibility != null ? current.visibility / METERS_PER_MILE : null
@@ -356,11 +357,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     : moon.name === 'New Moon' ? 'New moon; the darkest skies of the month.'
     : moon.waxing ? `Waxing; full moon in ${moon.daysToFull} days.`
     : `Waning; new moon in ${moon.daysToNew} days.`
-
-  const pollen = getPollenInfo(airQuality)
-  // The next few days, from the place's today (Europe only, like the reading itself).
-  const pollenToday = new Date().toLocaleDateString('en-CA', { timeZone: timezone })
-  const pollenDays = pollen ? pollenOutlook(airQuality?.hourly, pollenToday) : []
 
   const panels = {
     precip: (
@@ -574,35 +570,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
       </div>
     ),
 
-    pollen: pollen ? (
-      <Panel
-        icon={<Flower2 size={18} />}
-        title="POLLEN"
-        value={Math.round(pollen.worst.count)}
-        unit=" grains/m³"
-        status={pollen.worst.level > 0 ? `${pollen.worst.label} · ${pollen.worst.name}` : pollen.worst.label}
-        note={pollen.note}
-        color={tint(pollen.worst.color)}
-      >
-        <StatRow
-          items={pollen.groups.map((g) => ({
-            label: g.name,
-            value: g.label,
-            color: tint(g.color),
-          }))}
-        />
-        {pollenDays.length > 1 && (
-          <StatRow
-            items={pollenDays.slice(1).map((d) => ({
-              label: new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' }),
-              value: d.worst.level > 0 ? `${d.worst.label} · ${d.worst.name}` : d.worst.label,
-              color: tint(d.worst.color),
-            }))}
-          />
-        )}
-      </Panel>
-    ) : null,
-
     humidity: (
       <Panel
         icon={<Droplets size={18} />}
@@ -610,7 +577,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
         value={Math.round(humidity)}
         unit="%"
         status={humInfo.label}
-        note={getHumidityNote(humidity)}
+        note={getHumidityNote(humidity, dewNow)}
         color={tint(humInfo.color)}
       >
         {chart({
@@ -672,17 +639,17 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
         value={unitText('pressure', pressure, units)}
         unit={` ${unitSuffix('pressure', units)}`}
         status={presInfo.label}
-        note={presTrend?.note ?? 'Surface pressure at your location.'}
+        note={presTrend?.note ?? 'Adjusted to sea level, like weather maps.'}
         color={tint(presInfo.color)}
       >
         {chart({
           label: 'Pressure',
-          values: ahead(hourly.surface_pressure),
+          values: ahead(pressureHours(hourly)),
           color: tint(presInfo.color),
           step: 2,
           format: (v) => unitText('pressure', v, units),
           describe: (k) => {
-            const v = ahead(hourly.surface_pressure)[k]
+            const v = ahead(pressureHours(hourly))[k]
             return v == null ? 'No reading' : `${unitText('pressure', v, units)} ${unitSuffix('pressure', units)}`
           },
         })}
@@ -699,7 +666,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
             },
             units.pressure === 'hPa'
               ? null
-              : { label: 'Absolute', value: `${Math.round(pressure)} hPa` },
+              : { label: 'In hPa', value: `${Math.round(pressure)} hPa` },
           ]}
         />
       </Panel>
@@ -849,7 +816,6 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     uv: { name: 'UV index', Icon: Sun, value: `${uvNow}`, status: uv.label, color: tint(uv.color) },
     moon: { name: 'Moon', Icon: Moon, value: `${Math.round(moon.illumination * 100)}%`, status: moon.name },
     air: { name: 'Air quality', Icon: Leaf, value: aqi != null ? `${Math.round(aqi)}` : null, status: aqiInfo?.label, color: aqiInfo ? tint(aqiInfo.color) : undefined },
-    pollen: pollen && { name: 'Pollen', Icon: Flower2, value: pollen.worst.label, color: tint(pollen.worst.color) },
     averages: { name: 'Averages', Icon: History, value: glance?.value ?? null, status: glance?.note ?? 'Past 30 years' },
   }
 

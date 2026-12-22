@@ -42,8 +42,9 @@ export function useStormView(state, placeKey) {
   const [choice, setChoice] = useState(null) // { key, rank, level, open }
   const r = rank(state)
   const level = state?.level.index ?? 0
-  const applies = !!choice && choice.key === placeKey && r <= choice.rank && level <= choice.level
-  const open = !!state && (applies ? choice.open : state.mode === 'live')
+  // Once opened it stays open. Closed, it stays closed until something worse turns up.
+  const applies = !!choice && choice.key === placeKey && (choice.open || (r <= choice.rank && level <= choice.level))
+  const open = applies ? choice.open : state?.mode === 'live'
   const setOpen = (value) => setChoice({ key: placeKey, rank: r, level, open: value })
   return [open, setOpen]
 }

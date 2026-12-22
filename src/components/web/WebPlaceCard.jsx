@@ -9,7 +9,6 @@ import { sameCity } from '../../utils/location'
 import { useHeaderSlot } from './useHeaderSlot'
 import './MapHome.css'
 import './WebPlaceCard.css'
-import { HelpTip } from './HelpTip'
 
 const MAX_PLACES = 6
 const MAX_RECENTS = 5
@@ -94,7 +93,6 @@ export function WebPlaceCard({
         </span>
         <ChevronDown size={16} className="wp-chev" aria-hidden="true" />
       </button>
-      <HelpTip topic="place" className="ht-btn--corner" />
 
       {open && (
         <div className="aw-glass wp-menu" id="wp-menu" role="group" aria-label="Place options">
