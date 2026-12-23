@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { waitWords } from './stormBrief'
-import { laneWords, spanStatus, stormSpan } from './stormSpan'
+import { phaseAt, spanStatus, stormSpan } from './stormSpan'
 
 // Hourly from midnight Monday December 21, 2026.
 const iso = (i) => new Date(Date.UTC(2026, 11, 21, i)).toISOString().slice(0, 16)
@@ -10,7 +10,7 @@ const brief = (over, from = 30, to = 60, rest = {}) => ({
   hours: Array.from({ length: to - from + 1 }, (_, k) => hour(from + k, over(from + k))), ...rest,
 })
 const between = (i, a, b) => i >= a && i <= b
-const words = (span, nowIso) => span.lanes.map((l) => [l.kind, laneWords(l, span, nowIso)])
+const mix = (kinds, from, to) => ({ kinds, from: iso(from), to: iso(to) })
 
 describe('stormSpan', () => {
   // Rain from 10 AM Tuesday that turns to snow at 5 PM, with a windy stretch.
@@ -19,18 +19,73 @@ describe('stormSpan', () => {
   it('starts when the headline does and ends when the last of it does', () => {
     const span = stormSpan(turning)
     expect(span).toMatchObject({ from: iso(34), to: iso(48), open: false })
-    expect(span.parts).toEqual([{ kind: 'rain', hours: 7 }, { kind: 'snow', hours: 7 }])
+    expect(span.mixes).toEqual([mix(['rain'], 34, 40), mix(['snow'], 40, 48)])
   })
 
-  it('says what comes when, in the order it comes', () => {
-    const span = stormSpan(turning)
-    expect(words(span, iso(20))).toEqual([
-      ['rain', ['10 AM to 4 PM Tue']],
-      ['wind', ['12 PM to 4 PM Tue']],
-      ['snow', ['5 PM Tue to 12 AM Wed']],
-    ])
-    expect(words(span, iso(38))).toEqual([['rain', ['Until 4 PM today']], ['wind', ['Until 4 PM today']], ['snow', ['5 PM today to 12 AM Wed']]])
-    expect(words(span, iso(44))[0]).toEqual(['rain', ['Over']])
+  it('keeps light snow to its end when the hours are labeled snow', () => {
+    const span = stormSpan(brief((i) => ({ snow: between(i, 35, 37) ? 0.2 : between(i, 38, 44) ? 0.02 : 0, snowing: between(i, 35, 44) })))
+    expect(span.mixes).toEqual([mix(['snow'], 34, 44)])
+  })
+
+  it('shows two kinds at once as both', () => {
+    const span = stormSpan(brief((i) => ({ rain: between(i, 34, 44) ? 0.2 : 0, snow: between(i, 34, 40) ? 0.4 : 0 })))
+    expect(span.mixes).toEqual([mix(['snow', 'rain'], 34, 40), mix(['rain'], 40, 44)])
+  })
+
+  it('gives each hour a height: tallest at the worst, faint but there for a trace, none in a lull', () => {
+    // Amounts are stamped at the end of their hour, so 36's fell from 35.
+    const fell = { 34: 0.02, 35: 0.05, 36: 0.6, 37: 0.2, 43: 0.4 }
+    const span = stormSpan({ ...brief((i) => ({ rain: fell[i] ?? 0 })), kind: 'rain', worst: { from: iso(35), to: iso(36) } })
+    const heights = span.levels.map((l) => l.height)
+    expect(heights).toHaveLength(9)
+    expect(heights[1]).toBe(1)
+    expect(heights[0]).toBeGreaterThan(0.1)
+    expect(heights[0]).toBeLessThan(heights[2])
+    expect(heights[4]).toBe(0)
+    // A lone wet hour is as tall as it is hard.
+    expect(heights[8]).toBeGreaterThan(heights[2])
+  })
+
+  it('splits an hour between rain and snow by the water in each', () => {
+    // 0.7 in of snow is 0.1 in of water, against 0.3 in of rain.
+    const span = stormSpan({ ...brief((i) => (between(i, 35, 37) ? { rain: 0.3, snow: 0.7 } : {})), kind: 'snow' })
+    expect(span.levels[0].parts.rain).toBeCloseTo(0.75)
+    expect(span.levels[0].parts.snow).toBeCloseTo(0.25)
+    // Thunder has no water of its own.
+    const storm = stormSpan({ ...brief((i) => (between(i, 34, 37) ? { rain: 0.3, thunder: true } : {})), kind: 'thunder' })
+    expect(storm.levels[0].parts).toEqual({ thunder: 0.5, rain: 0.5 })
+  })
+
+  it('has its tallest hour in the heaviest phase, not after it', () => {
+    // Raining already, with the heavy hour stamped 35.
+    const span = stormSpan({ ...brief((i) => ({ rain: { 35: 0.4, 36: 0.03 }[i] ?? 0 })), kind: 'rain', worst: { from: iso(34), to: iso(35) } })
+    expect(span.levels[0].height).toBe(1)
+    expect(span.phases[0]).toMatchObject({ name: 'Heaviest', from: iso(34), to: iso(35) })
+    expect(span.to).toBe(iso(36))
+  })
+
+  it('lets nothing after the worst stand taller than it', () => {
+    const span = stormSpan({ ...turning, kind: 'snow', worst: { from: iso(41), to: iso(43) } })
+    expect(Math.max(...span.levels.map((l) => l.height))).toBe(1)
+    expect(span.levels[6].height).toBe(1)
+  })
+
+  it('gives wind the bar only when nothing falls', () => {
+    expect(stormSpan(brief((i) => ({ gust: between(i, 34, 39) ? 48 : 12 }))).mixes).toEqual([mix(['wind'], 34, 40)])
+  })
+
+  it('splits into building, heaviest and easing, and knows which it is in', () => {
+    const span = stormSpan({ ...turning, worst: { from: iso(38), to: iso(42) } })
+    expect(span.phases.map((p) => [p.name, p.from, p.to])).toEqual([['Building', iso(34), iso(38)], ['Heaviest', iso(38), iso(42)], ['Easing', iso(42), iso(48)]])
+    expect([30, 35, 38, 42, 48].map((i) => phaseAt(span, iso(i))?.name)).toEqual([undefined, 'Building', 'Heaviest', 'Easing', undefined])
+  })
+
+  it('drops a phase there is no time for, and gives a momentary peak an hour', () => {
+    const names = (worst) => stormSpan({ ...turning, worst }).phases.map((p) => p.name)
+    expect(names({ from: iso(30), to: iso(40) })).toEqual(['Heaviest', 'Easing'])
+    expect(names({ from: iso(48), to: iso(48) })).toEqual(['Building', 'Heaviest'])
+    expect(names({ from: iso(34), to: iso(48) })).toEqual([null])
+    expect(names(null)).toEqual([null])
   })
 
   it('counts down to the start, then to the end', () => {
@@ -42,21 +97,19 @@ describe('stormSpan', () => {
 
   it('shows a short lull as part of the storm and a long one as a gap', () => {
     const wet = (a, b, c, d) => brief((i) => ({ rain: between(i, a, b) || between(i, c, d) ? 0.2 : 0 }))
-    expect(stormSpan(wet(34, 38, 40, 44)).parts).toEqual([{ kind: 'rain', hours: 10 }])
-    expect(stormSpan(wet(34, 38, 46, 50)).parts).toEqual([{ kind: 'rain', hours: 4 }, { kind: null, hours: 8 }, { kind: 'rain', hours: 4 }])
+    expect(stormSpan(wet(34, 38, 40, 44)).mixes).toEqual([mix(['rain'], 34, 44)])
+    expect(stormSpan(wet(34, 38, 46, 50)).mixes).toEqual([mix(['rain'], 34, 38), mix([], 38, 45), mix(['rain'], 45, 50)])
   })
 
   it('gives no end when the forecast runs out first', () => {
     const span = stormSpan(brief((i) => ({ rain: i >= 34 ? 0.2 : 0 }), 30, 60, { open: true }))
     expect(span.open).toBe(true)
     expect(spanStatus(span, iso(40)).said).toBe('Under way')
-    expect(words(span, iso(20))).toEqual([['rain', ['From 10 AM Tue']]])
-    expect(words(span, iso(40))).toEqual([['rain', ['Now']]])
   })
 
   it('takes an alert\'s own hours when the forecast has nothing to time', () => {
     const b = brief(() => ({}), 30, 60, { onset: null, alertFrom: iso(30), alertTo: iso(40) })
-    expect(stormSpan(b)).toMatchObject({ from: iso(30), to: iso(40), lanes: [] })
+    expect(stormSpan(b)).toMatchObject({ from: iso(30), to: iso(40), mixes: [] })
     expect(stormSpan({ ...b, alertFrom: null })).toBeNull()
   })
 })

@@ -1,209 +1,6 @@
-/* Rain and snow gauges: the Storm Center's and the forecast's Rainfall card. */
-.sc-accum-gauges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 32px;
-}
-
-.sc-gauge {
-  --gauge-ink: var(--text-primary);
-  --gauge-snow-top: #f4f9ff;
-  --gauge-snow-base: #bcd7ee;
-  --gauge-snow-icon: #cfe6fb;
-  --gauge-flake: #f4f9ff;
-  /* Set here, not inherited: a sky-tinted card swaps --text-primary to white
-     while the color inherited from above it stays dark. */
-  color: var(--text-primary);
-  flex: 1 1 240px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-}
-
-.sc-gauge-tube {
-  --gauge-h: 96px;
-  position: relative;
-  flex: none;
-  width: 44px;
-  height: var(--gauge-h);
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--gauge-ink) 14%, transparent);
-  border-radius: 12px 12px 14px 14px;
-  background:
-    linear-gradient(90deg,
-      color-mix(in srgb, var(--gauge-ink) 7%, transparent),
-      transparent 35%, transparent 70%,
-      color-mix(in srgb, var(--gauge-ink) 4%, transparent)),
-    linear-gradient(color-mix(in srgb, var(--gauge-ink) 4%, transparent) 0 100%),
-    var(--gauge-ground, transparent);
-}
-/* Over the animated sky the tube is solid, in the sky's own shade: seen through it, the
-   sky's snow and rain would look like they were falling inside. */
-.app.sky-active .sc-gauge-tube { --gauge-ground: var(--sky-card-deep); }
-[data-theme="dark"] .app.sky-active .sc-gauge-tube {
-  --gauge-ground: color-mix(in srgb, var(--sky-top-dark, var(--bg)) 92%, #fff);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .app.sky-active .sc-gauge-tube {
-    --gauge-ground: color-mix(in srgb, var(--sky-top-dark, var(--bg)) 92%, #fff);
-  }
-}
-
-.sc-gauge-fill {
-  position: absolute;
-  inset: auto 0 0;
-  animation: sc-gauge-rise 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
-  transition: height 0.8s ease;
-}
-
-/* Rises from empty when the page opens; later readings ease along (above). */
-@keyframes sc-gauge-rise {
-  from { height: 0; }
-}
-
-.sc-gauge--rain .sc-gauge-fill {
-  background: linear-gradient(180deg, #5fb2ff, #2f7fe0);
-}
-
-/* A low, smooth swell on the water's surface, one 40px wavelength per tile. */
-.sc-gauge--rain .sc-gauge-fill::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: calc(100% - 1px);
-  width: calc(100% + 40px);
-  height: 4px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 4' preserveAspectRatio='none'%3E%3Cpath d='M0 2 Q10 0.5 20 2 T40 2 V4 H0 Z' fill='%235fb2ff'/%3E%3C/svg%3E") 0 0 / 40px 4px repeat-x;
-  animation: sc-gauge-wave 4s linear infinite;
-}
-
-@keyframes sc-gauge-wave {
-  to { transform: translateX(-40px); }
-}
-
-.sc-gauge--snow .sc-gauge-fill {
-  background: linear-gradient(180deg, var(--gauge-snow-top), var(--gauge-snow-base));
-}
-
-/* Snow settles in a mound, not a flat line. */
-.sc-gauge--snow .sc-gauge-fill::before {
-  content: '';
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  bottom: calc(100% - 4px);
-  height: 10px;
-  border-radius: 50% 50% 0 0;
-  background: var(--gauge-snow-top);
-}
-
-/* Quarter marks up the tube, like a rain gauge's scale. */
-.sc-gauge-ticks {
-  --tick: color-mix(in srgb, var(--gauge-ink) 28%, transparent);
-  --tick-half: color-mix(in srgb, var(--gauge-ink) 40%, transparent);
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(var(--tick), var(--tick)) right 0 top 25% / 9px 1px no-repeat,
-    linear-gradient(var(--tick-half), var(--tick-half)) right 0 top 50% / 13px 1px no-repeat,
-    linear-gradient(var(--tick), var(--tick)) right 0 top 75% / 9px 1px no-repeat;
-  pointer-events: none;
-}
-
-.sc-gauge-text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.sc-gauge-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.sc-gauge--rain .sc-gauge-kind svg { color: #5fb2ff; }
-.sc-gauge--snow .sc-gauge-kind svg { color: var(--gauge-snow-icon); }
-
-.sc-gauge-amount {
-  font-variant-numeric: tabular-nums;
-}
-
-.sc-gauge-amount strong {
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-}
-
-.sc-gauge-of {
-  font-size: 15px;
-  color: var(--text-secondary);
-}
-
-.sc-gauge-status {
-  font-size: 14px;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Behind the fill, which comes after it: flakes and drops go in at its surface. */
-.sc-gauge-falling {
-  position: absolute;
-  inset: 0;
-}
-
-.sc-gauge-falling i {
-  position: absolute;
-  top: -8px;
-  border-radius: 50%;
-  animation: sc-gauge-fall 2.4s linear infinite;
-}
-
-.sc-gauge--snow .sc-gauge-falling i {
-  width: 4px;
-  height: 4px;
-  background: var(--gauge-flake);
-}
-
-.sc-gauge--rain .sc-gauge-falling i {
-  width: 2px;
-  height: 7px;
-  border-radius: 1px;
-  background: #8fc8ff;
-  animation-duration: 0.9s;
-}
-
-.sc-gauge-falling i:nth-child(1) { left: 22%; animation-delay: 0s; }
-.sc-gauge-falling i:nth-child(2) { left: 62%; animation-delay: -0.7s; }
-.sc-gauge-falling i:nth-child(3) { left: 42%; animation-delay: -1.4s; }
-.sc-gauge-falling i:nth-child(4) { left: 78%; animation-delay: -2s; }
-.sc-gauge--rain .sc-gauge-falling i:nth-child(2) { animation-delay: -0.3s; }
-.sc-gauge--rain .sc-gauge-falling i:nth-child(3) { animation-delay: -0.55s; }
-.sc-gauge--rain .sc-gauge-falling i:nth-child(4) { animation-delay: -0.75s; }
-
-@keyframes sc-gauge-fall {
-  0%   { transform: translate(0, 0); opacity: 0; }
-  15%  { opacity: 1; }
-  50%  { transform: translate(3px, calc(var(--gauge-h) * 0.5)); }
-  85%  { opacity: 1; }
-  100% { transform: translate(-2px, var(--gauge-h)); opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sc-gauge-fill,
-  .sc-gauge--rain .sc-gauge-fill::before { animation: none; transition: none; }
-  /* Held still near the top, clear of the fill: still says "coming down now". */
-  .sc-gauge-falling i { animation: none; top: 6%; }
-  .sc-gauge-falling i:nth-child(even) { top: 20%; }
-}
-
-/* ── The forecast's Rain & snow card (PrecipTotals.jsx) ── */
-
+/* The Rainfall card (PrecipTotals.jsx): how long is left, as a time beside the title,
+   how hard it's raining now, as a bar (RainIntensity.css), then the total. With no rain rate to show,
+   the total leads and has the bar. */
 .precip-totals-head {
   display: flex;
   align-items: baseline;
@@ -212,43 +9,113 @@
   margin-bottom: 12px;
 }
 .precip-totals-head .section-label { margin: 0; }
-
 .precip-totals-when {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
   text-align: right;
 }
-
-.precip-totals .sc-gauge,
-.wt-reading-gauge .sc-gauge {
-  --gauge-snow-top: #e4eef9;
-  --gauge-snow-base: #a6c6e3;
-  --gauge-snow-icon: #5f9bd0;
-  --gauge-flake: #8dbae2;
+.precip-totals-left {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-/* Light theme under a cloudy sky: the card is tinted dark, so snow takes its
-   dark-card colors too. */
-.sky-lvl-slight .precip-totals .sc-gauge,
-.sky-lvl-medium .precip-totals .sc-gauge,
-.sky-lvl-dark .precip-totals .sc-gauge,
-.sky-lvl-darkest .precip-totals .sc-gauge,
-[data-theme="dark"] .precip-totals .sc-gauge,
-.sky-lvl-slight .wt-reading-gauge .sc-gauge,
-.sky-lvl-medium .wt-reading-gauge .sc-gauge,
-.sky-lvl-dark .wt-reading-gauge .sc-gauge,
-.sky-lvl-darkest .wt-reading-gauge .sc-gauge,
-[data-theme="dark"] .wt-reading-gauge .sc-gauge {
-  --gauge-snow-top: #f4f9ff;
-  --gauge-snow-base: #bcd7ee;
-  --gauge-snow-icon: #cfe6fb;
-  --gauge-flake: #f4f9ff;
+.precip-totals-left svg { color: var(--text-secondary); }
+
+.precip-totals-row {
+  display: grid;
+  gap: 12px;
+}
+.sc-accum-gauges {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* The words over a bar: the reading, and what it's measured against at the far end. */
+.precip-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.precip-line-main strong {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text-primary);
+}
+.precip-line-main svg {
+  margin-right: 7px;
+  vertical-align: -2px;
+}
+/* Under the intensity, the total is a small line. */
+.sc-accum-gauges:not(.sc-accum-gauges--lead) strong {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.sc-gauge {
+  --gauge-from: #2f7fe0;
+  --gauge-to: #5fb2ff;
+  --gauge-icon: #5fb2ff;
+  /* Set here, not inherited: a sky-tinted card swaps --text-primary to white
+     while the color inherited from above it stays dark. */
+  color: var(--text-primary);
+  min-width: 0;
+}
+.sc-gauge .precip-line-main svg { color: var(--gauge-icon); }
+
+.precip-line + :is(.sc-gauge-bar, .rain-intensity-scale) { margin-top: 8px; }
+
+.sc-gauge-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+}
+.sc-gauge-fill {
+  display: block;
+  height: 100%;
+  min-width: 12px; /* never less than a round drop */
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gauge-from), var(--gauge-to));
+  animation: sc-gauge-run 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: width 0.8s ease;
+}
+/* Runs out from empty when the page opens; later readings ease along (above). */
+@keyframes sc-gauge-run {
+  from { width: 0; }
+}
+
+/* Snow: a cool blue on a light card, near white on a dark one or one the sky tints dark. */
+.sc-gauge--snow {
+  --gauge-from: #a6c6e3;
+  --gauge-to: #8dbae2;
+  --gauge-icon: #5f9bd0;
+}
+:is(.app.sky-active, .sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest, [data-theme="dark"]) .sc-gauge--snow {
+  --gauge-from: #bcd7ee;
+  --gauge-to: #f4f9ff;
+  --gauge-icon: #cfe6fb;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .precip-totals .sc-gauge,
-  :root:not([data-theme="light"]) .wt-reading-gauge .sc-gauge {
-    --gauge-snow-top: #f4f9ff;
-    --gauge-snow-base: #bcd7ee;
-    --gauge-snow-icon: #cfe6fb;
-    --gauge-flake: #f4f9ff;
+  :root:not([data-theme="light"]) .sc-gauge--snow {
+    --gauge-from: #bcd7ee;
+    --gauge-to: #f4f9ff;
+    --gauge-icon: #cfe6fb;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-gauge-fill { animation: none; transition: none; }
 }

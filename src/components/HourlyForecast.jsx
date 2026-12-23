@@ -37,7 +37,7 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
 
   return (
     <div className="card">
-      <div className="section-label">HOURLY FORECAST</div>
+      <div className="section-label">Hourly forecast</div>
       <HourTimeline
         hourly={hourly} start={start} count={HOURS} step={STEP} live metric={metric}
         unit={unit} units={units} colorCoding={colorCoding} glow={glow} frost={frost}

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { usePersistentSetting, onByDefault, orDefault } from './usePersistentSetting'
 import { loadJSON } from '../app/launch'
 import { loadUnits, saveUnit } from '../utils/units'
@@ -6,7 +6,8 @@ import { MAX_CARD_TRANSPARENCY, IOS_FULL_CLARITY_AT } from '../utils/appearance'
 import { applyMaterialTokens, DEFAULT_SEED, isValidSeed, resolveSeed, systemSeed, SYSTEM_SEED } from '../utils/materialTheme'
 import { useIconSet } from '../utils/iconSet'
 import { haptic, setHapticsEnabled, HAPTICS_KEY } from '../utils/haptics'
-import { RADAR_SWEEP_KEY } from '../components/RadarSweep'
+import { activeColorCoding, readColorSettings } from '../utils/colorCoding'
+import { DEV_DEVICE } from '../utils/device'
 import { IS_ANDROID_APP } from '../utils/version'
 
 // How the forecast looks: units, theme, card glass, the animated sky, icons and color
@@ -15,11 +16,10 @@ import { IS_ANDROID_APP } from '../utils/version'
 const THEME_KEY = 'alek-weather-theme'
 const MATERIAL_COLOR_KEY = 'alek-weather-material-color' // seed hex for the Material You palette
 const CARD_TRANSPARENCY_KEY = 'alek-weather-card-transparency' // 0–90, percent of card fill removed
-const CARD_LAYOUT_KEY = 'alek-weather-layout' // 'connected' (one sheet) | 'separate' (a card each)
 const NOWCAST_MODE_KEY = 'alek-weather-nowcast-mode'
 const COLOR_CODING_KEY = 'alek-weather-color-coding'
-const DEFAULT_COLOR_CODING = { current: false, hourly: true, daily: true, overview: true, details: true, glance: true, glow: true, frost: true }
 const ICON_MOTION_KEY = 'alek-weather-icon-motion'
+const WEB_HOME_KEY = 'alek-weather-web-home' // the Web style's Home: 'forecast' | 'map'
 
 const ANDROID_THIN_SCALE = 0.65
 
@@ -31,42 +31,32 @@ export function useDisplaySettings() {
     const saved = localStorage.getItem(MATERIAL_COLOR_KEY)
     if (saved === SYSTEM_SEED) return SYSTEM_SEED
     if (isValidSeed(saved)) return saved.toLowerCase()
-    return systemSeed() ? SYSTEM_SEED : DEFAULT_SEED
+    // The stand-in wallpaper color of ?device= is there to pick, not to start from.
+    return systemSeed() && !DEV_DEVICE ? SYSTEM_SEED : DEFAULT_SEED
   })
   const [cardTransparency, changeCardTransparency] = usePersistentSetting(CARD_TRANSPARENCY_KEY, (raw) => {
     const saved = Number(raw)
     return Number.isFinite(saved) ? Math.min(MAX_CARD_TRANSPARENCY, Math.max(0, saved)) : 0
   })
-  const [cardLayout, changeCardLayout] = usePersistentSetting(CARD_LAYOUT_KEY, (raw) => (raw === 'separate' ? 'separate' : 'connected'))
   const [nowcastMode, changeNowcastMode] = usePersistentSetting(NOWCAST_MODE_KEY, orDefault('auto'))
+  const [webHome, changeWebHome] = usePersistentSetting(WEB_HOME_KEY, (raw) => (raw === 'map' ? 'map' : 'forecast'))
   const [weatherAnimations, changeWeatherAnimations] = usePersistentSetting('alek-weather-animations', onByDefault)
   const [gyroscope, storeGyroscope] = usePersistentSetting('alek-weather-gyroscope', onByDefault)
   const [haptics, setHaptics] = useState(() => localStorage.getItem(HAPTICS_KEY) !== 'false')
   const [iconMotion, changeIconMotion] = usePersistentSetting(ICON_MOTION_KEY, onByDefault)
-  const [radarSweep, changeRadarSweep] = usePersistentSetting(RADAR_SWEEP_KEY, onByDefault)
   const iconSet = useIconSet()
-  const [colorCoding, setColorCoding] = useState(() => {
-    const saved = loadJSON(COLOR_CODING_KEY)
-    return saved ? { ...DEFAULT_COLOR_CODING, ...saved, current: DEFAULT_COLOR_CODING.current } : DEFAULT_COLOR_CODING
-  })
+  // The choices as Settings shows them, and what they come to for the cards.
+  const [colorSettings, setColorSettings] = useState(() => readColorSettings(loadJSON(COLOR_CODING_KEY)))
+  const colorCoding = useMemo(() => activeColorCoding(colorSettings), [colorSettings])
 
   const changeUnitGroup = (group, value) => {
     setUnits(prev => ({ ...prev, [group]: value }))
     saveUnit(group, value)
   }
 
-  const setAllColorCoding = (on) => {
-    setColorCoding(prev => {
-      const next = { ...prev }
-      for (const key of Object.keys(DEFAULT_COLOR_CODING)) if (key !== 'current') next[key] = on
-      localStorage.setItem(COLOR_CODING_KEY, JSON.stringify(next))
-      return next
-    })
-  }
-
-  const toggleColorCoding = (key) => {
-    setColorCoding(prev => {
-      const next = { ...prev, [key]: !prev[key] }
+  const changeColorSetting = (key, value) => {
+    setColorSettings(prev => {
+      const next = { ...prev, [key]: value }
       localStorage.setItem(COLOR_CODING_KEY, JSON.stringify(next))
       return next
     })
@@ -104,21 +94,20 @@ export function useDisplaySettings() {
     darkMode, changeDarkMode,
     materialColor, changeMaterialColor,
     cardTransparency, changeCardTransparency,
-    cardLayout, changeCardLayout,
     nowcastMode, changeNowcastMode,
+    webHome, changeWebHome,
     weatherAnimations, changeWeatherAnimations,
     gyroscope, changeGyroscope,
     haptics, changeHaptics,
     iconMotion, changeIconMotion,
-    radarSweep, changeRadarSweep,
     iconSet,
-    colorCoding, toggleColorCoding, setAllColorCoding,
+    colorCoding, colorSettings, changeColorSetting,
   }
 }
 
 // The settings above as attributes and variables on <html>, which the CSS works off.
 export function useRootAttributes({
-  iconMotion, darkMode, platformTheme, webLayout, cardLayout, materialColor, cardTransparency, weatherAnimations,
+  iconMotion, darkMode, platformTheme, webLayout, materialColor, cardTransparency, weatherAnimations,
 }) {
   useEffect(() => {
     if (IS_ANDROID_APP) document.documentElement.setAttribute('data-native', 'android')
@@ -145,12 +134,6 @@ export function useRootAttributes({
     if (platformTheme === 'default' && !webLayout) root.setAttribute('data-style', 'default')
     else root.removeAttribute('data-style')
   }, [platformTheme, webLayout])
-
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    if (!webLayout && cardLayout === 'connected') root.setAttribute('data-layout', 'connected')
-    else root.removeAttribute('data-layout')
-  }, [cardLayout, webLayout])
 
   useLayoutEffect(() => {
     const root = document.documentElement

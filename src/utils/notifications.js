@@ -1,3 +1,5 @@
+import './devShell' // puts a stand-in for the bridge in place on a computer (dev only)
+
 function bridge() {
   return (typeof window !== 'undefined' && window.AndroidNotify) || null
 }
@@ -37,6 +39,31 @@ export function notificationPlace({ home, cities, location }) {
 /** Times offered for tomorrow's summary, in minutes after midnight. */
 export const SUMMARY_TIMES = [17 * 60, 18 * 60, 19 * 60, 20 * 60]
 export const DEFAULT_SUMMARY_AT = 18 * 60
+
+/** How much rain or snow is worth a notice (NotifyLogic.minSeverity and soonMeets). */
+export const RAIN_LEVELS = [
+  { value: 'any', label: 'Any' },
+  { value: 'moderate', label: 'Moderate' },
+  { value: 'storms', label: 'Severe' },
+]
+export const readRainLevel = (raw) => (RAIN_LEVELS.some((l) => l.value === raw) ? raw : 'any')
+
+/** When only severe weather comes through; minutes after midnight on the phone's clock. */
+export const DEFAULT_QUIET = { on: true, start: 22 * 60, end: 7 * 60 }
+export function readQuiet(raw) {
+  try {
+    const q = JSON.parse(raw)
+    const ok = (m) => Number.isInteger(m) && m >= 0 && m < 24 * 60
+    return q && ok(q.start) && ok(q.end) ? { on: q.on !== false, start: q.start, end: q.end } : DEFAULT_QUIET
+  } catch { return DEFAULT_QUIET }
+}
+
+/** 1320 <-> "22:00", the value of a time input; null for an empty or half-typed one. */
+export const minutesToTime = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+export function timeToMinutes(value) {
+  const m = /^(\d{2}):(\d{2})/.exec(value ?? '')
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null
+}
 
 /** 1080 -> "6 PM" (whole hours only, which is all SUMMARY_TIMES offers). */
 export function summaryTimeLabel(minutes) {
@@ -82,12 +109,21 @@ export function openNotificationSettings() {
   try { bridge()?.openSettings() } catch { /* older shell without the method */ }
 }
 
+/** One kind's page in system notification settings, where its sound is picked. */
+export function openSoundSettings(kind) {
+  const b = bridge()
+  try {
+    if (typeof b?.openSound === 'function') b.openSound(kind)
+    else b?.openSettings()
+  } catch { /* older shell without the method */ }
+}
+
 /** Posts a sample notification; false when the shell couldn't (or can't) send one. */
 export function sendTestNotification() {
   try { return Boolean(bridge()?.sendTest()) } catch { return false }
 }
 
-export function syncNotificationSettings({ enabled, types, location, unit, units, summaryAt }) {
+export function syncNotificationSettings({ enabled, types, location, unit, units, summaryAt, rainLevel, notifyPlace, quiet }) {
   const b = bridge()
   if (!b) return
   try {
@@ -100,6 +136,12 @@ export function syncNotificationSettings({ enabled, types, location, unit, units
       name: location?.name ?? null,
       units: units ? { wind: units.wind, pressure: units.pressure } : null,
       summaryAt: Number.isFinite(summaryAt) ? summaryAt : null,
+      rainLevel: rainLevel ?? null,
+      quiet: quiet ?? null,
+      // Only when notifications are about somewhere other than `location`.
+      notifyPlace: notifyPlace
+        ? { latitude: notifyPlace.latitude, longitude: notifyPlace.longitude, name: notifyPlace.name ?? null }
+        : null,
     }))
   } catch { /* older shell without the method */ }
 }

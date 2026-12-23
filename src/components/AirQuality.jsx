@@ -29,7 +29,7 @@ export function AirQuality({ data }) {
 
   return (
     <div className="card">
-      <div className="section-label">AIR QUALITY</div>
+      <div className="section-label">Air quality</div>
 
       <div className="aqi-main">
         <div className="aqi-number" style={{ color: info.color }}>{aqi}</div>

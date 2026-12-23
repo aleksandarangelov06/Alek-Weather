@@ -38,6 +38,61 @@
   transition: opacity 0.15s, transform 0.1s;
 }
 
+.radar-play {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+/* While radar loads (RadarRing): a thin ring around the play button that fills as
+   the tiles arrive, closes when the last one is in, then lifts off and fades. */
+.radar-ring {
+  position: absolute;
+  inset: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+  overflow: visible;
+  pointer-events: none;
+  color: var(--accent);
+  opacity: 0;
+  transform: scale(1.1);
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.2, 0, 0, 1);
+}
+.radar-ring--on {
+  opacity: 1;
+  transform: none;
+}
+.radar-ring rect {
+  x: 1px;
+  y: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: 100px; /* clamped to half: a circle */
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2px;
+}
+.radar-ring-track { opacity: 0.18; }
+.radar-ring-fill {
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: calc(100 - 100 * max(0.08, var(--ring, 0)));
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.2, 0, 0, 1);
+}
+.radar-ring--full .radar-ring-fill { stroke-dashoffset: 0; }
+.radar-ring--on:not(.radar-ring--full) .radar-ring-fill {
+  animation: radar-ring-breathe 1.8s ease-in-out infinite;
+}
+@keyframes radar-ring-breathe { 50% { opacity: 0.55; } }
+/* Android's button is a rounded square until it plays; the ring keeps to its shape. */
+:root[data-shell="mobile"][data-platform="android"] .app .radar-play-circle:not(.is-playing, .radar-expanded *) + .radar-ring rect {
+  rx: 20px;
+}
+:root[data-shell="mobile"] .radar-expanded .radar-ring { color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .radar-ring { transform: none; }
+  .radar-ring-fill, .radar-ring--on:not(.radar-ring--full) .radar-ring-fill { transition: none; animation: none; }
+}
+
 .radar-play-circle:hover  { opacity: 0.88; }
 .radar-play-circle:active { transform: scale(0.94); }
 
@@ -126,44 +181,24 @@
   transform: none;
 }
 
-.radar-view-toggle {
+/* Under the time, always there, so the panel keeps its height from past to forecast. */
+.radar-time-stack {
   display: flex;
+  flex-direction: column;
   gap: 2px;
-  margin: 0 0 6px;
-  padding: 3px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  min-width: 0;
 }
 
-.radar-view-btn {
-  flex: 1;
-  background: none;
-  border: none;
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-family: var(--font);
+.radar-time-stack .radar-big-time { white-space: nowrap; }
+
+.radar-time-kind {
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.2px;
+  line-height: 1;
   color: var(--text-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s, color 0.15s;
 }
 
-.radar-view-btn--active {
-  background: var(--accent);
-  color: #fff;
-}
-
-.radar-view-btn:not(.radar-view-btn--active):hover {
-  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
-  color: var(--text-primary);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .radar-view-btn { transition: none; }
-}
+.radar-time-kind--forecast { color: var(--accent); }
 
 .radar-tick-track {
   position: relative;
@@ -527,6 +562,20 @@
   border-radius: 4px;
   transition: background 0.28s ease;
 }
+
+.radar-legend-ramp {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+}
+/* On the desktop Home's card: between the time and the play button. */
+.radar-legend--home {
+  flex: 0 1 220px;
+  margin: 0 24px 0 auto;
+  transition: opacity 0.25s ease;
+}
+.radar-legend--home .radar-legend-lbl { font-size: 12px; color: var(--text-secondary); }
+.radar-legend--home.is-off { opacity: 0; }
 
 /* Attribution for the frame on screen — explains the palette change. */
 .radar-source {

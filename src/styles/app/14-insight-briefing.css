@@ -130,8 +130,7 @@
   background: color-mix(in srgb, var(--text-primary) 5%, transparent);
 }
 .brief-q-title,
-.brief-wear-when,
-.brief-goodfor-label {
+.brief-wear-when {
   margin: 0;
   font-size: 11.5px;
   font-weight: 700;
@@ -165,13 +164,26 @@
   font-weight: 700;
   color: var(--text-secondary);
 }
-.brief-parts {
-  display: grid;
-  grid-template-columns: repeat(var(--parts, 3), minmax(0, 1fr));
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+.brief-feel-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
 }
+.brief-feel-top .brief-q-sub { flex: 1 1 130px; }
+/* The day's temperature, taking whatever height the cards beside it leave. */
+.brief-curve {
+  display: block;
+  flex: 1 1 90px;
+  width: 100%;
+  min-height: 90px;
+  height: 0;
+  margin-top: 4px;
+  overflow: visible;
+}
+.brief-curve-line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.brief-curve-split { stroke: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+.brief-parts { display: grid; }
 .brief-part {
   display: flex;
   flex-direction: column;
@@ -207,30 +219,26 @@
   line-height: 1.25;
   color: var(--text-primary);
 }
-.brief-wear-now {
+.brief-wear-steps {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
+  justify-content: space-evenly;
+  gap: 14px;
+  flex: 1;
 }
+.brief-wear-now,
 .brief-wear-later {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
-.brief-wear-arrow { color: color-mix(in srgb, var(--text-primary) 40%, transparent); }
 .brief-pieces {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 8px 10px;
 }
 .brief-piece {
@@ -255,11 +263,6 @@
   color: var(--text-secondary);
   white-space: nowrap;
 }
-/* Later's pieces are smaller, their names beside them. */
-.brief-pieces--sm .brief-piece { flex-direction: row; gap: 7px; min-width: 0; }
-.brief-pieces--sm .brief-piece-icon { width: 34px; height: 34px; border-radius: 11px; }
-.brief-pieces--sm .brief-piece-label { font-size: 13px; font-weight: 700; color: var(--text-primary); }
-
 /* Watch for */
 .brief-watch {
   list-style: none;
@@ -316,71 +319,47 @@
   color: color-mix(in srgb, var(--text-primary) 55%, transparent);
 }
 
-/* Good for: the three activities, a line under the cards. */
+/* Good for: the three activities, at the foot of what to watch for. */
 .brief-goodfor {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
-  padding: 0 4px;
-  font-size: 13.5px;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);
 }
 .brief-act {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
 }
 .brief-act-score {
+  width: 20px;
   font-size: 16px;
   font-weight: 800;
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.brief-act-icon { color: var(--text-secondary); }
+.brief-act-icon { flex: none; color: var(--text-secondary); }
 .brief-act-reason {
+  min-width: 0;
+  margin-left: auto;
+  font-size: 13px;
   font-weight: 500;
+  text-align: right;
   color: var(--text-secondary);
-}
-.brief-act-reason::before { content: '· '; }
-
-/* A narrow card: the activities without their reasons, so they stay on one line. */
-@container (max-width: 520px) {
-  .brief-act-reason { display: none; }
-  .brief-goodfor { justify-content: space-between; gap: 8px; }
-  .brief-goodfor-label { display: none; }
 }
 
 /* Wide: the three questions side by side. */
 @container (min-width: 760px) {
-  .brief-qs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .brief-qs { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr) minmax(0, 1fr); }
   .brief-q { padding: 18px 20px; }
   .brief-headline { font-size: 26px; }
   .brief-temp-hi { font-size: 56px; }
 }
-
-/* "More" under a card (DailyForecast). */
-.brief-more {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 100%;
-  margin-top: 12px;
-  padding: 8px;
-  border: none;
-  border-radius: 12px;
-  background: none;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.brief-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.brief-more-chevron { transition: transform 0.25s ease; }
-.brief-more[aria-expanded="true"] .brief-more-chevron { transform: rotate(180deg); }
 
 @media (prefers-reduced-motion: reduce) {
   .glance-switch-pill { transition: none; }
@@ -388,7 +367,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .glance-anim {
-    animation: glance-rise 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    /* Not held at the end: a held fade would keep the glass inside from blurring the sky. */
+    animation: glance-rise 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
     animation-delay: calc(var(--i, 0) * 70ms);
   }
 

@@ -7,10 +7,6 @@ export function keepBootStage() {
   for (const slide of template.querySelectorAll('.boot-slide')) slide.style.removeProperty('animation')
 }
 
-export function startBootCycle(stage) {
-  return window.alekBootCycle?.(stage) ?? false
-}
-
 export function liftNativeBoot() {
   try { window.AndroidBoot?.lift() } catch { /* an older APK */ }
 }

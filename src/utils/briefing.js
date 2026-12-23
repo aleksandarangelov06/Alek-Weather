@@ -93,7 +93,13 @@ export function outfitFor(feels) {
 const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
-function addDays(dateStr, n) {
+/** Keeps "1 PM" together when a line wraps. */
+const keepTimes = (s) => s.replace(/(\d) (AM|PM)\b/g, '$1\u00a0$2')
+
+/** Degrees between two temperatures as shown, in the reader's unit. */
+const degreesApart = (a, b, fmt) => Math.abs(parseInt(fmt(a), 10) - parseInt(fmt(b), 10))
+
+export function addDays(dateStr, n) {
   const d = new Date(`${dateStr}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
@@ -106,18 +112,6 @@ export function placeNow(timezone, now = new Date()) {
   const hourStr = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone }).replace(/^24$/, '00')
   const minuteStr = now.toLocaleString('en-CA', { minute: '2-digit', timeZone: timezone }).padStart(2, '0')
   return { todayStr, hourStr, nowIso: `${todayStr}T${hourStr}:${minuteStr}` }
-}
-
-/**
- * The day the card covers. From sunset it looks ahead to tomorrow; that same day stays on
- * through midnight (when it becomes "today") and on until its own sunset.
- * nowIso is the place's local time, "YYYY-MM-DDTHH:MM", like the forecast's times.
- */
-export function briefingDay({ daily, todayStr, nowIso }) {
-  const i = daily?.time?.indexOf(todayStr) ?? -1
-  if (i === -1 || daily.time[i + 1] == null) return 'today'
-  const sunset = daily.sunset?.[i]
-  return sunset && nowIso >= sunset ? 'tomorrow' : 'today'
 }
 
 /** Whether the sun has set today, so "Today" reads as "Tonight". */
@@ -245,7 +239,7 @@ function hourLabel(iso) {
   return `${h % 12} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-/** The hour after index i, as a label ("until about 11 AM" means wet through 10). */
+/** The hour after index i, as a label ("until 11 AM" means wet through 10). */
 function hourAfter(times, i) {
   if (times[i + 1]) return hourLabel(times[i + 1])
   const h = Number(times[i].slice(11, 13)) + 1
@@ -258,31 +252,64 @@ function rangeText(fromLabel, toLabel) {
   return same ? `${fromLabel.replace(/ (AM|PM)$/, '')} to ${toLabel}` : `${fromLabel} to ${toLabel}`
 }
 
-const WET_NOUN = { mix: 'Rain and snow', storm: 'Storms', ice: 'Freezing rain', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
-const MAYBE_NOUN = { mix: 'rain or snow', storm: 'storms', ice: 'freezing rain', snow: 'snow', rain: 'rain', showers: 'showers', drizzle: 'drizzle' }
+const WET_NOUN = { storm: 'Storms', ice: 'Freezing rain', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
+const MAYBE_NOUN = { storm: 'storms', ice: 'freezing rain', snow: 'snow', rain: 'rain', showers: 'showers', drizzle: 'drizzle' }
 
-/** When precipitation comes and goes, in one sentence; null on a dry day. */
-function precipStory(hourly, idx, partList, day, underway, throughout = underway ? 'for the rest of the day' : 'most of the day', kindOf = worstKind) {
+/** Rain that turns to snow, or the other way: "Rain until 7 AM, then snow from 1 to 6 PM." */
+function changeStory(hourly, [a, b], start, end) {
+  const times = hourly.time
+  const noun = (run) => WET_NOUN[worstKind(run.hours.map(x => x.w))]
+  const a0 = a.hours[0].i, a1 = a.hours.at(-1).i
+  const b0 = b.hours[0].i, b1 = b.hours.at(-1).i
+  const joined = b0 - a1 <= 2
+  const aEnd = joined ? hourLabel(times[b0]) : hourAfter(times, a1)
+  const lead = a0 <= start + 1 ? `until ${aEnd}` : `from ${rangeText(hourLabel(times[a0]), aEnd)}`
+  const toEnd = b1 >= end - 1
+  const when = joined ? (toEnd ? '' : ` until ${hourAfter(times, b1)}`)
+    : toEnd ? ` after ${hourLabel(times[b0])}`
+    : ` from ${rangeText(hourLabel(times[b0]), hourAfter(times, b1))}`
+  return `${noun(a)} ${lead}, then ${lowerFirst(noun(b))}${when}.`
+}
+
+/** When precipitation comes and goes, in one sentence; null on a dry day. `wholeDay` when it
+    covers a day from its start, so a dry morning is worth naming. */
+function precipStory(hourly, idx, partList, day, underway, throughout = underway ? 'for the rest of the day' : 'most of the day', wholeDay = false) {
   const times = hourly.time
   const wet = idx.map(i => ({ i, w: hourWet(hourly, i) }))
   const sure = wet.filter(x => x.w?.sure)
   if (sure.length) {
-    const noun = WET_NOUN[kindOf(sure.map(x => x.w))]
+    const start = idx[0], end = idx[idx.length - 1]
+    // Rain and snow are told apart, each with its own hours.
+    const runs = []
+    for (const x of sure) {
+      const snow = x.w.kind === 'snow'
+      if (runs.at(-1)?.snow === snow) runs.at(-1).hours.push(x)
+      else runs.push({ snow, hours: [x] })
+    }
+    if (runs.length === 2) return changeStory(hourly, runs, start, end)
+    const noun = runs.length > 2
+      ? `${WET_NOUN[worstKind(sure.filter(x => x.w.kind !== 'snow').map(x => x.w))]} and snow`
+      : WET_NOUN[worstKind(sure.map(x => x.w))]
     const first = sure[0].i, last = sure[sure.length - 1].i
     const span = last - first + 1
     const scattered = span >= 4 && sure.length < span * 0.6
     const lead = scattered ? `${noun} on and off` : noun
-    const start = idx[0], end = idx[idx.length - 1]
     if (sure.length >= idx.length * 0.8) {
       return `${noun} ${throughout}.`
     }
-    if (first <= start + 1) return `${lead} until about ${hourAfter(times, last)}, then drying out.`
-    if (last >= end - 1) return `${lead} from about ${hourLabel(times[first])}.`
-    return `${lead} from about ${rangeText(hourLabel(times[first]), hourAfter(times, last))}.`
+    // Only dry if there isn't even a chance on that side.
+    const dryAfter = !wet.some(x => x.w && x.i > last)
+    const dryBefore = !wet.some(x => x.w && x.i < first)
+    if (first <= start + 1) return `${lead} until ${hourAfter(times, last)}${dryAfter ? ', then dry' : ''}.`
+    if (last >= end - 1) {
+      const at = hourLabel(times[first])
+      return wholeDay && dryBefore ? `Dry until ${at}, then ${lowerFirst(lead)}.` : `${lead} after ${at}.`
+    }
+    return `${lead} from ${rangeText(hourLabel(times[first]), hourAfter(times, last))}.`
   }
   const maybe = wet.filter(x => x.w)
   if (!maybe.length) return null
-  const noun = MAYBE_NOUN[kindOf(maybe.map(x => x.w))]
+  const noun = MAYBE_NOUN[worstKind(maybe.map(x => x.w))]
   const parts = partList.filter(p => maybe.some(x => p.idx.includes(x.i)))
   if (parts.length === 1) {
     const name = parts[0].part.id
@@ -313,110 +340,122 @@ export function windWord(gust, speed = 0) {
 
 const WIND_RANK = { 'very windy': 3, windy: 2, breezy: 1 }
 
-const joinWords = (words) => (words.length > 2
-  ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
-  : words.join(' and '))
+/** "Sunny but cold": the sky and the warmth, or the warmth and the wind. */
+function wordsNow(sky, warmth, wind) {
+  if (wind) return `${warmth} and ${wind}`
+  if (!sky) return warmth
+  return `${sky} ${/sunny/i.test(sky) && /Chilly|Cold|Frigid/.test(warmth) ? 'but' : 'and'} ${lowerFirst(warmth)}`
+}
 
 /**
- * Once the day is under way: what it's like outside right now, then the one change worth
- * knowing about later (warming up, turning colder, the wind picking up or easing).
+ * Once the day is under way: what it's like outside, then the one thing worth knowing about
+ * later. Rain leads when there is any; else a big change in temperature, a change in the
+ * wind, how it compares with yesterday, or just where the temperature is heading.
  * The daily high says little once it's passed, so this goes by the hours ahead.
  */
-function nowStory({ hourly, idx, current, wetNow, fmt }) {
+function nowStory({ hourly, idx, current, wetLine, nowHour, thenF, fmt }) {
   const soon = idx.slice(0, 2)
-  const tempNow = current?.temperature_2m ?? hourly.temperature_2m?.[idx[0]]
+  const tempAt = (i) => hourly.temperature_2m?.[i]
+  const tempNow = current?.temperature_2m ?? tempAt(idx[0])
   const feelsNow = current?.apparent_temperature ?? feelsAt(hourly, idx[0])
   if (feelsNow == null) return null
+  const wetNow = !!wetLine && !!hourWet(hourly, idx[0])?.sure
   const gustNow = Math.max(current?.wind_gusts_10m ?? 0, ...soon.map(i => gustAt(hourly, i)))
   const speedNow = Math.max(current?.wind_speed_10m ?? 0, ...soon.map(i => hourly.wind_speed_10m?.[i] ?? 0))
   const windNow = windWord(gustNow, speedNow)
+  const night = nowHour >= 17 && hourly.is_day?.[idx[0]] === 0
 
   // Wind and temperature are what you feel first; the sky only leads on a calm hour.
-  const words = []
-  if (!wetNow && !windNow) words.push(skyOf(hourly, soon).word)
-  words.push(words.length ? lowerFirst(tempWord(feelsNow)) : tempWord(feelsNow))
-  if (windNow) words.push(windNow)
-  let line = `${cap(joinWords(words))} right now`
-  const gap = tempNow != null ? feelsNow - tempNow : 0
-  if (Math.abs(gap) >= 6) line += `, feels like ${fmt(feelsNow)}`
-  const sentences = [`${line}.`]
+  const words = wordsNow(wetNow ? null : skyOf(hourly, soon).word, tempWord(feelsNow), windNow)
+  const feelsOff = tempNow != null && Math.abs(feelsNow - tempNow) >= 6
+  const feels = feelsOff ? `, feels like ${fmt(feelsNow)}` : ''
 
   // Later today: the biggest temperature swing, else a change in the wind.
-  const later = idx.slice(3)
-  if (later.length) {
+  const change = () => {
+    const later = idx.slice(3)
     const lf = later.map(i => ({ i, f: feelsAt(hourly, i) })).filter(x => x.f != null)
-    const warm = lf.reduce((a, x) => (!a || x.f > a.f ? x : a), null)
-    const cold = lf.reduce((a, x) => (!a || x.f < a.f ? x : a), null)
-    const up = warm ? warm.f - feelsNow : 0
-    const down = cold ? feelsNow - cold.f : 0
+    if (!lf.length) return null
+    const warm = lf.reduce((a, x) => (x.f > a.f ? x : a))
+    const cold = lf.reduce((a, x) => (x.f < a.f ? x : a))
+    const up = warm.f - feelsNow, down = feelsNow - cold.f
     const at = (i) => hourLabel(hourly.time[i])
-    if (up >= 10 && up >= down) {
-      const w = tempWord(warm.f)
-      sentences.push(w !== tempWord(feelsNow) ? `Warming to ${lowerFirst(w)} by ${at(warm.i)}.` : `Warmer by ${at(warm.i)}.`)
-    } else if (down >= 10) {
-      const w = tempWord(cold.f)
-      const same = feelsNow < 52 ? 'Even colder' : 'Cooler'
-      sentences.push(w !== tempWord(feelsNow) ? `Turning ${lowerFirst(w)} by ${at(cold.i)}.` : `${same} by ${at(cold.i)}.`)
-    } else {
-      const laterWind = later.map(i => ({ i, w: windWord(gustAt(hourly, i), hourly.wind_speed_10m?.[i]) }))
-      const rank = (w) => WIND_RANK[w] ?? 0
-      if (rank(windNow) >= 2) {
-        const calm = laterWind.find(x => rank(x.w) <= 1)
-        if (calm) sentences.push(`Wind easing by ${at(calm.i)}.`)
-      } else {
-        const gusty = laterWind.find(x => rank(x.w) >= 2)
-        if (gusty) sentences.push(`${cap(gusty.w)} from about ${at(gusty.i)}.`)
-      }
+    if (up >= 10 || down >= 10) {
+      const rising = up >= down
+      const x = rising ? warm : cold
+      const t = tempAt(x.i)
+      // Follows a "feels like" with another; else the plain temperature, if that moves too.
+      const plain = !feelsOff && t != null && tempNow != null && (rising ? t - tempNow : tempNow - t) >= 5
+      if (plain || feelsOff) return `${rising ? 'Up' : 'Down'} to ${fmt(plain ? t : x.f)} by ${at(x.i)}.`
+      return `Feeling like ${fmt(x.f)} by ${at(x.i)}.`
     }
+    const rank = (w) => WIND_RANK[w] ?? 0
+    const laterWind = later.map(i => ({ i, w: windWord(gustAt(hourly, i), hourly.wind_speed_10m?.[i]) }))
+    if (rank(windNow) >= 2) {
+      const calm = laterWind.find(x => rank(x.w) <= 1)
+      return calm ? `Calmer by ${at(calm.i)}.` : null
+    }
+    const gusty = laterWind.find(x => rank(x.w) >= 2)
+    return gusty ? `${cap(gusty.w)} after ${at(gusty.i)}.` : null
   }
-  return { sentences, feelsNow, tempNow }
+
+  // Already falling: how long, then only what the wind or the chill adds to it.
+  if (wetNow) return [wetLine, windNow || feelsOff ? `${words}${feels}.` : change()].filter(Boolean).join(' ')
+  // "For now" only when the rain has a start still to come.
+  if (wetLine) return `${wetLine} ${words}${feels || (/ (after|from) /.test(wetLine) ? ' for now' : '')}.`
+
+  const line = `${words}${night ? ' tonight' : ''}${feels}`
+  const next = change()
+  // Right after a "feels like", so its number reads as one too.
+  if (next) return feelsOff && /^(Up|Down)/.test(next) ? `${line}, ${lowerFirst(next)}` : `${line}. ${next}`
+  if (tempNow != null && thenF != null && Math.abs(tempNow - thenF) >= 7) {
+    return `${line}. ${degreesApart(tempNow, thenF, fmt)}° ${tempNow > thenF ? 'warmer' : 'colder'} than this time yesterday.`
+  }
+  // Nothing much to say: where the temperature is heading, unless a "feels like" is there.
+  if (feelsOff || tempNow == null) return `${line}.`
+  const peak = pick(idx.map(tempAt), 'max')
+  if (nowHour < 15 && peak != null && peak - tempNow >= 3) {
+    return `${line}, ${peak < 52 ? `${fmt(peak)} at best` : `up to ${fmt(peak)}`} today.`
+  }
+  const overnight = []
+  for (let i = idx[0]; i < hourly.time.length && i < idx[0] + 30 - nowHour; i++) overnight.push(tempAt(i))
+  const low = pick(overnight, 'min')
+  if (nowHour >= 15 && low != null && tempNow - low >= 3) return `${line}, down to ${fmt(low)}${night ? '' : ' tonight'}.`
+  return `${line}.`
 }
 
-/** How the day's high compares with the day before, or null when it isn't worth saying. */
-export function changeSentence(diffF, refWord) {
-  if (diffF == null || Number.isNaN(diffF)) return null
-  const a = Math.abs(diffF)
-  const dir = diffF < 0 ? 'colder' : 'warmer'
-  if (a >= 15) return `Much ${dir} than ${refWord}.`
-  if (a >= 7) return `${cap(dir)} than ${refWord}.`
-  if (a >= 4) return `A bit ${dir} than ${refWord}.`
-  return `About like ${refWord}.`
+/** The day's high, against the day before's when they differ enough: "high of 14°, up from 9° today". */
+export function highPhrase({ high, ref = null, refWord, fmt }) {
+  if (high == null || Number.isNaN(high)) return null
+  const d = ref == null ? 0 : high - ref
+  const versus = Math.abs(d) >= 4 && fmt(high) !== fmt(ref) ? `, ${d > 0 ? 'up' : 'down'} from ${fmt(ref)} ${refWord}` : ''
+  return `high of ${fmt(high)}${versus}`
 }
 
-// What falls over a whole day: snow is only named alone when hardly any of it is rain.
-function mainKind(wets) {
-  const worst = worstKind(wets)
-  if (worst !== 'snow') return worst
-  const wetter = wets.filter(w => w.kind !== 'snow')
-  const share = wetter.length / wets.length
-  if (share < 0.25) return 'snow'
-  return share > 0.75 ? worstKind(wetter) : 'mix'
+const SAID = {
+  rain: /rain|shower|drizzle/i, storm: /storm/i, snow: /snow|flurr/i, ice: /\bic[ey]|freezing|sleet|wintry/i,
+  'swing-day': /(warmer|colder) than|(up|down) from/i, 'swing-range': /in the morning/i,
 }
 
 /**
- * One sentence for the hours [from, to) of the forecast, for a day's page: how warm it
- * gets and what falls, or the sky on a dry day. `live` when they start with this hour.
+ * What to watch for that the headline hasn't already said, for the chips under it.
+ * Serious hazards always stay. Of the unusual things, one per kind: "Record warmth
+ * possible" doesn't need "Warmest day this week" beside it.
  */
-export function dayLine({ hourly, from, to, live = false }) {
-  const idx = []
-  for (let i = from; i < Math.min(to, hourly?.time?.length ?? 0); i++) idx.push(i)
-  if (!idx.length) return null
-  const dates = new Set(idx.map(i => hourly.time[i].slice(0, 10)))
-  // Late in the evening the hours run on past midnight.
-  const night = dates.size > 1
-  const partList = PARTS.map(part => ({
-    part,
-    idx: idx.filter(i => { const h = Number(hourly.time[i].slice(11, 13)); return h >= part.from && h < part.to }),
-  })).filter(p => p.idx.length)
-  const peak = pick(idx.map(i => hourly.temperature_2m?.[i]), 'max')
-  const warmth = peak == null ? null : tempWord(peak)
-  const wet = precipStory(hourly, idx, partList, live && !night ? 'today' : 'later', live, night ? 'through the night' : undefined, mainKind)
-  if (wet) return warmth ? `${warmth}, with ${lowerFirst(wet)}` : wet
-  // Judged by daylight while there's any left: a sunny afternoon isn't "clear" for its evening.
-  const daylight = idx.filter(i => hourly.is_day?.[i] !== 0)
-  const gust = Math.max(0, ...idx.map(i => gustAt(hourly, i)))
-  const words = [skyOf(hourly, daylight.length ? daylight : idx).word, warmth && lowerFirst(warmth), gust >= 30 ? 'windy' : null]
-  return `${joinWords(words.filter(Boolean))}.`
+export function unsaidWatch({ headline, hazards = [], heads = [] }) {
+  const said = (id) => !!SAID[id]?.test(headline ?? '')
+  const isSerious = (h) => h.level === 'severe' || h.level === 'warning'
+  const tones = new Set()
+  const fresh = heads.filter(x => {
+    if (said(x.id) || tones.has(x.tone)) return false
+    tones.add(x.tone)
+    return true
+  })
+  return [
+    ...hazards.filter(isSerious).map(h => ({ kind: 'hazard', h })),
+    ...fresh.map(x => ({ kind: 'heads', x })),
+    // An all-clear ("Dry rest of the day") is in the headline too.
+    ...hazards.filter(h => !isSerious(h) && h.level !== 'good' && !said(h.id)).map(h => ({ kind: 'hazard', h })),
+  ]
 }
 
 // ── What to wear through the day ──
@@ -496,12 +535,14 @@ export function outfitPlan({ hourly, dateStr, fromHour = 0, live = false }) {
 
 /**
  * Everything the card says about one day.
- * @param day 'today' | 'tomorrow' (see briefingDay)
+ * @param day 'today' | 'tomorrow'
  * @param nowHour the place's current hour, 0-23
  * @param hazards dayHazards() for the same day, for the watch-out lines
+ * @param heads   dayHeadsUp() for the same day: when a chip says how unusual the temperature
+ *                is, the headline leaves out how it compares
  */
 export function buildBriefing({
-  hourly, daily, yesterday, current, todayStr, nowHour, day, hazards = [],
+  hourly, daily, yesterday, current, todayStr, nowHour, day, hazards = [], heads = [],
   fmt = (f) => `${Math.round(f)}°`,
 }) {
   if (!hourly?.time?.length || !todayStr) return null
@@ -522,11 +563,13 @@ export function buildBriefing({
   const parts = partList.map(p => summarizePart(hourly, p.idx, p.part))
 
   // ── Headline ──
-  const wetLine = precipStory(hourly, idx, partList, day, live && nowHour > PARTS[0].from)
+  // Up before dawn, the rain falling now counts too.
+  const wetIdx = live && nowHour < PARTS[0].from ? indicesFor(hourly, dateStr, nowHour, to) : idx
+  const wetLine = precipStory(hourly, wetIdx, partList, day, live && nowHour > PARTS[0].from,
+    live && nowHour >= PARTS[2].from ? 'tonight' : undefined, !live || nowHour < PARTS[0].from)
   const highD = dayIdx === -1 ? null : daily.temperature_2m_max?.[dayIdx]
   const refHigh = live ? yesterday?.max : dayIdx > 0 ? daily.temperature_2m_max?.[dayIdx - 1] : null
   const diffF = highD != null && refHigh != null ? highD - refHigh : null
-  const change = changeSentence(diffF, live ? 'yesterday' : 'today')
 
   const morning = parts.find(p => p.id === 'morning')
   const afternoon = parts.find(p => p.id === 'afternoon')
@@ -534,38 +577,35 @@ export function buildBriefing({
   const underway = live && nowHour >= PARTS[0].from
   const aheadMax = pick(idx.map(i => hourly.temperature_2m?.[i]), 'max')
   const peakF = underway ? (aheadMax ?? highD) : (highD ?? aheadMax)
-  let skyLine = null
-  let headline
-  const now = underway ? nowStory({ hourly, idx, current, wetNow: !!hourWet(hourly, idx[0])?.sure, fmt }) : null
-  if (now) {
-    // Right now first, then rain if it's coming, else the change later today. The day's
-    // highs compared say little about stepping outside; this hour against yesterday's does.
-    const sentences = [now.sentences[0], wetLine ?? now.sentences[1]]
+  let headline = null
+  if (underway) {
     const yIdx = hourly.time.indexOf(`${addDays(todayStr, -1)}T${String(nowHour).padStart(2, '0')}:00`)
-    const thenF = yIdx === -1 ? null : hourly.temperature_2m?.[yIdx]
-    const nowDiff = now.tempNow != null && thenF != null ? now.tempNow - thenF : null
-    // Two sentences at most: the comparison only fills an empty second slot.
-    if (!sentences[1] && nowDiff != null && Math.abs(nowDiff) >= 7) sentences[1] = changeSentence(nowDiff, 'this time yesterday')
-    headline = sentences.filter(Boolean).join(' ')
-  } else if (!wetLine) {
-    const swing = morning?.feels != null && afternoon?.feels != null ? afternoon.feels - morning.feels : 0
-    if (swing >= 20) {
-      skyLine = `${tempWord(morning.feels)} start, ${lowerFirst(tempWord(afternoon.feels))} afternoon.`
+    headline = nowStory({
+      hourly, idx, current, wetLine, nowHour, fmt,
+      thenF: yIdx === -1 ? null : hourly.temperature_2m?.[yIdx],
+    })
+  }
+  if (!headline) {
+    const unusual = heads.some(x => /^(record|warm|cold)-(high|low|normal)$/.test(x.id))
+    const high = highPhrase({ high: peakF, ref: unusual || underway ? null : refHigh, refWord: live ? 'yesterday' : 'today', fmt })
+    if (wetLine) {
+      headline = [wetLine, high && `${cap(high)}.`].filter(Boolean).join(' ')
     } else {
       // Judged by daylight while there's any left: a sunny afternoon isn't "clear" for its evening.
       const daylight = idx.filter(i => hourly.is_day?.[i] !== 0)
-      const sky = skyOf(hourly, daylight.length ? daylight : idx)
       const gust = Math.max(0, ...idx.map(i => gustAt(hourly, i)))
-      const words = [sky.word, peakF != null ? lowerFirst(tempWord(peakF)) : null, gust >= 30 ? 'windy' : null].filter(Boolean)
-      skyLine = words.length > 2
-        ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}.`
-        : `${words.join(' and ')}.`
+      const sky = `${skyOf(hourly, daylight.length ? daylight : idx).word}${gust >= 30 ? ' and windy' : ''}`
+      const span = (k) => (morning?.[k] != null && afternoon?.[k] != null ? afternoon[k] - morning[k] : 0)
+      if (span('feels') >= 20) {
+        // A cold start and a mild afternoon: both numbers, as felt if only that differs.
+        const k = span('temp') >= 15 ? 'temp' : 'feels'
+        headline = `${sky}, ${k === 'feels' ? 'feels like ' : ''}${fmt(morning[k])} in the morning and ${fmt(afternoon[k])} by afternoon.`
+      } else {
+        headline = `${high ? `${sky}, ${high}` : sky}.`
+      }
     }
   }
-  if (!now) {
-    const notableChange = diffF != null && Math.abs(diffF) >= 4
-    headline = [wetLine ?? skyLine, notableChange || !wetLine ? change : null].filter(Boolean).join(' ')
-  }
+  headline = keepTimes(headline)
 
   // ── What to wear ──
   // Dressed for heading out: the morning, or the next few hours once the day is under way.

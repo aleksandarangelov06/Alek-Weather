@@ -83,7 +83,7 @@ export function meterPosition(inHr) {
   return 1
 }
 
-const MELTS = 7        // inches of snow in the forecast to an inch of water, Open-Meteo's own ratio
+export const MELTS = 7 // inches of snow in the forecast to an inch of water, Open-Meteo's own ratio
 const RAIN_ABOVE_F = 33 // colder than this, what falls with snow is snow
 
 /**

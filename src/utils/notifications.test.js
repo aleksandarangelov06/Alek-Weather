@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { notificationPlace, notificationTargetPlace, samePlace, summaryTimeLabel, SUMMARY_TIMES, DEFAULT_SUMMARY_AT } from './notifications'
+import { notificationPlace, notificationTargetPlace, samePlace, summaryTimeLabel, SUMMARY_TIMES, DEFAULT_SUMMARY_AT, DEFAULT_QUIET, readQuiet, minutesToTime, timeToMinutes } from './notifications'
 
 const HOME = { name: 'Home', latitude: 39.5, longitude: -76.3 }
 const SAVED = { name: 'Saved', latitude: 40.7, longitude: -74.0 }
@@ -71,5 +71,19 @@ describe('summary times', () => {
 
   it('offers the default', () => {
     expect(SUMMARY_TIMES).toContain(DEFAULT_SUMMARY_AT)
+  })
+})
+
+describe('quiet hours', () => {
+  it('round-trips a time input', () => {
+    expect(minutesToTime(22 * 60 + 5)).toBe('22:05')
+    expect(timeToMinutes('07:30')).toBe(450)
+    expect(timeToMinutes('')).toBeNull()
+  })
+
+  it('falls back to the default on anything unreadable', () => {
+    expect(readQuiet(null)).toEqual(DEFAULT_QUIET)
+    expect(readQuiet('{"start":-1,"end":5}')).toEqual(DEFAULT_QUIET)
+    expect(readQuiet('{"on":false,"start":0,"end":300}')).toEqual({ on: false, start: 0, end: 300 })
   })
 })

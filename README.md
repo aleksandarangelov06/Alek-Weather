@@ -15,11 +15,11 @@ The main screen opens on the temperature, with the sky, its name and today's hig
 - **Briefing**: the day in words. A headline about what's different (rain and when, colder or warmer than the day before), what to wear when you head out, and anything to watch out for. For tomorrow it also has the high, the low and the morning, afternoon and evening. It covers today until sunset, then tomorrow. **More** opens the comparison with the day before, ratings for being outdoors, driving and exercise, and the full list of what to expect. On a phone, tap a chip for more: the clothing opens what to wear through the day, "Unusually warm" opens Averages, and a hazard opens its hours. On a wide screen it sits under the current conditions (and the radar, in the web layout).
 - **Precipitation**: the next hour in 15-minute steps. It also says when rain or snow has just started or stopped.
 - **Hourly forecast**: a timeline you can switch between temperature, feels like, chance of rain, wind, humidity and UV. A strip down its side shows the sky hour by hour, one band per stretch of the same weather, each named once.
-- **7-day forecast**: tap a day for its page: a sentence on what it's like, then its hours on the same timeline as the hourly forecast, one reading at a time. Today starts from now. A day's chance of rain or snow shows from 20% up.
+- **Daily forecast**: 15 days on one temperature chart, three at a time (five on a tablet); swipe for the next ones. The Web style shows ten. Each day has its high and low at the ends of a track, with a pill marking its part of the whole range and, on today's, a dot for the temperature now. Tap a day for its page: its high, low and chance of rain or snow, then its hours on the same timeline as the hourly forecast, one reading at a time. Today starts from now. A day with rain or snow says how much falls, or its chance; its page says when ("Until 8 PM", "Evening", "All day").
 - **Radar**: tap to open it full screen.
 - **Details**: a two-column list of precipitation, storms, humidity, wind, pressure, visibility, the next sunrise or sunset, UV index, air quality, and how today compares with normal. With color coding on, each reading takes the color of its level, the same one its full page uses.
 
-The order is yours. Tap "Edit layout" at the bottom of the forecast to drag them around or hide the first two. The rows inside Details can be put in any order too, under Settings > Tiles > Details.
+The order is yours. Settings > Tiles > Forecast layout puts a bar on each card of the forecast itself, to drag it, step it up or down, or remove one of the first two. The rows inside Details can be put in any order too, under Settings > Tiles > Details.
 
 Each Details row opens into a full page with more behind it: today's rain total and the peak over the next day, a storm risk level worked out from rain chance, gusts and CAPE, dew point, the pressure trend, the lowest visibility ahead, first light, golden hour and last light, and the AQI broken down by pollutant.
 
@@ -35,7 +35,7 @@ Active NWS alerts show up above the forecast. Open one to read it in full and se
 
 ### Radar
 
-In the US the radar timeline plays observed frames first, then carries on into the HRRR model's forecast. By default it uses NOAA's MRMS national mosaic when zoomed out and switches to the nearest NEXRAD station up close. Outside the US it's RainViewer, observed frames only.
+In the US the radar timeline plays observed frames first, then carries on into the HRRR model's forecast, marked Forecast by the time. By default it uses NOAA's MRMS national mosaic when zoomed out and switches to the nearest NEXRAD station up close. Outside the US it's RainViewer, observed frames only.
 
 Hold a spot on the full-size map (or right-click it) to see the place there and its weather now, and to open its forecast.
 
@@ -49,13 +49,12 @@ The same screen has the timeline setting (observed and forecast on one scrubber,
 
 ### Looks
 
-There are three styles: iOS, with frosted-glass cards; Android, using Material You colors; and Web, a desktop and tablet layout built around Home, a full-window radar map with the forecast beside it. Next to Home is the Storm Center tab, which glows while a storm is on or near. On the other two styles it opens from a line under the date while a storm is on or near. Web isn't offered on phones because its header doesn't fit.
+There are three styles: iOS, with frosted-glass cards; Android, using Material You colors; and Web, a desktop and tablet layout. Its Home opens on the weather now and the day in words, then the next 24 hours, the week beside a small radar, and the conditions. The full radar map has a tab of its own. Settings > Appearance > Home layout switches to the earlier layout, where Home is the full-window map with the forecast beside it. While a storm is on or near, the Storm Center is a glowing tab at the end of the row; the rest of the time it's hidden. On the other two styles a card under the current weather opens it while a storm is on or near, and says when the storm is at its worst and when it eases. The Storms page in Details links to it then too. Web isn't offered on phones because its header doesn't fit.
 
 Each style has light and dark themes. On Android 12 and later, the Android app can also take its colors from your wallpaper.
 
 Behind the forecast there's an animated sky that matches the weather (rain, snow, drifting clouds, fog, lightning), which can tilt with your phone. Other options:
 
-- separate cards or one connected sheet
 - how much of the sky shows through the cards
 - color or line icons, animated or still
 - color coding readings by how hot, cold or severe they are
@@ -64,11 +63,11 @@ Behind the forecast there's an animated sky that matches the weather (rain, snow
 
 The APK is the same web app in a native shell, with its own copy of the build. It doesn't load the website. It adds a few things the web can't do:
 
-- Notifications for rain, snow and storms on the way, rain or snow about to start where you are (from the 15-minute nowcast, up to 45 minutes ahead), NWS alerts, and a summary of tomorrow, all for your Home place (or your first saved place if there's no Home). The forecast is checked about once an hour in the background, even with the app closed. Between 10 pm and 7 am on your phone's clock, only severe weather and severe alerts come through. The summary arrives at a time you pick, and each kind has its own sound in system settings. Tapping a notification opens that alert, or the forecast it was about.
-- Home-screen widgets for the same place: Compact (2×2), Now + 3-day and Hourly (4×2), Details & conditions (4×3), and a Big combo (4×4) with any active NWS alert on top. On the smaller widgets an alert replaces the condition line in red, and the Weather icon widget gets a red dot; tapping the alert opens it in the app. Each one can be Sky (follows the weather like the app's background), Material You (your wallpaper's colors on Android 12 and later, in light, dark or following the system) or Frosted glass, picked when you add it and changed later by holding it. They refresh about every 30 minutes and whenever you open the app.
+- Notifications for rain, snow and storms on the way, rain or snow about to start where you are (from the 15-minute nowcast, up to 45 minutes ahead), weather alerts (US, Canada, Germany and Norway), and a summary of tomorrow, for your Home place (or your first saved place if there's no Home), or for where your phone was when you last opened the app. You can also turn on the first freeze, extreme heat, high wind and poor air quality, and choose how much rain is worth a notice. Rain notices expand to a graph and have a button for the radar; lesser alerts can be muted. The forecast is checked about once an hour in the background and alerts about every 15 minutes, even with the app closed. During quiet hours (10 pm to 7 am unless you change them), only severe weather and severe alerts come through. The summary arrives at a time you pick, and the app has its own sounds for severe weather, weather on the way and smaller events, which you can change for each kind. Tapping a notification opens that alert, or the forecast it was about.
+- Home-screen widgets for the same place: Compact (2×2), Now + 3-day and Hourly (4×2), Details & conditions (4×3), and a Big combo (4×4) with any active NWS alert on top. On the smaller widgets an alert replaces the condition line in red, and the Weather icon widget gets a red dot; tapping the alert opens it in the app. Each one has a theme, Default (the app's own look) or Android (Material You), and a background: Sky (follows the weather like the app's background), Theme colors (navy or your wallpaper's colors, in light, dark or following the system) or Frosted glass, picked when you add it and changed later by holding it. They refresh about every 30 minutes, whenever you open the app, and when you tap the refresh button.
 - Updates from GitHub, automatically. Every few hours the app checks for a newer release in the background and downloads it. On Android 12 and later it installs itself when you're not using the app; on older versions a notification lets you install it. You can turn this off, or check any time, in Settings > App updates.
 - Haptics on presses, which you can turn off under Settings > Touch.
-- A Wear OS app with a tile and a watch face complication. It shows the same place as the widgets, which the phone app sends it, and fetches its own Open-Meteo forecast every 30 minutes. It's a separate APK, built with `build-apk.ps1 -Wear`; see [`android/README.md`](android/README.md#wear-os).
+- A Wear OS app with a tile and a watch face complication. It shows the same place as the widgets, which the phone app sends it, and fetches its own Open-Meteo forecast every 30 minutes, with the nearest station's temperature in the US. It's a separate APK, built with `build-apk.ps1 -Wear`; see [`android/README.md`](android/README.md#wear-os).
 - Android's predictive back gesture, a native launch screen, and status and navigation bars that match the sky.
 
 ### Speed and offline
@@ -81,13 +80,13 @@ A slow NWS, radar or air quality service can't hold the forecast up for long. Ai
 
 Open-Meteo is free, but each internet connection gets about 600 requests a minute, 5,000 an hour and 10,000 a day. When that runs out (it can happen on shared Wi-Fi), the app stops asking, keeps showing what it has and tries again later. Settings > About > Help has the details.
 
-Averages cost more. The first time they're opened for a place, they take about 30 requests for today's normals, which are kept on the device for a week, and then about 120 for the monthly averages, kept for a year. Places within about 10 km of each other share them. Nothing loads until the Averages page is opened, and it paces itself: when fewer than 150 of the minute's 600 requests are left, it waits for the next minute so forecasts still get through.
+Averages cost more. A place's first take about 30 requests for today's normals, which are kept on the device for a week, and then about 120 for the monthly averages, kept for a year. Places within about 10 km of each other share them. On the phone styles, today's load when the Details card is about to come into view, for the comparison on its Averages row; everything else waits until the Averages page is opened. They have a request limit of their own, so running out of it doesn't stop forecasts. Loading paces itself: when fewer than 150 of the minute's 600 requests are left, it waits for the next minute so forecasts still get through.
 
 ## How "right now" is decided
 
 1. Open-Meteo provides the forecast everywhere, including a 15-minute nowcast for the next few hours.
 2. In the US, the NWS hourly forecast replaces Open-Meteo's for the next day or two, and active alerts and nearby weather stations are checked.
-3. If a station has a recent report, or there's an active warning, that decides the current condition. If not, a confident NWS hourly forecast can stand in for the model.
+3. The nearest station's recent report sets the current temperature, and its clouds set the sky. If a station has a recent report of rain, snow or fog, or there's an active warning, that decides the current condition. If not, a confident NWS hourly forecast can stand in for the model.
 4. The nowcast then corrects anything that came only from the model. One example is a "Thunderstorm" that hasn't arrived yet, because models tend to label a whole afternoon with the storm.
 5. With Enhanced accuracy on (the default), radar gets the last word, unless there's an active severe warning:
    - It reads NOAA's MRMS radar at your location and four points about 1.5 km around it. Outside the US, or when MRMS doesn't answer, it uses RainViewer.
@@ -119,17 +118,17 @@ On a phone, Settings is laid out like this. The Web style has the same options, 
 
 - **Appearance**
   - Theme: light, dark or system. Its page also has the app style (iOS, Android, Web), the Material You color and card transparency.
-  - Layout: separate cards or connected (phone styles only).
-  - Color Coding: per card (hourly, 7-day, insight, details), plus a heat glow and a frozen effect at the extremes.
+  - Color Coding: per card (hourly, daily, insight, details), plus a heat glow and a frozen effect at the extremes.
   - Weather Effects: the animated sky, and gyroscope tilt on phones.
   - Icons: color or line, animated or not.
 - **Units**: °F/°C; wind in mph, km/h, m/s or knots; pressure in inHg, hPa or mmHg; distance (visibility, and how far away rain is on the radar card) in miles or km; precipitation in inches or mm. Switching doesn't refetch anything.
 - **Tiles**
+  - Forecast layout: move the cards on the forecast itself (not in the Web style).
   - Precipitation: on, off, or auto (only when it's raining or about to be).
-  - Radar: timeline, Enhanced accuracy and source.
+  - Radar: Enhanced accuracy and source.
 - **Touch** (Android app): haptics.
 - **Places**: Open to Home, or to the nearest saved place: the one within about 15 miles, and Home anywhere else. It checks again after the app has been away 15 minutes. In the Android app it uses the phone's last known position, and notifications and widgets follow the place it last opened to. In a browser (the desktop site) it opens to the place it opened to last time, then moves within a few seconds if the browser's location says otherwise. Either way the position is only compared with your saved places, never sent anywhere.
-- **Notifications** (Android app): an on/off switch, then rain, snow and storms; rain starting soon; weather alerts; tomorrow's weather and its time; a test notification; and a link to system notification settings.
+- **Notifications** (Android app): an on/off switch, then rain, snow and storms; rain starting soon; the amount of rain worth a notice; weather alerts; tomorrow's weather and its time; first freeze, extreme heat, high wind and poor air quality (off at first); Home or your location; quiet hours; the sound of each kind; a test notification; and a link to system notification settings.
 - **Other**
   - App updates in the Android app, and an APK download link when you're in a browser on an Android phone.
   - Add to Home Screen, where the browser supports it.
@@ -167,6 +166,8 @@ npm run lint       # ESLint
 The build assumes it's served from `/`. For a subfolder, set `VITE_BASE_PATH`. The GitHub Pages deploy uses `/Alek-Weather/`.
 
 To see the phone styles on a desktop, turn on your browser's device toolbar.
+
+In dev, automated browsers (headless ones, or any with `navigator.webdriver` set) get made-up Open-Meteo replies, so tests don't use up the request limit. `?sample` turns that on in any browser, `?sample=63` picks the weather code, and `?live` uses the real service.
 
 ### Layout of the code
 
@@ -236,7 +237,7 @@ The page talks to Android through JavaScript bridges defined in `MainActivity.kt
 
 One gotcha: release builds are shrunk by R8, which strips code that only JavaScript calls. If you add a bridge, keep it in [`android/app/proguard-rules.pro`](android/app/proguard-rules.pro). Otherwise it works in debug and fails in release with "not a function", and nothing warns you at build time.
 
-Notifications don't go through the page at all. `WeatherCheckWorker` runs on WorkManager about once an hour and fetches Open-Meteo and the NWS itself, since no page script runs while the app is closed.
+Notifications don't go through the page at all. `WeatherCheckWorker` runs on WorkManager about once an hour (every 15 minutes for alerts) and fetches Open-Meteo and the NWS itself, since no page script runs while the app is closed.
 
 ## Releasing
 

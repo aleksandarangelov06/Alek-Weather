@@ -77,6 +77,22 @@ describe('loadForecast', () => {
     await expect(nwsLate).resolves.toBeNull()
   })
 
+  it('tells alerts it could not check from there being none', async () => {
+    const load = (alerts) => {
+      vi.stubGlobal('fetch', vi.fn((url) => {
+        const reply = (body, status = body != null ? 200 : 404) => Promise.resolve({ ok: status === 200, status, json: async () => body })
+        if (url.includes('api.open-meteo.com')) return reply(openMeteo())
+        if (url.includes('api.weather.gov/alerts')) return alerts(reply)
+        return reply(null)
+      }))
+      const pending = loadForecast({ ...LOC, country_code: 'US' })
+      return vi.advanceTimersByTimeAsync(12000).then(() => pending).then((r) => r.alertsResult)
+    }
+    await expect(load((reply) => reply({ features: [] }))).resolves.toEqual({ features: [], failed: false })
+    await expect(load((reply) => reply(null, 503))).resolves.toEqual({ features: [], failed: true })
+    await expect(load(() => Promise.reject(new TypeError('offline')))).resolves.toEqual({ features: [], failed: true })
+  })
+
   it('lays a slow NWS overlay on afterwards instead of holding the reading', async () => {
     let answerHourly
     const hourly = new Promise((resolve) => { answerHourly = resolve })
@@ -174,6 +190,63 @@ describe('loadForecast', () => {
     expect(data.current.weather_code).toBe(61)
     expect(data.current.weather_code_source).toBe('station')
     expect(fetchMock.mock.calls.some(([u]) => u.includes('KMTN'))).toBe(false)
+  })
+
+  it("doesn't borrow a farther station's rain when the nearest is dry", async () => {
+    const at = (id, lon) => ({ properties: { stationIdentifier: id }, geometry: { coordinates: [lon, 39.54] } })
+    vi.stubGlobal('fetch', fakeNetwork([
+      ['api.open-meteo.com', openMeteo],
+      ['/points/', () => ({ properties: { observationStations: 'https://api.weather.gov/gridpoints/LWX/1,1/stations' } })],
+      ['/stations?', () => ({ features: [at('KNEAR', -76.34), at('KFAR', -76.25)] })],
+      ['/stations/KNEAR/', () => ({ properties: { timestamp: NOW.toISOString(), textDescription: 'Cloudy' } })],
+      ['/stations/KFAR/', () => ({ properties: { timestamp: NOW.toISOString(), textDescription: 'Light Rain' } })],
+      ['/alerts/', () => ({ features: [] })],
+    ]))
+    const { data } = await loadForecast(LOC)
+    expect(data.current.weather_code).toBe(1)
+    expect(data.current.weather_code_source).toBeUndefined()
+  })
+
+  it('asks the NWS a second time after a failure', async () => {
+    const om = openMeteo()
+    om.hourly = { ...om.hourly, temperature_2m: [80], is_day: [1], precipitation_probability: [0] }
+    let asked = 0
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      const reply = (body, status = body ? 200 : 404) => ({ ok: status === 200, status, json: async () => body })
+      if (url.includes('api.open-meteo.com')) return reply(om)
+      if (url.includes('/points/')) {
+        return ++asked === 1 ? reply(null, 500) : reply({ properties: { forecastHourly: 'https://api.weather.gov/hourly' } })
+      }
+      if (url.includes('api.weather.gov/hourly')) {
+        return reply({ properties: { periods: [{ startTime: '2026-07-16T18:00:00Z', icon: 'https://api.weather.gov/icons/land/day/ovc', temperature: 77 }] } })
+      }
+      return reply(null)
+    }))
+    const { data } = await loadForecast(LOC)
+    expect(asked).toBe(2)
+    expect(data.current.temperature_2m).toBe(77)
+  })
+
+  it("replaces yesterday's modeled high and low with the station's", async () => {
+    const om = openMeteo()
+    om.daily = { time: ['2026-07-15', '2026-07-16'], weather_code: [1, 1], temperature_2m_max: [90, 88], temperature_2m_min: [70, 68] }
+    const day = Array.from({ length: 24 }, (_, h) => ({
+      properties: { timestamp: `2026-07-15T${String(h).padStart(2, '0')}:50:00+00:00`, temperature: { value: 10 + h, qualityControl: 'V' } },
+    }))
+    vi.stubGlobal('fetch', fakeNetwork([
+      ['api.open-meteo.com', () => om],
+      ['/points/', () => ({ properties: { observationStations: 'https://api.weather.gov/gridpoints/LWX/1,1/stations' } })],
+      ['/stations?', () => ({ features: [{ properties: { stationIdentifier: 'KNEAR' }, geometry: { coordinates: [-76.34, 39.54] } }] })],
+      ['/observations/latest', () => ({ properties: { stationId: 'KNEAR', timestamp: NOW.toISOString(), textDescription: 'Cloudy', temperature: { value: 27, qualityControl: 'V' } } })],
+      ['/KNEAR/observations?', () => ({ features: day })],
+      ['/alerts/', () => ({ features: [] })],
+    ]))
+    const { data, yesterdayPending } = await loadForecast(LOC)
+    expect(data.yesterday.max).toBe(90)
+    const measured = await yesterdayPending
+    expect(measured.date).toBe('2026-07-15')
+    expect(measured.max).toBeCloseTo(91.4)
+    expect(measured.min).toBeCloseTo(50)
   })
 
   it('runs the NWS overlay on a lite load, which has no daily section', async () => {

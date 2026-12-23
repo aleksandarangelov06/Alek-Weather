@@ -175,6 +175,9 @@ const TILT_CLAMP = 30   // degrees of roll past the dead zone that still count
 const TILT_GAIN  = 0.4  // rain lean per degree of roll
 const FLAT_FADE_FROM = 0.25, FLAT_FADE_TO = 0.6 // in-plane share of gravity
 
+const CALM = 0.67     // how much of the rain is taken away behind the daily forecast
+const CALM_EDGE = 24  // px either side of its edge over which that fades in
+
 const ALPHA_STEPS = 6
 const quantFactor = (v) => Math.round(v * ALPHA_STEPS) / ALPHA_STEPS
 
@@ -311,17 +314,47 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
       '.splash-logo-icon :is(.weather-icon, .weather-icon-line)',
       '.current-card .current-icon :is(.weather-icon, .weather-icon-line)',
     ]
-    let iconIn = 0, iconBox = null, canvasBox = null
-    function clearAroundIcon() {
+    let iconIn = 0, iconBox = null, daysBox = null, canvasBox = null
+    function measure() {
       if (iconIn-- <= 0) {
         iconIn = 15
         iconBox = null
         for (const sel of ICON_SELS) {
-          const b = document.querySelector(sel)?.getBoundingClientRect()
-          if (b && b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < window.innerHeight) { iconBox = b; break }
+          const icon = document.querySelector(sel)
+          // Hidden under an open page, it needs no gap in the rain.
+          if (!icon || getComputedStyle(icon).visibility === 'hidden') continue
+          const b = icon.getBoundingClientRect()
+          if (b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < window.innerHeight) { iconBox = b; break }
+        }
+        daysBox = null
+        const days = document.querySelector('.card--daily')
+        if (days && getComputedStyle(days).visibility !== 'hidden') {
+          const b = days.getBoundingClientRect()
+          if (b.height > 0 && b.bottom > -CALM_EDGE && b.top < window.innerHeight + CALM_EDGE) daysBox = b
         }
         canvasBox = canvas.getBoundingClientRect()
       }
+    }
+
+    // Rain fades to a third behind the daily forecast, so its streaks don't cut through the bars.
+    function calmBehindDays() {
+      if (!daysBox || !canvasBox?.height) return
+      const sy = canvas.height / canvasBox.height
+      const top = (daysBox.top - canvasBox.top - CALM_EDGE) * sy
+      const height = (daysBox.height + CALM_EDGE * 2) * sy
+      const edge = CALM_EDGE * 2 * sy / Math.max(height, CALM_EDGE * 4 * sy)
+      const g = ctx.createLinearGradient(0, top, 0, top + height)
+      g.addColorStop(0, 'rgba(0,0,0,0)')
+      g.addColorStop(edge, `rgba(0,0,0,${CALM})`)
+      g.addColorStop(1 - edge, `rgba(0,0,0,${CALM})`)
+      g.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.fillStyle = g
+      ctx.fillRect(0, top, W(), height)
+      ctx.globalCompositeOperation = 'source-over'
+    }
+
+    function clearAroundIcon() {
       if (!iconBox || !canvasBox?.width || !canvasBox?.height) return
       // From screen pixels into this canvas's own pixels.
       const sx = canvas.width / canvasBox.width
@@ -363,16 +396,6 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
       t.cur += (t.target - t.cur) * (1 - Math.pow(1 - 0.08, k))
       const windX = Math.sin(t.cur) // sideways push from the current lean
 
-      if (scene === 'storm') {
-        if (flash > 0) {
-          ctx.fillStyle = `rgba(255,255,255,${flash * 0.12})`
-          ctx.fillRect(0, 0, W(), H())
-          flash -= 0.05 * k
-        } else if (Math.random() < 0.003 * k) {
-          flash = 1
-        }
-      }
-
       if (isCloudScene(scene)) {
         for (const p of particles) {
           p.x += (p.spd + (still ? 0 : windX * 0.4)) * k
@@ -406,6 +429,18 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
           ctx.strokeStyle = style
           ctx.stroke()
         }
+        measure()
+        calmBehindDays()
+        // After the calming, so lightning still lights the whole sky evenly.
+        if (scene === 'storm') {
+          if (flash > 0) {
+            ctx.fillStyle = `rgba(255,255,255,${flash * 0.12})`
+            ctx.fillRect(0, 0, W(), H())
+            flash -= 0.05 * k
+          } else if (Math.random() < 0.003 * k) {
+            flash = 1
+          }
+        }
         clearAroundIcon()
       } else if (scene === 'snow') {
         for (const { alpha, ps } of buckets) {
@@ -422,6 +457,7 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
           }
         }
         ctx.globalAlpha = 1
+        measure()
         clearAroundIcon()
       } else {
         fogClock += k * REF_FRAME_MS
@@ -454,5 +490,5 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
   }, [scene, flakes])
 
   if (!scene) return null
-  return <canvas ref={ref} className={`weather-canvas${hold ? ' weather-canvas--held' : ''}`} />
+  return <canvas ref={ref} data-scene={scene} className={`weather-canvas${hold ? ' weather-canvas--held' : ''}`} />
 })

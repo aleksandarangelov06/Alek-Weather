@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { Zap } from 'lucide-react'
 import { Rings } from './StormMark'
+import { StormSign } from './StormSign'
 import { stormIntroPlayed } from './stormIntroOnce'
 import './StormIntro.css'
 
@@ -13,9 +13,9 @@ const OUT_MS = 400
 
 /**
  * The Storm Center's full-screen opening, over the page while it loads: its mark, with the beam
- * going round, and its name. It fades once the page is `ready`; a tap goes straight there.
+ * going round and the storm's `sign` moving, and its name. It fades once the page is `ready`; a tap goes straight there.
  */
-export function StormIntro({ tint, label, ready, onDone }) {
+export function StormIntro({ tint, sign, label, ready, onDone }) {
   const [shown, setShown] = useState(false) // for its shortest time, or tapped past
   const [late, setLate] = useState(false)
   const leaving = late || (shown && ready)
@@ -44,7 +44,7 @@ export function StormIntro({ tint, label, ready, onDone }) {
       <div className="si-mark" aria-hidden="true">
         <Rings />
         <span className="si-lit"><i /></span>
-        <Zap className="si-sign" fill="currentColor" strokeWidth={1.5} />
+        <StormSign kind={sign} className="si-sign" />
       </div>
       <div className="si-words" aria-hidden="true">
         <b>Storm Center</b>

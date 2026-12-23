@@ -3,6 +3,7 @@ package com.alekweather.wear
 import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.math.roundToInt
 import org.json.JSONObject
 
@@ -23,12 +24,19 @@ data class WearWeather(
 }
 
 /**
- * The watch's own forecast for the place the phone sent. Open-Meteo only: the phone's
- * radar and station checks don't run here, so the watch can disagree with the app
- * about right now. It's a glance, and says when it was fetched.
+ * The watch's own forecast for the place the phone sent: Open-Meteo, with the nearest
+ * station's temperature over the current one in the US. The phone's radar and condition
+ * checks don't run here, so the watch can disagree with the app about the sky or rain
+ * right now. It's a glance, and says when it was fetched.
  */
 object Forecast {
     private const val URL_BASE = "https://api.open-meteo.com/v1/forecast"
+
+    private const val POINTS_URL = "https://api.weather.gov/points"
+
+    /** Under this chance a wet hour shows as cloud; see DRY_POP in weatherCodes.js. */
+    private const val DRY_POP = 15
+    private const val OVERCAST = 3
 
     /** How many hours after the current one the tile shows. */
     const val HOURS_AHEAD = 4
@@ -42,13 +50,29 @@ object Forecast {
         } catch (e: Exception) {
             return false
         }
+        val data = try {
+            JSONObject(body)
+        } catch (e: Exception) {
+            return false
+        }
         val weather = try {
-            parse(JSONObject(body), System.currentTimeMillis())
+            parse(data, System.currentTimeMillis())
         } catch (e: Exception) {
             null
         } ?: return false
-        store.weather = weather
+        val measured = measuredTemp(place.latitude, place.longitude, data.optDouble("elevation"))
+        store.weather = if (measured != null) weather.copy(tempF = measured) else weather
         return true
+    }
+
+    /** The nearest station's temperature; null outside the US or when the NWS doesn't answer. */
+    private fun measuredTemp(lat: Double, lon: Double, elevation: Double): Double? = try {
+        val get = { url: String -> httpGet(url, NWS_TIMEOUT_MS) }
+        val point = "%.4f,%.4f".format(Locale.US, lat, lon)
+        val stations = JSONObject(get("$POINTS_URL/$point")).optJSONObject("properties")?.optString("observationStations")
+        if (stations.isNullOrEmpty()) null else StationReading.near(stations, lat, lon, elevation, get)?.tempF
+    } catch (e: Exception) {
+        null
     }
 
     private fun url(lat: Double, lon: Double): String =
@@ -79,12 +103,11 @@ object Forecast {
                 val h = times.optString(i).substring(11, 13).toIntOrNull() ?: continue
                 val t = temps?.optDouble(i) ?: Double.NaN
                 if (t.isNaN()) continue
-                hours.add(
-                    Hour(
-                        h, t, codes?.optInt(i, -1) ?: -1, (days?.optInt(i, 1) ?: 1) == 1,
-                        if (pops == null || pops.isNull(i)) null else pops.optInt(i),
-                    ),
-                )
+                val pop = if (pops == null || pops.isNull(i)) null else pops.optInt(i)
+                val code = codes?.optInt(i, -1) ?: -1
+                // Codes from 51 up are rain, snow and storms.
+                val shown = if (code >= 51 && pop != null && pop < DRY_POP) OVERCAST else code
+                hours.add(Hour(h, t, shown, (days?.optInt(i, 1) ?: 1) == 1, pop))
             }
         }
         return WearWeather(
@@ -111,10 +134,14 @@ object Forecast {
         return "$h12${if (hour < 12) "AM" else "PM"}"
     }
 
-    private fun httpGet(url: String): String {
+    private const val TIMEOUT_MS = 15000
+    private const val NWS_TIMEOUT_MS = 6000
+
+    private fun httpGet(url: String, timeoutMs: Int = TIMEOUT_MS): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15000
-            readTimeout = 15000
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
+            setRequestProperty("User-Agent", "AlekWeather-Wear")
         }
         try {
             if (conn.responseCode !in 200..299) throw java.io.IOException("HTTP ${conn.responseCode}")

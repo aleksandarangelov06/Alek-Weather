@@ -1,70 +1,55 @@
+import { useId } from 'react'
 import { useMeasure } from '../web/chartUtils'
 import { clock, dayWord, spanWords } from '../../utils/stormBrief'
-import { TRAVEL_WORDS } from '../../utils/stormTravel'
+import { TRAVEL_WORDS, travelWord } from '../../utils/stormTravel'
+import { curve } from './plot'
+import { PlotLabels } from './PlotLabels'
+import { PlotLines, PlotScale } from './PlotScale'
 
-const GAP = 10 // px between two times
-const LETTER = 7.4 // px, near enough
+const RAMP = 7 // of 100, how far either side of its hour a change is eased over
 
-// The hour at each edge of a stretch, worst stretches first, leaving out any with no room.
-// One that would run into its neighbor hangs to the outside of its own stretch instead.
-function edgeTimes(rows, x, width) {
-  const edges = [{ at: 0, iso: rows[0].from, rank: 0 }]
-  rows.forEach((r, k) => {
-    const next = rows[k + 1]
-    edges.push({ at: x(r.to), iso: r.to, rank: next ? Math.max(r.level, next.level) + 1 : 0, out: next && next.level > r.level ? -1 : 1 })
-  })
-  const taken = []
-  for (const e of edges.sort((a, b) => b.rank - a.rank)) {
-    const w = clock(e.iso).length * LETTER
-    const spots = e.at === 0 ? [0] : e.at >= width - 1 ? [width - w] : [e.at - w / 2, e.out < 0 ? e.at - w : e.at]
-    const left = spots.find((s) => s >= 0 && s + w <= width && taken.every((t) => s + w + GAP <= t.left || s >= t.left + t.w + GAP))
-    if (left != null) taken.push({ iso: e.iso, left, w })
-  }
-  return taken
-}
+const height = (level) => ((level + 0.5) / TRAVEL_WORDS.length) * 100
 
 /**
- * Getting around through the storm: a step up for each worse stretch, under its day, with
- * the hour it changes, and a key to the colors.
+ * Travel through the storm, drawn as the graph is: the higher the harder, with the
+ * levels named beside it and the hours it changes underneath.
  */
 export function StormRoads({ rows, nowIso }) {
+  const id = useId()
   const [ref, width] = useMeasure()
   const total = rows.reduce((s, r) => s + r.hours, 0)
   const start = Date.parse(`${rows[0].from}:00Z`)
-  const x = (iso) => ((Date.parse(`${iso}:00Z`) - start) / 3600000 / total) * width
+  const x = (iso) => (Date.parse(`${iso}:00Z`) - start) / 3600000 / total
 
-  const days = []
-  for (let h = 0; h < total; h++) {
-    const iso = new Date(start + h * 3600000).toISOString().slice(0, 16)
-    const last = days[days.length - 1]
-    if (last?.iso.slice(0, 10) === iso.slice(0, 10)) last.hours++
-    else days.push({ iso, hours: 1 })
-  }
-  const dayName = (d) => {
-    const w = (d.hours / total) * width
-    return w >= 84 ? dayWord(d.iso) : w >= 32 ? dayWord(d.iso, 'short') : ''
-  }
+  // Level through each stretch, and halfway to the next one on the hour it changes.
+  const points = rows.flatMap((r, k) => {
+    const [a, z] = [x(r.from) * 100, x(r.to) * 100]
+    const ease = Math.min(RAMP, (z - a) / 2.2)
+    const y = 100 - height(r.level)
+    return [[k ? a + ease : 0, y, r.level], [k < rows.length - 1 ? z - ease : 100, y, r.level]]
+  })
+  // The ends, then the worst changes.
+  const edges = [
+    { iso: rows[0].from, rank: 8 },
+    { iso: rows.at(-1).to, rank: 9 },
+    ...rows.slice(1).map((r, k) => ({ iso: r.from, rank: 10 + Math.max(r.level, rows[k].level) })),
+  ].sort((a, b) => b.rank - a.rank)
+    .map(({ iso }) => ({ key: iso, text: `${dayWord(iso, 'short')} ${clock(iso)}`, x: x(iso) }))
 
   return (
-    <div className="sc-roads" ref={ref}>
-      <div className="sc-roads-days" aria-hidden="true">
-        {days.map((d) => <span key={d.iso} style={{ flexGrow: d.hours }}>{dayName(d)}</span>)}
-      </div>
-      <div
-        className="sc-roads-steps"
-        role="img"
-        aria-label={rows.map((r) => `${TRAVEL_WORDS[r.level]} from ${spanWords(r, nowIso)}`).join('. ')}
-      >
-        {rows.map((r) => <i key={r.from} className={`sc-level--${r.level}`} style={{ flexGrow: r.hours }} />)}
-      </div>
-      <div className="sc-roads-hours" aria-hidden="true">
-        {width > 0 && edgeTimes(rows, x, width).map((t) => <span key={t.iso} style={{ left: t.left, width: t.w }}>{clock(t.iso)}</span>)}
-      </div>
-      <ul className="sc-key" aria-label="What the colors mean">
-        {[...new Set(rows.map((r) => r.level))].sort().map((level) => (
-          <li key={level}><i className={`sc-level--${level}`} />{TRAVEL_WORDS[level]}</li>
-        ))}
-      </ul>
+    <div className="sc-roads" role="img" aria-label={rows.map((r) => `${travelWord(r.level)} from ${spanWords(r, nowIso)}`).join('. ')}>
+      <PlotScale names={TRAVEL_WORDS} reached={(level) => rows.some((r) => r.level === level)}>
+        <div className="sc-plot sc-plot--still" ref={ref}>
+          <PlotLines names={TRAVEL_WORDS} />
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <linearGradient id={id} x1="0" x2="100" gradientUnits="userSpaceOnUse">
+              {points.map(([at, , level]) => <stop key={at} offset={at / 100} stopColor={`var(--level-${level})`} />)}
+            </linearGradient>
+            <path d={`${curve(points)}V100H0Z`} fill={`url(#${id})`} />
+          </svg>
+        </div>
+        <PlotLabels className="sc-times" labels={edges} width={width} />
+      </PlotScale>
     </div>
   )
 }

@@ -164,7 +164,6 @@
   color: var(--text-secondary);
 }
 
-:root[data-shell="mobile"] .card--details .detail-cover-body.detail-cover-body--aqi { gap: 14px; }
 .detail-cover-body--aqi .aqi-main { margin-bottom: 0; }
 .detail-cover-body--aqi .aqi-scale { margin-bottom: 0; padding: 4px 0; }
 .detail-cover-body--aqi .detail-section { gap: 8px; }
@@ -281,78 +280,83 @@
 }
 .about-row:disabled { cursor: default; opacity: 0.45; }
 
-/* Settings > Tiles > Details: the tiles two by two, like the Details card, each with a
-   badge on its corner to hide it (or, under Hidden, to bring it back). */
+/* Settings > Tiles > Details: in the Details card's two columns (.details-list in
+   22-redesign.css), with a button to hide each tile (or, under Hidden, to bring it back). Not clipped, so a dragged tile can lift over the edge. */
+.card.settings-card.reorder-card { overflow: visible; }
 .reorder-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 4px 0 16px;
+  column-gap: 18px;
+  padding: 4px 18px;
+  border-radius: inherit;
+  background: inherit;
 }
-.card.reorder-tile {
+.reorder-tile {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
+  min-height: 60px;
   margin: 0;
   padding: 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 11%, transparent);
+  border-radius: 0;
+  background: transparent;
   font: inherit;
   color: var(--text-primary);
+  text-align: left;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  animation: reorder-row-in 0.22s cubic-bezier(0.2, 0, 0, 1) backwards;
 }
+.reorder-tile:nth-child(-n+2) { border-top-color: transparent; }
 .reorder-tile-handle {
+  flex: 1;
+  align-self: stretch;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
   gap: 10px;
-  min-height: 84px;
-  padding: 16px 14px 14px;
-  border-radius: inherit;
+  min-width: 0;
   cursor: grab;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 .reorder-tile-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .reorder-tile-label {
-  font-size: 14.5px;
-  font-weight: 600;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.2;
+  /* On a very narrow screen, break the name rather than run under the button. */
   overflow-wrap: anywhere;
 }
-.reorder-tile-badge {
-  position: absolute;
-  top: -7px;
-  left: -7px;
+.reorder-tile-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.reorder-tile .reorder-tile-badge {
   width: 22px;
   height: 22px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
-.card.reorder-tile.reorder-tile--dragging {
+.reorder-tile.reorder-tile--dragging {
   z-index: 10;
-  scale: 1.04;
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  border-top-color: transparent;
+  border-radius: 14px;
+  background: inherit;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
-.card.reorder-tile.reorder-tile--dragging .reorder-tile-handle { cursor: grabbing; }
+.reorder-tile.reorder-tile--dragging .reorder-tile-handle { cursor: grabbing; }
 /* Under Hidden: the whole tile is the button that brings it back. */
-button.card.reorder-tile--hidden {
-  text-align: left;
-  border: 1px dashed var(--border);
-  background: transparent;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-button.card.reorder-tile--hidden .reorder-tile-handle { cursor: pointer; }
-button.card.reorder-tile--hidden .reorder-tile-label,
-button.card.reorder-tile--hidden .reorder-row-icon { opacity: 0.6; }
-button.card.reorder-tile--hidden:active { transform: scale(0.97); }
-button.card.reorder-tile--hidden:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) {
-  .card.reorder-tile { animation: none; }
-}
+.reorder-tile--hidden { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.reorder-tile--hidden .reorder-tile-handle { cursor: pointer; }
+.reorder-tile--hidden .reorder-tile-label { opacity: 0.6; }
+.reorder-tile--hidden:active { opacity: 0.6; }
+.reorder-tile--hidden:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .about-chevron {
   color: var(--text-tertiary);
@@ -538,34 +542,116 @@ button.reorder-row-action:focus-visible {
   from { opacity: 0; transform: translateY(6px); }
 }
 
-/* Under the last card: "Reorder cards", or "Done" while reordering. */
-.card.reorder-btn {
+/* Editing the layout on the forecast itself: each card as it is, held still, with a bar over
+   it to move or remove it (EditBlock.jsx). */
+.weather-left[inert] { opacity: 0.45; }
+/* Search and Settings wait until it's done. */
+.app-header > :is(.header-icon-btn, .settings-btn):disabled { opacity: 0.35; pointer-events: none; }
+.weather-right--reordering {
+  padding-bottom: 88px;
+  /* The cards slide when they trade places; the page doesn't scroll to follow one. */
+  overflow-anchor: none;
+}
+.edit-block {
+  position: relative;
+  margin: 0 8px 12px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+/* Over the card it passes, and otherwise no different: a change of color here flashes. */
+.edit-block[data-moving] { z-index: 10; }
+/* Blurs what's under it, so its words stay readable without going dark. */
+.edit-block--dragging {
+  z-index: 10;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.edit-block-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 52px;
-  padding: 14px 20px;
-  border: 1px solid transparent;
-  font: inherit;
+  gap: 4px;
+  min-height: 48px;
+  padding: 0 6px 0 12px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-primary);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.edit-block-name {
+  flex: 1;
+  min-width: 0;
+  margin-left: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font);
   font-size: 15px;
   font-weight: 600;
-  color: var(--text-secondary);
+}
+.edit-block-btn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: opacity 0.15s, color 0.15s;
 }
-.card.reorder-btn:active {
-  opacity: 0.7;
+.edit-block-btn:disabled { opacity: 0.3; cursor: default; }
+.edit-block-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.edit-block-grip { cursor: grab; touch-action: none; }
+.edit-block--dragging .edit-block-grip { cursor: grabbing; }
+/* White over any sky, as the cards' own words are. */
+:root[data-shell="mobile"] .app.sky-active .edit-block { --text-primary: #fff; --text-secondary: rgb(255 255 255 / 0.85); }
+/* Its edges stay where they are on the page, less the frame's own margin. */
+.edit-block-card { width: calc(100% + 16px); margin-inline: -8px; }
+/* A card with nothing to show now gets a made-up one, marked as such. */
+.edit-block-tag {
+  display: none;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  font-size: 12px;
+  font-weight: 500;
 }
-.card.reorder-btn--done {
-  color: var(--accent);
+.edit-block-sample { display: none; }
+.edit-block-real:empty + .edit-block-sample { display: block; }
+.edit-block:has(.edit-block-real:empty) .edit-block-tag { display: inline-block; }
+
+/* Always in reach, however long the page is. */
+.edit-done {
+  position: fixed;
+  z-index: 60;
+  bottom: calc(20px + var(--sa-bottom, 0px));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 25px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+  font: inherit;
+  font-family: var(--font);
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a1a2e;
+  translate: -50% 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.card.reorder-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
+.edit-done:active { opacity: 0.85; }
+.edit-done:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .card.reorder-row, .card.reorder-removed { animation: none; }

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's hero: the temperature on the left, the condition, the range and the icon on the
+     right. The temperature is drawn by WidgetRenderer, as a launcher can't load the app's font. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <ImageView
+        android:id="@+id/reading"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_reading_sample" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/cond"
+            style="@style/WidgetText.Medium"
+            android:textSize="15sp"
+            android:text="Partly Cloudy" />
+
+        <!-- In place of the condition while an alert is in effect. -->
+        <TextView
+            android:id="@+id/alert_name"
+            style="@style/WidgetText.Medium"
+            android:gravity="end"
+            android:maxLines="2"
+            android:singleLine="false"
+            android:textSize="13.5sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/hilo"
+            style="@style/WidgetText"
+            android:layout_marginTop="3dp"
+            android:textSize="12.5sp"
+            android:text="H 57° · L 41°" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/icon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="10dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/wx_sun_cloud" />
+</LinearLayout>

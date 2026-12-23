@@ -190,7 +190,7 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
         resize: (w, h, dpr) => worker.postMessage({ type: 'resize', w, h, dpr }),
         fallback: (fb) => worker.postMessage({ type: 'fallback', fb }),
         run: (on) => { if (on) view(); worker.postMessage({ type: 'run', on }) },
-        mask: (parts, ramp, place, fb, origin) => {
+        mask: (parts, place, fb, origin) => {
           if (copying) return
           copying = true
           const copies = parts.map((p) =>
@@ -200,7 +200,7 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
               const ok = got.filter(Boolean)
               if (!alive) { ok.forEach((c) => c.bmp.close()); return }
               worker.postMessage(
-                { type: 'tiles', parts: ok, mw, mh, ramp, origin, place, fb },
+                { type: 'tiles', parts: ok, mw, mh, origin, place, fb },
                 ok.map((c) => c.bmp),
               )
             })
@@ -228,7 +228,7 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
           if (on && !raf) { rain.reset(); raf = requestAnimationFrame(draw) }
           else if (!on && raf) { cancelAnimationFrame(raf); raf = 0 }
         },
-        mask: (parts, ramp, place, fb, origin) => {
+        mask: (parts, place, fb, origin) => {
           const c = mctx.canvas
           if (c.width !== mw || c.height !== mh) { c.width = mw; c.height = mh }
           mctx.clearRect(0, 0, mw, mh)
@@ -242,7 +242,7 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
             rain.clearMask()
             return
           }
-          const m = classifyMask(px, mw, mh, ramp, place, fb)
+          const m = classifyMask(px, mw, mh, place, fb)
           rain.setMask({ mask: m.mask, kind: m.kind, wet: m.wet, mw, mh }, origin)
           onEcho(m.echo)
         },
@@ -265,7 +265,6 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
       if (tainted) return
       const layer = getLayer()
       const tiles = layer?._tiles
-      const ramp = layer?.options?.rainRamp
       const parts = []
       if (tiles && layer.options.opacity > 0) {
         const base = canvas.getBoundingClientRect()
@@ -288,7 +287,7 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
         for (let y = 0; y < mh; y++) lats[y] = map.containerPointToLatLng([0, (y + 0.5) * MASK_PX]).lat
         place = { field, lats, lngs }
       }
-      backend.mask(parts, ramp, place, fallback.current, panOrigin())
+      backend.mask(parts, place, fallback.current, panOrigin())
     }
 
     let onScreen = true

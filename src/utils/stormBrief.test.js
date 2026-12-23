@@ -43,7 +43,19 @@ describe('stormBrief', () => {
     expect(b.hours.reduce((s, h) => s + h.value, 0)).toBeCloseTo(b.total)
     expect(b.official.value).toMatchObject({ lo: 3, hi: 7, local: 10 })
     expect(b.worst.from >= b.onset).toBe(true)
-    expect(briefTitle(b, iso(21))).toBe('Heavy snow starts around 10 PM Tuesday')
+    expect(briefTitle(b, iso(21))).toBe('Heavy snow starts around 9 PM Tuesday')
+  })
+
+  it('starts with the light rain that leads into it, as the summary does', () => {
+    // Sprinkles from 3 PM, a soaking from 5 PM. Codes are for the hour they start.
+    const rain = { 15: 0.01, 16: 0.02, 17: 0.03, 18: 0.4, 19: 0.6, 20: 0.7, 21: 0.6, 22: 0.5, 23: 0.3 }
+    const codes = { 11: 61, 15: 61, 16: 61, 17: 61 }
+    const b = read(place({ rain, codes }), [alert('Flood Watch', 18, 26)], 9)
+    expect(b.onset).toBe(iso(15))
+    expect(b.gentle).toBe(true)
+    expect(briefTitle(b, iso(9))).toBe('Rain starts around 3 PM today')
+    // Rain earlier in the day with a dry spell after it is not this storm.
+    expect(read(place({ rain: { ...rain, 11: 0.02 }, codes }), [alert('Flood Watch', 18, 26)], 9).onset).toBe(iso(15))
   })
 
   it('keeps the same total once the storm is under way', () => {
@@ -51,7 +63,8 @@ describe('stormBrief', () => {
     expect(b.phase).toBe('now')
     expect(b.total).toBeCloseTo(TOTAL)
     expect(b.fallen).toBeCloseTo(0.3 + 6.3 + 1.6 + 1.4 + 0.9)
-    expect(b.hours[b.nowAt].time).toBe(iso(50))
+    // The hour under way is the one from 50, whose snow is stamped 51.
+    expect(b.hours[b.nowAt]).toMatchObject({ from: iso(50), time: iso(51) })
     expect(briefTitle(b, iso(50))).toMatch(/^Heavy snow until about \d+ AM today$/)
   })
 
@@ -59,6 +72,17 @@ describe('stormBrief', () => {
     const b = read(place({}), [alert('Tornado Warning', 10, 11, '', 'Extreme')], 10)
     expect(b.phase).toBe('act')
     expect(briefTitle(b, iso(10))).toBe('Take shelter now')
+  })
+
+  it('never says to take shelter for a watch, whatever its severity', () => {
+    const watch = alert('Tornado Watch', 8, 14, '', 'Extreme')
+    const b = read(place({}), [watch], 10)
+    expect(b.phase).toBe('alert')
+    expect(briefTitle(b, iso(10))).toBe('Tornado Watch until 2 PM today')
+    // With a warning out as well, the warning leads.
+    const both = read(place({}), [watch, alert('Severe Thunderstorm Warning', 10, 11)], 10)
+    expect(both).toMatchObject({ phase: 'act', event: 'Severe Thunderstorm Warning' })
+    expect(briefTitle(both, iso(10))).toBe('Get inside, away from windows')
   })
 
   it('names the alert when the forecast has no storm to time', () => {
@@ -90,10 +114,10 @@ describe('stormBrief', () => {
     const at = (i) => b.hours.find((h) => h.i === i)
     expect(b.kind).toBe('rain')
     expect(at(39).value).toBeCloseTo(0.201)
-    expect(hourWords(b.kind, at(39))).toBe('Steady rain mixed with snow')
+    expect(hourWords(b.kind, at(39))).toBe('Steady rain and snow')
     expect(hourWords(b.kind, at(35))).toBe('Heavy rain')
     expect(at(42)).toBeTruthy()
-    expect(b.turn).toMatchObject({ to: 'snow', at: iso(40) })
+    expect(b.turn).toMatchObject({ to: 'snow', at: iso(39) })
     expect(b.turn.amount).toBeCloseTo(0.882)
   })
 
@@ -104,6 +128,24 @@ describe('stormBrief', () => {
     const b = read(w, [], 21)
     expect(b.turn).toBeNull()
     expect(b.hours.every((h) => h.rain === 0)).toBe(true)
+  })
+
+  it('is here once the hour it starts in is', () => {
+    const w = place({ snow: { 30: 1, 31: 1, 32: 1, 33: 1, 34: 1, 35: 1 } })
+    expect(read(w, [], 28)).toMatchObject({ phase: 'ahead', onset: iso(29) })
+    expect(read(w, [], 29)).toMatchObject({ phase: 'now', onset: iso(29) })
+  })
+
+  it('calls only the hours near the peak the heaviest', () => {
+    const b = read(place({ snow: { 30: 0.5, 31: 1.4, 32: 1.5, 33: 0.8, 34: 0.6, 35: 0.3 } }), [], 20)
+    expect(b.worst).toEqual({ from: iso(30), to: iso(32) })
+  })
+
+  it('starts at the same hour by the code as by the amount', () => {
+    // Falling from 11 PM to 2 AM: codes stamped 23 to 25, amounts 24 to 26.
+    const snow = { 24: 0.8, 25: 1.2, 26: 0.8 }
+    const b = read(place({ snow, codes: { 23: 75, 24: 75, 25: 75, 26: 3 } }), [alert('Winter Storm Warning', 23, 27)], 10)
+    expect(b).toMatchObject({ onset: iso(23), end: iso(26), gentle: false })
   })
 
   it('is null when nothing is coming', () => {

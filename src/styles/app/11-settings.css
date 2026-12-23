@@ -183,6 +183,29 @@
   line-height: 1.45;
 }
 
+/* Color Coding: the dots under Conditions, saying what each color means. */
+.color-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.color-key li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.color-key i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
 .radar-coverage-note {
   display: flex;
   align-items: flex-start;
@@ -279,6 +302,55 @@
   flex-shrink: 0;
 }
 
+/* A kind of notification, with the icon its notifications carry. */
+.notify-type-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Takes the room the switch leaves, so a long description wraps instead of pushing it down. */
+.settings-row-label:has(> .notify-type-label) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.notify-type-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+/* An open category's settings, set apart from the category rows around them. */
+.notify-category {
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  animation: dropIn 0.18s ease;
+}
+
+.notify-times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.notify-time {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.notify-type-label svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
 /* Label paired with an inline (i) info button. */
 .settings-row-labelwrap {
   display: flex;
@@ -371,26 +443,6 @@
   padding-bottom: 12px;
   padding-left: 40px;
   border-top: none !important;
-}
-
-.settings-row--nested::before {
-  content: '';
-  position: absolute;
-  left: 24px;
-  top: -6px;
-  bottom: 50%;
-  width: 1px;
-  background: var(--border);
-}
-
-.settings-row--nested::after {
-  content: '';
-  position: absolute;
-  left: 24px;
-  top: 50%;
-  width: 9px;
-  height: 1px;
-  background: var(--border);
 }
 
 .settings-row--nested .settings-row-label {

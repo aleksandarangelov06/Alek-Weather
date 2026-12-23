@@ -3,7 +3,7 @@ export const T = 256 // source and screen tile size, CSS px
 export const NODATA_DBZ = -20
 export const MIN_DBZ = -9.25 // weaker than this, a pixel is left clear
 
-export const IEM_RAMP =
+const IEM_RAMP =
   '00000085718f85728f86738d87758b87768b887789897987897a878a7b858b7d848b7e848c7f828d81808d82808e837e' +
   '8f847c8f857c90877b918879918979928b77938d759691539894579b975b9d9a60a09d64a3a068a5a36da8a671aaa976' +
   'adac7ab0af7eb2b283b7b88cbabb90bdbe94bfc199c2c49dc4c7a2c7caa6cacdaaccd0afd2d4b4cfd2b4c9ccb4c6c9b4' +
@@ -35,7 +35,7 @@ export const RV_RAMP =
 
 const byte = (s, at) => parseInt(s.slice(at, at + 2), 16)
 
-export const IEM_RGB = Array.from({ length: 256 }, (_, i) => parseInt(IEM_RAMP.slice(i * 6, i * 6 + 6), 16))
+const IEM_RGB = Array.from({ length: 256 }, (_, i) => parseInt(IEM_RAMP.slice(i * 6, i * 6 + 6), 16))
 const RGB_TO_IDX = new Map(IEM_RGB.map((c, i) => [c, i]))
 
 // Index (0.5 dBZ steps) -> dBZ, with "nothing" standing in as NODATA_DBZ.
@@ -217,30 +217,26 @@ export function renderField({ gx, gy, span, bx, by, bw, bh, kernel }, sources, W
   return { y0: first, rows: last - first + 1, data: out.slice(first * W, (last + 1) * W) }
 }
 
-const RAMP_DBZ = {
-  nws: IEM_RGB.flatMap((c, i) => (i > 0 && idxToDbz(i) >= MIN_DBZ ? [[c, idxToDbz(i)]] : [])),
-  rv: Array.from({ length: RV_RAMP.length / 8 }, (_, k) => [
-    (byte(RV_RAMP, k * 8) << 16) | (byte(RV_RAMP, k * 8 + 2) << 8) | byte(RV_RAMP, k * 8 + 4),
-    RV_MIN + k,
-  ]),
-}
-const dbzCache = { nws: new Map(), rv: new Map() }
+const RV_DBZ = Array.from({ length: RV_RAMP.length / 8 }, (_, k) => [
+  (byte(RV_RAMP, k * 8) << 16) | (byte(RV_RAMP, k * 8 + 2) << 8) | byte(RV_RAMP, k * 8 + 4),
+  RV_MIN + k,
+])
+const dbzCache = new Map()
 
-export function colorDbz(r, g, b, ramp) {
-  const key = ramp === 'rv' ? 'rv' : 'nws'
+// A color off the map, which every radar paints in RainViewer's ramp, back to dBZ.
+export function colorDbz(r, g, b) {
   const q = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
-  const cache = dbzCache[key]
-  const hit = cache.get(q)
+  const hit = dbzCache.get(q)
   if (hit !== undefined) return hit
   let best = 0
   let bestD = Infinity
-  for (const [c, dbz] of RAMP_DBZ[key]) {
+  for (const [c, dbz] of RV_DBZ) {
     const dr = (c >> 16) - r
     const dg = ((c >> 8) & 255) - g
     const db = (c & 255) - b
     const d = dr * dr + dg * dg + db * db
     if (d < bestD) { bestD = d; best = dbz }
   }
-  cache.set(q, best)
+  dbzCache.set(q, best)
   return best
 }

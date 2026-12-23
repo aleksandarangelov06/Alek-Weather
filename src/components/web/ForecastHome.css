@@ -1,0 +1,409 @@
+/* ── Web Home, Forecast layout (ForecastHome) ──
+   Built from the Home page's panels (HomePage.css): the reading and the day in words,
+   the next 24 hours, the week beside a small radar, and the conditions on one strip. */
+
+.web-page.wh.fh {
+  --wh-radius: 26px; /* the tab bar's own curve */
+  --wh-gap: 16px;
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+}
+
+/* The cards wear the tab bar's glass: its sheen, rim and shadow. The sky and dark versions of
+   these are with the bar's (01-shell-tabs.css). No blur here: it would trap the hour chart's
+   tooltip under the card below. */
+.wh.fh :is(.card, .wh-tiles) {
+  --tabs-rim: rgba(255, 255, 255, 0.7);
+  --tabs-sheen: rgba(255, 255, 255, 0.35);
+  --tabs-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 8px 20px rgba(0, 0, 0, 0.12),
+    0 22px 44px -18px rgba(0, 0, 0, 0.3);
+}
+.web-page.wh.fh .card:not(.card .card),
+.web-page.wh.fh .wh-tiles {
+  border-color: var(--tabs-rim);
+  background-image: linear-gradient(180deg, var(--tabs-sheen), transparent min(70%, 140px));
+  box-shadow: var(--tabs-shadow);
+}
+/* Over a sky the bar is one flat tint (01-base.css), so the cards are too. */
+.app.sky-active .web-page.wh.fh .card:not(.card .card),
+.app.sky-active .web-page.wh.fh .wh-tiles { background-image: none; }
+
+/* Home shows the reading itself, so the place card doesn't repeat it. */
+.app:has(.web-panel:not([hidden]) > .fh) .wp-now { display: none; }
+
+/* ── Rain or snow falling now: how hard, and the hour ahead, on one card ── */
+
+.fh-falling {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px clamp(28px, 3vw, 48px);
+}
+.fh-falling:not(:has(> *)) { display: none; }
+/* The hour ahead gets the room; what's falling now is a summary beside it. */
+@media (min-width: 861px) {
+  .fh-falling:has(> .fh-fall + .card) { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); }
+}
+.web-page.wh.fh .fh-falling > .card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+/* With the amounts beside it, that it's falling is already said. */
+.fh-falling .fh-fall + .nowcast-card .nowcast-now { display: none; }
+
+/* The words at the top and the amounts at the foot, level with the graph's two ends. */
+.fh-fall {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  min-width: 0;
+  color: var(--text-primary);
+}
+.fh-fall .section-label { margin: 0; }
+.fh-fall-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 0;
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.4px;
+}
+.fh-fall-now svg { flex: none; color: var(--graph-line, var(--accent)); }
+.fh-fall-amounts { display: grid; gap: 14px; }
+.fh-fall-bar {
+  height: 8px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+}
+.fh-fall-bar > span {
+  display: block;
+  min-width: 8px;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.8s ease;
+}
+.fh-fall-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.fh-fall-line strong { font-weight: 650; color: var(--text-primary); }
+@media (prefers-reduced-motion: reduce) {
+  .fh-fall-bar > span { transition: none; }
+}
+
+/* ── The reading, and the day in words ── */
+
+.fh .wh-now { padding: 22px 28px; }
+.fh .wh-now-top {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px clamp(28px, 4vw, 64px);
+  align-items: center;
+}
+.fh .wh-now-main {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 22px;
+  align-items: center;
+}
+.fh .wh-reading { grid-row: 1 / span 2; }
+.fh .wh-cond { margin: 0; align-self: end; }
+.fh .wh-temps { flex-direction: column; align-self: start; margin-top: 4px; }
+.fh .wh-now-aside { justify-self: stretch; width: auto; padding-top: 0; }
+
+/* Beside the rain graph there's height to fill: a larger reading, from the top. */
+@media (min-width: 861px) {
+  .fh .wh-now-top:has(.fh-rain) { align-items: start; }
+  .fh .wh-now-top:has(.fh-rain) .wh-now-main { grid-template-columns: auto; }
+  .fh .wh-now-top:has(.fh-rain) .wh-reading { grid-row: auto; }
+  .fh .wh-now-top:has(.fh-rain) .wh-reading-icon { font-size: clamp(84px, 7.2vw, 112px); }
+  .fh .wh-now-top:has(.fh-rain) .wh-reading-temp { font-size: clamp(84px, 7.6vw, 118px); }
+  .fh .wh-now-top:has(.fh-rain) .wh-cond { margin-top: 14px; font-size: 26px; }
+  .fh .wh-now-top:has(.fh-rain) .wh-temps { font-size: 16px; }
+}
+
+.fh-day-ahead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 22px clamp(28px, 3vw, 52px);
+}
+.fh-words { position: relative; z-index: 0; flex: 1 1 380px; min-width: 0; }
+/* The words over the graph, each the full width: side by side, the short one leaves a hole. */
+.fh-day-ahead:has(.fh-rain) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 18px; }
+.fh-day-ahead:has(.fh-rain) > * { flex: none; }
+.fh-words-open {
+  position: absolute;
+  inset: -12px -16px;
+  z-index: 1;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.fh-words-open:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+.fh-words-open:focus-visible { outline: 2px solid var(--accent); }
+
+/* How much falls each hour, across the rest of the card. */
+.fh-rain {
+  --rain: var(--web-precip);
+  --snow: color-mix(in oklab, #5f9fd6 calc(var(--temp-light, 0) * 100%), #d3ecff);
+  flex: 1.4 1 420px;
+  min-width: 0;
+  margin: 0;
+}
+.fh-rain-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  margin-bottom: 10px;
+}
+.fh-rain-title { font-size: 15px; font-weight: 650; color: var(--text-primary); }
+.fh-rain-totals { display: flex; gap: 16px; }
+.fh-rain-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.fh-rain-total svg { color: var(--rain); }
+.fh-rain-total.is-snow svg { color: var(--snow); }
+.fh-rain-plot { height: 154px; }
+.fh-rain-plot svg { display: block; }
+.fh-rain-base { stroke: var(--web-line); }
+.fh-rain-bar { fill: var(--rain); opacity: 0.65; }
+.fh-rain-bar.is-snow { fill: var(--snow); }
+.fh-rain-bar.is-peak { opacity: 1; }
+.fh-rain-bar.is-slight { opacity: 0.3; }
+.fh-rain-hour { font-size: 12.5px; font-variant-numeric: tabular-nums; fill: var(--text-secondary); }
+
+.fh-lead {
+  margin: 0;
+  font-family: var(--font-display), var(--font);
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.3px;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+.fh-line {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* ── The hours ── */
+
+.fh .wh-hours .wh-legend { margin-left: auto; }
+.fh .wh-graph-temp { font-size: 13.5px; fill: var(--text-primary); }
+.fh .wh-graph-hour { font-size: 12.5px; fill: var(--text-secondary); }
+.wh-graph-pop { font-size: 11.5px; font-weight: 600; fill: var(--web-precip); }
+
+/* ── The week, beside the radar ── */
+
+.fh-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--wh-gap);
+}
+.fh-week { padding-bottom: 12px; }
+.fh-week .wh-head { margin-bottom: 6px; }
+.fh-days {
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+.fh-days li + li { border-top: 1px solid var(--web-line); }
+.fh-day {
+  display: grid;
+  grid-template-columns: 62px 32px minmax(0, 1fr) 54px 38px minmax(50px, 120px) 38px;
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+.fh-day:hover { background: var(--web-sunken); }
+.fh-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fh-day .wh-day-icon { margin: 0; font-size: 30px; }
+.fh-day-name { font-weight: 650; }
+.fh-day-sky {
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--text-secondary);
+}
+.fh-day-chance {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--web-precip);
+}
+.fh-day-chance.is-low { color: var(--text-secondary); font-weight: 500; }
+.fh-day-lo { text-align: right; color: var(--text-secondary); }
+.fh-day-hi { font-weight: 650; }
+.fh-day-track {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--web-sunken);
+}
+.fh-day-track span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+}
+
+/* The way to the full map is always in sight here, not only on hover. */
+.fh .wh-radar .radar-map-tap::after {
+  opacity: 1;
+  translate: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+
+/* ── Conditions: one strip, not six cards ── */
+
+.fh .wh-tiles {
+  gap: 0;
+  padding: 6px;
+  border: 1px solid var(--web-line);
+  border-radius: var(--wh-radius);
+  background: var(--wh-surface);
+}
+.fh .wh-tile {
+  min-height: 112px;
+  border-color: transparent;
+  border-radius: 20px;
+  background: none;
+}
+.fh .wh-tile:hover {
+  border-color: transparent;
+  background: var(--web-sunken);
+  box-shadow: none;
+  translate: none;
+}
+
+/* ── A card opened over the page ── */
+
+.fh-over.wm {
+  --wm-dock-w: 0px;
+  --wm-dock-gap: 0px;
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(0, 0, 0, 0.45);
+  animation: fh-dim 0.2s ease both;
+}
+.fh-over.is-closing.wm { animation: fh-undim 0.16s ease both; }
+.fh-over .wm-overlay {
+  left: 0;
+  right: 0;
+  width: min(1120px, calc(100% - var(--wm-gutter) * 2));
+  margin-inline: auto;
+  transform-origin: center;
+}
+/* The Briefing, the hours and the week take nearly the whole window, over the header too, and
+   what's on them fills it. */
+.fh-over .wm-overlay--full {
+  --edge: clamp(12px, 2.6vh, 28px);
+  top: 0;
+  bottom: 0;
+  width: min(1440px, calc(100% - var(--edge) * 2));
+  height: min(760px, calc(100% - var(--edge) * 2));
+  max-height: none;
+  margin-block: auto;
+}
+.fh-over .wm-overlay-body:has(.wm-brief),
+.fh-over .wm-stack:has(> .wm-brief) { display: flex; flex-direction: column; }
+.fh-over .wm-stack:has(> .wm-brief),
+.fh-over .wm-brief,
+.fh-over .wm-brief :is(.brief-pane, .brief-qs) { flex: 1 0 auto; }
+.fh-over .wm-brief { display: flex; flex-direction: column; }
+/* The hours' and the week's charts stretch (useSpareHeight), so they take all of it. */
+.fh-over .wm-overlay--full:not(:has(.wm-brief)) {
+  width: min(1680px, calc(100% - var(--edge) * 2));
+  height: calc(100% - var(--edge) * 2);
+}
+/* Stacked, there's more of it to scroll through: all the height there is. */
+@media (max-width: 860px) {
+  .fh-over .wm-overlay--full { height: calc(100% - var(--edge) * 2); }
+}
+/* With that much room, everything on the cards is larger. */
+@media (min-width: 1240px) and (min-height: 680px) {
+  .fh-over .wm-brief .brief-headline { font-size: 34px; }
+  .fh-over .wm-brief .brief-temp-hi { font-size: 76px; }
+  .fh-over .wm-brief .brief-temp-lo { font-size: 28px; }
+  .fh-over .wm-brief .brief-q-sub { font-size: 15px; }
+  .fh-over .wm-brief :is(.brief-part-label, .brief-part-word) { font-size: 14px; }
+  .fh-over .wm-brief .brief-part-temp { font-size: 22px; }
+  .fh-over .wm-brief .brief-wear-text { font-size: 25px; }
+  .fh-over .wm-brief .brief-piece-icon { width: 58px; height: 58px; border-radius: 17px; }
+  .fh-over .wm-brief .brief-piece-icon svg { width: 30px; height: 30px; }
+  .fh-over .wm-brief .brief-piece-label { font-size: 13px; }
+  .fh-over .wm-brief .brief-watch { gap: 16px; }
+  .fh-over .wm-brief .brief-watch-item { gap: 13px; }
+  .fh-over .wm-brief .brief-watch-icon { width: 42px; height: 42px; }
+  .fh-over .wm-brief .brief-watch-icon svg { width: 23px; height: 23px; }
+  .fh-over .wm-brief .brief-watch-label { font-size: 18px; }
+  .fh-over .wm-brief :is(.brief-watch-when, .brief-watch-detail) { font-size: 14.5px; }
+  .fh-over .wm-brief .brief-goodfor { gap: 10px; font-size: 16px; }
+  .fh-over .wm-brief .brief-act-reason { font-size: 14.5px; }
+  .fh-over .wm-brief .brief-act-score { font-size: 19px; }
+}
+
+@keyframes fh-dim { from { opacity: 0; } }
+@keyframes fh-undim { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fh-over { animation: none; }
+}
+
+@media (max-width: 1000px) {
+  .fh-split { grid-template-columns: minmax(0, 1fr); }
+}
+/* Beside the radar in a narrower window: a shorter bar, so the weather keeps its room. */
+@media (min-width: 1001px) and (max-width: 1280px) {
+  .fh-day { grid-template-columns: 50px 32px minmax(0, 1fr) 54px 34px 56px 34px; }
+}
+@media (max-width: 860px) {
+  .fh .wh-now-top { grid-template-columns: minmax(0, 1fr); }
+}

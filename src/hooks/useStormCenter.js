@@ -35,14 +35,16 @@ export function useStormCenter({ weather, alerts, liveCode, placeKey }) {
 
   // The minute clock lets go of it once the hold is up.
   const holding = live(held) && rank(held.state) > rank(raw)
-  return { state: holding ? held.state : raw, alerts: current }
+  return { state: holding ? held.state : raw, alerts: current, now }
 }
 
 export function useStormView(state, placeKey) {
   const [choice, setChoice] = useState(null) // { key, rank, level, open }
   const r = rank(state)
   const level = state?.level.index ?? 0
-  // Once opened it stays open. Closed, it stays closed until something worse turns up.
+  // With the storm gone the page is too, and a later one starts afresh.
+  if (choice?.open && choice.key === placeKey && r === 0) setChoice(null)
+  // Once opened it stays open while there's a storm. Closed, it stays closed until something worse turns up.
   const applies = !!choice && choice.key === placeKey && (choice.open || (r <= choice.rank && level <= choice.level))
   const open = applies ? choice.open : state?.mode === 'live'
   const setOpen = (value) => setChoice({ key: placeKey, rank: r, level, open: value })

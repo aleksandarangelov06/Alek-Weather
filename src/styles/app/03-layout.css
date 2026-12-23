@@ -108,6 +108,30 @@
     top: 24px;
   }
 
+  /* The phone styles' left column stays put (useSideColumn.js), with a little less space
+     above it so more fits on a tablet on its side. */
+  :root[data-shell="mobile"] .app-header {
+    padding-top: calc(16px + var(--sa-top));
+  }
+  :root[data-shell="mobile"] .app-grid:has(.weather-left) {
+    padding-top: 8px;
+    padding-bottom: 0;
+  }
+  :root[data-shell="mobile"] .weather-left {
+    padding-bottom: calc(8px + var(--sa-bottom));
+  }
+  /* Too tall even with its cards moved over. The padding keeps shadows clear of the edges. */
+  :root[data-shell="mobile"] .weather-left--scrolls {
+    margin-inline: -12px;
+    padding-inline: 12px;
+    overflow: hidden auto;
+  }
+  /* The space at the end of the page is this column's: under both, it would push the left one
+     up once the page ran out. */
+  :root[data-shell="mobile"] .weather-right {
+    padding-bottom: calc(64px + var(--sa-bottom));
+  }
+
   .weather-right {
     min-width: 0;
   }

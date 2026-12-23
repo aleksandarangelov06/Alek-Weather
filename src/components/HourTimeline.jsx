@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { getWeatherInfo, liveWeatherCode, nowcastHourlyCode, tempStyle } from '../utils/weatherCodes'
+import { getWeatherInfo, liveWeatherCode, nowcastHourlyCode, tempOnInk, tempStyle } from '../utils/weatherCodes'
 import { unitSuffix } from '../utils/units'
-import { METRIC_CHIP, hourText, metricName, metricText, skyRuns, timelineRows } from '../utils/hourTimeline'
+import { LINE_ICON_FOR_ID } from '../utils/iconSet'
+import { BAND_WORDS, METRIC_CHIP, hourText, metricName, metricText, skyRuns, timelineRows } from '../utils/hourTimeline'
 
 const SMALL_MQ = '(max-width: 767px)'
 function subscribeSmall(onChange) {
@@ -13,6 +14,13 @@ const isSmall = () => window.matchMedia(SMALL_MQ).matches
 
 // The pill tint for the readings that aren't temperatures (none for wind: it stays plain).
 const METRIC_INK = { precip: '#4f9cf7', humidity: '#38b6c9', uv: '#e3a008' }
+
+// A band's weather in one line glyph, in the ink of its name: the color icons would be lost
+// on the band's own color.
+function BandIcon({ id }) {
+  const Icon = LINE_ICON_FOR_ID[id]
+  return Icon ? <span className="hourly-tl-run-icon"><Icon strokeWidth={2.2} /></span> : null
+}
 
 /** Picks the reading the timeline shows. */
 export function HourMetricChips({ metrics, metric, onPick, unit, units, className = '' }) {
@@ -56,28 +64,24 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
   const runs = skyRuns(infos, isDay)
   // A band is named once it's at least a row tall.
   const named = (r) => r.end - r.start >= step
+  // From two rows it has room for a three-line name.
+  const tallName = (r) => (r.end - r.start >= step * 2 ? r.tall : null)
 
-  // The bands are as wide as their longest name, measured as drawn so it never wraps or
-  // cuts off. With no named band, just a strip.
-  const tlRef = useRef(null)
+  // The bands are always one width: the longest word any of them can show, measured as
+  // drawn. Longer names wrap between words.
+  const sizerRef = useRef(null)
   const [runsW, setRunsW] = useState(null)
-  const namesKey = runs.filter(named).map(r => r.label).join('|')
   useLayoutEffect(() => {
-    const el = tlRef.current
-    if (!el) return
     let alive = true
     const measure = () => {
-      if (!alive) return
-      let w = 0
-      el.querySelectorAll('.hourly-tl-run-label').forEach(l => { w = Math.max(w, l.scrollWidth) })
-      const next = w ? Math.ceil(w) + 1 : 14
-      setRunsW(prev => (prev === next ? prev : next))
+      const w = alive && sizerRef.current?.getBoundingClientRect().width
+      if (w) setRunsW(Math.ceil(w) + 1)
     }
     measure()
-    // Again once the web fonts are in: they draw the names at another width.
+    // Again once the web fonts are in: they draw the words at another width.
     document.fonts?.ready.then(measure)
     return () => { alive = false }
-  }, [namesKey])
+  }, [])
 
   const rowIdx = timelineRows(n, step)
   const values = rowIdx.map(i => hourly[metric.key]?.[start + i])
@@ -86,20 +90,27 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
   const posOf = (v) => !Number.isFinite(v) || hi === lo ? 0.5 : Math.min(1, Math.max(0, (v - lo) / (hi - lo)))
 
   return (
-    <div className="hourly-tl" ref={tlRef} style={runsW ? { '--hrl-runs-w': `${runsW}px` } : undefined}>
-      {/* The sky hour by hour, one band per stretch of the same weather, named once. */}
+    <div className="hourly-tl" style={{ '--rows': rowIdx.length, ...(runsW && { '--hrl-runs-w': `${runsW}px` }) }}>
+      {/* The sky hour by hour, one band per stretch of the same weather, named once. The icon
+          comes after the name, though drawn above it, so it is the one to go for want of room. */}
       <span
         className="hourly-tl-runs"
         style={{ height: `${(n / (rowIdx.length * step)) * 100}%` }}
         aria-hidden="true"
       >
+        <span className="hourly-tl-run-label hourly-tl-run-sizer" ref={sizerRef}>
+          {BAND_WORDS.map(w => <span key={w}>{w}</span>)}
+        </span>
         {runs.map(r => (
           <span
             key={r.start}
             className={`hourly-tl-run hourly-tl-run--${r.tone}`}
             style={{ top: `${(r.start / n) * 100}%`, height: `${((r.end - r.start) / n) * 100}%` }}
           >
-            {named(r) && <span className="hourly-tl-run-label">{r.label}</span>}
+            {named(r) && (
+              <span className={`hourly-tl-run-label${tallName(r) ? ' hourly-tl-run-label--tall' : ''}`}>{tallName(r) ?? r.label}</span>
+            )}
+            <BandIcon id={r.icon} />
           </span>
         ))}
       </span>
@@ -111,20 +122,25 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
           const text = metricText(metric.id, v, unit, units)
           // Wind is the one reading whose number doesn't carry its unit.
           const suffix = metric.id === 'wind' && Number.isFinite(v) ? unitSuffix('wind', units) : null
-          // The pill takes the reading's color as its tint; the number keeps the text ink.
+          // A temperature fills its pill with the color the daily list gives it, and any glow
+          // goes round the pill. The other readings only tint theirs.
           const ts = metric.temp && Number.isFinite(v) ? tempStyle(v, colorCoding, 0.4, glow, frost) : null
           const ink = ts?.color ?? (Number.isFinite(v) && v > 0 ? METRIC_INK[metric.id] : null)
           const pillStyle = ink
-            ? { '--pill-ink': ink, textShadow: ts?.textShadow?.replaceAll('currentColor', ink) }
+            ? {
+                '--pill-ink': ink,
+                '--pill-on': ts ? tempOnInk(v) : undefined,
+                '--pill-lift': ts?.textShadow?.replaceAll('currentColor', ink),
+              }
             : undefined
           return (
             <li key={hours[i]} className="hourly-tl-row" aria-label={`${label}, ${cond}, ${text}${suffix ? ` ${suffix}` : ''}`}>
-              <span className="hourly-tl-time" aria-hidden="true">{label}</span>
+              <span className={`hourly-tl-time${live && i === 0 ? ' hourly-tl-time--now' : ''}`} aria-hidden="true">{label}</span>
               <span className="hourly-tl-track" aria-hidden="true">
                 <span className="hourly-tl-lead" style={{ '--p': posOf(v) }}>
                   <span className="hourly-tl-line" />
                 </span>
-                <span className={`hourly-tl-pill${ink ? ' hourly-tl-pill--ink' : ''}`} style={pillStyle}>
+                <span className={`hourly-tl-pill${ts ? ' hourly-tl-pill--temp' : ink ? ' hourly-tl-pill--ink' : ''}`} style={pillStyle}>
                   {text}
                   {suffix && <span className="hourly-tl-pill-unit">{suffix}</span>}
                 </span>

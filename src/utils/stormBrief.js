@@ -1,6 +1,7 @@
 // The Storm Center's one reading of a storm. Every number on the page comes from here,
 // measured over one window, so no two can disagree.
 import { alertTier, HAZARD_ALERTS, isPointAlert, isStormAlert, sortAlerts, stormCenterAlert, stormCenterState } from './stormCenter'
+import { hourWet } from './briefing'
 import { officialAmount } from './officialForecast'
 import { rainAt } from './rainRate'
 import { FREEZING_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
@@ -10,13 +11,15 @@ const LEAD_HOURS = 4       // quiet hours shown before a storm
 const BACK_HOURS = 24      // the most of a storm under way to show behind us
 const MIN_HOURS = 12
 const MAX_HOURS = 72
+const WORST = 0.6           // of the hardest hour, from where an hour next to it is as bad
 const NEAR_MS = 6 * HOUR_MS // an alert and a forecast this close are the same storm
 
 export const isWindKind = (kind) => kind === 'wind'
 
 const amount = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
 
-// What one hour brings. Amounts are for the hour before each timestamp; gusts are at it.
+// What one hour brings. Amounts are for the hour before each timestamp, codes for the one after
+// it, and gusts are at it.
 function measure(hourly, i, kind) {
   if (isWindKind(kind)) return amount(hourly.wind_gusts_10m?.[i])
   return kind === 'snow' ? amount(hourly.snowfall?.[i]) : rainAt(hourly, i)
@@ -33,8 +36,11 @@ function turning(hours, kind) {
   const from = kind === 'snow' ? 'snow' : 'rain'
   const after = sum(hours.slice(k), to)
   if (after < total || sum(hours.slice(0, k), from) < sum(hours.slice(k), from) * 2) return null
-  return { to, at: hours[k].time, amount: after }
+  return { to, at: hours[k].from, amount: after }
 }
+
+// Enough of it by amount, which is stamped at the end of the hour it fell in.
+const fellBy = (hourly, i, kind) => (kind === 'snow' || kind === 'rain') && measure(hourly, i, kind) >= 0.05
 
 function isActive(hourly, i, kind) {
   const code = hourly.weather_code?.[i]
@@ -55,6 +61,9 @@ function eventKind(event) {
   return 'wind'
 }
 
+// What the day's summary calls it, for each kind that can begin lightly.
+const LIGHT_KINDS = { rain: ['rain', 'showers', 'drizzle'], snow: ['snow'] }
+
 const LOOK_KIND = { snow: 'snow', rain: 'rain', storm: 'thunder', extreme: 'thunder' }
 
 function alertSpan(alert, fallbackEnd) {
@@ -63,18 +72,6 @@ function alertSpan(alert, fallbackEnd) {
   const to = +new Date(p.ends ?? p.expires)
   if (!Number.isFinite(from)) return null
   return { from, to: Number.isFinite(to) ? to : Math.max(from, fallbackEnd) }
-}
-
-// The shortest run of hours holding most of what falls.
-function heaviestRun(values, total, share) {
-  let best = null
-  let sum = 0
-  for (let a = 0, b = 0; b < values.length; b++) {
-    sum += values[b]
-    while (sum - values[a] >= total * share) sum -= values[a++]
-    if (sum >= total * share && (!best || b - a < best[1] - best[0])) best = [a, b]
-  }
-  return best
 }
 
 /**
@@ -131,20 +128,33 @@ export function stormBrief({ weather, alerts, liveCode, start, now, toMs }) {
 
   let onset = -1
   let lastActive = -1
+  let over = -1 // by when the last of it has fallen
   for (let i = a; i <= b; i++) {
     if (!isActive(hourly, i, kind)) continue
     if (onset < 0) onset = i
     lastActive = i
+    over = fellBy(hourly, i, kind) ? i : i + 1
   }
   if (onset < 0 && outlook) {
     onset = indexAt(oFrom)
     lastActive = indexAt(oTo)
+    over = lastActive
   }
   const timed = onset >= 0
-  const phase = act ? 'act' : !timed ? 'alert' : onset > start ? 'ahead' : 'now'
+  // Light rain or snow that leads straight into it is its start, as the day's summary has it.
+  // An amount at an hour fell in the one before, so that's where it starts.
+  const hard = timed && fellBy(hourly, onset, kind) ? Math.max(0, onset - 1) : onset
+  let begins = hard
+  const leadsIn = (i) => {
+    const w = hourWet(hourly, i)
+    return !!w?.sure && !!LIGHT_KINDS[kind]?.includes(w.kind)
+  }
+  while (timed && begins > Math.max(0, start - BACK_HOURS) && leadsIn(begins - 1)) begins--
+  const windy = isWindKind(kind)
+  const phase = act ? 'act' : !timed ? 'alert' : begins > start ? 'ahead' : 'now'
 
-  let from = phase === 'ahead' ? Math.max(start, Math.min(a, onset) - LEAD_HOURS, onset - 8)
-    : phase === 'now' ? Math.min(onset, start)
+  let from = phase === 'ahead' ? Math.max(windy ? start : start + 1, Math.min(a, begins) - LEAD_HOURS, begins - 8)
+    : phase === 'now' ? Math.min(begins, start)
     : Math.max(start, Math.min(a, last - 1))
   let to = Math.min(last, from + MAX_HOURS, Math.max(b, from + MIN_HOURS))
   if (to - from < MIN_HOURS) from = Math.max(0, to - MIN_HOURS)
@@ -154,17 +164,18 @@ export function stormBrief({ weather, alerts, liveCode, start, now, toMs }) {
     hours.push({
       i,
       time: times[i],
+      from: times[windy ? i : Math.max(0, i - 1)], // when what it measures began
       at: toMs(times[i]),
       value: measure(hourly, i, kind),
       rain: rainAt(hourly, i),
       snow: amount(hourly.snowfall?.[i]),
       gust: hourly.wind_gusts_10m?.[i] ?? null,
-      thunder: THUNDER_CODES.has(hourly.weather_code?.[i]),
-      freezing: FREEZING_CODES.has(hourly.weather_code?.[i]),
+      thunder: THUNDER_CODES.has(hourly.weather_code?.[i - 1]),
+      snowing: SNOW_CODES.has(hourly.weather_code?.[i - 1]) && amount(hourly.snowfall?.[i]) > 0,
+      freezing: FREEZING_CODES.has(hourly.weather_code?.[i - 1]),
     })
   }
   const values = hours.map((h) => h.value)
-  const windy = isWindKind(kind)
   const peakAt = values.reduce((best, v, k) => (v > values[best] ? k : best), 0)
   const peak = hours[peakAt]
 
@@ -172,13 +183,16 @@ export function stormBrief({ weather, alerts, liveCode, start, now, toMs }) {
   let fallen = null
   let worst = null
   let ease = null
-  const before = (k) => times[Math.max(0, hours[k].i - 1)]
-  if (windy) {
-    const strong = peak.value * 0.88
+  // The hours either side of the hardest that are nearly as hard.
+  const around = (share) => {
     let p = peakAt
     let q = peakAt
-    while (p > 0 && values[p - 1] >= strong) p--
-    while (q < values.length - 1 && values[q + 1] >= strong) q++
+    while (p > 0 && values[p - 1] >= peak.value * share) p--
+    while (q < values.length - 1 && values[q + 1] >= peak.value * share) q++
+    return [p, q]
+  }
+  if (windy) {
+    const [p, q] = around(0.88)
     worst = { from: hours[p].time, to: times[Math.min(last, hours[q].i + 1)] }
     if (timed) ease = times[Math.min(last, lastActive + 1)]
   } else {
@@ -189,14 +203,8 @@ export function stormBrief({ weather, alerts, liveCode, start, now, toMs }) {
       fallen += h.value * Math.min(1, Math.max(0, (now - (h.at - HOUR_MS)) / HOUR_MS))
     }
     if (total >= 0.01) {
-      const run = heaviestRun(values, total, 0.75)
-      if (run) {
-        // A trace at either end isn't the worst of it.
-        let [p, q] = run
-        while (p < q && values[p] < peak.value * 0.1) p++
-        while (q > p && values[q] < peak.value * 0.1) q--
-        worst = { from: before(p), to: hours[q].time }
-      }
+      const [p, q] = around(WORST)
+      worst = { from: hours[p].from, to: hours[q].time }
       let sum = 0
       ease = hours.find((h) => (sum += h.value) >= total * 0.9)?.time ?? null
     }
@@ -213,9 +221,10 @@ export function stormBrief({ weather, alerts, liveCode, start, now, toMs }) {
     alert: alert ?? related[0] ?? null,
     alertFrom: span ? naive(span.from) : null,
     alertTo: span ? naive(span.to) : null,
-    onset: timed ? times[onset] : null,
+    onset: timed ? times[begins] : null,
+    gentle: begins < hard, // it starts out light
     // The last hour with any of it, or null when it outlasts the forecast looked at.
-    end: timed && !(outlook && !outlook.endTime) ? times[Math.min(last, lastActive + (windy ? 1 : 0))] : null,
+    end: timed && !(outlook && !outlook.endTime) ? times[Math.min(last, over)] : null,
     worst,
     ease,
     turn: turning(hours, kind),
@@ -223,7 +232,7 @@ export function stormBrief({ weather, alerts, liveCode, start, now, toMs }) {
     open: to >= last || to - from >= MAX_HOURS, // no more forecast to say where it ends
     start: hours[0].at,
     finish: hours[hours.length - 1].at,
-    nowAt: hours.findIndex((h) => h.i === start),
+    nowAt: hours.findIndex((h) => h.i === (windy ? start : Math.min(last, start + 1))), // the hour under way
     peakAt,
     peak,
     total,
@@ -260,7 +269,7 @@ export function spanWords({ from, to }, nowIso, style) {
 const heavy = (b) => b.severity >= 60 || (b.kind === 'snow' && (b.official?.value.hi ?? b.total ?? 0) >= 4)
 
 // [name, is it plural]
-function stormName(b) {
+export function stormName(b) {
   switch (b.kind) {
     case 'snow': return [heavy(b) ? 'Heavy snow' : 'Snow', false]
     case 'ice': return ['Freezing rain', false]
@@ -284,7 +293,7 @@ export function briefHead(b, nowIso) {
   if (b.phase === 'act') return [ACTIONS.find(([re]) => re.test(b.event))?.[1] ?? b.event, '']
   if (b.phase === 'alert') return [b.event, `${b.alertFrom > nowIso ? 'starts at' : 'until'} ${whenWords(b.alertFrom > nowIso ? b.alertFrom : b.alertTo, nowIso)}`]
   const [name, plural] = stormName(b)
-  if (b.phase === 'ahead') return [name, `${plural ? 'start' : 'starts'} around ${whenWords(b.onset, nowIso)}`]
+  if (b.phase === 'ahead') return [b.gentle ? (b.kind === 'snow' ? 'Snow' : 'Rain') : name, `${plural ? 'start' : 'starts'} around ${whenWords(b.onset, nowIso)}`]
   if (b.ease && b.ease > nowIso) return [name, `until about ${whenWords(b.ease, nowIso)}`]
   if (b.end && b.end > nowIso) return [name, `easing, done by about ${whenWords(b.end, nowIso)}`]
   return [name, b.end ? 'winding down' : 'with no clear end yet']

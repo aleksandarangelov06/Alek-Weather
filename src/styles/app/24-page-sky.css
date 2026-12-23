@@ -1,0 +1,57 @@
+/* Phone styles, weather effects on: the pages that open over the forecast (details, days,
+   alerts, search, saved places) leave the live sky showing behind them. Settings and Explore
+   keep surfaces of their own. Part of App.css and loaded last. */
+
+/* The page is only a light veil, so white text holds on the brightest skies. What it covers
+   (iOS's glass included) is taken away rather than painted over. */
+:root[data-shell="mobile"][data-platform][data-platform] .app.sky-active > :is(.detail-page, .search-overlay--main),
+:root[data-shell="mobile"][data-platform][data-platform] .app > .search-overlay--main.search-overlay--sky,
+:root[data-splash-sky][data-shell="mobile"][data-platform] .app > .saved-cities-page {
+  background: rgb(10 14 22 / 0.22);
+}
+:root[data-shell="mobile"][data-platform][data-platform] .app.sky-active > :is(.detail-page, .search-overlay--main)::before,
+:root[data-shell="mobile"][data-platform][data-platform] .app > .search-overlay--main.search-overlay--sky::before {
+  content: none;
+}
+:root[data-shell="mobile"] .app:is(.sky-active, :has(> .search-overlay--sky)):not(:has(> .explore)) > .search-backdrop {
+  background: none;
+}
+
+/* .detail-page already hides what's under it; search and saved places do the same here.
+   Explore, opened from search, keeps its own dimmed ground, so nothing changes under it. */
+:root[data-shell="mobile"] .app.sky-active:has(> .search-overlay--main:not(.closing)):not(:has(> .explore)) > :not(.search-overlay, .search-backdrop, .help-page),
+:root[data-shell="mobile"] .app:has(> .search-overlay--main.search-overlay--sky:not(.closing)):not(:has(> .explore)) > :not(.search-overlay, .search-backdrop, .help-page),
+:root[data-splash-sky][data-shell="mobile"] .app:has(> .saved-cities-page:not(.closing)) > :not(.saved-cities-page, .help-page) {
+  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
+}
+/* Not over the splash: its parts have exits of their own once a place is picked. */
+:root[data-shell="mobile"] .app.sky-active:not(.app--on-splash):has(> .search-overlay--main.closing) > :not(.search-overlay, .search-backdrop, .help-page) {
+  animation: detailPageUnderOut 0.2s cubic-bezier(0, 0, 0.2, 1) backwards;
+}
+
+/* Swiped back, a see-through page would show the forecast through itself: keep that hidden
+   until the page has gone. */
+html[data-pb-page] .app.sky-active:has(> .detail-page--open) > :not(.detail-page) {
+  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
+}
+html[data-pb-page] .app.sky-active:has(> .detail-page.closing) > :not(.detail-page) {
+  animation: detailPageUnderOut 0.2s cubic-bezier(0, 0, 0.2, 1) backwards;
+}
+
+/* Saved places is colored for a plain page; on the sky it takes search's inks. */
+:root[data-splash-sky][data-shell="mobile"] .app > .saved-cities-page {
+  --text-primary: #fff; --temp-light: 0;
+  --text-secondary: rgb(255 255 255 / 0.82);
+  --text-tertiary: rgb(255 255 255 / 0.7);
+  color: #fff;
+}
+:root[data-splash-sky][data-shell="mobile"][data-platform] .app > .saved-cities-page :is(.back-btn, .settings-page-title) { color: #fff; }
+
+/* Rain falls slightly out of focus behind an open page, so its streaks don't cut through the
+   words. It comes back sharp as the page closes. */
+:root[data-shell="mobile"] .sky-layer > .weather-canvas:is([data-scene="rain"], [data-scene="downpour"], [data-scene="storm"]) {
+  transition: opacity 0.6s ease, filter 0.2s ease;
+}
+:root[data-shell="mobile"] .sky-layer:has(~ .app > :is(.detail-page, .search-overlay--main, .saved-cities-page):not(.closing)) > .weather-canvas:is([data-scene="rain"], [data-scene="downpour"], [data-scene="storm"]) {
+  filter: blur(1.5px);
+}

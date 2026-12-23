@@ -6,23 +6,11 @@
   font-family: var(--font);
 }
 
-/* The web layout has no search page to match, so it gets a plain page of its own. */
-.explore:not(.search-overlay) {
-  position: fixed;
-  inset: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 16px max(16px, var(--sa-right, 0px)) 0 max(16px, var(--sa-left, 0px));
-  background: var(--bg);
-  animation: helpIn 0.2s ease;
-}
-.explore:not(.search-overlay) > .ss { max-width: 640px; }
-
 /* Opened from search, it takes that page's place on the same surface: search is hidden so it
    doesn't show through the glass, and only the content comes in. */
 .app:has(> .explore) > .search-overlay:not(.explore) { visibility: hidden; }
-.app:has(> .search-overlay:not(.explore)) > .explore,
-.app:has(> .search-overlay:not(.explore)) > .explore::before { animation: none !important; }
+.app:has(> .search-overlay--main) > .explore,
+.app:has(> .search-overlay--main) > .explore::before { animation: none !important; }
 
 /* ── Top bar ── */
 
@@ -55,7 +43,7 @@
 /* One line that scrolls out to the edges of the page. */
 .explore-chips--row {
   flex-wrap: nowrap;
-  margin: 0 -16px 12px;
+  margin: 0 -16px;
   padding: 0 16px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -95,6 +83,62 @@
 }
 .ss-row:has(> .explore-all)::before { left: 0; }
 
+/* ── Columns: none on the phone, where it all follows on ── */
+
+.explore-cols,
+.explore-col,
+.explore-alerts { display: contents; }
+/* The places sit close under the chips that filter them. */
+.explore-now { margin-bottom: -10px; }
+.explore-wide-title { display: none; }
+
+@media (min-width: 760px) {
+  .explore-title {
+    font-size: 22px;
+    text-align: left;
+  }
+  .explore-now { margin-bottom: 0; }
+  .explore-wide-title { display: block; }
+
+  /* The world on the left, the US alerts beside it. */
+  .explore-cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 24px;
+  }
+  .explore-col {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+  }
+  /* Narrower rows: a long place name takes a second line. */
+  .explore-cols .ss-row-sub { white-space: normal; }
+
+  /* The weather that was searched for, two across. */
+  .explore-found .ss-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .explore-found .ss-row:only-child { grid-column: 1 / -1; }
+  .explore-found .ss-row:nth-child(2)::before { display: none; }
+  .explore-times,
+  .explore-wide { max-width: 360px; }
+}
+
+/* Three across: the alerts take two. */
+@media (min-width: 1000px) {
+  .explore-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .explore-alerts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 24px;
+  }
+  .explore-alerts > .explore-col:only-child { grid-column: 1 / -1; }
+}
+
 /* ── Said in a line: nothing found, or something went wrong ── */
 
 .explore-line {
@@ -121,6 +165,71 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .explore:not(.search-overlay),
   .explore-refresh.is-spinning svg { animation: none; }
+}
+
+/* ── The web's page: the same parts on Home's cards (.wh.fh) ── */
+
+.explore--page > * { --web-card-delay: 0ms; }
+.explore-page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Mixed again on each card, whose text is white over a sky. */
+.explore--page .card {
+  --ss-fill: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  --ss-fill-strong: color-mix(in srgb, var(--text-primary) 11%, transparent);
+  --ss-line: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  --ss-press: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+/* What to look for, beside what's going on; what was found runs under both. */
+.explore-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: var(--wh-gap);
+}
+.explore--page .explore-found { grid-column: 1 / -1; order: 1; }
+.explore--page .explore-now { margin-bottom: 0; }
+.explore--page .explore-wide-title { display: block; }
+.explore--page .explore-chips--row {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+}
+.explore--page :is(.explore-cols, .explore-col, .explore-alerts) { gap: var(--wh-gap); }
+
+.explore--page .ss-section-title {
+  align-items: center;
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.1px;
+  text-transform: none;
+  color: var(--text-primary);
+}
+.explore--page .ss-section-aside { margin-left: auto; font-size: 13px; color: var(--text-secondary); }
+.explore--page .explore-refresh { width: 30px; height: 30px; margin: -6px -6px -6px 0; }
+.explore--page .explore-refresh:not(:disabled):hover { background: var(--ss-press); }
+
+/* The card is the surface, so the rows lie straight on it. */
+.explore--page .ss-group {
+  margin: -4px -10px -8px;
+  border-radius: 0;
+  background: none;
+}
+.explore--page .ss-row-main { padding: 10px; border-radius: 14px; }
+.explore--page .ss-row-main:not(:disabled):hover { background: var(--ss-fill); }
+.explore--page .ss-row-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.explore--page .ss-row + .ss-row::before { left: 60px; right: 10px; }
+.explore--page .ss-row:has(> .explore-all)::before { left: 10px; }
+.explore--page .ss-row-name { font-size: 15px; white-space: normal; }
+.explore--page .explore-line:not(.card) { padding: 0; background: none; }
+.explore--page .ss-status.explore-status { padding: 4px 0; }
+
+@media (max-width: 759px) {
+  .explore-top { grid-template-columns: minmax(0, 1fr); }
 }

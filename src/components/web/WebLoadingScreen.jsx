@@ -1,43 +1,58 @@
 import './HomePage.css'
+import './ForecastHome.css'
 import { DesktopLoader } from '../DesktopLoader'
+import './WebLoadingScreen.css'
 
-const rep = (n) => Array.from({ length: n }, (_, i) => i)
+// A day's temperatures, from midnight to midnight.
+const CURVE = 'M0 66C8 70 14 78 22 76C34 72 42 22 56 20C70 18 76 52 100 58'
+// Where each day's bar starts and how long it is, in % of its track.
+const DAYS = [[24, 46], [30, 48], [12, 52], [6, 44], [18, 50], [34, 54], [40, 44]]
 
-// The same blocks as TodayPage, in the same places (see HomePage.css).
+const Shape = ({ className, at }) => <i className={`wl-shape ${className}`} style={{ '--at': `${at}s` }} />
+
+function Curve({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 100 100" preserveAspectRatio="none">
+      <path className="wl-area" d={`${CURVE}V100H0Z`} />
+      <path className="wl-line" d={CURVE} />
+    </svg>
+  )
+}
+
+// The same blocks as ForecastHome, in the same places (see ForecastHome.css), with one light
+// crossing them all: along the day's curve, then down the week.
 function TodaySkeleton() {
   return (
-    <div className="wh wh-skeleton">
-      <div className="wh-bar">
-        <div>
-          <div className="skeleton-line skeleton-web-place" />
-          <div className="skeleton-line skeleton-web-meta" />
+    <div className="web-page wh fh wh-skeleton" aria-hidden="true">
+      <div className="card wh-panel wh-now wl-now">
+        <Shape className="wl-icon" at={0} />
+        <Shape className="wl-temp" at={0.12} />
+        <div className="wl-words">
+          <Shape className="wl-title" at={0.24} />
+          <Shape className="wl-text" at={0.36} />
         </div>
       </div>
 
-      <div className="wh-hero">
-        <div className="card skeleton-card wh-panel wh-now">
-          <div className="wh-reading">
-            <div className="skeleton-circle skeleton-web-now-icon" />
-            <div className="skeleton-line skeleton-web-now-temp" />
-          </div>
-          <div className="skeleton-line skeleton-web-md" />
-          <div className="skeleton-line skeleton-web-lg" />
+      <div className="card wh-panel">
+        <Shape className="wl-label" at={0.3} />
+        <div className="wl-graph">
+          <Curve />
+          <div className="wl-beam"><Curve className="wl-lit" /></div>
         </div>
-        <div className="card skeleton-card wh-panel wh-radar skeleton-wh-radar" />
       </div>
 
-      <div className="card skeleton-card wh-panel wh-hours">
-        <div className="skeleton-line skeleton-label" />
-        <div className="skeleton-tile skeleton-wh-graph" />
-      </div>
-
-      <div className="card skeleton-card wh-panel wh-days">
-        <div className="skeleton-line skeleton-label" />
-        <div className="wh-day-cols" style={{ '--days': 10 }}>
-          {rep(10).map((i) => (
-            <div key={i} className="skeleton-tile skeleton-wh-day" />
+      <div className="fh-split">
+        <div className="card wh-panel fh-week">
+          <Shape className="wl-label" at={0.6} />
+          {DAYS.map(([left, width], k) => (
+            <div key={left} className="wl-day" style={{ '--k': k }}>
+              <Shape className="wl-name" at={0.7 + k * 0.1} />
+              <Shape className="wl-dot" at={0.76 + k * 0.1} />
+              <span className="wl-track" style={{ '--left': `${left}%`, '--width': `${width}%` }}><Shape className="wl-bar" at={0.84 + k * 0.1} /></span>
+            </div>
           ))}
         </div>
+        <div className="card wh-panel wh-radar skeleton-wh-radar" />
       </div>
     </div>
   )
@@ -57,9 +72,7 @@ export function WebLoadingScreen({ tab = 'today' }) {
   const Page = PAGES[tab] ?? TodaySkeleton
   return (
     <div className="web-shell loading-screen" role="status" aria-label="Fetching weather">
-      <div className={tab === 'radar' ? 'web-page web-page--radar' : 'web-page'}>
-        <Page />
-      </div>
+      {tab === 'radar' ? <div className="web-page web-page--radar"><Page /></div> : <Page />}
     </div>
   )
 }

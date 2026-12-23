@@ -1,88 +1,80 @@
-// The words on a day's page (DailyForecast.jsx): the temperature's course, what the day is
-// like to be out in, and the line of figures behind each reading. Pure, with tests.
-import { getHumidityInfo } from './conditions'
+// The words for the daily list and a day's page (DailyForecast.jsx): when rain falls,
+// and the line of figures behind each reading. Pure, with tests.
+import { hourWet } from './briefing'
 import { hourText } from './hourTimeline'
-import { getUVLabel, toTemp } from './weatherCodes'
+import { getUVLabel } from './weatherCodes'
 import { formatPrecip, formatWind, snowText } from './units'
 
-/** "Rising to 41° by 1 PM, then falling to 28°", from hours of { time, temp } in °F. */
-export function tempTrend(hours, unit) {
-  const pts = hours
-    .map((h, k) => ({ k, time: h.time, temp: h.temp }))
-    .filter((p) => Number.isFinite(p.temp))
-  if (pts.length < 2) return null
-  const t = (f) => `${toTemp(f, unit)}°`
-  const hi = pts.reduce((a, b) => (b.temp > a.temp ? b : a))
-  const lo = pts.reduce((a, b) => (b.temp < a.temp ? b : a))
-  const steady = `Steady around ${t((hi.temp + lo.temp) / 2)}`
-  if (hi.temp - lo.temp < 3) return steady
-  const keys = [pts[0], ...[hi, lo].sort((a, b) => a.k - b.k), pts[pts.length - 1]]
-  const kept = [keys[0]]
-  for (const p of keys.slice(1)) {
-    const prev = kept[kept.length - 1]
-    if (p.k === prev.k || Math.abs(p.temp - prev.temp) < 3) continue
-    // Still going the same way: the later point replaces the earlier one.
-    const before = kept[kept.length - 2]
-    if (before && (p.temp > prev.temp) === (prev.temp > before.temp)) kept[kept.length - 1] = p
-    else kept.push(p)
+// The parts of a day its rain can be named by. "Early" is before dawn: "Overnight" could be
+// taken for the night after.
+const FALL_PARTS = [['Early', 0, 6], ['Morning', 6, 12], ['Afternoon', 12, 18], ['Evening', 18, 22], ['Night', 22, 24]]
+const WAKING = [6, 22]
+
+/**
+ * When a day's rain or snow falls, in a word or two for the daily list: "Until 8 PM" while
+ * it's coming down, "From 3 PM" later today, "Evening" or "All day" on another day. Null
+ * when the hours have none. Goes by the same wet hours as the briefing.
+ * @param nowHour the hour it is there, for today; null for another day
+ * @param falling whether it's coming down now by the live weather; null when that's unknown
+ */
+export function wetWhen(hourly, date, nowHour = null, falling = null) {
+  const times = hourly?.time ?? []
+  const hourOf = (i) => Number(times[i].slice(11, 13))
+  const day = []
+  times.forEach((t, i) => { if (t.startsWith(date)) day.push(i) })
+  const ahead = nowHour == null ? day : day.filter(i => hourOf(i) >= nowHour)
+  if (!ahead.length) return falling ? 'Now' : null
+  const now = nowHour == null ? null : ahead[0]
+
+  // The likely hours, or the possible ones on a day with nothing likelier. What's really
+  // happening outside overrules the forecast for this hour.
+  const wet = ahead.filter(i => hourWet(hourly, i) && !(i === now && falling === false))
+  const sure = wet.some(i => hourWet(hourly, i).sure)
+  const counts = (i) => (sure ? !!hourWet(hourly, i)?.sure : !!hourWet(hourly, i))
+  const hits = wet.filter(counts)
+  if (falling && hits[0] !== now) hits.unshift(now)
+
+  if (!hits.length) return now != null && day.some(i => i <= now && hourWet(hourly, i)) ? 'Earlier' : null
+  const first = hits[0]
+  let last = hits[hits.length - 1]
+  const span = last - first + 1
+  const scattered = span >= 4 && hits.length < span * 0.6
+
+  if (now != null) {
+    if (first !== now) return `From ${hourText(times[first])}`
+    // Falling with nothing in the forecast to say how long for.
+    if (hits.length === 1 && !hourWet(hourly, now)) return 'Now'
+    if (scattered) return 'On and off'
+    // Rain that reaches midnight can go on past it.
+    if (last === day[day.length - 1]) while (last + 1 < times.length && counts(last + 1)) last++
+    const end = last + 1
+    if (end >= times.length || (!times[end].startsWith(date) && end - day[day.length - 1] - 1 > WAKING[0])) {
+      return nowHour >= 18 ? 'All night' : 'All day'
+    }
+    return `Until ${hourText(times[end])}`
   }
-  // Ups and downs that each stay under 3° aren't worth a time.
-  if (kept.length < 2) return steady
-  const moves = kept.slice(1).map((p, i) => {
-    const verb = p.temp > kept[i].temp ? 'rising' : 'falling'
-    const last = i === kept.length - 2
-    return `${verb} to ${t(p.temp)}${last && i > 0 ? '' : ` by ${hourText(p.time)}`}`
-  })
-  if (moves.length > 1) moves[moves.length - 1] = `then ${moves[moves.length - 1]}`
-  const text = moves.join(', ')
-  return text[0].toUpperCase() + text.slice(1)
+
+  const within = (from, to) => hits.filter(i => hourOf(i) >= from && hourOf(i) < to).length
+  if (within(...WAKING) >= (WAKING[1] - WAKING[0]) * 0.8) return 'All day'
+  const part = FALL_PARTS.find(([, from, to]) => within(from, to) >= hits.length * 0.7)
+  if (part) return part[0]
+  const early = hourOf(first) < WAKING[0], late = hourOf(last) >= WAKING[1]
+  if (scattered || (early && late)) return 'On and off'
+  return early ? `Until ${hourText(times[last + 1])}` : `From ${hourText(times[first])}`
 }
 
-// Reasons from rateActivities(), as they'd be said in a sentence.
-const TOO = { Hot: 'hot', Humid: 'humid', Windy: 'windy', Freezing: 'cold' }
-const ROADS = {
-  'Icy roads': 'Icy roads likely.', 'Freezing rain': 'Icy roads likely.',
-  'Heavy snow': 'Snowy roads likely.', Snow: 'Snowy roads likely.',
-  'Heavy rain': 'Heavy rain could slow driving.', Thunderstorms: 'Heavy rain could slow driving.',
-  Fog: 'Hard to see far on the roads.', 'Low visibility': 'Hard to see far on the roads.', 'Heavy smog': 'Hard to see far on the roads.',
-  'Strong gusts': 'Strong gusts on the roads.',
-}
-const HARD = 4
-const GREAT = 9
-
-/** The one thing worth knowing about being out in it, from rateActivities(), or null. */
-export function dayAdvice(ratings) {
-  if (!ratings) return null
-  const { outside, driving, exercise } = ratings
-  if (driving.score <= HARD && ROADS[driving.reason]) return ROADS[driving.reason]
-  const hard = outside.score <= HARD ? outside : exercise.score <= HARD ? exercise : null
-  if (hard) {
-    if (TOO[hard.reason]) return `Too ${TOO[hard.reason]} to ${hard === outside ? 'be outside for long' : 'exercise outside'}.`
-    if (hard.reason === 'Cold' || hard.reason === 'Chilly') return 'Dress warmly to go out.'
-    if (/UV$/.test(hard.reason)) return 'Strong sun, so cover up outside.'
-    if (/air/i.test(hard.reason)) return `${hard.reason}, so limit time outside.`
-    return null
-  }
-  return outside.score >= GREAT ? 'Great weather to be outside.' : null
-}
-
-const AIR = {
-  Oppressive: 'oppressive at times', Muggy: 'muggy at times', Sticky: 'a little sticky at times',
-  Fair: 'slightly humid', Dry: 'dry air', Damp: 'damp but not muggy', Good: 'comfortable',
+/** How much falls, "24 mm" or "3.0 cm" of snow; null when it's next to nothing. */
+export function wetAmount({ precip, snow }, units) {
+  if (snow >= 0.1) return snowText(snow, units)
+  return precip >= 0.01 ? formatPrecip(precip, units) : null
 }
 
 /** The figures behind the reading on show, for the line above the timeline; null for none. */
-export function dayNote(id, day, unit, units) {
+export function dayNote(id, day, units) {
   switch (id) {
-    case 'temp': return tempTrend(day.hours, unit)
-    case 'feels': {
-      if (day.feelsHigh == null) return null
-      const hi = toTemp(day.feelsHigh, unit), lo = toTemp(day.feelsLow, unit)
-      return hi === lo ? `Feels like ${hi}° throughout` : `Feels like ${hi}° at the warmest, ${lo}° at the coldest`
-    }
     case 'precip': {
-      const amount = day.snow >= 0.1 ? `${snowText(day.snow, units)} of snow`
-        : day.precip >= 0.01 ? `${formatPrecip(day.precip, units)} in all` : null
+      const fell = wetAmount(day, units)
+      const amount = fell && `${fell} ${day.snow >= 0.1 ? 'of snow' : 'in all'}`
       if (!amount && !day.pop) return 'No rain or snow expected'
       return [`${Math.round(day.pop ?? 0)}% chance`, amount].filter(Boolean).join(', ')
     }
@@ -91,9 +83,6 @@ export function dayNote(id, day, unit, units) {
       const top = `Up to ${formatWind(day.wind, units)}`
       return day.gust > day.wind ? `${top}, gusts to ${formatWind(day.gust, units)}` : top
     }
-    case 'humidity':
-      return day.humidity == null ? null
-        : `${day.humidity}% on average, ${AIR[getHumidityInfo(day.humidity, day.dew).label]}`
     case 'uv': {
       if (day.uv == null) return null
       const uv = Math.round(day.uv)

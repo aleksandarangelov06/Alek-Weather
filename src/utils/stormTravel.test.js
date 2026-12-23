@@ -22,7 +22,7 @@ describe('stormTravel', () => {
     const rows = read(night)
     expect(rows[0]).toEqual({ level: 0, from: iso(12), to: iso(22), hours: 10 })
     expect(rows[1].level).toBe(3)
-    expect(lead(night)).toMatch(/^Stay put from 10 PM tonight to [23] AM Wednesday\.$/)
+    expect(lead(night)).toMatch(/^Avoid travel from 10 PM tonight to [23] AM Wednesday\.$/)
     expect(rows.reduce((sum, r) => sum + r.hours, 0)).toBe(42)
   })
 
@@ -47,6 +47,13 @@ describe('stormTravel', () => {
     expect(rows[1]).toMatchObject({ from: iso(20), to: iso(21) })
   })
 
+  it('keeps an hour on the way down as its own', () => {
+    // Heavy for two hours, then an hour merely difficult.
+    const rows = read({ snow: { 21: 0.8, 22: 0.8, 23: 0.35 } })
+    expect(rows[1]).toMatchObject({ level: 3, from: iso(20), to: iso(22) })
+    expect(rows[2]).toMatchObject({ level: 2, from: iso(22), to: iso(23) })
+  })
+
   it('folds a short lull into the storm around it', () => {
     const rows = read({ codes: { 20: 95, 22: 95 }, temp: 70 })
     expect(rows.map((r) => r.level)).toEqual([0, 2, 0])
@@ -56,11 +63,6 @@ describe('stormTravel', () => {
     const ice = { codes: { 20: 66 }, rain: { 21: 0.05 } }
     expect(read({ ...ice, temp: 28 })[2]).toMatchObject({ level: 2 })
     expect(read({ ...ice, temp: 40 })[2].level).toBe(0)
-  })
-
-  it('keeps to seven stretches', () => {
-    const gusts = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [12 + i, i % 6 < 3 ? 10 : 40]))
-    expect(read({ gusts }).length).toBeLessThanOrEqual(7)
   })
 
   it('names the worst of it, wherever it falls', () => {

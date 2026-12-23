@@ -7,17 +7,18 @@ import { useSyncExternalStore } from 'react'
 export const HELP_TOPICS = [
   { id: 'radar', short: 'Radar', title: 'The radar map', desc: 'Moving around the map and playing the radar loop.' },
   { id: 'layers', short: 'Layers', title: 'Radar sites and layers', desc: 'Locking onto a radar site, alert areas and the storm outlook.' },
-  { id: 'logo', short: 'Logo', title: 'The Alek Weather logo', desc: 'Getting back to Home, and how it shows the weather and alerts.' },
+  { id: 'alerts', short: 'Alerts', title: 'Weather alerts', desc: 'What a warning, watch and advisory mean, and where to read them.' },
   { id: 'place', short: 'Location', title: 'The location card', desc: 'Saving a place, making it Home and switching places.' },
 ]
 
 const KEY = 'alek-weather-help-hidden'
 
 // Kept as a list from when every topic had a ? of its own: hiding them all counts.
+// Alerts took the place of a topic called logo.
 let hidden = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(v) && HELP_TOPICS.every((h) => v.includes(h.id))
+    return Array.isArray(v) && HELP_TOPICS.every((h) => v.includes(h.id) || (h.id === 'alerts' && v.includes('logo')))
   } catch { return false }
 })()
 let pending = null

@@ -1,9 +1,12 @@
 package com.alekweather.app
 
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
+import java.time.format.TextStyle
 import java.util.Locale
 
 /**
@@ -14,10 +17,13 @@ object NotifyLogic {
 
     // ---- Quiet hours (the phone's own clock, not the place's) ----
 
-    const val QUIET_HOUR_START = 22
-    const val QUIET_HOUR_END = 7
+    /** Minutes after midnight: 10 PM to 7 AM unless Settings says otherwise. */
+    const val DEFAULT_QUIET_START = 22 * 60
+    const val DEFAULT_QUIET_END = 7 * 60
 
-    fun inQuietHours(hour: Int): Boolean = hour >= QUIET_HOUR_START || hour < QUIET_HOUR_END
+    /** Usually spans midnight. The same start and end is no quiet hours at all. */
+    fun inQuietHours(minute: Int, start: Int = DEFAULT_QUIET_START, end: Int = DEFAULT_QUIET_END): Boolean =
+        if (start <= end) minute in start until end else minute >= start || minute < end
 
     // ---- Alerts ----
 
@@ -41,6 +47,22 @@ object NotifyLogic {
     fun alertUpdateIsNews(priorEvent: String?, priorRank: Int, event: String, rank: Int): Boolean =
         priorEvent == null || !priorEvent.equals(event, ignoreCase = true) || rank > priorRank
 
+    /** Whether a point is inside a polygon's outer ring and outside its holes; points are x to y. */
+    fun inPolygon(rings: List<List<Pair<Double, Double>>>, x: Double, y: Double): Boolean {
+        val inRing = { ring: List<Pair<Double, Double>> ->
+            var inside = false
+            var j = ring.size - 1
+            for (i in ring.indices) {
+                val (xi, yi) = ring[i]
+                val (xj, yj) = ring[j]
+                if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside
+                j = i
+            }
+            inside
+        }
+        return rings.isNotEmpty() && inRing(rings[0]) && rings.drop(1).none(inRing)
+    }
+
     /** An ISO 8601 timestamp with offset ("2026-12-07T18:00:00-05:00") as epoch millis. */
     fun epochMillis(iso: String?): Long? {
         if (iso.isNullOrBlank() || iso == "null") return null
@@ -48,6 +70,88 @@ object NotifyLogic {
             OffsetDateTime.parse(iso).toInstant().toEpochMilli()
         } catch (e: DateTimeParseException) {
             null
+        }
+    }
+
+    /** "7 PM", "7:15 PM", and with the weekday when it isn't [today]: "7 PM Tuesday". */
+    fun moment(time: LocalDateTime, today: LocalDate): String {
+        val clock = if (time.minute == 0) clock(time.hour) else clockMinute(time)
+        return if (time.toLocalDate() == today) clock else "$clock ${dayName(time)}"
+    }
+
+    fun dayName(time: LocalDateTime): String = time.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.US)
+
+    private fun offsetTime(iso: String?): OffsetDateTime? = try {
+        iso?.let { OffsetDateTime.parse(it) }
+    } catch (e: DateTimeParseException) {
+        null
+    }
+
+    /**
+     * "Until 7 PM", or "From 1 AM Tuesday until 7 PM Tuesday" for one that hasn't begun.
+     * NWS timestamps carry the place's own offset, so these are the place's clock.
+     */
+    fun alertWhen(onset: String?, ends: String?, now: Instant): String? {
+        val end = offsetTime(ends) ?: return null
+        val today = now.atOffset(end.offset).toLocalDate()
+        val until = moment(end.toLocalDateTime(), today)
+        val start = offsetTime(onset)
+        if (start == null || !start.toInstant().isAfter(now)) return "Until $until"
+        return "From ${moment(start.toLocalDateTime(), today)} until $until"
+    }
+
+    private val WHAT = Regex("""WHAT\s*\.\.\.(.*?)(?=\n\s*\n|\n\s*\*\s|$)""", RegexOption.DOT_MATCHES_ALL)
+    private val HAZARD = Regex("""HAZARD\s*\.\.\.(.*?)(?=\n\s*\n|\n\s*(?:SOURCE|IMPACT)|$)""", RegexOption.DOT_MATCHES_ALL)
+    private val IMPACT = Regex("""IMPACT\s*\.\.\.(.*?)(?=\n\s*\n|\n\s*\*\s|$)""", RegexOption.DOT_MATCHES_ALL)
+
+    private fun unwrap(text: String): String = text.replace(Regex("\\s+"), " ").trim()
+
+    private fun sentence(text: String): String = if (text.last() in ".!?") text else "$text."
+
+    /** What the alert says will happen: its WHAT section, or a warning's HAZARD and IMPACT. */
+    fun alertWhat(description: String?): String? {
+        if (description.isNullOrBlank()) return null
+        val find = { r: Regex -> r.find(description)?.groupValues?.get(1)?.let(::unwrap)?.ifEmpty { null } }
+        find(WHAT)?.let { return sentence(it) }
+        val hazard = find(HAZARD) ?: return null
+        return listOfNotNull(hazard, find(IMPACT)).joinToString(" ") { sentence(it) }
+    }
+
+    /** Cut at a word, since a notification has room for only so much. */
+    fun clip(text: String, max: Int): String =
+        if (text.length <= max) text else text.take(max).substringBeforeLast(' ') + "…"
+
+    /** The line under the title; the NWS headline only when the alert has no such section. */
+    fun alertBody(whenText: String?, what: String?, headline: String?, area: String?): String = when {
+        what != null -> listOfNotNull(whenText?.let { "$it." }, what).joinToString(" ")
+        !headline.isNullOrBlank() -> headline
+        else -> listOfNotNull(whenText?.let { "$it." }, area?.ifBlank { null }).joinToString(" ")
+    }
+
+    /** Expanded: the same line, then the first paragraph of what to do. */
+    fun alertExpanded(body: String, instruction: String?): String {
+        val todo = instruction?.trim()?.split(Regex("""\n\s*\n"""))?.firstOrNull()?.let(::unwrap)?.ifEmpty { null }
+        return clip(body, 450) + (todo?.let { "\n\n" + clip(it, 350) } ?: "")
+    }
+
+    enum class Hazard { TORNADO, STORM, FLOOD, FIRE, WINTER, HEAT, FREEZE, WIND, AIR, FOG, OTHER }
+
+    /** The hazard an NWS event is about, for its icon. */
+    fun hazardOf(event: String): Hazard {
+        val e = event.lowercase(Locale.US)
+        val has = { words: List<String> -> words.any { it in e } }
+        return when {
+            "tornado" in e -> Hazard.TORNADO
+            "thunderstorm" in e || "hail" in e -> Hazard.STORM
+            has(listOf("flood", "rainfall", "surf", "surge", "rip current", "tsunami", "seiche")) -> Hazard.FLOOD
+            has(listOf("fire", "red flag")) -> Hazard.FIRE
+            has(listOf("winter", "snow", "blizzard", "ice storm", "icy", "icing", "freezing rain", "sleet", "avalanche")) -> Hazard.WINTER
+            "heat" in e -> Hazard.HEAT
+            has(listOf("freeze", "frost", "cold", "chill")) -> Hazard.FREEZE
+            has(listOf("air quality", "air stagnation", "smoke", "ashfall", "dust")) -> Hazard.AIR
+            "fog" in e -> Hazard.FOG
+            has(listOf("wind", "gale", "hurricane", "typhoon", "tropical storm", "small craft")) -> Hazard.WIND
+            else -> Hazard.OTHER
         }
     }
 
@@ -108,12 +212,50 @@ object NotifyLogic {
         return (next.severity > prior.severity) to merged
     }
 
-    /** "Heavy Rain" + this = the notification title. */
-    fun whenTitle(hoursAway: Int, clock: String): String = when {
-        hoursAway <= 0 -> "Starting Now"
-        hoursAway == 1 -> "Within the Hour"
-        hoursAway <= 3 -> "in $hoursAway Hours"
-        else -> "at $clock"
+    /** Settings' "Amount" for both kinds of rain notice: the least severity worth one. */
+    const val LEVEL_ANY = "any"
+    const val LEVEL_MODERATE = "moderate"
+    const val LEVEL_STORMS = "storms"
+
+    /** Rain Showers and up; Heavy Snow Showers and up (heavy snow, downpours, ice, thunder). */
+    fun minSeverity(level: String): Int = when (level) {
+        LEVEL_MODERATE -> 45
+        LEVEL_STORMS -> 63
+        else -> 0
+    }
+
+    /** Whether rain starting soon at [start] is this spell, so the two share one notification. */
+    fun sameRain(event: RainEvent?, start: LocalDateTime?): Boolean =
+        event != null && start != null &&
+            !start.isBefore(event.start.minusHours(1)) && start.isBefore(event.end)
+
+    /** Clock times only: a notification may be read hours after it was posted. */
+    fun rainTitle(label: String, underway: Boolean, event: RainEvent, openEnded: Boolean): String = when {
+        !underway -> "$label at ${clock(event.start.hour)}"
+        openEnded -> "$label Past ${clock(event.end.hour)}"
+        else -> "$label Until ${clock(event.end.hour)}"
+    }
+
+    /**
+     * @param openEnded the spell runs to the edge of the hours looked at, so its end isn't known.
+     * @param heaviestAt when it peaks, if that is well after it starts.
+     */
+    fun rainBody(
+        underway: Boolean,
+        event: RainEvent,
+        openEnded: Boolean,
+        heaviestAt: LocalDateTime?,
+        peakProb: Int?,
+    ): String = buildString {
+        val end = clock(event.end.hour)
+        if (underway) {
+            append(if (openEnded) "Expected to last past $end." else "Expected to end around $end.")
+        } else {
+            append("Starts around ${clock(event.start.hour)} and ")
+            append(if (openEnded) "lasts past $end." else "ends around $end.")
+        }
+        if (heaviestAt != null) append(" Heaviest around ${clock(heaviestAt.hour)}.")
+        if (peakProb != null && peakProb in 1 until CONFIDENT_PROB) append(" Chance peaks at $peakProb%.")
     }
 
     /** 15 -> "3 PM". Hours past 23 wrap, since they are offsets from now. */
@@ -121,35 +263,6 @@ object NotifyLogic {
         val h = ((hour % 24) + 24) % 24
         val h12 = if (h % 12 == 0) 12 else h % 12
         return "$h12 ${if (h < 12) "AM" else "PM"}"
-    }
-
-    fun rainBody(
-        label: String,
-        nowHour: Int,
-        startsIn: Int,
-        hours: Int,
-        openEndedAt: Int?,
-        peakProb: Int?,
-    ): String = buildString {
-        append(label.lowercase(Locale.US).replaceFirstChar { it.uppercase() })
-        append(' ')
-        append(
-            when {
-                startsIn <= 0 -> "starting now"
-                startsIn == 1 -> "starting within the hour"
-                startsIn <= 3 -> "starting in about $startsIn hours"
-                else -> "starting around ${clock(nowHour + startsIn)}"
-            },
-        )
-        append(
-            when {
-                openEndedAt != null -> ", continuing past ${clock(nowHour + openEndedAt)}"
-                hours <= 1 -> ", clearing within the hour"
-                else -> ", lasting about $hours hours"
-            },
-        )
-        append('.')
-        if (peakProb != null && peakProb in 1 until CONFIDENT_PROB) append(" Chance peaks at $peakProb%.")
     }
 
     // ---- Rain starting soon (the 15-minute nowcast) ----
@@ -172,10 +285,21 @@ object NotifyLogic {
     /** Starts closer than this to the last one notified are the same rain. */
     const val SOON_SAME_START_MIN = 90L
 
-    /** One step of the nowcast: Open-Meteo's precipitation for the 15 minutes ending at [end]. */
-    data class Slot(val end: LocalDateTime, val mm: Double?, val snow: Boolean)
+    /** While a notice is up and the rain hasn't begun, look again this often. */
+    const val SOON_RECHECK_MIN = 15L
 
-    data class SoonRain(val start: LocalDateTime, val minutesAway: Long, val mm: Double, val snow: Boolean)
+    /** What is falling, mildest first. */
+    enum class Kind(val title: String) {
+        RAIN("Rain"), SNOW("Snow"), ICE("Freezing Rain"), STORM("Thunderstorms");
+
+        val severe: Boolean get() = this == ICE || this == STORM
+    }
+
+    /** One step of the nowcast: Open-Meteo's precipitation for the 15 minutes ending at [end]. */
+    data class Slot(val end: LocalDateTime, val mm: Double?, val kind: Kind = Kind.RAIN)
+
+    /** [mm] is the heaviest 15 minutes of its first hour, [kind] the worst thing in it. */
+    data class SoonRain(val start: LocalDateTime, val minutesAway: Long, val mm: Double, val kind: Kind)
 
     /**
      * Where rain begins in the next [SOON_LOOKAHEAD_MIN] minutes after a dry spell, or null
@@ -198,11 +322,30 @@ object NotifyLogic {
             if (!wet(slot)) continue
             val lasts = wet(slots.getOrNull(i + 1)) || (slot.mm ?: 0.0) >= SOON_LONE_MM
             if (!lasts) continue
-            val peak = (i until minOf(slots.size, i + 4)).maxOf { slots[it].mm ?: 0.0 }
+            val firstHour = slots.subList(i, minOf(slots.size, i + 4))
+            val peak = firstHour.maxOf { it.mm ?: 0.0 }
             val away = java.time.Duration.between(now, start).toMinutes().coerceAtLeast(0)
-            return SoonRain(start, away, peak, slot.snow || slots.getOrNull(i + 1)?.snow == true)
+            return SoonRain(start, away, peak, firstHour.filter { wet(it) }.maxOf { it.kind })
         }
         return null
+    }
+
+    /** Nothing falling, just past or due in the next hour: a notice still up was wrong. */
+    fun soonFizzled(slots: List<Slot>, now: LocalDateTime): Boolean {
+        val current = slots.indexOfFirst { it.end.isAfter(now) }
+        if (current == -1) return false
+        val near = slots.subList(maxOf(0, current - 1), minOf(slots.size, current + 5))
+        return near.none { (it.mm ?: 0.0) >= SOON_WET_MM }
+    }
+
+    /** Whether it is heavy enough for Settings' "Amount". Snow measures far less water. */
+    fun soonMeets(soon: SoonRain, level: String): Boolean {
+        val snow = soon.kind == Kind.SNOW
+        return when (level) {
+            LEVEL_MODERATE -> soon.kind.severe || soon.mm >= if (snow) 0.25 else 0.5
+            LEVEL_STORMS -> soon.kind.severe || soon.mm >= if (snow) 0.6 else 2.0
+            else -> true
+        }
     }
 
     /** Whether [next] is new news, given the start last notified about. */
@@ -217,33 +360,115 @@ object NotifyLogic {
         else -> "Light"
     }
 
-    /** Heavy rain or snow may notify in quiet hours, as heavy precipitation does in the hourly rules. */
-    fun soonBypassesQuiet(mm: Double): Boolean = mm >= 2.0
+    /** Heavy rain or snow, ice and thunder may notify in quiet hours, as in the hourly rules. */
+    fun soonBypassesQuiet(soon: SoonRain): Boolean = soon.mm >= 2.0 || soon.kind.severe
 
-    fun soonTitle(soon: SoonRain): String {
-        val what = if (soon.snow) "Snow" else "Rain"
-        return when {
-            soon.minutesAway < 5 -> "$what Starting Now"
-            else -> "$what in ${roundToFive(soon.minutesAway)} Minutes"
-        }
+    fun soonTitle(soon: SoonRain): String = "${soon.kind.title} Around ${clockMinute(soon.start)}"
+
+    /** @param stormsLater the hourly forecast has thunderstorms in the same spell. */
+    fun soonBody(soon: SoonRain, stormsLater: Boolean): String = buildString {
+        append(soonIntensity(soon.mm))
+        append(if (soon.kind == Kind.SNOW) " snow" else " rain")
+        append(" in its first hour, by the latest 15-minute forecast.")
+        if (stormsLater && soon.kind != Kind.STORM) append(" Thunderstorms are possible too.")
     }
-
-    fun soonBody(soon: SoonRain, clock: String): String {
-        val what = if (soon.snow) "snow" else "rain"
-        val intensity = soonIntensity(soon.mm).lowercase(Locale.US)
-        val lead = if (soon.minutesAway < 5) "${intensity.replaceFirstChar { it.uppercase() }} $what is starting"
-        else "${intensity.replaceFirstChar { it.uppercase() }} $what should start around $clock"
-        return "$lead, going by the next hour's forecast."
-    }
-
-    /** 13 -> 15, 7 -> 5; never 0, which reads as "now". */
-    fun roundToFive(minutes: Long): Long = maxOf(5L, (minutes + 2) / 5 * 5)
 
     /** 14:05 -> "2:05 PM". */
     fun clockMinute(time: LocalDateTime): String {
         val h = time.hour
         val h12 = if (h % 12 == 0) 12 else h % 12
         return "%d:%02d %s".format(Locale.US, h12, time.minute, if (h < 12) "AM" else "PM")
+    }
+
+    // ---- The graph in an expanded rain notification ----
+
+    /** @param height 0 to 1. @param level 0 a slight chance only, 1 light, 2 moderate, 3 heavy. */
+    data class Bar(val start: LocalDateTime, val height: Float, val level: Int)
+
+    /** An hour's color by what is forecast to fall ([severity] 0 is nothing). */
+    fun barLevel(severity: Int): Int = when {
+        severity <= 0 -> 0
+        severity < 45 -> 1
+        severity < 60 -> 2
+        else -> 3
+    }
+
+    /** The nowcast from [now] on, against 2 mm in 15 minutes (heavy) or its own peak. */
+    fun soonBars(slots: List<Slot>, now: LocalDateTime): List<Bar> {
+        val ahead = slots.filter { it.end.isAfter(now) }
+        val top = maxOf(2.0, ahead.maxOfOrNull { it.mm ?: 0.0 } ?: 0.0)
+        return ahead.map {
+            val mm = it.mm ?: 0.0
+            val level = if (mm >= 2.0) 3 else if (mm >= 0.5) 2 else 1
+            // The lightest rain that counts still has to be visible.
+            val height = if (mm < SOON_WET_MM) 0f else maxOf(0.08f, (mm / top).toFloat())
+            Bar(it.end.minusMinutes(15), height, level)
+        }
+    }
+
+    // ---- Freeze, heat, wind and air quality ----
+
+    const val FREEZE_F = 32.0
+    const val HEAT_FEELS_F = 100.0
+    const val WIND_GUST_MPH = 45.0
+    const val BAD_AQI = 101.0
+
+    /** The first freeze is the first in this many days, which works in either hemisphere. */
+    const val FREEZE_LOOKBACK_DAYS = 60
+
+    /** A forecast freeze that didn't happen shouldn't silence the real one for long. */
+    const val FREEZE_GAP_HOURS = 14 * 24L
+
+    /** Hours in a row past a threshold; [end] is the hour after the last. */
+    data class Stretch(
+        val start: LocalDateTime,
+        val end: LocalDateTime,
+        val peakAt: LocalDateTime,
+        val peak: Double,
+    )
+
+    /**
+     * The first stretch at or past [threshold] in the next [within] hours, or null.
+     * @param below look for values at or under the threshold instead.
+     */
+    fun stretch(
+        hours: List<Pair<LocalDateTime, Double?>>,
+        now: LocalDateTime,
+        threshold: Double,
+        within: Long = 24,
+        below: Boolean = false,
+    ): Stretch? {
+        val past = { v: Double? -> v != null && if (below) v <= threshold else v >= threshold }
+        val ahead = hours.filter { it.first.plusHours(1).isAfter(now) && it.first.isBefore(now.plusHours(within)) }
+        val run = ahead.dropWhile { !past(it.second) }.takeWhile { past(it.second) }
+        if (run.isEmpty()) return null
+        val worst = if (below) run.minByOrNull { it.second!! }!! else run.maxByOrNull { it.second!! }!!
+        return Stretch(run.first().first, run.last().first.plusHours(1), worst.first, worst.second!!)
+    }
+
+    /** A stretch this soon after the last one notified is the same weather. */
+    const val STRETCH_GAP_HOURS = 6L
+
+    fun stretchIsNew(lastEnd: LocalDateTime?, next: Stretch, gapHours: Long = STRETCH_GAP_HOURS): Boolean =
+        lastEnd == null || !next.start.isBefore(lastEnd.plusHours(gapHours))
+
+    fun freezeBody(low: String, at: LocalDateTime): String =
+        "Down to $low around ${clock(at.hour)}. Cover tender plants and bring pets inside."
+
+    fun heatBody(feels: String, at: LocalDateTime): String =
+        "Feels like up to $feels around ${clock(at.hour)}. Drink water and take breaks from the heat."
+
+    fun windBody(gust: String, at: LocalDateTime): String =
+        "Gusts up to $gust, strongest around ${clock(at.hour)}. Secure anything loose outside."
+
+    fun airBody(aqi: Int, at: LocalDateTime): String {
+        val who = when {
+            aqi > 300 -> "Hazardous: stay indoors"
+            aqi > 200 -> "Very unhealthy: avoid being active outside"
+            aqi > 150 -> "Unhealthy: cut back on time outside"
+            else -> "Unhealthy for sensitive groups: take it easier outside"
+        }
+        return "Air quality index up to $aqi around ${clock(at.hour)}. $who."
     }
 
     // ---- What to wear (the same bands and wording as OUTFITS in src/utils/briefing.js) ----

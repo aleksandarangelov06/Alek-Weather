@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="wl_surface">#f3edf7</color>
-    <color name="wl_tile">#e8def8</color>
     <color name="wl_text">#1d1b20</color>
     <color name="wl_sub">#49454f</color>
     <color name="wl_line">#1f1d1b20</color>
@@ -13,7 +12,6 @@
     <color name="wl_alert_text">#410002</color>
 
     <color name="wd_surface">#211f26</color>
-    <color name="wd_tile">#36343b</color>
     <color name="wd_text">#e6e0e9</color>
     <color name="wd_sub">#cac4d0</color>
     <color name="wd_line">#24e6e0e9</color>
@@ -25,7 +23,6 @@
     <color name="wd_alert_text">#ffdad6</color>
 
     <color name="ws_surface">@color/wl_surface</color>
-    <color name="ws_tile">@color/wl_tile</color>
     <color name="ws_text">@color/wl_text</color>
     <color name="ws_sub">@color/wl_sub</color>
     <color name="ws_line">@color/wl_line</color>
@@ -36,14 +33,51 @@
     <color name="ws_alert_bg">@color/wl_alert_bg</color>
     <color name="ws_alert_text">@color/wl_alert_text</color>
 
-    <!-- The widget setup screen, in the app's Material look. -->
-    <color name="cfg_bg">#fef7ff</color>
-    <color name="cfg_card">#f3edf7</color>
-    <color name="cfg_card_selected">#e8def8</color>
-    <color name="cfg_text">#1d1b20</color>
-    <color name="cfg_sub">#49454f</color>
-    <color name="cfg_primary">#6750a4</color>
+    <!-- The widget setup screen, in the app's Default palette. -->
+    <color name="cfg_bg">#f4f4f1</color>
+    <color name="cfg_card">#e9e9e4</color>
+    <color name="cfg_card_selected">#dde2f3</color>
+    <color name="cfg_text">#15172a</color>
+    <color name="cfg_sub">#4a4f66</color>
+    <color name="cfg_primary">#3b4a8c</color>
     <color name="cfg_on_primary">#ffffff</color>
-    <color name="cfg_outline">#79747e</color>
-    <color name="cfg_swatch_line">#1f1d1b20</color>
+    <color name="cfg_outline">#6b7088</color>
+    <color name="cfg_swatch_line">#1f15172a</color>
+
+    <!-- Navy: the app's Default palette (23-default-style.css), light, dark and following the system. -->
+    <color name="nl_top">#f4f4f1</color>
+    <color name="nl_bottom">#e9e9e4</color>
+    <color name="nl_text">#15172a</color>
+    <color name="nl_sub">#4a4f66</color>
+    <color name="nl_line">#1f15172a</color>
+    <color name="nl_rain">#1f5fbf</color>
+    <color name="nl_good">#1b7a3a</color>
+    <color name="nl_warn">#8a5a00</color>
+    <color name="nl_bad">#b3261e</color>
+    <color name="nl_alert_bg">#ffdad6</color>
+    <color name="nl_alert_text">#410002</color>
+
+    <color name="nd_top">#070b18</color>
+    <color name="nd_bottom">#0e1533</color>
+    <color name="nd_text">#eef1fa</color>
+    <color name="nd_sub">#b9c0da</color>
+    <color name="nd_line">#24eef1fa</color>
+    <color name="nd_rain">#a5d8ff</color>
+    <color name="nd_good">#7bdc8f</color>
+    <color name="nd_warn">#f5c451</color>
+    <color name="nd_bad">#ffb4ab</color>
+    <color name="nd_alert_bg">#7a1620</color>
+    <color name="nd_alert_text">#ffe4e4</color>
+
+    <color name="ns_top">@color/nl_top</color>
+    <color name="ns_bottom">@color/nl_bottom</color>
+    <color name="ns_text">@color/nl_text</color>
+    <color name="ns_sub">@color/nl_sub</color>
+    <color name="ns_line">@color/nl_line</color>
+    <color name="ns_rain">@color/nl_rain</color>
+    <color name="ns_good">@color/nl_good</color>
+    <color name="ns_warn">@color/nl_warn</color>
+    <color name="ns_bad">@color/nl_bad</color>
+    <color name="ns_alert_bg">@color/nl_alert_bg</color>
+    <color name="ns_alert_text">@color/nl_alert_text</color>
 </resources>

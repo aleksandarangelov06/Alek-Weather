@@ -1,21 +1,22 @@
-import { memo, useState, useRef, useCallback, useEffect } from 'react'
-import { Droplet, ChevronDown, Sunrise, Sunset } from 'lucide-react'
-import { FIRM_DAYS, getWeatherInfo, formatDay, toTemp, tempInk, tempStyle } from '../utils/weatherCodes'
+import { memo, useState, useRef, useEffect } from 'react'
+import { Droplet, Snowflake, Sunrise, Sunset } from 'lucide-react'
+import {
+  FROST_FROM, GLOW_FROM, getWeatherInfo, liveWeatherCode, precipTier, tempRamp, tempStyle, toTemp,
+} from '../utils/weatherCodes'
 import { WeatherIcon } from './WeatherIcon'
-import { dewPointF } from '../utils/conditions'
-import { coverAsPage, coverFrom, useCoverHistory } from '../utils/detailCover'
+import { useMediaQuery } from './web/useMediaQuery'
+import { useCoverHistory } from '../utils/detailCover'
 import { DetailCover } from './DetailCover'
 import { HourMetricChips, HourTimeline } from './HourTimeline'
 import { hourMetrics } from '../utils/hourTimeline'
-import { dayAdvice, dayNote } from '../utils/dayPage'
-import { dayLine, placeNow } from '../utils/briefing'
-import { dayWindow, direction, rateActivities } from '../utils/todayOutlook'
+import { dayNote, wetAmount, wetWhen } from '../utils/dayPage'
+import { placeNow } from '../utils/briefing'
+import { dayWindow } from '../utils/todayOutlook'
 
-// The day's weather icon beside its title, sized to the title.
-const DAY_ICON_STYLE = { fontSize: 22 }
-
-// A day's chance of rain or snow is shown from here up.
+// A day mentions its rain or snow from this chance up.
 const PRECIP_SHOW_AT = 20
+// Past this many days the forecast can't tell the hour, so a day gives only its chance.
+const TIMED_DAYS = 10
 
 const COVER_IN_MS = 380
 const COVER_OUT_MS = 400
@@ -37,36 +38,41 @@ function dayTitle(date, todayStr) {
   }
 }
 
+// The glow round a day's bar: only round the part of it that is that hot or that cold, as a
+// share of the bar from its top or its bottom.
+const BAR_GLOW = 0.6
+function barGlows(low, high, glow, frost) {
+  const share = (degrees) => Math.min(1, degrees / (high - low || 1))
+  const at = (id, f, part) => {
+    const { color, textShadow } = tempStyle(f, true, BAR_GLOW, glow, frost)
+    return { id, style: { '--part': part, color, boxShadow: textShadow } }
+  }
+  return [
+    glow && high >= GLOW_FROM && at('hot', high, share(high - GLOW_FROM)),
+    frost && low <= FROST_FROM && at('cold', low, share(FROST_FROM - low)),
+  ].filter(Boolean)
+}
+
 // Up to this many hours each get a row; past it, every other one.
 const HOURLY_ROWS = 13
 
-// Whether the days past FIRM_DAYS are showing; kept between visits like the Briefing's More.
-const MORE_KEY = 'alek-weather-daily-more'
+// Days side by side, more on a tablet; a swipe brings the next ones.
+const DAYS_SHOWN = 3
+const DAYS_SHOWN_TABLET = 5
+const TABLET_MQ = '(min-width: 600px)'
 
-export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezone, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null, yesterday = null, airQuality = null }) {
+export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezone, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null }) {
   const [expanded, setExpanded] = useState(null)
-  const [more, setMore] = useState(() => localStorage.getItem(MORE_KEY) === 'open')
-  const toggleMore = () => {
-    setMore(open => {
-      localStorage.setItem(MORE_KEY, open ? 'closed' : 'open')
-      return !open
-    })
-  }
-  const hasMore = (daily?.time?.length ?? 0) > FIRM_DAYS
+  const tablet = useMediaQuery(TABLET_MQ)
+  const shown = tablet ? DAYS_SHOWN_TABLET : DAYS_SHOWN
+  // The day at the left edge, by its place in the list.
+  const [leftDay, setLeftDay] = useState(0)
+  const daysRef = useRef(null)
   const [closing, setClosing] = useState(false)
-  // The tapped row's box, which the cover grows out of (see coverFrom).
-  const [from, setFrom] = useState(() => coverFrom(null))
-  const [asPage, setAsPage] = useState(false)
   const [hoursReady, setHoursReady] = useState(false)
   const [picked, setPicked] = useState('temp')
-  const cardRef = useRef(null)
   const closeTimer = useRef(null)
   const hoursTimer = useRef(null)
-
-  const scheduleHours = () => {
-    clearTimeout(hoursTimer.current)
-    hoursTimer.current = setTimeout(() => setHoursReady(true), COVER_IN_MS)
-  }
 
   const closeDay = () => {
     setClosing(true)
@@ -78,32 +84,19 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
 
   const dismissDay = useCoverHistory(expanded !== null && !closing, closeDay)
 
-  const openDay = (date, e) => {
+  const openDay = (date) => {
     if (expanded === date) { dismissDay(); return }
-    if (expanded === null) {
-      setFrom(coverFrom(e?.currentTarget, '.card--daily'))
-      setAsPage(coverAsPage())
-    }
     clearTimeout(closeTimer.current)
     setClosing(false)
     setPicked('temp')
-    const wasOpen = expanded !== null
     setExpanded(date)
     setHoursReady(false)
     clearTimeout(hoursTimer.current)
-    if (wasOpen) scheduleHours()
+    // The hours wait until the page is in, so drawing them doesn't slow it.
+    hoursTimer.current = setTimeout(() => setHoursReady(true), COVER_IN_MS)
   }
 
   useEffect(() => () => { clearTimeout(closeTimer.current); clearTimeout(hoursTimer.current) }, [])
-
-  const armCover = useCallback((el) => {
-    if (!el) return
-    el.classList.add('detail-cover--arming')
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      el.classList.remove('detail-cover--arming')
-      scheduleHours()
-    }))
-  }, [])
 
   useEffect(() => {
     if (!expanded) return
@@ -118,6 +111,104 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
   const weekMax = Math.max(...maxTemps)
   const range = weekMax - weekMin || 1
 
+  // The day each page starts on. If they don't divide evenly, the last page backs up to stay full.
+  const dayCount = daily.time.length
+  const starts = []
+  for (let i = 0; i < dayCount; i += shown) starts.push(Math.max(0, Math.min(i, dayCount - shown)))
+  const pageStart = starts.reduce((a, b) => (Math.abs(b - leftDay) < Math.abs(a - leftDay) ? b : a), 0)
+
+  const onDaysScroll = (e) => {
+    const { scrollLeft, clientWidth } = e.currentTarget
+    if (clientWidth) setLeftDay(Math.round(scrollLeft / clientWidth * shown))
+  }
+  const showFrom = (start) => {
+    const el = daysRef.current
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el?.scrollTo({ left: start * el.clientWidth / shown, behavior: still ? 'auto' : 'smooth' })
+  }
+
+  const { todayStr, hourStr } = placeNow(timezone)
+  const nowTemp = current?.temperature_2m
+  const liveCode = liveWeatherCode(current, minutely, radarClear)
+  const fallingNow = liveCode == null ? null : precipTier(liveCode) > 0
+
+  // What's still to fall today, from this hour on. An hour's amount is stamped at its end.
+  const leftToday = (key) => (hourly?.time ?? []).reduce((sum, t, i) => (
+    t.startsWith(todayStr) && t.slice(11, 13) >= hourStr ? sum + (hourly[key]?.[i + 1] || 0) : sum), 0)
+
+  // When each day's rain or snow falls, and how much. The columns give the amount, or the chance when
+  // there's none to give; the time is on the day's page. A dry day has neither.
+  const rains = daily.time.map((date, i) => {
+    const today = date === todayStr
+    const pop = daily.precipitation_probability_max?.[i] ?? 0
+    const likely = pop >= PRECIP_SHOW_AT
+    const timed = (likely && i < TIMED_DAYS && precipTier(daily.weather_code[i]) > 0) || (today && fallingNow)
+    const when = timed ? wetWhen(hourly, date, today ? Number(hourStr) : null, today ? fallingNow : null) : null
+    const amount = when && i < TIMED_DAYS ? wetAmount({
+      precip: today ? leftToday('precipitation') : daily.precipitation_sum?.[i],
+      snow: today ? leftToday('snowfall') : daily.snowfall_sum?.[i],
+    }, units) : null
+    const chance = likely ? `${pop}%` : null
+    const snow = (daily.snowfall_sum?.[i] ?? 0) >= 0.1
+    return { when, amount, chance, brief: amount ?? chance ?? when, Icon: snow ? Snowflake : Droplet }
+  })
+  const anyWet = rains.some(r => r.brief)
+
+  // One day: its name, sky and rain, then its high and low at the two ends of a
+  // track. The track is the scale they all share; the pill is this day's part of it.
+  const dayColumn = (date, i) => {
+    const info = getWeatherInfo(daily.weather_code[i])
+    const high = toTemp(maxTemps[i], unit)
+    const low = toTemp(minTemps[i], unit)
+    const { when, amount, chance, brief, Icon } = rains[i]
+    const { name, sub } = dayTitle(date, todayStr)
+    const today = date === todayStr
+    const nowHere = today && Number.isFinite(nowTemp)
+    const label = [
+      name, sub, info.label, nowHere && `now ${toTemp(nowTemp, unit)}°`, `high ${high}°`, `low ${low}°`,
+      chance && `${chance} chance of precipitation`, when && when[0].toLowerCase() + when.slice(1), amount,
+    ].filter(Boolean).join(', ')
+    return (
+      <button
+        key={date}
+        type="button"
+        className={`daily-col${today ? ' daily-col--today' : ''}${starts.includes(i) ? ' daily-col--stop' : ''}`}
+        onClick={() => openDay(date)}
+        aria-haspopup="dialog"
+        aria-label={label}
+      >
+        <span className="daily-day">
+          {today ? name : <>{name.slice(0, 3)}<span className="daily-date">{Number(date.slice(8))}</span></>}
+        </span>
+        <span className="daily-icon"><WeatherIcon id={info.icon} /></span>
+        {anyWet && (
+          <span className="daily-precip-badge">
+            {brief && <><Icon size="1em" strokeWidth={2.4} aria-hidden="true" />{brief}</>}
+          </span>
+        )}
+        <span className="daily-hi">{high}°</span>
+        <span className="daily-track">
+          <span
+            className="daily-span"
+            style={{ '--at': (weekMax - maxTemps[i]) / range, '--len': (maxTemps[i] - minTemps[i]) / range }}
+          >
+            {colorCoding && barGlows(minTemps[i], maxTemps[i], glow, frost).map(g => (
+              <span key={g.id} className={`daily-glow daily-glow--${g.id}`} style={g.style} />
+            ))}
+            <span className="daily-pill" style={colorCoding ? { background: tempRamp(minTemps[i], maxTemps[i]) } : undefined} />
+            {nowHere && (
+              <span
+                className="daily-now"
+                style={{ '--now': Math.max(0, Math.min(1, (maxTemps[i] - nowTemp) / (maxTemps[i] - minTemps[i] || 1))) }}
+              />
+            )}
+          </span>
+        </span>
+        <span className="daily-lo">{low}°</span>
+      </button>
+    )
+  }
+
   const dayIndices = (date) => {
     const out = []
     if (!hourly?.time) return out
@@ -129,13 +220,12 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
 
   // Everything the open cover shows about the tapped day.
   const di = expanded ? daily.time.indexOf(expanded) : -1
+  const openRain = di !== -1 ? rains[di] : null
   const openInfo = di !== -1 ? getWeatherInfo(daily.weather_code[di]) : null
   const openIdx = di !== -1 ? dayIndices(expanded) : []
-  const { todayStr, hourStr } = di !== -1 ? placeNow(timezone) : {}
   const isToday = di !== -1 && expanded === todayStr
 
   const openWin = di !== -1 ? dayWindow(hourly, expanded, todayStr, hourStr) : null
-  const openRatings = openWin ? rateActivities(hourly, openWin, airQuality?.hourly) : null
   // The hours on show: a whole day, or today from now on (never fewer than six).
   const ahead = isToday && openWin && openWin.label !== 'Daytime'
   const first = ahead ? openWin.start : openIdx[0] ?? 0
@@ -144,150 +234,90 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
   const metrics = count ? hourMetrics(hourly, first, count, step) : []
   const metric = metrics.find(m => m.id === picked) ?? metrics[0]
 
-  // The high against the day before's.
-  const before = di > 0
-    ? { date: daily.time[di - 1], max: maxTemps[di - 1] }
-    : di === 0 && yesterday?.max != null ? yesterday : null
-  let compare = null
-  if (before?.max != null && maxTemps[di] != null) {
-    const diffF = maxTemps[di] - before.max
-    const d = Math.round(Math.abs(unit === 'C' ? diffF * 5 / 9 : diffF))
-    const dir = d === 0 ? 'same' : direction(diffF)
-    const name = before.date === todayStr ? 'today'
-      : before.date < todayStr ? 'yesterday'
-      : new Date(`${before.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
-    compare = dir === 'same' ? `About the same high as ${name}.` : `${d}° ${dir} than ${name}.`
-  }
-
   // The figures behind each reading, over the hours on show. A whole day uses the
   // forecast's own totals, so they match the list.
   let note = null
+  let openPop = null
   if (metric) {
-    const over = (key) => (hourly[key] ?? []).slice(first, first + count).filter(Number.isFinite)
+    const over = (key, from = first) => (hourly[key] ?? []).slice(from, from + count).filter(Number.isFinite)
     const most = (key) => { const v = over(key); return v.length ? Math.max(...v) : null }
-    const total = (key) => { const v = over(key); return v.length ? v.reduce((a, b) => a + b, 0) : null }
+    const total = (key) => { const v = over(key, first + 1); return v.length ? v.reduce((a, b) => a + b, 0) : null }
     const whole = (key) => (ahead ? null : daily[key]?.[di])
-    const feels = over('apparent_temperature')
-    const hum = over('relative_humidity_2m')
-    const idx = Array.from({ length: count }, (_, i) => first + i)
-    const dew = idx.map(i => dewPointF(hourly.temperature_2m?.[i], hourly.relative_humidity_2m?.[i])).filter(v => v != null)
+    openPop = whole('precipitation_probability_max') ?? most('precipitation_probability')
     note = dayNote(metric.id, {
-      hours: idx.map(i => ({ time: hourly.time[i], temp: hourly.temperature_2m?.[i] })),
-      feelsHigh: feels.length ? Math.max(...feels) : null,
-      feelsLow: feels.length ? Math.min(...feels) : null,
-      pop: whole('precipitation_probability_max') ?? most('precipitation_probability'),
+      pop: openPop,
       precip: whole('precipitation_sum') ?? total('precipitation'),
       snow: whole('snowfall_sum') ?? total('snowfall'),
       wind: whole('wind_speed_10m_max') ?? most('wind_speed_10m'),
       gust: most('wind_gusts_10m'),
       uv: whole('uv_index_max') ?? most('uv_index'),
-      humidity: hum.length ? Math.round(hum.reduce((a, b) => a + b, 0) / hum.length) : null,
-      dew: dew.length ? Math.max(...dew) : null,
-    }, unit, units)
+    }, units)
   }
 
-  const lead = count ? dayLine({ hourly, from: first, to: first + count, live: ahead }) : openInfo?.label
-  const aside = [dayAdvice(openRatings), compare].filter(Boolean).join(' ')
+  const showPop = openPop > 0 && (openPop >= PRECIP_SHOW_AT || precipTier(daily.weather_code[di]) > 0)
   const title = di !== -1 ? dayTitle(expanded, todayStr) : null
   const sunrise = di !== -1 ? clockText(daily.sunrise?.[di]) : null
   const sunset = di !== -1 ? clockText(daily.sunset?.[di]) : null
 
   return (
-    <div className="card card--daily" ref={cardRef}>
-      <div className="section-label">DAILY FORECAST</div>
-      <div className="daily-list">
-        {daily.time.map((date, i) => {
-          if (i >= FIRM_DAYS && !more) return null
-          const info = getWeatherInfo(daily.weather_code[i])
-          const high = toTemp(maxTemps[i], unit)
-          const low = toTemp(minTemps[i], unit)
-          const precip = daily.precipitation_probability_max?.[i] ?? 0
-
-          const barLeft = ((minTemps[i] - weekMin) / range) * 100
-          const barWidth = ((maxTemps[i] - minTemps[i]) / range) * 100
-          const pillWidth = Math.max(barWidth, 8) // keep a capsule even for flat days
-          const pillLeft = Math.min(barLeft, 100 - pillWidth)
-          const pillRight = pillLeft + pillWidth
-
-          const p = precip ?? 0
-          const isExpanded = expanded === date && !asPage
-          return (
-            <div
-              key={date}
-              className={`daily-row daily-row--expand${isExpanded ? ' daily-row--active' : ''}${i >= FIRM_DAYS ? ' daily-row--far' : ''}`}
-              onClick={(e) => openDay(date, e)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== ' ') return
-                e.preventDefault()
-                openDay(date, e)
-              }}
-              role="button"
-              tabIndex={0}
-              aria-expanded={isExpanded}
-            >
-              <span className="daily-icon">
-                <WeatherIcon id={info.icon} alt={info.label} />
-              </span>
-              <span className="daily-day">{formatDay(date)}</span>
-              {/* Only a chance worth planning around gets a number; a dry day stays quiet. */}
-              <span
-                className="daily-precip-badge"
-                aria-label={p >= PRECIP_SHOW_AT ? `${p}% chance of precipitation` : undefined}
-              >
-                {p >= PRECIP_SHOW_AT && (
-                  <>
-                    <Droplet className="daily-precip-drop" aria-hidden="true" />
-                    <span className="daily-precip-num">{p}%</span>
-                  </>
-                )}
-              </span>
-              <span className="daily-lo" style={tempStyle(minTemps[i], colorCoding, 0.4, glow, frost)}>{low}°</span>
-              <div className="daily-range">
-                <div className="bar-fill" style={{
-                  left: `${pillLeft}%`,
-                  width: `${pillRight - pillLeft}%`,
-                  background: colorCoding
-                    ? `linear-gradient(90deg, ${tempInk(minTemps[i])}, ${tempInk(maxTemps[i])})`
-                    : 'var(--daily-bar-bg)',
-                }} />
-              </div>
-              <span className="daily-hi" style={tempStyle(maxTemps[i], colorCoding, 0.4, glow, frost)}>{high}°</span>
-            </div>
-          )
-        })}
+    <div className="card card--daily">
+      <div className="section-label">Daily forecast</div>
+      <div
+        className={`daily-days${tablet ? '' : ' daily-days--phone'}`}
+        style={{ '--shown': shown }}
+        ref={daysRef}
+        onScroll={onDaysScroll}
+      >
+        {daily.time.map(dayColumn)}
       </div>
-      {hasMore && (
-        <button type="button" className="brief-more" onClick={toggleMore} aria-expanded={more}>
-          <span>{more ? 'Less' : 'More'}</span>
-          <ChevronDown size={16} className="brief-more-chevron" aria-hidden="true" />
-        </button>
+      {starts.length > 1 && (
+        <div className="daily-dots" role="group" aria-label="Days shown">
+          {starts.map(start => (
+            <button
+              key={start}
+              type="button"
+              className="daily-dot"
+              onClick={() => showFrom(start)}
+              aria-label={`${dayTitle(daily.time[start]).sub} to ${dayTitle(daily.time[start + shown - 1]).sub}`}
+              aria-current={start === pageStart ? 'true' : undefined}
+            />
+          ))}
+        </div>
       )}
 
       {expanded && di !== -1 && (
         <DetailCover
-          page={asPage}
           variant="daily"
-          coverRef={armCover}
           closing={closing}
-          from={from}
           title={`${title.name}, ${title.sub}`}
           barTitle={title}
-          icon={<WeatherIcon id={openInfo.icon} alt="" />}
-          iconStyle={DAY_ICON_STYLE}
+          barAside={(
+            <div className="day-hero">
+              <span className="day-hero-sky">
+                <span className="day-hero-icon"><WeatherIcon id={openInfo.icon} alt={openInfo.label} /></span>
+                {showPop && (
+                  <span className="day-hero-pop" role="img" aria-label={`${Math.round(openPop)}% chance of precipitation`}>
+                    {Math.round(openPop)}%
+                  </span>
+                )}
+              </span>
+              <span className="day-hero-temps">
+                <span className="day-hero-hi">{toTemp(maxTemps[di], unit)}°</span>
+                <span className="day-hero-lo">{toTemp(minTemps[di], unit)}°</span>
+              </span>
+            </div>
+          )}
           onClose={dismissDay}
           bodyClass="day-cover-body"
         >
-          <div className="day-hero">
-            <span className="day-hero-hi">{toTemp(maxTemps[di], unit)}°</span>
-            <span className="day-hero-lo">{toTemp(minTemps[di], unit)}°</span>
-            {asPage && <span className="day-hero-icon"><WeatherIcon id={openInfo.icon} alt={openInfo.label} /></span>}
-          </div>
-          <div className="day-words">
-            <p className="day-lead">{lead}</p>
-            {aside && <p className="day-aside">{aside}</p>}
-          </div>
           {hoursReady && metric && (
             <div className="day-hours">
+              {openRain?.when && (
+                <p className="day-wet">
+                  <openRain.Icon size={16} aria-hidden="true" />
+                  {[openRain.when, openRain.amount].filter(Boolean).join(', ')}
+                </p>
+              )}
               {metrics.length > 1 && (
                 <HourMetricChips className="day-metrics" metrics={metrics} metric={metric} onPick={setPicked} unit={unit} units={units} />
               )}

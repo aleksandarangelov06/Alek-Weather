@@ -1,116 +1,4 @@
-/* The loading placeholders and what follows. Part of WebApp.css; the parts load in order. */
-
-/* ── Liquid loading: a gradient pool sloshing in the bottom of each placeholder card ── */
-
-.web-shell.loading-screen {
-  --liquid-a: var(--accent);
-  --liquid-b: color-mix(in srgb, var(--accent) 45%, #22d3ee);
-  --liquid-c: color-mix(in srgb, var(--accent) 45%, #a78bfa);
-  --liquid-flow: linear-gradient(110deg, var(--liquid-a), var(--liquid-b), var(--liquid-c), var(--liquid-a));
-  /* One wave, repeated along the surface; the solid layer under it fills the rest. */
-  --liquid-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24' preserveAspectRatio='none'%3E%3Cpath d='M0 12Q30 0 60 12T120 12T180 12T240 12V24H0Z'/%3E%3C/svg%3E");
-}
-
-.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar) {
-  --liquid-lag: 0s;
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-}
-.web-shell.loading-screen .skeleton-card:nth-child(2n) { --liquid-lag: 1.7s; }
-.web-shell.loading-screen .skeleton-card:nth-child(3n) { --liquid-lag: 3.1s; }
-
-.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before,
-.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 70%;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--liquid-flow);
-  background-size: 300% 100%;
-  -webkit-mask: var(--liquid-wave) 0 0 / 240px 24px repeat-x, linear-gradient(#000 0 0) 0 23px / 100% 100% no-repeat;
-  mask: var(--liquid-wave) 0 0 / 240px 24px repeat-x, linear-gradient(#000 0 0) 0 23px / 100% 100% no-repeat;
-}
-
-/* The far wave: fainter, a little higher, rolling the other way. */
-.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before {
-  opacity: 0.16;
-  animation:
-    liquid-wave-back 5.2s linear infinite,
-    liquid-flow 9s ease-in-out infinite alternate,
-    liquid-bob-back 4.6s ease-in-out infinite alternate;
-  animation-delay: calc(var(--liquid-lag) * -1);
-}
-
-/* The near wave, with a soft shine along its surface. */
-.web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after {
-  opacity: 0.3;
-  background:
-    linear-gradient(to bottom, rgb(255 255 255 / 0.45), transparent 28px),
-    var(--liquid-flow);
-  background-size: 100% 100%, 300% 100%;
-  animation:
-    liquid-wave-front 3.4s linear infinite,
-    liquid-flow-front 7s ease-in-out infinite alternate,
-    liquid-bob-front 3.8s ease-in-out infinite alternate;
-  animation-delay: calc(var(--liquid-lag) * -1);
-}
-
-/* The placeholder bars catch the same colours as they shimmer. */
-.web-shell.loading-screen :is(.skeleton-line, .skeleton-circle, .skeleton-tile) {
-  background: linear-gradient(
-    100deg,
-    var(--border) 0 30%,
-    color-mix(in srgb, var(--liquid-a) 35%, var(--border)) 42%,
-    color-mix(in srgb, var(--liquid-b) 35%, var(--border)) 50%,
-    color-mix(in srgb, var(--liquid-c) 35%, var(--border)) 58%,
-    var(--border) 70% 100%
-  );
-  background-size: 250% 100%;
-  animation: liquid-sheen 2.2s ease-in-out infinite;
-}
-
-@keyframes liquid-wave-front {
-  from { -webkit-mask-position: 0 0, 0 23px; mask-position: 0 0, 0 23px; }
-  to   { -webkit-mask-position: 240px 0, 0 23px; mask-position: 240px 0, 0 23px; }
-}
-@keyframes liquid-wave-back {
-  from { -webkit-mask-position: 120px 0, 0 23px; mask-position: 120px 0, 0 23px; }
-  to   { -webkit-mask-position: -120px 0, 0 23px; mask-position: -120px 0, 0 23px; }
-}
-@keyframes liquid-flow {
-  from { background-position: 0% 0; }
-  to   { background-position: 100% 0; }
-}
-@keyframes liquid-flow-front {
-  from { background-position: 0 0, 100% 0; }
-  to   { background-position: 0 0, 0% 0; }
-}
-/* The pool fills to between about a third and two-fifths of the card. */
-@keyframes liquid-bob-front {
-  from { transform: translateY(55%); }
-  to   { transform: translateY(46%); }
-}
-@keyframes liquid-bob-back {
-  from { transform: translateY(44%); }
-  to   { transform: translateY(52%); }
-}
-@keyframes liquid-sheen {
-  from { background-position: 100% 0; }
-  to   { background-position: 0% 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before,
-  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after,
-  .web-shell.loading-screen :is(.skeleton-line, .skeleton-circle, .skeleton-tile) {
-    animation: none;
-  }
-  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::before { transform: translateY(48%); }
-  .web-shell.loading-screen :is(.skeleton-card, .skeleton-web-radar)::after { transform: translateY(52%); }
-}
+/* The Settings page and other late pieces (the loading page is in WebLoadingScreen.css). Part of WebApp.css; the parts load in order. */
 
 /* Sets Home and Settings apart from the forecast pages between them. */
 .web-tabs-divider {
@@ -218,6 +106,7 @@
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+  container: ws / inline-size;
   animation: ws-content-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
@@ -230,21 +119,20 @@
   padding: 2px 4px 0;
 }
 
-.ws-groups {
-  columns: 420px 2;
-  column-gap: 16px;
-  margin-bottom: -16px;
+.ws-cols {
+  display: grid;
+  gap: 16px;
+  align-items: start;
 }
-
-/* Two classes, to outrank .ws-group's margin-bottom: 0 further down. */
-.ws-content .ws-groups > * {
-  break-inside: avoid;
-  margin-bottom: 16px;
+.ws-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
-
-.ws-groups > :only-child,
-.ws-groups > .ws-footer {
-  column-span: all;
+/* By the room beside the list, not the window's. */
+@container ws (min-width: 820px) {
+  .ws-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .ws-content-title {
@@ -335,24 +223,44 @@
 .ws-group-title {
   margin: 0;
   padding: 16px 22px 4px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 1.1px;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text-primary);
 }
 
 .ws-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 32px;
-  padding: 16px 22px;
+  gap: 24px;
+  padding: 13px 22px;
 }
 
-.ws-row + .ws-row {
+.ws-row + :is(.ws-row, .ws-sources) {
   border-top: 1px solid var(--border);
 }
+
+.ws-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.ws-row--stack .settings-options { flex: 1; }
+
+/* The words flip the switch too. */
+.ws-row--toggle:not(.settings-row--disabled) .ws-row-text { cursor: pointer; }
+
+.ws-sources { margin: 0; padding: 6px 22px 14px; }
+.ws-sources > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 6px 0;
+  font-size: 13.5px;
+}
+.ws-sources dt { color: var(--text-primary); }
+.ws-sources dd { margin: 0; }
 
 .ws-row-text {
   min-width: 0;
@@ -360,18 +268,23 @@
 }
 
 .ws-row-label {
-  font-size: 15px;
-  font-weight: 600;
+  display: block;
+  font-size: 14.5px;
+  font-weight: 550;
   color: var(--text-primary);
 }
 
 .ws-row-desc {
+  display: block;
   margin-top: 3px;
   max-width: 440px;
   font-size: 13px;
   line-height: 1.45;
   color: var(--text-secondary);
 }
+
+.ws-group-desc { margin: 0; padding: 0 22px 4px; }
+.ws-group .color-key { padding-inline: 22px; }
 
 .ws-row-control {
   flex-shrink: 0;
@@ -424,14 +337,6 @@
   background: var(--cond-red, #dc2626);
   border-color: var(--cond-red, #dc2626);
   color: #fff;
-}
-
-.ws-about-desc {
-  margin: 0;
-  padding: 18px 22px;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--text-secondary);
 }
 
 .ws-api-url {

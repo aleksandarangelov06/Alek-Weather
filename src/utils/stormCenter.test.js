@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alertFacts, analyzeStorm, sortAlerts, stormCenterAlert, stormCenterState, stormPrecip, stormUrgency } from './stormCenter'
+import { alertFacts, analyzeStorm, eventSign, sortAlerts, stormCenterAlert, stormCenterState, stormPrecip, stormUrgency } from './stormCenter'
 
 function forecast({ codes, gusts = [], pops = [], cape = [], snowfall = [] }) {
   const n = codes.length
@@ -40,7 +40,7 @@ describe('analyzeStorm', () => {
   })
 
   it('puts snow on the snow tile, not the rain tile', () => {
-    const weather = forecast({ codes: [75, 75, 73], pops: [100, 100, 90], snowfall: [0.5, 0.6, 0.3] })
+    const weather = forecast({ codes: [75, 75, 73, 3], pops: [100, 100, 90, 0], snowfall: [0.2, 0.5, 0.6, 0.3] }) // the first fell before now
     const s = analyzeStorm({ weather, alerts: [], liveCode: 75, start: 0 })
     expect(s.hazards.snow.score).toBeGreaterThan(0)
     expect(s.hazards.rain.score).toBe(0)
@@ -120,6 +120,19 @@ describe('sortAlerts', () => {
       'Severe Thunderstorm Warning', 'Flood Watch', 'Wind Advisory',
     ])
   })
+  it('leads with a tornado, then goes by severity and what ends soonest', () => {
+    const sorted = sortAlerts([
+      alert('Flood Warning', 'Severe'),
+      alert('Severe Thunderstorm Warning', 'Severe', { ends: '2026-12-23T06:00:00Z' }),
+      alert('Flash Flood Warning', 'Severe', { ends: '2026-12-23T05:00:00Z' }),
+      alert('Extreme Wind Warning', 'Extreme'),
+      alert('Tornado Watch', 'Extreme'), alert('Tornado Warning', 'Severe'),
+    ])
+    expect(sorted.map((a) => a.properties.event)).toEqual([
+      'Tornado Warning', 'Extreme Wind Warning', 'Flash Flood Warning', 'Severe Thunderstorm Warning',
+      'Flood Warning', 'Tornado Watch',
+    ])
+  })
 })
 
 describe('alertFacts', () => {
@@ -155,6 +168,15 @@ describe('false alarms', () => {
     expect(stormCenterAlert([alert('Winter Storm Warning')])).toBeNull()
     expect(stormCenterAlert([alert('High Wind Warning')])).toBeNull()
     expect(stormCenterAlert([alert('Coastal Flood Warning', 'Extreme')])).toBeNull()
+  })
+
+  it('takes a tornado watch as something to be ready for, though the NWS rates it extreme', () => {
+    const watch = alert('Tornado Watch', 'Extreme')
+    expect(stormCenterAlert([watch])).toBeNull()
+    const s = stormCenterState({ weather: forecast({ codes: [3, 3, 3] }), alerts: [watch], liveCode: 3, start: 0 })
+    expect(s).toMatchObject({ mode: 'ahead', label: 'Tornado Watch' })
+    expect(s.level.label).toBe('Moderate')
+    expect(stormUrgency(s)).toBe('ahead')
   })
 
   it('leads with the storm alert over a higher-tier non-storm one', () => {
@@ -214,4 +236,18 @@ describe('stormPrecip', () => {
     const p = stormPrecip({ hourly: hourly([0.01, 0.02]), toMs, start: 0, end: 2 * H, now: H })
     expect(p.rain).toBeNull()
   })
+})
+
+describe('eventSign', () => {
+  it.each([
+    ['Tornado Warning', 'tornado'],
+    ['Severe Thunderstorm Warning', 'thunder'],
+    ['Hurricane Warning', 'hurricane'],
+    ['Storm Surge Watch', 'hurricane'],
+    ['Blizzard Warning', 'snow'],
+    ['Ice Storm Warning', 'ice'],
+    ['Flash Flood Warning', 'flood'],
+    ['High Wind Warning', 'wind'],
+    ['Dust Storm Warning', 'wind'],
+  ])('%s is %s', (event, sign) => expect(eventSign(event)).toBe(sign))
 })

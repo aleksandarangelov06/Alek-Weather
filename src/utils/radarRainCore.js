@@ -43,12 +43,12 @@ function snowWetness(tempF) {
   return Math.max(0, Math.min(1, (tempF - POWDER_F) / (WET_F - POWDER_F)))
 }
 
-export function classifyMask(px, mw, mh, ramp, place, fb) {
+export function classifyMask(px, mw, mh, place, fb) {
   const mask = new Float32Array(mw * mh)
   let echo = false
   for (let i = 0, j = 0; i < mask.length; i++, j += 4) {
     if (px[j + 3] < ECHO_MIN_ALPHA) continue
-    mask[i] = strengthOf(colorDbz(px[j], px[j + 1], px[j + 2], ramp))
+    mask[i] = strengthOf(colorDbz(px[j], px[j + 1], px[j + 2]))
     echo = true
   }
   const kind = new Uint8Array(mw * mh) // 1 = snow

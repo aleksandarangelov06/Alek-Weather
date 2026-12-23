@@ -3,6 +3,7 @@ import { Bookmark, RefreshCw, House } from 'lucide-react'
 import { getWeatherInfo, liveWeatherCode, toTemp, tempStyle } from '../utils/weatherCodes'
 import { WeatherIcon } from './WeatherIcon'
 import { haptic } from '../utils/haptics'
+import { placeName } from '../utils/location'
 
 // Hold time to set the current location as home (matched by the CSS fill).
 const HOME_HOLD_MS = 700
@@ -82,10 +83,21 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
   const hi = daily?.temperature_2m_max?.[0]
   const lo = daily?.temperature_2m_min?.[0]
   const hasRange = Number.isFinite(hi) && Number.isFinite(lo)
-  const locationLine = [
-    location.name,
-    location.admin1 && location.admin1 !== location.name ? location.admin1 : null,
-  ].filter(Boolean).join(', ')
+  const locationLine = placeName(location)
+
+  const updated = (
+    <div className="current-updated">
+      <UpdatedText date={lastUpdated} />
+      <button
+        className={`refresh-btn ${loading ? 'spinning' : ''}`}
+        onClick={onRefresh}
+        aria-label="Refresh weather"
+        disabled={loading}
+      >
+        <RefreshCw size={13} />
+      </button>
+    </div>
+  )
 
   return (
     <div className="card current-card">
@@ -126,8 +138,9 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
         // The temperature on the left; the sky, its name and today's range beside it.
         <div className="current-hero">
           <div className="current-hero-main">
-            <div className="current-temp" ref={tempRef} style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
+            <div className="current-temp" data-lead={String(temp)[0]} ref={tempRef} style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
             {feelsApart && <div className="current-feels current-hero-feels">Feels like {feelsLike}°{unit}</div>}
+            {updated}
           </div>
           <div className="current-hero-side">
             <div className="current-icon"><WeatherIcon id={info.icon} alt={info.label} /></div>
@@ -147,17 +160,7 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
         </>
       )}
       {!compact && <div className="current-feels">Feels like {feelsLike}°{unit}</div>}
-      <div className="current-updated">
-        <UpdatedText date={lastUpdated} />
-        <button
-          className={`refresh-btn ${loading ? 'spinning' : ''}`}
-          onClick={onRefresh}
-          aria-label="Refresh weather"
-          disabled={loading}
-        >
-          <RefreshCw size={13} />
-        </button>
-      </div>
+      {!compact && updated}
       {children}
     </div>
   )

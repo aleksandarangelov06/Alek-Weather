@@ -35,12 +35,13 @@ export function buildHours(weather, radarClear) {
       temp: k === 0 && Number.isFinite(current.temperature_2m) ? current.temperature_2m : hourly.temperature_2m[i],
       feels: k === 0 && Number.isFinite(current.apparent_temperature) ? current.apparent_temperature : hourly.apparent_temperature?.[i],
       pop: hourly.precipitation_probability?.[i] ?? 0,
-      amount: hourly.precipitation?.[i] ?? 0,
+      // Stamped at the end of the hour they fell in.
+      amount: hourly.precipitation?.[i + 1] ?? 0,
       wind: k === 0 && Number.isFinite(current.wind_speed_10m) ? current.wind_speed_10m : hourly.wind_speed_10m?.[i],
       gust: hourly.wind_gusts_10m?.[i],
       dir: hourly.wind_direction_10m?.[i],
       uv: hourly.uv_index?.[i],
-      snow: hourly.snowfall?.[i] ?? 0,
+      snow: hourly.snowfall?.[i + 1] ?? 0,
       humidity: hourly.relative_humidity_2m?.[i],
     })
   }

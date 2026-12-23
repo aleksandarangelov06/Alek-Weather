@@ -42,10 +42,24 @@ function BittenApple() {
   )
 }
 
-function DegreeMark() {
+function AlekWeatherLogo() {
+  return <img className="sca sca-default" src={`${import.meta.env.BASE_URL}logo-transparent.svg`} alt="" />
+}
+
+// Web: a laptop opens and the weather comes up on its screen.
+function Laptop() {
   return (
-    <svg className="sca sca-default" viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="24" />
+    <svg className="sca sca-web" viewBox="0 0 100 100" aria-hidden="true">
+      <g className="sca-laptop">
+        <g className="sca-lid">
+          <rect className="sca-lid-case" x="17" y="20" width="66" height="47" rx="5" />
+          <rect className="sca-lid-screen" x="21" y="24" width="58" height="39" rx="2" />
+          <circle className="sca-lid-sun" cx="45" cy="39" r="7.5" />
+          <path className="sca-lid-cloud" d="M43 54 a5.5 5.5 0 0 1 -0.6 -11 A8 8 0 0 1 57.6 42 a6.1 6.1 0 0 1 1 12 Z" />
+        </g>
+        <path className="sca-laptop-base" d="M8 68 H92 V70 a6 6 0 0 1 -6 6 H14 a6 6 0 0 1 -6 -6 Z" />
+        <path className="sca-laptop-notch" d="M42 68 H58 a3 3 0 0 1 -3 3 H45 a3 3 0 0 1 -3 -3 Z" />
+      </g>
     </svg>
   )
 }
@@ -68,7 +82,8 @@ function TestingSky() {
 
 export function StyleCoverArt({ to }) {
   if (to === 'testing') return <TestingSky />
-  if (to === 'default') return <DegreeMark />
+  if (to === 'default') return <AlekWeatherLogo />
+  if (to === 'web') return <Laptop />
   if (to === 'android') return <AndroidRobot />
   if (to === 'ios') return <BittenApple />
   return null

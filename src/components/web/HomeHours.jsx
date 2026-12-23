@@ -7,19 +7,21 @@ import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import { hourLabel, weekdayLabel } from './webData'
 import { PAD_L, PAD_R, buildHours, formatClock, hoursFrom, whenLabel } from './hoursData'
 
-const H = 236
 const PLOT_TOP = 30     // room for the day names above the curve
-const TEMP_BOTTOM = 148
-const BAR_TOP = 162
-const BAR_BOTTOM = 200
-const AXIS_Y = 220
+const NOW_ROOM = 60      // kept clear beside "Now" for its own label and icon
 
-// The next 48 hours as one chart that fits the page: the temperature as a line,
+// The next 48 hours (or `limit`) as one chart that fits the page: the temperature as a line,
 // the chance of precipitation as bars under it, night shaded. Pointing at it (or
-// arrow keys, once it has focus) picks an hour and shows that hour in full.
+// arrow keys, once it has focus) picks an hour and shows that hour in full. `grow` makes it
+// that much taller.
 export function HourGraph({
-  weather, unit, units, colorCoding, radarClear, icons = false, sun = false, cursor: heldCursor, onCursor,
+  weather, unit, units, colorCoding, radarClear, limit = 48, icons = false, sun = false, cursor: heldCursor, onCursor, grow = 0,
 }) {
+  const TEMP_BOTTOM = 148 + Math.round(grow * 0.7)
+  const BAR_TOP = TEMP_BOTTOM + 20
+  const BAR_BOTTOM = 232 + grow
+  const AXIS_Y = BAR_BOTTOM + 20
+  const H = BAR_BOTTOM + 36
   const { timezone } = weather
   const [ref, width] = useMeasure()
   // The hour picked, here or (with onCursor) shared with a graph beside it.
@@ -29,7 +31,7 @@ export function HourGraph({
   const [keyed, setKeyed] = useState(false)
   const gradId = useId().replace(/:/g, '')
 
-  const hours = buildHours(weather, radarClear)
+  const hours = buildHours(weather, radarClear).slice(0, limit)
   const n = hours.length
   if (n < 2) return null
 
@@ -50,6 +52,11 @@ export function HourGraph({
   // Hour labels every 3 hours when there's room for them, every 6 when not.
   const every = step * 3 >= 46 ? 3 : 6
   const hourOf = (h) => +h.time.slice(11, 13)
+  // A day's worth has room for a temperature at every hour label, and the chance under it.
+  const roomy = n <= 25
+  const labelEvery = roomy ? every : 6
+
+  const clearOfNow = (h) => h.k * step >= NOW_ROOM
 
   // Night, as runs of hours.
   const nights = []
@@ -62,6 +69,8 @@ export function HourGraph({
   const edgeX = (k) => Math.min(PAD_L + plotW, Math.max(PAD_L, x(k) - step / 2))
 
   const barW = Math.max(2, Math.min(14, step * 0.62))
+  // A bar's left (or right) edge. The first and last stop where the chart does.
+  const barX = (k, right = 0) => Math.min(PAD_L + plotW, Math.max(PAD_L, x(k) + (right ? barW : -barW) / 2))
   const pick = (k) => setCursor(Math.max(0, Math.min(n - 1, k)))
   const at = cursor != null ? hours[cursor] : null
 
@@ -111,7 +120,7 @@ export function HourGraph({
       className="wh-graph"
       tabIndex={0}
       role="group"
-      aria-label="Temperature and chance of precipitation over the next 48 hours. Use the left and right arrow keys to read each hour."
+      aria-label="Temperature and chance of precipitation over the next hours. Use the left and right arrow keys to read each hour."
       onPointerMove={onPointerMove}
       onPointerLeave={() => { if (!keyed) setCursor(null) }}
       onKeyDown={onKeyDown}
@@ -120,7 +129,7 @@ export function HourGraph({
     >
       {icons && width > 0 && (
         <div className="wh-graph-icons" aria-hidden="true">
-          {hours.map((h) => (h.k === 0 || hourOf(h) % every === 0 ? (
+          {hours.map((h) => (h.k === 0 || (hourOf(h) % every === 0 && clearOfNow(h)) ? (
             <span key={h.k} className={h.k === 0 ? 'is-now' : undefined} style={{ left: `${x(h.k)}px` }}>
               <WeatherIcon id={getWeatherInfo(h.code, h.night).icon} alt="" />
             </span>
@@ -177,19 +186,25 @@ export function HourGraph({
             <rect
               key={`p${h.k}`}
               className="wh-graph-bar"
-              x={x(h.k) - barW / 2}
+              x={barX(h.k)}
               y={BAR_BOTTOM - (h.pop / 100) * (BAR_BOTTOM - BAR_TOP)}
-              width={barW}
+              width={barX(h.k, 1) - barX(h.k)}
               height={(h.pop / 100) * (BAR_BOTTOM - BAR_TOP)}
               rx={Math.min(2, barW / 2)}
               style={{ opacity: 0.35 + 0.65 * (h.pop / 100) }}
             />
           ) : null))}
 
+          {roomy && hours.map((h) => (hourOf(h) % every === 0 && clearOfNow(h) && h.pop >= 20 ? (
+            <text key={`c${h.k}`} className="wh-graph-pop" x={x(h.k)} y={BAR_BOTTOM - (h.pop / 100) * (BAR_BOTTOM - BAR_TOP) - 4} textAnchor="middle">
+              {h.pop}%
+            </text>
+          ) : null))}
+
           <path d={area} fill={`url(#${gradId}-line)`} mask={`url(#${gradId}-mask)`} />
           <path d={line} className="wh-graph-line" stroke={`url(#${gradId}-line)`} />
 
-          {hours.map((h) => (hourOf(h) % 6 === 0 && h.k > 0 && h.k < n - 1 ? (
+          {hours.map((h) => (hourOf(h) % labelEvery === 0 && clearOfNow(h) && h.k < n - 1 ? (
             <text key={`t${h.k}`} className="wh-graph-temp" x={x(h.k)} y={y(display[h.k]) - 9} textAnchor="middle">
               {display[h.k]}°
             </text>
@@ -197,7 +212,7 @@ export function HourGraph({
 
           <circle className="wh-graph-now" cx={x(0)} cy={y(display[0])} r="4" />
 
-          {hours.map((h) => (h.k === 0 || hourOf(h) % every === 0 ? (
+          {hours.map((h) => (h.k === 0 || (hourOf(h) % every === 0 && clearOfNow(h)) ? (
             <text
               key={`x${h.k}`}
               className={`wh-graph-hour${h.k === 0 ? ' wh-graph-hour--now' : ''}`}

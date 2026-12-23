@@ -139,6 +139,9 @@ export const RADAR_SENSITIVITY = {
 // Under this a faint echo over the spot is haze, clutter or rain drying up on
 // the way down: nothing reaching the ground.
 export const FAINT_FLOOR_DBZ = 10
+// Snow reflects far less than rain: light snow often reads under 10 dBZ. Forecast snow
+// stands under any echo, unless a nearby station reports it dry.
+const SNOW_FAINT_FLOOR_DBZ = 0
 
 export function radarSensitivity() {
   try {
@@ -179,7 +182,7 @@ export function sweepVerdict(points, threshold, clearThreshold = threshold, shee
 // so (not a station or a warning). Then, at levels where overheadWins, what the
 // radar sees overhead beats it even when it can't make a full call: nothing
 // overhead is dry, and a faint echo is precipitation only as heavy as the echo.
-export function radarVerdict(obs, { snowy = false, sensitivity = radarSensitivity(), forecastPrecip = false } = {}) {
+export function radarVerdict(obs, { snowy = false, sensitivity = radarSensitivity(), forecastPrecip = false, stationDry = false } = {}) {
   const none = { clear: null, dbz: null, trend: null, reason: null }
   if (!obs) return none
   if (obs.source !== 'mrms') {
@@ -213,7 +216,8 @@ export function radarVerdict(obs, { snowy = false, sensitivity = radarSensitivit
     const overhead = reason === 'ending' ? newest.reason : reason
     if (overhead === 'dry' || overhead === 'nearby') clear = true
     else if (overhead === 'faint') {
-      if (newest.faintDbz < FAINT_FLOOR_DBZ) clear = true
+      const floor = snowy && !stationDry ? SNOW_FAINT_FLOOR_DBZ : FAINT_FLOOR_DBZ
+      if (newest.faintDbz < floor) clear = true
       else { clear = false; dbz = newest.faintDbz }
     }
   }

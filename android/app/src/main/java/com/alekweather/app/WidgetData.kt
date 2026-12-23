@@ -52,7 +52,7 @@ object WidgetData {
 
         var nwsHourly = false
         try {
-            nwsHourly = NwsForecast.overlay(data, lat, lon, zone) { url -> httpGet(url, nws = true) }
+            nwsHourly = NwsForecast.overlay(data, lat, lon, zone, measured = true) { url -> httpGet(url, nws = true) }
         } catch (e: Exception) {
             // Outside the US, or the NWS is down: Open-Meteo stands.
         }

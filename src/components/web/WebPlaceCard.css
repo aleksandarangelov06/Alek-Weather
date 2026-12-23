@@ -1,15 +1,31 @@
-/* The place card at the top left of the tab bar, in the same glass as the
-   map's cards (MapHome.css holds the shared tokens, switches and rows). */
+/* The logo and any alert at the top left of the tab bar and the place card at
+   its top right, so both ends always hold something. The pills are in the same glass as the map's cards (MapHome.css holds the shared tokens, switches and rows). */
 
 .wp {
   position: absolute;
   z-index: 8;
-  left: max(clamp(14px, 3.4vw, 48px), var(--sa-left, 0px));
+  right: max(clamp(14px, 3.4vw, 48px), var(--sa-right, 0px));
   top: var(--wp-top, 16px);
   height: var(--wp-h, 52px);
   max-width: var(--wp-room, 320px);
   display: flex;
   animation: web-tabs-in 0.28s ease both;
+}
+
+/* Only there to say the card is leaving (WebPlaceCard): no box of its own. */
+.wp-hold { display: contents; }
+.wp-hold.is-leaving > .wp {
+  pointer-events: none;
+  transform-origin: right center;
+  animation: wp-out 0.4s both;
+}
+.wp-hold[data-bare] .wp-now { display: none; }
+
+/* A small swell, then away, like the tabs beside it. */
+@keyframes wp-out {
+  0%   { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  35%  { opacity: 1; transform: scale(1.06); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  100% { opacity: 0; transform: translateX(16px) scale(0.5); }
 }
 
 .wp-card {
@@ -94,20 +110,22 @@
 }
 .wp.is-open .wp-chev { rotate: 180deg; }
 
-/* Less room beside the tabs: the name alone, then the pin alone. */
+/* Less room beside the tabs: no temperature, then the name alone, then the pin alone. */
+.wp--meta .wp-now { display: none; }
 .wp--name :is(.wp-meta, .wp-now) { display: none; }
 /* On Home with the forecast cards open, Right now sits just below: the
    reading there is enough. Folded, or on another page, the card shows it. */
-.app--web-radar:has(.wm:not(.wm--dock-closed)) .wp-now { display: none; }
+.app--web-radar:has(.wm--dock-open) .wp-now { display: none; }
 .wp--icon :is(.wp-text, .wp-now, .wp-chev) { display: none; }
 .wp--icon .wp-card { padding: 0 7px; }
+.wp--icon { max-width: none; }
 
 /* ---- The menu ---------------------------------------------------------- */
 
 .wp-menu {
   position: absolute;
   top: calc(100% + 8px);
-  left: 0;
+  right: 0;
   width: 290px;
   box-sizing: border-box;
   padding: 12px;
@@ -120,8 +138,14 @@
   scrollbar-width: thin;
   color: var(--text-primary);
   animation: wm-pop-in 0.2s var(--wm-ease) both;
-  transform-origin: top left;
+  transform-origin: top right;
 }
+
+.wp-menu.is-leaving {
+  pointer-events: none;
+  animation: wp-menu-out 0.16s ease-in both;
+}
+@keyframes wp-menu-out { to { opacity: 0; scale: 0.94; } }
 
 .wp-kicker {
   margin: 10px 4px 4px;
@@ -176,75 +200,80 @@
 @media (prefers-reduced-motion: reduce) {
   .wp,
   .wp-menu { animation: none; }
+  /* Over at once, but still run: their end is what takes them off the page. */
+  .wp-hold.is-leaving > .wp,
+  .wp-menu.is-leaving { animation-duration: 1ms; }
   .wp-spin { animation: none; }
 }
 
-/* ---- Alek Weather, at the top right ---------------------------------------- */
+/* ---- The Alek Weather logo, at the top left --------------------------------- */
 
 .wb {
   position: absolute;
   z-index: 8;
-  right: max(clamp(14px, 3.4vw, 48px), var(--sa-right, 0px));
+  left: max(clamp(14px, 3.4vw, 48px), var(--sa-left, 0px));
   top: var(--wp-top, 16px);
   height: var(--wp-h, 52px);
-  max-width: var(--wp-room, 260px);
   display: flex;
+  align-items: center;
   animation: web-tabs-in 0.28s ease both;
 }
 .wb--none { visibility: hidden; }
 
-.wb-card {
+.wb-btn {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 9px;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 0 18px 0 8px;
-  border-radius: 999px;
+  height: 44px;
+  padding: 0 1px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
   color: var(--text-primary);
   font: inherit;
   cursor: pointer;
-  transition: scale 0.15s, border-color 0.15s;
+  transition: scale 0.15s;
 }
-.wb-card:hover { border-color: color-mix(in srgb, var(--text-primary) 22%, transparent); }
-.wb-card:active { scale: 0.97; }
-.wb-card:disabled { cursor: default; scale: none; }
-.wb-card:focus-visible {
+/* On a sky the name is on the sky itself, so it goes white. */
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest):not(.app--web-radar) .wb-btn { color: #fff; }
+.wb-btn:active { scale: 0.94; }
+.wb-btn:disabled { cursor: default; scale: none; }
+.wb-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+@media (hover: hover) and (pointer: fine) {
+  .wb-btn:not(:disabled):hover .wb-logo { scale: 1.06; }
+}
+
+.wb-name {
+  font-family: var(--font-display), var(--font);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  animation: wb-name-in 0.25s ease both;
+}
+.wb-name b { font-weight: 800; }
+@keyframes wb-name-in { from { opacity: 0; } }
+.wb--logo .wb-name,
+.wb--tight .wb-name,
+.app-header:has(.wal) .wb-name { display: none; }
 
 .wb-logo {
   display: grid;
-  place-items: center;
+  width: 42px;
+  height: 42px;
+  /* No pill behind it, so it lifts itself off the sky or the map. */
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.3));
   flex-shrink: 0;
-  width: calc(var(--wp-h, 52px) - 14px);
-  height: calc(var(--wp-h, 52px) - 14px);
-  max-width: 40px;
-  max-height: 40px;
-  /* The art sits low in its box: this centers it. */
-  translate: 0 -1.5px;
+  transition: scale 0.15s;
 }
-.wb-logo { position: relative; }
 .wb-logo img {
   grid-area: 1 / 1;
   width: 100%;
   height: 100%;
-}
-/* A warm halo behind the logo, lit on hover. */
-.wb-logo::before {
-  content: '';
-  grid-area: 1 / 1;
-  width: 150%;
-  height: 150%;
-  z-index: -1;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, #ffc533 42%, transparent) 0%, transparent 68%);
-  opacity: 0;
-  scale: 0.5;
-  transition: opacity 0.3s ease, scale 0.45s cubic-bezier(0.34, 1.5, 0.64, 1);
-  pointer-events: none;
 }
 .wb-img--moon { display: none; }
 [data-theme="dark"] .wb:not(.wb--day) .wb-img--sun { display: none; }
@@ -257,243 +286,118 @@
 .wb--night .wb-img--sun { display: none; }
 .wb--night .wb-img--moon { display: block; }
 
-/* Hover: the logo hops up on a spring and settles a little raised, the halo
-   comes up behind it and the name leans in. */
-@media (hover: hover) and (pointer: fine) {
-  .wb-card:not(:disabled):hover .wb-logo img { animation: wb-hop 0.65s cubic-bezier(0.3, 0.7, 0.4, 1) both; }
-  .wb-card:not(:disabled):hover .wb-logo::before { opacity: 1; scale: 1; }
-  .wb-card:not(:disabled):hover .wb-name { translate: 2px 0.8px; }
-}
-.wb-name { transition: translate 0.35s cubic-bezier(0.34, 1.5, 0.64, 1); }
-@keyframes wb-hop {
-  0%   { translate: 0 0;     rotate: 0deg;   scale: 1; }
-  30%  { translate: 0 -5px;  rotate: -12deg; scale: 1.14; }
-  55%  { translate: 0 1px;   rotate: 5deg;   scale: 0.97; }
-  75%  { translate: 0 -2.5px; rotate: -2deg; scale: 1.08; }
-  100% { translate: 0 -1.5px; rotate: 0deg;  scale: 1.06; }
-}
 /* A click: one full turn, the way back to the start. */
-.wb-card .wb-logo.is-spin img,
-.wb-card:not(:disabled):hover .wb-logo.is-spin img { animation: wb-spin 0.7s cubic-bezier(0.45, 0, 0.2, 1) both; }
+.wb-logo.is-spin { animation: wb-spin 0.7s cubic-bezier(0.45, 0, 0.2, 1); }
 @keyframes wb-spin {
-  0%   { rotate: 0deg;   scale: 1.06; }
   40%  { scale: 0.86; }
-  100% { rotate: 360deg; scale: 1.06; }
+  100% { rotate: 360deg; }
 }
 
-.wb-name {
-  font-family: var(--font-display), var(--font);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.3px;
-  white-space: nowrap;
-  /* The capitals' middle on the pill's, level with the tab names. */
-  translate: 0 0.8px;
-}
-.wb-name b { font-weight: 800; }
+/* ---- The alerts in effect, beside the logo ---------------------------------- */
 
-.wb-card { position: relative; isolation: isolate; overflow: hidden; }
-
-.wb--logo .wb-name { display: none; }
-.wb--logo .wb-card { padding: 0 7px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .wb { animation: none; }
-  .wb-fx, .wb-fx i, .wb-fx::before, .wb-card::after,
-  .wb-logo img,
-  .wb-logo.is-spin img { animation: none !important; }
-  .wb-logo::before, .wb-name { transition: none; }
-  .wb-logo img { transition: none; }
-}
-
-/* ---- The logo's weather -------------------------------------------------------
-   Drawn over the logo box (38px or so): the sun at about 38% 38% of it and the
-   cloud across its lower right, as in the logo files. */
-.wb-fx {
+.wal {
   position: absolute;
-  inset: 0;
+  z-index: 8;
+  /* Past the logo (.wb, 44px) and a gap. */
+  left: calc(max(clamp(14px, 3.4vw, 48px), var(--sa-left, 0px)) + 54px);
+  top: var(--wp-top, 16px);
+  height: var(--wp-h, 52px);
+  max-width: min(var(--wp-room, 300px), 300px);
+  display: flex;
+  transform-origin: left center;
+  animation: wal-in 0.5s both;
+}
+.wal--icon { max-width: none; }
+/* No room for both: an alert matters more than the logo. */
+.app-header:has(.wal) .wb--tight { visibility: hidden; }
+.app-header:has(:is(.wb--tight, .wb--none)) .wal { left: max(clamp(14px, 3.4vw, 48px), var(--sa-left, 0px)); }
+.wal.is-leaving {
   pointer-events: none;
+  animation: wal-out 0.4s both;
 }
-.wb-fx i { position: absolute; display: block; }
+/* In and out with a bounce, like the tabs. */
+@keyframes wal-in {
+  0%   { opacity: 0; transform: translateX(-16px) scale(0.5); animation-timing-function: ease-out; }
+  55%  { opacity: 1; transform: scale(1.06); animation-timing-function: ease-in-out; }
+  80%  { transform: scale(0.98); animation-timing-function: ease-in-out; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes wal-out {
+  0%   { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  35%  { opacity: 1; transform: scale(1.06); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  100% { opacity: 0; transform: translateX(-16px) scale(0.5); }
+}
 
-/* Sun: a slow wheel of light round the sun and a warm breath behind it. */
-.wb--sun .wb-fx::before {
-  content: '';
-  position: absolute;
-  left: 38%;
-  top: 38%;
-  width: 120%;
-  height: 120%;
-  translate: -50% -50%;
-  z-index: -1;
-  border-radius: 50%;
+.wal-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 16px 0 14px;
+  border-radius: 999px;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: scale 0.15s;
+}
+.wal-card:active { scale: 0.97; }
+.wal-card:disabled { cursor: default; scale: none; }
+.wal--failed { --wal: var(--text-secondary); --wal-fill: 0%; }
+.wal-card:focus-visible {
+  outline: 2px solid var(--wal);
+  outline-offset: 2px;
+}
+/* The alert's color, stronger for a warning. :root and the doubled classes
+   outrank the shared glass rules (WebApp.css). */
+:root .wal .wal-card.aw-glass {
+  border-color: color-mix(in srgb, var(--wal) 65%, transparent);
   background:
-    radial-gradient(circle, color-mix(in srgb, #ffc533 38%, transparent) 0 22%, transparent 58%),
-    repeating-conic-gradient(color-mix(in srgb, #ffd54a 30%, transparent) 0 6deg, transparent 6deg 30deg);
-  -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%);
-  mask: radial-gradient(circle, #000 30%, transparent 70%);
-  animation: wb-turn 16s linear infinite, wb-breathe 4s ease-in-out infinite;
-}
-@keyframes wb-turn { to { rotate: 360deg; } }
-@keyframes wb-breathe {
-  0%, 100% { opacity: 0.55; }
-  50%      { opacity: 1; }
-}
-
-/* Clear or partly cloudy at night: stars twinkling round the moon. */
-.wb--stars .wb-fx i {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 4px rgba(255, 255, 255, 0.9);
-  animation: wb-twinkle 2.6s ease-in-out infinite;
-  animation-delay: calc(var(--i) * -0.7s);
-}
-.wb--stars .wb-fx i:nth-child(1) { left: 74%; top: 6%; }
-.wb--stars .wb-fx i:nth-child(2) { left: 90%; top: 30%; width: 2px; height: 2px; }
-.wb--stars .wb-fx i:nth-child(3) { left: 2%;  top: 70%; width: 2px; height: 2px; }
-.wb--stars .wb-fx i:nth-child(4) { left: 60%; top: -6%; }
-@keyframes wb-twinkle {
-  0%, 100% { opacity: 0.15; scale: 0.6; }
-  50%      { opacity: 1;    scale: 1.15; }
-}
-
-/* Overcast: the logo drifts and a second cloud slides by behind it. */
-.wb--cloud .wb-img { animation: wb-drift 7s ease-in-out infinite; }
-@keyframes wb-drift {
-  0%, 100% { translate: -1.5px 0; }
-  50%      { translate: 1.5px 0; }
-}
-.wb--cloud .wb-fx i {
-  left: 0;
-  top: 18%;
-  width: 70%;
-  height: 34%;
-  z-index: -1;
-  border-radius: 999px;
-  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, #dfe6f0 55%, transparent), transparent 70%);
-  animation: wb-pass 9s linear infinite;
-}
-@keyframes wb-pass {
-  0%   { translate: -90% 0; opacity: 0; }
-  20%  { opacity: 1; }
-  80%  { opacity: 1; }
-  100% { translate: 120% 0; opacity: 0; }
-}
-
-/* Fog: two bands of haze sliding across, one each way. */
-.wb--fog .wb-fx { inset: 0 -40%; }
-.wb--fog .wb-fx i {
-  left: 0;
-  width: 100%;
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, #e6ebf0 70%, transparent) 30%, color-mix(in srgb, #e6ebf0 70%, transparent) 70%, transparent);
-  animation: wb-haze 5s ease-in-out infinite alternate;
-}
-.wb--fog .wb-fx i:nth-child(1) { top: 62%; }
-.wb--fog .wb-fx i:nth-child(2) { top: 80%; animation-direction: alternate-reverse; animation-duration: 6.5s; }
-@keyframes wb-haze {
-  from { translate: -18% 0; opacity: 0.55; }
-  to   { translate: 18% 0;  opacity: 0.95; }
-}
-
-/* Rain: drops falling from under the cloud. */
-.wb--rain .wb-fx i,
-.wb--storm .wb-fx i {
-  left: calc(36% + var(--i) * 9%);
-  top: 74%;
-  width: 1.6px;
-  height: 7px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, transparent, #7cb7ff);
-  animation: wb-fall 0.9s linear infinite;
-  animation-delay: calc(var(--i) * -0.29s);
-}
-@keyframes wb-fall {
-  0%   { translate: 0 -4px; opacity: 0; }
-  20%  { opacity: 1; }
-  100% { translate: -3px 22px; opacity: 0; }
-}
-
-/* Snow: flakes drifting down and swaying. */
-.wb--snow .wb-fx i {
-  left: calc(34% + var(--i) * 10%);
-  top: 72%;
-  width: 3.5px;
-  height: 3.5px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 3px rgba(255, 255, 255, 0.8);
-  animation: wb-flake 2.6s linear infinite;
-  animation-delay: calc(var(--i) * -0.45s);
-}
-@keyframes wb-flake {
-  0%   { translate: 0 -2px;    opacity: 0; }
-  15%  { opacity: 1; }
-  50%  { translate: 3px 9px; }
-  100% { translate: -2px 22px; opacity: 0; }
-}
-
-/* Thunderstorm: harder, slanted rain, and now and then lightning lights the
-   pill and shakes the logo. */
-.wb--storm .wb-fx i {
-  animation-duration: 0.6s;
-  rotate: 14deg;
-}
-.wb--storm .wb-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: radial-gradient(ellipse at 15% 40%, rgba(255, 244, 200, 0.55), rgba(190, 200, 255, 0.18) 60%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  animation: wb-lightning 6s linear infinite;
-}
-@keyframes wb-lightning {
-  0%, 70%, 75%, 100% { opacity: 0; }
-  71%                { opacity: 1; }
-  72.5%              { opacity: 0.2; }
-  73.5%              { opacity: 0.9; }
-}
-.wb--storm .wb-img { animation: wb-shake 6s linear infinite; }
-@keyframes wb-shake {
-  0%, 70%, 75%, 100% { translate: 0 0; }
-  71%   { translate: -1px 0; }
-  72.5% { translate: 1px 0; }
-  73.5% { translate: -1px 0; }
-}
-
-/* ---- An alert in effect: the pill glows the alert's color ------------------- */
-/* :root and the doubled classes outrank the shared glass rules (WebApp.css). */
-:root .wb.wb--alert .wb-card.aw-glass {
-  border-color: color-mix(in srgb, var(--wb-alert) 70%, transparent);
-  background:
-    radial-gradient(ellipse at 22% 50%, color-mix(in srgb, var(--wb-alert) 22%, transparent), transparent 75%),
-    linear-gradient(180deg, var(--tabs-sheen), transparent 70%),
+    linear-gradient(color-mix(in srgb, var(--wal) var(--wal-fill, 12%), transparent) 0 0),
     var(--glass-tint, var(--card-bg));
 }
-/* The glow sits outside the pill, so it lives on the wrapper (the card clips). */
-.wb--alert::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 999px;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--wb-alert) 45%, transparent),
-              0 0 18px 2px color-mix(in srgb, var(--wb-alert) 55%, transparent);
-  pointer-events: none;
-  animation: wb-alert-glow 3s ease-in-out infinite;
+:root .wal.wal--warning { --wal-fill: 26%; }
+:root .wal .wal-card.aw-glass:hover { border-color: var(--wal); }
+
+.wal-icon { flex-shrink: 0; color: var(--wal); }
+/* Long names take a second line: the last word, Warning or Watch, matters most. */
+.wal-name {
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
-.wb--urgent::before { animation-duration: 1.6s; }
-@keyframes wb-alert-glow {
-  0%, 100% { opacity: 0.45; }
-  50%      { opacity: 1; }
+.wal-more {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
+.wal-chev {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  transition: rotate 0.2s var(--wm-ease);
+}
+.wal.is-open .wal-chev { rotate: 180deg; }
+.wal--icon :is(.wal-name, .wal-chev) { display: none; }
+
+.wal-menu {
+  left: 0;
+  right: auto;
+  transform-origin: top left;
+}
+.wal-row { color: var(--text-primary); }
+.wal-row-name { flex: 1; min-width: 0; }
+
 @media (prefers-reduced-motion: reduce) {
-  .wb--alert::before { animation: none; opacity: 0.8; }
+  .wb, .wb-name, .wal, .wb-logo.is-spin { animation: none; }
+  /* Over at once, but still run: its end is what takes it off the page. */
+  .wal.is-leaving { animation: wal-out 1ms both; }
 }

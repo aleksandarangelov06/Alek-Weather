@@ -207,74 +207,31 @@
 .wa-seg b { background: var(--wa-sun); color: #1d1200; }
 .wa-seg span { color: var(--wa-faint); }
 
-/* ---- The logo ---- */
+/* ---- Alerts ---- */
 
-.wa-logo {
+.wa-alerts {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
-  padding-block: 8px;
-}
-
-.wa-brand {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-
-.wa-brand-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 18px 7px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  font-size: 16px;
-}
-
-.wa-brand-pill img { width: 34px; height: 34px; }
-.wa-brand-pill b { font-weight: 700; }
-
-.wa-glow {
-  position: absolute;
-  inset: -22px -30px;
-  border-radius: 999px;
-  filter: blur(14px);
-  animation: wa-alertglow 6s steps(1) infinite, wa-alertpulse 1s ease-in-out infinite;
-}
-
-@keyframes wa-alertglow {
-  0% { background: rgba(255, 70, 70, 0.55); }
-  33% { background: rgba(255, 152, 0, 0.5); }
-  66% { background: rgba(255, 221, 51, 0.45); }
-}
-
-@keyframes wa-alertpulse {
-  0%, 100% { transform: scale(0.92); opacity: 0.75; }
-  50% { transform: scale(1.06); opacity: 1; }
-}
-
-.wa-levels {
-  display: flex;
   gap: 8px;
+  padding-block: 4px;
 }
 
 .wa-level {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 11px;
+  gap: 8px;
+  width: 210px;
+  box-sizing: border-box;
+  padding: 9px 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  font-weight: 600;
   color: var(--wa-dim);
 }
 
-.wa-level i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.wa-level svg { color: var(--c); }
+.wa-level b { margin-right: auto; font-weight: 650; }
 .wa-level--warn { --c: #ff4646; animation: wa-on 6s steps(1) infinite; }
 .wa-level--watch { --c: #ff9800; animation: wa-on 6s steps(1) -4s infinite; }
 .wa-level--adv { --c: #ffdd33; animation: wa-on 6s steps(1) -2s infinite; }
@@ -398,5 +355,4 @@
   .wa *::after {
     animation: none !important;
   }
-  .wa-glow { background: rgba(255, 70, 70, 0.5); }
 }

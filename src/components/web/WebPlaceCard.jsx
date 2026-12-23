@@ -1,43 +1,45 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Bookmark, ChevronDown, History, House, MapPin, RefreshCw,
 } from 'lucide-react'
 import { HouseFilled, UpdatedText } from '../CurrentWeather'
 import { WeatherIcon } from '../WeatherIcon'
 import { getWeatherInfo, toTemp } from '../../utils/weatherCodes'
-import { sameCity } from '../../utils/location'
+import { placeName, sameCity } from '../../utils/location'
 import { useHeaderSlot } from './useHeaderSlot'
 import './MapHome.css'
 import './WebPlaceCard.css'
 
 const MAX_PLACES = 6
 const MAX_RECENTS = 5
-// Below this much room beside the tabs, the card drops its second line and the
-// temperature; below the next, it keeps only its icon.
-const ROOM_FULL = 230
+// Below this much room beside the tabs, the card drops the temperature, so the
+// name and the last update aren't cut short; below the next, its second line;
+// and below the last, all but its icon.
+const ROOM_FULL = 350
+const ROOM_META = 265
 const ROOM_NAME = 120
 
-const placeName = (p) => [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : null].filter(Boolean).join(', ')
-
-// The place on show, at the top left of the tab bar on every page but Search:
+// The place on show, at the top right of the tab bar on every page but Search:
 // its name, the date and the last update, and a menu to save it, make it home,
 // refresh it or switch to another place.
-export function WebPlaceCard({
+function PlaceCard({
   location, weather, liveCode, unit, places, recents = [], home, onPlaceSelect,
   lastUpdated, loading, onRefresh, refreshFailed,
   saved, onSave, onRemove, isHome, onSetHome, onUnsetHome,
 }) {
   const rootRef = useRef(null)
   const [open, setOpen] = useState(false)
-  const room = useHeaderSlot(rootRef, 'left', ROOM_FULL)
+  const [folding, setFolding] = useState(false) // the menu on its way out
+  const close = () => { setOpen(false); setFolding(true) }
+  const room = useHeaderSlot(rootRef, 'right', ROOM_FULL)
 
   useEffect(() => {
     if (!open) return
-    const onDown = (e) => { if (!rootRef.current?.contains(e.target)) setOpen(false) }
+    const onDown = (e) => { if (!rootRef.current?.contains(e.target)) close() }
     const onKey = (e) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
-      setOpen(false)
+      close()
       rootRef.current?.querySelector('.wp-card')?.focus()
     }
     document.addEventListener('pointerdown', onDown)
@@ -64,16 +66,16 @@ export function WebPlaceCard({
   const { current, timezone } = weather
   const info = getWeatherInfo(liveCode ?? current.weather_code, !current.is_day, current.severe_storm)
   const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: timezone })
-  const size = room >= ROOM_FULL ? 'full' : room >= ROOM_NAME ? 'name' : 'icon'
+  const size = room >= ROOM_FULL ? 'full' : room >= ROOM_META ? 'meta' : room >= ROOM_NAME ? 'name' : 'icon'
   const PlaceIcon = isHome ? HouseFilled : MapPin
-  const pick = (fn) => () => { setOpen(false); fn() }
+  const pick = (fn) => () => { close(); fn() }
 
   return (
     <div className={`wp wp--${size}${open ? ' is-open' : ''}`} ref={rootRef} data-map-keys="off">
       <button
         type="button"
         className="aw-glass wp-card"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => { if (open) close(); else { setFolding(false); setOpen(true) } }}
         aria-expanded={open}
         aria-controls="wp-menu"
         aria-label={`${placeName(location)}, ${toTemp(current.temperature_2m, unit)}° and ${info.label}. Place options`}
@@ -94,8 +96,15 @@ export function WebPlaceCard({
         <ChevronDown size={16} className="wp-chev" aria-hidden="true" />
       </button>
 
-      {open && (
-        <div className="aw-glass wp-menu" id="wp-menu" role="group" aria-label="Place options">
+      {(open || folding) && (
+        <div
+          className={`aw-glass wp-menu${open ? '' : ' is-leaving'}`}
+          id="wp-menu"
+          role="group"
+          aria-label="Place options"
+          inert={!open}
+          onAnimationEnd={(e) => { if (e.animationName === 'wp-menu-out') setFolding(false) }}
+        >
           <p className="wp-kicker">This place</p>
           <p className="wp-where">
             <b>{placeName(location)}</b>
@@ -172,6 +181,45 @@ export function WebPlaceCard({
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+// Once it isn't shown, it keeps what it last said: the forecast it reads from is already gone.
+const HeldCard = memo(PlaceCard, (prev, next) => !next.show)
+
+/** The place card, which bounces out when `show` ends rather than vanishing. */
+export function WebPlaceCard(props) {
+  const { show } = props
+  const [up, setUp] = useState(show)
+  if (show && !up) setUp(true)
+  const holdRef = useRef(null)
+
+  // The page decides whether the card shows the temperature (see .wp-now), and the page goes
+  // first. So the card leaves as it last looked, instead of growing on its way out.
+  const bare = useRef(false)
+  useLayoutEffect(() => {
+    const hold = holdRef.current
+    if (!hold) return
+    hold.toggleAttribute('data-bare', !show && bare.current)
+    if (!show) return
+    const now = hold.querySelector('.wp-now')
+    const look = () => { bare.current = getComputedStyle(now).display === 'none' }
+    look()
+    const ro = new ResizeObserver(look)
+    ro.observe(hold.querySelector('.wp-card'))
+    return () => ro.disconnect()
+  }, [show])
+
+  if (!up) return null
+  return (
+    <div
+      ref={holdRef}
+      className={`wp-hold${show ? '' : ' is-leaving'}`}
+      inert={!show}
+      onAnimationEnd={(e) => { if (!show && e.animationName === 'wp-out') setUp(false) }}
+    >
+      <HeldCard {...props} />
     </div>
   )
 }

@@ -41,11 +41,12 @@ export function chipRows({ kind, item, hourly, win, dateStr, nowIso, aqHourly })
   const aqi = new Map()
   if (metric === 'air') aqHourly?.time?.forEach((t, j) => aqi.set(t.slice(0, 13), aqHourly.us_aqi?.[j]))
 
+  // Amounts are stamped at the end of the hour they fell in.
   const read = {
     temp:  (i) => [hourly.temperature_2m?.[i], hourly.apparent_temperature?.[i]],
     feels: (i) => [hourly.apparent_temperature?.[i] ?? hourly.temperature_2m?.[i]],
-    rain:  (i) => [hourly.precipitation_probability?.[i], hourly.precipitation?.[i] || null],
-    snow:  (i) => [hourly.precipitation_probability?.[i], hourly.snowfall?.[i] || null],
+    rain:  (i) => [hourly.precipitation_probability?.[i], hourly.precipitation?.[i + 1] || null],
+    snow:  (i) => [hourly.precipitation_probability?.[i], hourly.snowfall?.[i + 1] || null],
     wind:  (i) => [hourly.wind_gusts_10m?.[i] ?? hourly.wind_speed_10m?.[i]],
     fog:   (i) => [hourly.visibility?.[i]],
     uv:    (i) => [hourly.is_day?.[i] === 0 ? 0 : hourly.uv_index?.[i]],

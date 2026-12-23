@@ -3,34 +3,27 @@ import { Pause, Play } from 'lucide-react'
 import { clock, dayWord, holdUnits, isWindKind } from '../../utils/stormBrief'
 import { bandNames, hourWords, intensity } from '../../utils/stormScene'
 import { formatPrecip, formatWind, snowText } from '../../utils/units'
+import { curve } from './plot'
+import { PlotLines, PlotScale } from './PlotScale'
 
-const RUN_MS = 40000 // the whole storm, played through
-const MAX_STEP_MS = 900 // slow enough to read each hour
+const RUN_MS = 80000 // the whole storm, played through
+const GUSTY = 25 // mph, from where gusts are worth a word
+const MAX_STEP_MS = 1800 // slow enough to read each hour
 
-// A smooth line through the hours that never dips below zero or bulges past a peak.
-function curve(points) {
-  const n = points.length
-  const slope = points.map((_, k) => {
-    if (k === 0 || k === n - 1) return 0
-    const a = points[k][1] - points[k - 1][1]
-    const b = points[k + 1][1] - points[k][1]
-    return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
-  })
-  let d = `M${points[0].join()}`
-  for (let k = 1; k < n; k++) {
-    const [x0, y0] = points[k - 1]
-    const [x1, y1] = points[k]
-    const third = (x1 - x0) / 3
-    d += `C${x0 + third},${y0 + slope[k - 1] / 3} ${x1 - third},${y1 - slope[k] / 3} ${x1},${y1}`
-  }
-  return d
+function Reading({ title, what, rest, sizer = false }) {
+  return (
+    <p aria-hidden={sizer || undefined}>
+      <b>{title}</b>{what && <span>{holdUnits(what)}</span>}{rest && <span>{holdUnits(rest)}</span>}
+    </p>
+  )
 }
 
 /**
  * How hard the storm hits, hour by hour. Drag along it, or press play: the sky behind the
- * page is the hour picked here.
+ * page is the hour picked here, and until one is, it's the present: `sky` is that in words, `wind` its wind.
+ * `onNow` lets go of the hour picked; with it, there's a button for that.
  */
-export function StormGraph({ brief: b, units, picked, onPick, children }) {
+export function StormGraph({ brief: b, units, picked, onPick, onNow = null, sky, wind, children }) {
   const id = useId()
   const [playing, setPlaying] = useState(false)
   const { hours } = b
@@ -38,8 +31,8 @@ export function StormGraph({ brief: b, units, picked, onPick, children }) {
   const live = b.phase === 'now' || b.phase === 'act'
   const held = picked ? hours.findIndex((h) => h.time === picked) : -1
   const at = held >= 0 ? held : live ? Math.max(0, b.nowAt) : -1
-  const h = hours[at]
   const windy = isWindKind(b.kind)
+  // Each hour is drawn over the time it covers.
   const x = (k) => ((k + 0.5) / n) * 100
   const stepMs = Math.min(MAX_STEP_MS, RUN_MS / n)
 
@@ -65,23 +58,33 @@ export function StormGraph({ brief: b, units, picked, onPick, children }) {
   const pick = (k) => { setPlaying(false); onPick(hours[Math.max(0, Math.min(n - 1, k))].time) }
   const point = (e) => {
     if (e.type === 'pointermove' && !e.buttons) return
+    // A drag carries on when the pointer strays off the graph.
+    if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId)
     const r = e.currentTarget.getBoundingClientRect()
     pick(Math.floor(((e.clientX - r.left) / r.width) * n))
   }
 
-  let title = 'Hour by hour'
-  let line2 = 'Press play, or drag across the storm.'
-  if (h) {
-    const soFar = hours.slice(0, at + 1).reduce((s, v) => s + v.value, 0)
+  // What an hour says; `now` when it's the present and not one picked.
+  const read = (k, now) => {
+    const h = hours[k]
+    // Before the storm, with no hour picked, the scene is the weather outside now.
+    if (!h) return { title: 'Now', what: [sky, wind].filter(Boolean).join(', '), rest: '' }
+    const soFar = now ? b.fallen : hours.slice(0, k + 1).reduce((s, v) => s + v.value, 0)
     const fallen = b.kind === 'snow' ? snowText(soFar, units) : formatPrecip(soFar, units)
-    title = held < 0 ? 'Right now' : `${clock(h.time)} ${dayWord(h.time)}`
-    line2 = [
-      `${hourWords(b.kind, h)}${h.thunder ? ' and lightning' : ''}`,
+    // Its day only when there are two of it.
+    const title = now ? 'Now' : n > 24 ? `${clock(h.from)} ${dayWord(h.from, 'short')}` : clock(h.from)
+    // Under a warning the scene is the warning's, which the forecast's words can contradict.
+    const what = now && b.phase === 'act' ? '' : `${hourWords(b.kind, h)}${h.thunder ? ' with lightning' : ''}${now && wind && !windy ? `, ${wind}` : ''}`
+    const rest = [
       !windy && soFar >= (b.kind === 'snow' ? 0.05 : 0.005) && `${fallen} so far`,
-      `gusts ${formatWind(h.gust, units)}`,
-    ].filter(Boolean).join(', ')
+      h.gust >= GUSTY && `gusts to ${formatWind(h.gust, units)}`,
+    ].filter(Boolean).join(', ').replace(/^g/, 'G')
+    return { title, what, rest }
   }
-  const ticks = [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1]
+  const { title, what, rest } = read(at, held < 0)
+  const names = bandNames(b.kind)
+  const peak = Math.max(...hours.map((v) => intensity(b.kind, v.value))) * names.length
+  const ticks = [hours[0].from, hours[Math.round(n / 3)].from, hours[Math.round((n * 2) / 3)].from, hours[n - 1].time]
 
   return (
     <div className="sc-graph" data-kind={b.kind}>
@@ -89,36 +92,47 @@ export function StormGraph({ brief: b, units, picked, onPick, children }) {
         <button type="button" className="sc-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play the storm'}>
           {playing ? <Pause size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
         </button>
-        <p><b>{title}</b><span>{holdUnits(line2)}</span></p>
+        {/* Every reading it can have, unseen in the same spot: as tall as the longest from the
+            start, so nothing around it moves from hour to hour. */}
+        <div className="sc-reading">
+          <Reading title={title} what={what} rest={rest} />
+          <Reading sizer {...read(live ? Math.max(0, b.nowAt) : -1, true)} />
+          {hours.map((v, k) => <Reading key={v.time} sizer {...read(k, false)} />)}
+        </div>
+        {onNow && <button type="button" className={`sc-now${held < 0 ? ' is-off' : ''}`} onClick={() => { setPlaying(false); onNow() }}>Back to now</button>}
       </div>
-      <div className="sc-plot" onPointerDown={point} onPointerMove={point}>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id={id} x1="0" y1="100" x2="0" y2="0" gradientUnits="userSpaceOnUse">
-              <stop offset="0.16" stopColor="var(--low)" />
-              <stop offset="0.5" stopColor="var(--mid)" />
-              <stop offset="0.84" stopColor="var(--high)" />
-            </linearGradient>
-          </defs>
-          <path d={`${line}V100H0Z`} fill={`url(#${id})`} />
-        </svg>
-        {b.nowAt > 0 && <i className="sc-past" style={{ width: `${x(b.nowAt)}%` }} />}
-        {bandNames(b.kind).map((name, k) => <span key={name} className="sc-band" style={{ bottom: `${(k * 100) / 3}%` }} aria-hidden="true">{name}</span>)}
-        {at >= 0 && <i className="sc-head" style={{ left: `${x(at)}%`, '--step': playing ? `${stepMs}ms` : undefined }} />}
-        <input
-          type="range"
-          min="0"
-          max={n - 1}
-          value={Math.max(0, at)}
-          onChange={(e) => pick(+e.target.value)}
-          aria-label="Hour of the storm"
-          aria-valuetext={h ? `${title}: ${line2}` : 'No hour picked'}
-        />
+      <div className="sc-panel">
+        <PlotScale names={names} reached={(k) => peak > k}>
+          <div className="sc-plot" onPointerDown={point} onPointerMove={point}>
+            <PlotLines names={names} />
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id={id} x1="0" y1="100" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0.16" stopColor="var(--low)" />
+                  <stop offset="0.5" stopColor="var(--mid)" />
+                  <stop offset="0.84" stopColor="var(--high)" />
+                </linearGradient>
+              </defs>
+              <path d={`${line}V100H0Z`} fill={`url(#${id})`} />
+            </svg>
+            {b.nowAt > 0 && <i className="sc-past" style={{ width: `${x(b.nowAt)}%` }} />}
+            {at >= 0 && <i className="sc-head" style={{ left: `${x(at)}%`, '--step': playing ? `${stepMs}ms` : undefined }} />}
+            <input
+              type="range"
+              min="0"
+              max={n - 1}
+              value={Math.max(0, at)}
+              onChange={(e) => pick(+e.target.value)}
+              aria-label="Hour of the storm"
+              aria-valuetext={`${title}: ${[what, rest].filter(Boolean).join(', ')}`}
+            />
+          </div>
+          <div className="sc-ticks" aria-hidden="true">
+            {ticks.map((t) => <span key={t}>{dayWord(t, 'short')} {clock(t)}</span>)}
+          </div>
+        </PlotScale>
+        {children}
       </div>
-      <div className="sc-ticks" aria-hidden="true">
-        {ticks.map((k) => <span key={k}>{dayWord(hours[k].time, 'short')} {clock(hours[k].time)}</span>)}
-      </div>
-      {children}
     </div>
   )
 }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import L from 'leaflet'
 import { MRMS_BASE } from '../utils/mrms'
-import { HrrrLayer, RETRY_MS, setLayerOpacity } from '../utils/hrrrLayer'
+import { HrrrLayer, RETRY_MS, setLayerOpacity, tileFade } from '../utils/hrrrLayer'
 import { tileWait, noteTileFailure } from '../utils/tileTrip'
 import { fetchWithin } from '../utils/fetchTimeout'
+import { drawnSrc, drawnTime, pairAutoFrames } from '../utils/radarPairing'
 
 // The radar card's sources and the pieces around them: RainViewer, MRMS and NEXRAD frames
 // as Leaflet layers, the frame feeds and their cache, and the timings of the expand and
@@ -20,8 +21,6 @@ const MRMS_FRAMES = 15
 const MRMS_CLUSTER_MS = 150000
 
 export const MRMS_SRC_MAX_ZOOM = 8
-
-export const MRMS_BLUR_KM = 1.2
 
 // Web Mercator half-circumference: the edge of the XYZ grid in projected metres.
 const MERC_R = 20037508.342789244
@@ -85,12 +84,7 @@ const NEXRAD_WINDOW_MS = 2 * 60 * 60 * 1000
 
 export const NEXRAD_SRC_MAX_ZOOM = 8
 
-// Softening for NEXRAD, in km: the same as MRMS, whose grid is the same ~1 km.
-export const NEXRAD_BLUR_KM = 1.2
-
 export const AUTO_HD_ZOOM = 8
-
-const AUTO_PAIR_MS = 8 * 60 * 1000
 
 // IEM's API wants minute-precision UTC: 2026-11-06T03:18Z.
 const iemTime = (ms) => new Date(ms).toISOString().slice(0, 16) + 'Z'
@@ -134,20 +128,7 @@ export async function fetchNexradFrames(lat, lon, pinned = null) {
     }))
 }
 
-export function pairAutoFrames(nexrad, mrms) {
-  const oldest = mrms.length ? mrms[0].time * 1000 - AUTO_PAIR_MS : -Infinity
-  return nexrad.filter(f => f.time * 1000 >= oldest).map(f => {
-    let best = null
-    for (const m of mrms) {
-      const gap = Math.abs(m.time - f.time) * 1000
-      if (gap <= AUTO_PAIR_MS && (!best || gap < best.gap)) best = { m, gap }
-    }
-    return { ...f, src: 'auto', range: best?.m.range ?? null }
-  })
-}
-
-export const drawnSrc = (frame, hd) =>
-  frame.src !== 'auto' ? frame.src : (hd || !frame.range ? 'nexrad' : 'mrms')
+export { pairAutoFrames, drawnSrc, drawnTime }
 
 export const layerKey = (frame, hd) =>
   frame.src === 'auto' ? `${frame.key}|${drawnSrc(frame, hd)}` : frame.key
@@ -195,10 +176,7 @@ export function cachedFeed(lat, lon, source, site) {
 
 
 
-// NEXRAD tiles come from IEM, painted in its own N0Q ramp (the one nearbyRain reads):
-// 15, 25, 42.5, 50 and 55 dBZ.
-
-export { LEGEND_RAINVIEWER, LEGEND_NWS, LEGEND_NEXRAD } from '../utils/radarLegend'
+export { RADAR_LEGEND, RADAR_RAMP } from '../utils/radarLegend'
 
 export const TICK_W   = 16
 
@@ -245,6 +223,8 @@ export function retryTile({ tile }) {
 }
 
 export const RainViewerLayer = L.TileLayer.extend({
+  ...tileFade(L.TileLayer),
+
   _updateOpacity: setLayerOpacity,
 
   createTile(coords, done) {
@@ -305,7 +285,7 @@ export const WINDOW_OUT_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'
 export const FADE_FRAMES = [{ opacity: 0 }, { opacity: 1 }]
 
 // Kept short: the part under the card, where the map starts, has its tiles already.
-export const ARM_TILE_WAIT_MS = 150
+export const ARM_TILE_WAIT_MS = 60
 
 export const SETTLE_MAX_MS = 700
 
@@ -347,6 +327,16 @@ export function growFrames({ layer, card, full, opening }) {
     : { window: [whole, small], slide: [home, there], fade: [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }] }
 }
 
+// Holds the page's endless animations (the weather icons) while the map covers it: each frame
+// of theirs costs a restyle and a repaint that nobody sees. Returns what lets them go again.
+export function pausePageAnimations(card) {
+  const paused = (document.getAnimations?.() ?? []).filter((a) =>
+    a.playState === 'running' && a.effect?.target && !card?.contains(a.effect.target)
+    && a.effect.getComputedTiming().iterations === Infinity)
+  paused.forEach((a) => a.pause())
+  return () => paused.forEach((a) => { if (a.playState === 'paused') a.play() })
+}
+
 export function snapshot(el) {
   const clone = el.cloneNode(true)
   const from = el.querySelectorAll('canvas')
@@ -359,14 +349,6 @@ export function snapshot(el) {
   })
   return clone
 }
-
-// Everything the loading sweep's reveal sets on the radar pane, for taking it
-// off again (see startReveal).
-export const REVEAL_STYLES = [
-  'left', 'top', 'width', 'height', 'border-style', 'border-color', 'border-width',
-  'mask-image', 'mask-repeat', 'mask-origin', 'mask-position', 'mask-size',
-  '-webkit-mask-image', '-webkit-mask-repeat', '-webkit-mask-origin', '-webkit-mask-position', '-webkit-mask-size',
-]
 
 export const revealAnimates = () =>
   document.documentElement.dataset.shell === 'mobile' &&

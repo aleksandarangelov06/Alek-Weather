@@ -67,6 +67,29 @@
 }
 
 
+/* The page fades and blurs away behind the header as it scrolls up under it. The map runs
+   under the header on purpose, so not there. */
+.app:not(.app--web-radar) > .app-header--tabs::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -16px;
+  z-index: -1;
+  background: color-mix(in srgb, var(--sky-card-deep, var(--bg)) 45%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  -webkit-mask-image: linear-gradient(#000 74%, transparent);
+  mask-image: linear-gradient(#000 74%, transparent);
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .app:not(.app--web-radar) > .app-header--tabs::before {
+    animation: header-veil-in linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 56px;
+  }
+}
+@keyframes header-veil-in { from { opacity: 0; } }
+
 .app-title--handed-off {
   position: absolute;
   opacity: 0;
@@ -150,7 +173,7 @@
 
 /* Over a tinted sky, and in dark theme: the clear / smoky glass rim. The map's
    cards and the place card (.aw-glass) wear the same glass as the bar. */
-.sky-active :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card) {
+.sky-active :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card, .wh.fh .card, .wh.fh .wh-tiles) {
   --tabs-rim: rgba(255, 255, 255, 0.3);
   --tabs-sheen: rgba(255, 255, 255, 0.12);
   --tabs-shadow:
@@ -160,7 +183,7 @@
     0 8px 20px rgba(0, 0, 0, 0.2),
     0 22px 44px -18px rgba(0, 0, 0, 0.45);
 }
-[data-theme="dark"] :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card) {
+[data-theme="dark"] :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card, .wh.fh .card, .wh.fh .wh-tiles) {
   --tabs-rim: rgba(255, 255, 255, 0.16);
   --tabs-sheen: rgba(255, 255, 255, 0.06);
   /* The dark theme's own grays are too faint on this glass. */
@@ -174,7 +197,7 @@
     0 22px 44px -18px rgba(0, 0, 0, 0.6);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card) {
+  :root:not([data-theme="light"]) :is(.web-tabs.card, .aw-glass, .wm .radar-fill :is(.radar-controls, .radar-map-tools), .wm-precip-slot > .card, .wh.fh .card, .wh.fh .wh-tiles) {
     --tabs-rim: rgba(255, 255, 255, 0.16);
     --tabs-sheen: rgba(255, 255, 255, 0.06);
     /* The dark theme's own grays are too faint on this glass. */
@@ -277,8 +300,8 @@
 }
 
 .web-tabs-row {
-  /* Centered in the header, as the place card and the Alek Weather mark are
-     placed from its edges: all three line up whether or not a scrollbar shows. */
+  /* Centered in the header, as the logo, the place card and the alert pill
+     are placed from its edges: they line up whether or not a scrollbar shows. */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -289,65 +312,6 @@
 
 .web-tabs-row {
   position: relative;
-}
-
-.web-alert-pill {
-  position: absolute;
-  left: calc(100% + 10px);
-  top: 50%;
-  margin-top: -19px;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: 1px solid var(--alert-color);
-  border-radius: 50%;
-  cursor: pointer;
-  pointer-events: auto;
-  color: var(--alert-color);
-  background: var(--alert-bg);
-  transition: background 0.14s, transform 0.14s;
-}
-
-.web-alert-pill:hover {
-  background: color-mix(in srgb, var(--alert-color) 22%, transparent);
-}
-
-.web-alert-pill:active {
-  transform: scale(0.97);
-}
-
-.web-alert-pill:focus-visible {
-  outline: 2px solid var(--alert-color);
-  outline-offset: 2px;
-}
-
-.web-alert-pill--critical {
-  animation: web-alert-pulse 1.8s ease-in-out infinite;
-}
-
-@keyframes web-alert-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--alert-color) 55%, transparent); }
-  70%      { box-shadow: 0 0 0 7px color-mix(in srgb, var(--alert-color) 0%, transparent); }
-}
-
-.sky-active .web-alert-pill {
-  background: color-mix(in srgb, var(--alert-color) 26%, transparent);
-  border-color: color-mix(in srgb, var(--alert-color) 70%, transparent);
-  color: #fff;
-}
-
-.sky-active .web-alert-pill:hover {
-  background: color-mix(in srgb, var(--alert-color) 38%, transparent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .web-alert-pill { transition: none; }
-  .web-alert-pill:active { transform: none; }
-  .web-alert-pill--critical { animation: none; }
 }
 
 .web-tab {
@@ -441,6 +405,9 @@
     width 0.32s cubic-bezier(0.32, 0.72, 0, 1),
     scale 0.12s ease, box-shadow 0.12s ease;
 }
+
+/* While a tab bounces in or out (WebTabs), the pill is placed every frame. */
+.web-tabs-scroll[data-moving] .web-tab-pill--ready { transition: none; }
 
 .web-tabs:has(.web-tab--active:active) .web-tab-pill {
   scale: 0.97;
@@ -702,6 +669,22 @@
   opacity: 1;
 }
 
+/* Why it glows, under its name. */
+.web-tab.web-tab--sub {
+  padding-block: 2px;
+  line-height: 1.2;
+}
+.web-tab-sub {
+  display: block;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
 .web-tab--event::before {
   content: '';
   position: absolute;
@@ -776,6 +759,8 @@
 
 @media (max-width: 1240px) {
   .web-brand-name { display: none; }
+  .web-tab-sub { display: none; }
+  .web-tab.web-tab--sub { padding-block: 10px; line-height: normal; }
   /* The magnifier alone, still a tab's padding from its neighbours. */
   .web-brand { padding: 0 calc(clamp(11px, 2.2vw, 22px) - 6px); }
 }

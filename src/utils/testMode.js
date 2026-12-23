@@ -42,7 +42,7 @@ export const TEST_STORMS = [
   { id: 'wind',      label: 'High winds',          sky: 'cloudy', span: [-3, 9], gust: 66, wind: 42,
     alert: { event: 'High Wind Warning', hours: [-3, 9], what: 'West winds 35 to 45 mph with gusts up to 65 mph.' } },
   { id: 'tornado',   label: 'Tornado warning',     sky: 'hail', gust: 72,
-    alert: { event: 'Tornado Warning', hours: [-0.2, 0.75], severity: 'Extreme', what: 'A tornado.' } },
+    alert: { event: 'Tornado Warning', hours: [-0.2, 0.75], severity: 'Extreme', parameters: { tornadoDetection: ['OBSERVED'] }, what: 'A tornado.' } },
   { id: 'severe',    label: 'Severe thunderstorm', sky: 'hail', gust: 64,
     alert: { event: 'Severe Thunderstorm Warning', hours: [-0.2, 1], what: '60 mph wind gusts and quarter size hail.' } },
   { id: 'flood',     label: 'Flash flood',         sky: 'downpour', rain: 1.3,
@@ -135,6 +135,8 @@ function paint(live, spec, start) {
     return 0.3 + 0.7 * Math.sin(((i - from + 0.5) / (to - from + 1)) * Math.PI)
   }
   const row = (key, value) => fill(live.hourly[key], n, (v, i) => value(force(i), v, i))
+  // Codes and chances are for the hour they start, which amounts are stamped at the end of.
+  const ahead = (key, value) => fill(live.hourly[key], n, (v, i) => value(force(wet ? i + 1 : i), v, i))
   const calmWind = (v) => (Number.isFinite(v) ? Math.min(v, 9) : 6)
   const calmGust = (v) => (Number.isFinite(v) ? Math.min(v, 16) : 12)
 
@@ -145,10 +147,10 @@ function paint(live, spec, start) {
     temperature_2m: shift(live.hourly.temperature_2m, by),
     apparent_temperature: shift(live.hourly.apparent_temperature, by),
     soil_temperature_0cm: shift(live.hourly.soil_temperature_0cm, by),
-    weather_code: row('weather_code', (f, _, i) => (f <= 0 && i >= start && i < from ? 3 // clouding over ahead of it
+    weather_code: ahead('weather_code', (f, _, i) => (f <= 0 && i >= start && i < from ? 3 // clouding over ahead of it
       : f <= 0 ? QUIET_SKY[Math.floor(i / 9) % QUIET_SKY.length]
       : f < 0.6 ? EASIER[spec.code] ?? spec.code : spec.code)),
-    precipitation_probability: row('precipitation_probability', (f) => (f > 0 && wet ? Math.round(70 + 25 * f) : 0)),
+    precipitation_probability: ahead('precipitation_probability', (f) => (f > 0 && wet ? Math.round(70 + 25 * f) : 0)),
     precipitation: row('precipitation', (f) => f * (spec.rain ?? (spec.snow ?? 0) / 10)),
     snowfall,
     // In feet, a little less than what fell.
@@ -217,12 +219,12 @@ function atTime(weather, time, start) {
   return { ...weather, hourly, current: { ...weather.current, is_day: day, test: true } }
 }
 
-function testAlert({ event, hours, severity = 'Severe', what }, now) {
+function testAlert({ event, hours, severity = 'Severe', what, parameters = {} }, now) {
   const iso = (h) => new Date(now + h * HOUR_MS).toISOString()
   return {
     id: `test-${event}`,
     properties: {
-      event, severity,
+      event, severity, parameters,
       sent: iso(Math.min(0, hours[0])), effective: iso(Math.min(0, hours[0])), onset: iso(hours[0]),
       ends: iso(hours[1]), expires: iso(hours[1]),
       senderName: 'Testing',

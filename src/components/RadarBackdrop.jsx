@@ -118,7 +118,7 @@ export function RadarBackdrop({ done = false }) {
         </g>
       </svg>
       <Storm done={done} roadsRef={roadsRef} />
-      <span className="radar-sweep-dot" />
+      <span className="radar-backdrop-dot" />
     </div>
   )
 }

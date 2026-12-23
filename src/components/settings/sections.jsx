@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { ChevronRight, LifeBuoy } from 'lucide-react'
 import { ANDROID_VERSION_LABEL } from '../../utils/version'
-import { APK_URL, isAndroidWeb } from '../../utils/apk'
+import { APK_URL, showApkSetting } from '../../utils/apk'
+import { DEV_DEVICE } from '../../utils/device'
 import { SettingRow, Toggle } from './controls'
 import { isMobileDevice, useClearStorage, ABOUT_DESC, ABOUT_APIS } from './settingsData'
 
@@ -10,10 +11,10 @@ import { isMobileDevice, useClearStorage, ABOUT_DESC, ABOUT_APIS } from './setti
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || !!window.navigator.standalone
 
-const isIOS = () => /iPad|iPhone|iPod/i.test(navigator.userAgent)
+const isIOS = () => DEV_DEVICE === 'iphone' || /iPad|iPhone|iPod/i.test(navigator.userAgent)
 
 export function ApkSection() {
-  if (!isAndroidWeb()) return null
+  if (!showApkSetting()) return null
   return (
     <div className="card settings-card">
       <SettingRow label="Android app">
@@ -26,7 +27,8 @@ export function ApkSection() {
 export function InstallSection({ installPrompt, onInstall }) {
   if (isStandalone() || !isMobileDevice()) return null
 
-  if (installPrompt) {
+  // A computer's browser may never offer the prompt; show the row for ?device=android anyway.
+  if (installPrompt || DEV_DEVICE === 'android') {
     return (
       <div className="card settings-card">
         <SettingRow label="Add to Home Screen">

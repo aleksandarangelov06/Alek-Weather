@@ -7,6 +7,7 @@ import { fetchTownTotals, sampleTownTotals } from '../../utils/townTotals'
 
 // The first zoom whose map data has the smaller towns in it, not only the big cities.
 const ZOOM = 8
+const CLOSEST = 11
 const MAX_TOWNS = 10
 // Room each label needs, in px, so none overlap.
 const GAP_X = 92
@@ -52,6 +53,19 @@ function townsInView(gl, map, home) {
   return out
 }
 
+// Home in the middle, as close in as shows the whole of the alert's area: one the size of a
+// city would otherwise be hidden under home's own label.
+function frame(map, [lat, lon], area) {
+  let zoom = ZOOM
+  if (area?.isValid()) {
+    const up = Math.max(Math.abs(area.getNorth() - lat), Math.abs(area.getSouth() - lat))
+    const out = Math.max(Math.abs(area.getEast() - lon), Math.abs(area.getWest() - lon))
+    const fits = map.getBoundsZoom([[lat - up, lon - out], [lat + up, lon + out]])
+    if (Number.isFinite(fits)) zoom = Math.min(CLOSEST, Math.max(ZOOM, Math.floor(fits)))
+  }
+  map.setView([lat, lon], zoom, { animate: false })
+}
+
 function label(name, value, home) {
   const el = document.createElement('span')
   const b = document.createElement('b')
@@ -89,10 +103,12 @@ function arrow(toward) {
 /**
  * A still map of what the storm brings to each town: the alert's area in pink, amounts by
  * name. It doesn't pan, so a finger on it scrolls the page. `sample` is home's amount when
- * the storm is made up, which the towns' are then made up from.
+ * the storm is made up, which the towns' are then made up from. `onArea` is told whether
+ * there's an area on it. `nws` when home's amounts are the National Weather Service's.
  */
-export function StormTowns({ location, brief, homeValue, format, sample = null }) {
+export function StormTowns({ location, brief, homeValue, format, sample = null, onArea, nws = false }) {
   const el = useRef(null)
+  const area = useRef(null) // the alert's, as bounds
   const [base, setBase] = useState(null) // { map, gl }
   const [towns, setTowns] = useState([])
   const [values, setValues] = useState(null)
@@ -123,7 +139,7 @@ export function StormTowns({ location, brief, homeValue, format, sample = null }
     })
     const ro = new ResizeObserver(() => {
       map.invalidateSize({ animate: false })
-      map.setView([latitude, longitude], ZOOM, { animate: false })
+      frame(map, [latitude, longitude], area.current)
     })
     ro.observe(el.current)
     setBase(map)
@@ -137,20 +153,23 @@ export function StormTowns({ location, brief, homeValue, format, sample = null }
     loadAlertArea(alert).then((res) => {
       if (gone || !res) return
       layer = L.geoJSON(res.geo, { className: 'sc-map-area', interactive: false, style: { stroke: false, fillOpacity: 1 } }).addTo(base)
+      area.current = layer.getBounds()
+      frame(base, [latitude, longitude], area.current)
+      onArea?.(true)
     }).catch(() => { /* the amounts still stand without it */ })
-    return () => { gone = true; layer?.remove() }
+    return () => { gone = true; layer?.remove(); area.current = null; onArea?.(false) }
   }, [base, alert?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!towns.length) return
     let gone = false
-    const totals = sample != null ? sampleTownTotals(towns, sample) : fetchTownTotals(towns, { kind, start, end })
+    const totals = sample != null ? sampleTownTotals(towns, sample) : fetchTownTotals(towns, { kind, start, end, nws })
     totals.then(
       (v) => { if (!gone) { setValues({ towns, v }); setFailed(false) } },
       () => { if (!gone) setFailed(true) },
     )
     return () => { gone = true }
-  }, [towns, kind, start, end, sample])
+  }, [towns, kind, start, end, sample, nws])
 
   const shown = values?.towns === towns ? values.v : null
   const texts = towns.map((_, i) => (shown ? format(shown[i].value) : ''))
@@ -175,8 +194,8 @@ export function StormTowns({ location, brief, homeValue, format, sample = null }
       }
     }
     draw()
-    base.on('resize', draw)
-    return () => { base.off('resize', draw); group.remove() }
+    base.on('resize zoomend', draw)
+    return () => { base.off('resize zoomend', draw); group.remove() }
   }, [base, towns, shown, latitude, longitude])
 
   const summary = shown

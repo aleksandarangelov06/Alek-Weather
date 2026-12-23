@@ -1,7 +1,7 @@
 /* The Default style: the 2026-12 redesign's own look. It runs on the Android structure
    (data-platform="android") and sets data-style="default" on top, which swaps in Inter
    for text, Space Grotesk for the big temperature, and a navy palette in place of the
-   Material colors. Part of App.css and loaded last. */
+   Material colors. Part of App.css; the parts load in order. */
 
 /* ── Type ── */
 :root[data-style="default"],
@@ -48,15 +48,6 @@
 :root[data-style="default"] .current-condition {
   font-family: var(--font-hero);
   letter-spacing: -0.01em;
-}
-
-/* Section heads: one quiet uppercase overline, the only place it is used. */
-:root[data-style="default"][data-shell="mobile"] .app .card .section-label {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
 }
 
 /* ── Palette, light ── */
@@ -111,47 +102,28 @@
 }
 
 /* Off the sky, the dark ground gets the redesign's slight fall from near-black to navy. */
-[data-theme="dark"][data-style="default"][data-shell="mobile"] body:has(.app:not(.sky-active)) {
+[data-theme="dark"][data-style="default"][data-shell="mobile"] body:has(.app--no-sky) {
   background: linear-gradient(180deg, #070b18 0%, #0e1533 100%) fixed;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-style="default"][data-shell="mobile"]:not([data-theme="light"]) body:has(.app:not(.sky-active)) {
+  :root[data-style="default"][data-shell="mobile"]:not([data-theme="light"]) body:has(.app--no-sky) {
     background: linear-gradient(180deg, #070b18 0%, #0e1533 100%) fixed;
   }
 }
 
-/* ── Header cover: a solid bar in the page's color, closed off by a hairline ── */
-:root[data-style="default"] .app .app-header > .header-cover {
-  bottom: -10px;
-  background: var(--hdr-page);
-  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 14%, transparent);
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-:root[data-style="default"] .app.sky-active .app-header > .header-cover { border-bottom-color: rgb(255 255 255 / 0.16); }
-:root[data-style="default"] .app .app-header > .header-cover::after { content: none; }
-
 /* ── Hourly bands: navy steps from clear to overcast, as in the redesign ── */
 [data-theme="dark"][data-style="default"] .app:not(.sky-active) .hourly-tl {
-  --hrl-clear: #1e2850;
   --hrl-mainly: #2c3660;
-  --hrl-partly: #3e4870;
+  --hrl-partly: #374167;
   --hrl-fog: #555f80;
-  --hrl-overcast: #6e7898;
-}
-[data-theme="dark"][data-style="default"] .app:not(.sky-active) .hourly-tl-run--overcast {
-  color: #0e1533;
+  --hrl-overcast: #475175;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-style="default"]:not([data-theme="light"]) .app:not(.sky-active) .hourly-tl {
-    --hrl-clear: #1e2850;
     --hrl-mainly: #2c3660;
-    --hrl-partly: #3e4870;
+    --hrl-partly: #374167;
     --hrl-fog: #555f80;
-    --hrl-overcast: #6e7898;
-  }
-  :root[data-style="default"]:not([data-theme="light"]) .app:not(.sky-active) .hourly-tl-run--overcast {
-    color: #0e1533;
+    --hrl-overcast: #475175;
   }
 }
 
@@ -167,8 +139,17 @@
   font-family: 'Space Grotesk Variable', 'Space Grotesk', 'Inter Variable', sans-serif;
   font-weight: 500;
 }
+/* The Alek Weather logo, popping up with a little overshoot. */
 .sca-default {
-  fill: none;
-  stroke: #f4c766;
-  stroke-width: 9;
+  width: 120px;
+  height: 120px;
+  animation: scaLogoIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes scaLogoIn {
+  from { transform: scale(0.5) rotate(-14deg); opacity: 0; }
+  60%  { opacity: 1; }
+  to   { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sca-default { animation: none; }
 }

@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.RadioButton
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -16,6 +17,7 @@ class WidgetConfigActivity : AppCompatActivity() {
 
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private lateinit var kind: WidgetKind
+    private var look = WidgetLook.DEFAULT
     private var style = WidgetStyle.SKY
     private var theme = WidgetTheme.SYSTEM
     private var snapshot: WidgetSnapshot? = null
@@ -32,6 +34,7 @@ class WidgetConfigActivity : AppCompatActivity() {
         }
         kind = WidgetKind.of(this, widgetId) ?: WidgetKind.NOW3
         val reconfigure = WidgetPrefs.has(this, widgetId)
+        look = WidgetPrefs.look(this, widgetId)
         style = WidgetPrefs.style(this, widgetId)
         theme = WidgetPrefs.theme(this, widgetId)
         snapshot = WidgetSnapshot.from(WidgetData.cache(this)) ?: WidgetRenderer.sample(this)
@@ -40,10 +43,8 @@ class WidgetConfigActivity : AppCompatActivity() {
         findViewById<View>(R.id.back).setOnClickListener { finish() }
 
         options().forEach { (s, row) -> row.setOnClickListener { style = s; refresh() } }
+        looks().forEach { (l, seg) -> seg.setOnClickListener { look = l; refresh() } }
         themes().forEach { (t, seg) -> seg.setOnClickListener { theme = t; refresh() } }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            findViewById<TextView>(R.id.material_desc).text = "Light or dark Material colors"
-        }
 
         val store = NotifyStore(this)
         findViewById<TextView>(R.id.home_title).text =
@@ -60,14 +61,19 @@ class WidgetConfigActivity : AppCompatActivity() {
 
     private fun options() = listOf(
         WidgetStyle.SKY to findViewById<View>(R.id.option_sky),
-        WidgetStyle.MATERIAL to findViewById<View>(R.id.option_material),
+        WidgetStyle.COLOR to findViewById<View>(R.id.option_color),
         WidgetStyle.FROST to findViewById<View>(R.id.option_frost),
     )
 
     private fun radios() = mapOf(
         WidgetStyle.SKY to findViewById<RadioButton>(R.id.radio_sky),
-        WidgetStyle.MATERIAL to findViewById<RadioButton>(R.id.radio_material),
+        WidgetStyle.COLOR to findViewById<RadioButton>(R.id.radio_color),
         WidgetStyle.FROST to findViewById<RadioButton>(R.id.radio_frost),
+    )
+
+    private fun looks() = listOf(
+        WidgetLook.DEFAULT to findViewById<TextView>(R.id.look_default),
+        WidgetLook.ANDROID to findViewById<TextView>(R.id.look_android),
     )
 
     private fun themes() = listOf(
@@ -85,21 +91,33 @@ class WidgetConfigActivity : AppCompatActivity() {
             row.setBackgroundResource(if (on) R.drawable.cfg_option_selected else R.drawable.cfg_option)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) row.stateDescription = if (on) "Selected" else "Not selected"
         }
-        findViewById<View>(R.id.theme_section).visibility = if (style == WidgetStyle.MATERIAL) View.VISIBLE else View.GONE
-        for ((t, seg) in themes()) {
-            val on = t == theme
-            seg.isSelected = on
-            seg.setBackgroundResource(if (on) R.drawable.cfg_segment_on else 0)
-            seg.setTextColor(getColor(if (on) R.color.cfg_text else R.color.cfg_sub))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) seg.stateDescription = if (on) "Selected" else "Not selected"
+        findViewById<View>(R.id.theme_section).visibility = if (style == WidgetStyle.COLOR) View.VISIBLE else View.GONE
+        for ((t, seg) in themes()) mark(seg, t == theme)
+        for ((l, seg) in looks()) mark(seg, l == look)
+        val android = look == WidgetLook.ANDROID
+        findViewById<TextView>(R.id.look_desc).text =
+            if (android) "Material You, like the app's Android style" else "The app's own look"
+        findViewById<TextView>(R.id.color_desc).text = when {
+            !android -> "The app's navy, or its light version"
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> "Colors from your wallpaper"
+            else -> "Material colors, light or dark"
         }
+        findViewById<ImageView>(R.id.color_swatch)
+            .setImageResource(if (android) R.drawable.cfg_swatch_material else R.drawable.cfg_swatch_navy)
         showPreview()
+    }
+
+    private fun mark(seg: TextView, on: Boolean) {
+        seg.isSelected = on
+        seg.setBackgroundResource(if (on) R.drawable.cfg_segment_on else 0)
+        seg.setTextColor(getColor(if (on) R.color.cfg_text else R.color.cfg_sub))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) seg.stateDescription = if (on) "Selected" else "Not selected"
     }
 
     private fun showPreview() {
         val host = findViewById<FrameLayout>(R.id.preview)
         host.removeAllViews()
-        val views = WidgetRenderer.build(this, kind, style, theme, snapshot, clickable = false)
+        val views = WidgetRenderer.build(this, kind, look, style, theme, snapshot, clickable = false)
         val widget = views.apply(applicationContext, host)
 
         val density = resources.displayMetrics.density
@@ -124,7 +142,7 @@ class WidgetConfigActivity : AppCompatActivity() {
     }
 
     private fun save() {
-        WidgetPrefs.save(this, widgetId, style, theme)
+        WidgetPrefs.save(this, widgetId, look, style, theme)
         WidgetRenderer.update(this, kind, widgetId)
         WidgetRefreshWorker.schedule(this)
         if (WidgetData.cache(this) == null) WidgetRefreshWorker.refreshNow(this)

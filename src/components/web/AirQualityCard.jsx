@@ -142,7 +142,7 @@ export function AirQualityCard({ airQuality, timezone, tint = (c) => c }) {
       <span className="web-detail-head-icon" style={color ? { color } : undefined}>
         <Leaf size={18} />
       </span>
-      <span className="section-label">AIR QUALITY</span>
+      <span className="section-label">Air quality</span>
     </div>
   )
 
@@ -187,7 +187,7 @@ export function AirQualityCard({ airQuality, timezone, tint = (c) => c }) {
       </div>
 
       <div className="web-aqi-section">
-        <div className="section-label">POLLUTANTS</div>
+        <div className="section-label">Pollutants</div>
         <div className="web-poll-grid">
           {pollutantReadings(airQuality).map((p) => {
             const { value, ratio } = p
@@ -213,7 +213,7 @@ export function AirQualityCard({ airQuality, timezone, tint = (c) => c }) {
 
       {airQuality.hourly && (
         <div className="web-aqi-section">
-          <div className="section-label">AQI OUTLOOK</div>
+          <div className="section-label">AQI outlook</div>
           <AqiForecast hourly={airQuality.hourly} timezone={timezone} tint={tint} />
         </div>
       )}

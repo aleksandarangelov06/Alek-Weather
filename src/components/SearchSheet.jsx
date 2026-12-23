@@ -111,7 +111,7 @@ export function SearchSheet({
         </label>
       </div>
 
-      <div className="ss-body">
+      <div className={`ss-body ${hasQuery ? 'ss-body--results' : 'ss-body--home'}`}>
         {!hasQuery && (
           <>
             {currentLocation && (
@@ -159,50 +159,53 @@ export function SearchSheet({
               </span>
             </button>
 
-            {places.length > 0 && (
-              <Section title="Your places">
-                {places.map((city) => {
-                  const isHomeRow = home && sameCity(city, home)
-                  return (
+            {/* One column of its own, or two, where there is width for it. */}
+            <div className="ss-lists">
+              {places.length > 0 && (
+                <Section title="Your places">
+                  {places.map((city) => {
+                    const isHomeRow = home && sameCity(city, home)
+                    return (
+                      <Row
+                        key={`${city.latitude},${city.longitude}`}
+                        icon={isHomeRow ? House : Bookmark}
+                        tone="place"
+                        name={city.name}
+                        sub={isHomeRow ? `Home · ${region(city)}` : region(city)}
+                        badge={isCurrent(city) && currentBadge}
+                        onSelect={() => onSelectPlace(city)}
+                        onRemove={isHomeRow ? () => onRemoveHome() : () => onRemoveSaved(city)}
+                        removeLabel={isHomeRow ? `Remove ${city.name} as home` : `Remove ${city.name} from saved`}
+                      />
+                    )
+                  })}
+                </Section>
+              )}
+
+              {recentList.length > 0 && (
+                <Section title="Recent">
+                  {recentList.map((city) => (
                     <Row
                       key={`${city.latitude},${city.longitude}`}
-                      icon={isHomeRow ? House : Bookmark}
-                      tone="place"
+                      icon={Clock}
                       name={city.name}
-                      sub={isHomeRow ? `Home · ${region(city)}` : region(city)}
+                      sub={region(city)}
                       badge={isCurrent(city) && currentBadge}
-                      onSelect={() => onSelectPlace(city)}
-                      onRemove={isHomeRow ? () => onRemoveHome() : () => onRemoveSaved(city)}
-                      removeLabel={isHomeRow ? `Remove ${city.name} as home` : `Remove ${city.name} from saved`}
+                      onSelect={() => onSelect(city)}
+                      onRemove={() => onRemoveRecent(city)}
+                      removeLabel={`Remove ${city.name} from recents`}
                     />
-                  )
-                })}
-              </Section>
-            )}
+                  ))}
+                </Section>
+              )}
 
-            {recentList.length > 0 && (
-              <Section title="Recent">
-                {recentList.map((city) => (
-                  <Row
-                    key={`${city.latitude},${city.longitude}`}
-                    icon={Clock}
-                    name={city.name}
-                    sub={region(city)}
-                    badge={isCurrent(city) && currentBadge}
-                    onSelect={() => onSelect(city)}
-                    onRemove={() => onRemoveRecent(city)}
-                    removeLabel={`Remove ${city.name} from recents`}
-                  />
-                ))}
-              </Section>
-            )}
-
-            {places.length === 0 && recentList.length === 0 && (
-              <div className="ss-empty">
-                <MapPin size={32} aria-hidden="true" />
-                <p>Search for any city to see its weather. Places you open will show up here.</p>
-              </div>
-            )}
+              {places.length === 0 && recentList.length === 0 && (
+                <div className="ss-empty">
+                  <MapPin size={32} aria-hidden="true" />
+                  <p>Search for any city to see its weather. Places you open will show up here.</p>
+                </div>
+              )}
+            </div>
 
             <button className="ss-locate" onClick={onExplore}>
               <span className="ss-tile"><Compass size={18} aria-hidden="true" /></span>
@@ -226,7 +229,7 @@ export function SearchSheet({
                   tone={homeHit || savedHit ? 'place' : undefined}
                   name={<Highlight text={city.name} query={query} />}
                   sub={region(city, { full: true })}
-                  badge={<PlaceGlance glance={glances[placeKey(city)]} unit={unit} />}
+                  badge={<PlaceGlance glance={glances[placeKey(city)]} unit={unit} wait />}
                   onSelect={() => onSelect(city)}
                 />
               )

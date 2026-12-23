@@ -107,19 +107,18 @@ const sleep = (ms, signal) => new Promise((resolve, reject) => {
 })
 
 // One request, waiting out the per-minute limit. A daily or hourly limit (or a minute's
-// limit that won't clear) stands every Open-Meteo request down, forecasts too, since they'd
-// fail just the same.
+// limit that won't clear) stands the averages down. The forecast has its own allowance.
 async function fetchPaced(url, signal, onPause) {
   for (let tries = 0; ; tries++) {
     const wait = pauseUntil - Date.now()
     if (wait > 0) { onPause(true); await sleep(wait, signal); onPause(false) }
-    assertOpenMeteoQuota()
+    assertOpenMeteoQuota('archive')
     const res = await fetchWithin(url, REQUEST_MS, { signal })
     if (res.status !== 429) { noteBudget(res); return res }
     const reason = await res.clone().json().then((b) => b?.reason ?? '', () => '')
     const after = Number(res.headers.get('retry-after'))
     const minutely = /minut/i.test(reason) || (!/hour|day|daily/i.test(reason) && !(after > 120))
-    if (!minutely || tries >= MINUTE_TRIES - 1) await noteOpenMeteo429(res)  // throws
+    if (!minutely || tries >= MINUTE_TRIES - 1) await noteOpenMeteo429(res, 'archive')  // throws
     pauseUntil = Math.max(pauseUntil, Date.now() + (after > 0 ? after * 1000 : 61000) + 1000)
   }
 }
@@ -320,7 +319,7 @@ function load(key, place, part) {
   const job = (part === 'today' ? fetchToday(place, onProgress) : fetchMonths(place, onProgress))
     .then((data) => update(key, data ? { [part]: data, [status]: 'ready' } : { [status]: 'error' }))
     .catch((e) => update(key, e instanceof QuotaError
-      ? { [status]: 'quota', retryAt: openMeteoBlockedUntil() ?? Date.now() + 61000 }
+      ? { [status]: 'quota', retryAt: openMeteoBlockedUntil('archive') ?? Date.now() + 61000 }
       : { [status]: 'error' }))
     .finally(() => { pending.delete(`${key}:${part}`); update(key, { progress: null }) })
   pending.set(`${key}:${part}`, job)
@@ -372,9 +371,29 @@ export function useClimate({ latitude, longitude, timezone }, { fetch = false } 
   }
 }
 
-/** A short line for a Details tile from stored normals, without loading any. */
-export function useClimateGlance({ latitude, longitude, timezone, high, unit }) {
+// Long enough for the forecast and radar to go first, and to skip places only passed through.
+const GLANCE_WAIT_MS = 3000
+const glanceTried = new Set()  // place and date: one try each per visit, whatever comes back
+
+/**
+ * A short line for a Details tile from stored normals. With `fetch`, loads today's if they're
+ * missing (not the months, which only the opened page needs); a failed load waits for that page.
+ */
+export function useClimateGlance({ latitude, longitude, timezone, high, unit, fetch = false }) {
   const c = useClimate({ latitude, longitude, timezone })
+  const key = climateKey(latitude, longitude)
+  const wanted = fetch && key != null && finite(high) && !c.today && c.todayStatus === 'idle'
+  useEffect(() => {
+    if (!wanted) return
+    const { m, d } = placeToday(timezone)
+    const attempt = `${key}:${monthDay(m, d)}`
+    if (glanceTried.has(attempt)) return
+    const t = setTimeout(() => {
+      glanceTried.add(attempt)
+      load(key, { latitude, longitude, timezone }, 'today')
+    }, GLANCE_WAIT_MS)
+    return () => clearTimeout(t)
+  }, [wanted, key, latitude, longitude, timezone])
   if (!c.today || !finite(high)) return null
   const diff = toTemp(high, unit) - toTemp(c.today.avgHigh, unit)
   return {

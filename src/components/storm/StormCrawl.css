@@ -11,6 +11,9 @@
 /* Never narrower than the window it runs in, or the loop would show a gap. */
 .storm-crawl-copy { flex: 1 0 50%; padding-left: 10px; white-space: nowrap; }
 
+/* As the alert button beside the headline has it. */
+.storm-crawl-copy em { font-style: normal; font-weight: 700; color: var(--alert); }
+
 .storm-crawl-copy > span::after {
   content: '';
   display: inline-block;
@@ -30,6 +33,13 @@
 .storm-crawl:active .storm-crawl-run { animation-play-state: paused; }
 
 @keyframes storm-crawl { to { transform: translateX(-50%); } }
+
+/* How long it is on one line, to know whether it has to move. */
+.storm-crawl { position: relative; }
+.storm-crawl-size { position: absolute; width: max-content; visibility: hidden; }
+.storm-crawl.is-whole .storm-crawl-run { animation: none; }
+.storm-crawl.is-whole .storm-crawl-copy + .storm-crawl-copy { display: none; }
+.storm-crawl.is-whole .storm-crawl-copy > span:last-child::after { display: none; }
 
 .storm-crawl.is-still {
   display: -webkit-box;

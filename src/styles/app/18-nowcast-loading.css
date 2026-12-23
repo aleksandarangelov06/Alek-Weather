@@ -32,11 +32,24 @@
 
 .loading-cycle-host,
 .loading-cycle .boot-stage {
+  position: relative;
   width: 136px;
   height: 136px;
 }
+/* The launch screen's logo, still there until the weather is known. */
+.loading-cycle .boot-stage .boot-slide { animation: none; }
+.loading-cycle .boot-stage .boot-slide:not(.boot-slide--logo) { display: none; }
+.loading-cycle-logo { transition: opacity 0.2s ease, scale 0.2s ease; }
+.is-known .loading-cycle-logo { opacity: 0; scale: 0.8; }
 
-/* The stage, kept a moment after the loading screen goes (iconHandoff.js). */
+/* The weather there, as the forecast's own icon. */
+.loading-cycle-live { position: absolute; inset: 0; animation: loadingIconIn 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+:is(.loading-cycle-live, .loading-cycle-ghost-icon) > svg { display: block; width: 100% !important; height: 100% !important; }
+@keyframes loadingIconIn { from { opacity: 0; transform: scale(0.6); } }
+
+.loading-cycle-host { animation: loadingFadeIn 0.35s ease backwards; }
+
+/* The icon, kept a moment after the loading screen goes (iconHandoff.js). */
 .loading-cycle.loading-ghost {
   position: fixed;
   z-index: 5;
@@ -45,46 +58,31 @@
   pointer-events: none;
 }
 
+/* Room for all of it from the start, so the icons don't move when the text comes. */
 .loading-cycle-text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  animation: loadingTextIn 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.15s backwards;
-}
-
-/* The ticker's window: one line tall, with a band above and below where the mask fades
-   lines in and out as they roll through. The negative margin keeps the layout as if
-   the bands weren't there; the side padding keeps the sky text-shadow from being cut. */
-.loading-cycle-headline {
-  --roll-band: 0.5em;
-  box-sizing: content-box;
-  height: 1.25em;
-  margin: calc(-1 * var(--roll-band)) -16px;
-  padding: var(--roll-band) 16px;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(transparent, #000 var(--roll-band), #000 calc(100% - var(--roll-band)), transparent);
-  mask-image: linear-gradient(transparent, #000 var(--roll-band), #000 calc(100% - var(--roll-band)), transparent);
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.2px;
-  line-height: 1.25;
+  min-height: 84px;
+  padding-inline: 32px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
   color: var(--text-primary);
-  white-space: nowrap;
 }
+.loading-cycle-text p { margin: 0; }
+.loading-cycle-place {
+  min-height: 1.2em;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.4px;
+}
+.loading-cycle-place span { animation: loadingFadeIn 0.35s ease backwards; }
+.loading-cycle-text .loading-cycle-line { margin-top: 8px; opacity: 0.8; animation: loadingFadeIn 0.6s ease backwards; }
 
-/* The lines stacked one under the next, a band apart, so the incoming line starts fully
-   hidden below the window. Its own layer keeps the roll smooth while the forecast loads. */
-.loading-cycle-reel {
-  display: grid;
-  justify-items: center;
-  row-gap: var(--roll-band);
-  will-change: transform;
-}
-
-.loading-cycle-line {
-  display: block;
-}
+/* Nothing else on the screen until the forecast is in. */
+.app-header.app-header--loading { visibility: hidden; opacity: 0; pointer-events: none; }
 
 .app.sky-active .loading-cycle {
   --li-sun: #ffd60a;
@@ -95,12 +93,12 @@
 }
 
 /* Over the sky, the place name's colour: white with a wide faint shadow. */
-.app.sky-active .loading-cycle-headline {
+.app.sky-active .loading-cycle-text {
   color: #fff;
   text-shadow: 0 1px 14px rgba(0, 0, 0, 0.18);
 }
 
-/* The status screen readers get instead of the text above. */
+/* For screen readers: what the icons say. */
 .loading-cycle-sr {
   position: absolute;
   width: 1px;
@@ -110,17 +108,12 @@
   white-space: nowrap;
 }
 
-@keyframes loadingTextIn {
-  from { opacity: 0; transform: translateY(6px); }
-}
 @keyframes loadingFadeIn {
   from { opacity: 0; }
 }
-/* Reduced motion: the headline fades in; its lines cross-fade in place (LoadingScreen.jsx). */
 @media (prefers-reduced-motion: reduce) {
-  .loading-cycle-text { animation-name: loadingFadeIn; }
+  .loading-cycle-live { animation-name: loadingFadeIn; }
 }
-
 [data-icon-motion="off"] .loading-cycle .boot-slide svg {
   animation: none;
 }

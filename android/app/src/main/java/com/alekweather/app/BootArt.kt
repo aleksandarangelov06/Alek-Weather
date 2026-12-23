@@ -80,22 +80,23 @@ internal object BootArt {
     private val GLYPH_BOX = RectF(0f, 0f, 32f, 32f)
     private val SUN_BOX = RectF(-0.47f, 0.19f, 31.53f, 32.19f)
 
-    // The logo's sun spans 37..357 of its 512-unit artwork: 7.227% in, 62.5% across.
-    private const val LOGO_SUN_AT = STAGE_DP * 0.07227f
-    private const val LOGO_SUN_DP = STAGE_DP * 0.625f
+    // The sun's box in the logo, as on the page (.boot-rays in index.html).
+    private const val LOGO_SUN_LEFT = STAGE_DP * 0.0432f
+    private const val LOGO_SUN_TOP = STAGE_DP * 0.0765f
+    private const val LOGO_SUN_DP = STAGE_DP * 0.694f
 
     val LAYERS: List<Layer> = listOf(
         // The logo: rays turning, the sun breathing, the cloud drifting.
-        Layer(0, LOGO_SUN_AT, LOGO_SUN_AT, LOGO_SUN_DP, LOGO_BOX, Motion.SPIN) {
+        Layer(0, LOGO_SUN_LEFT, LOGO_SUN_TOP, LOGO_SUN_DP, LOGO_BOX, Motion.SPIN) {
             listOf(Fill(logoRays(), solid(0xFFAB00)))
         },
-        Layer(0, LOGO_SUN_AT, LOGO_SUN_AT, LOGO_SUN_DP, LOGO_BOX, Motion.BREATHE) {
+        Layer(0, LOGO_SUN_LEFT, LOGO_SUN_TOP, LOGO_SUN_DP, LOGO_BOX, Motion.BREATHE) {
             val disc = Path().apply { addCircle(0f, 0f, 90f, Path.Direction.CW) }
             // objectBoundingBox cx/cy 38%, r 62% of the disc's 180-unit box.
             val fill = radial(trs(-21.6f, -21.6f, 0f, 111.6f, 111.6f), s(0f, 0xFFF9C4), s(0.45f, 0xFFD600), s(1f, 0xF57C00))
             listOf(Fill(disc, fill, glowSigma = 10f))
         },
-        Layer(0, 0f, 0f, STAGE_DP, LOGO_CLOUD_BOX, Motion.DRIFT, group = trs(197f, 210f, 0f, 9.6875f, 9.6875f)) {
+        Layer(0, 0f, 0f, STAGE_DP, LOGO_CLOUD_BOX, Motion.DRIFT, group = trs(91.3f, 138.27f, 0f, 12.81f, 12.81f)) {
             val puff = path(BootPaths.LOGO_PUFF)
             val body = path(BootPaths.LOGO_BODY)
             listOf(

@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, CloudLightning, CloudRain, Snowflake, TriangleAlert, Wind } from 'lucide-react'
+import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { AlertModal } from '../WeatherAlerts'
-import { UpdatedText } from '../CurrentWeather'
 import { StormCrawl } from '../storm/StormCrawl'
 import { StormGlance } from '../storm/StormGlance'
 import { StormGraph } from '../storm/StormGraph'
@@ -12,15 +11,18 @@ import { StormMark } from '../storm/StormMark'
 import { StormRoads } from '../storm/StormRoads'
 import { StormSky } from '../storm/StormSky'
 import { StormTowns } from '../storm/StormTowns'
-import { activeAlerts, sortAlerts } from '../../utils/stormCenter'
+import { activeAlerts, eventSign, sortAlerts } from '../../utils/stormCenter'
 import { resolveStyle } from '../../utils/alertStyle'
-import { briefCountdown, briefHead, clock, dayWord, holdUnits, isWindKind, leadWords, spanWords, stormBrief, whenWords } from '../../utils/stormBrief'
+import { briefCountdown, briefHead, clock, dayWord, holdUnits, isWindKind, leadWords, stormBrief, whenWords } from '../../utils/stormBrief'
 import { rateWords, stormScene } from '../../utils/stormScene'
+import { rangeText, stormSentence } from '../../utils/stormSentence'
 import { stormSteps } from '../../utils/stormSteps'
 import { stormTravel, travelLead } from '../../utils/stormTravel'
 import { alertAgency } from '../../utils/worldAlerts'
-import { liveWeatherCode, THUNDER_CODES } from '../../utils/weatherCodes'
+import { warningScene } from '../../utils/warningScene'
+import { getWeatherInfo, liveWeatherCode, THUNDER_CODES } from '../../utils/weatherCodes'
 import { formatPrecip, formatWind, snowText } from '../../utils/units'
+import { useMediaQuery } from './useMediaQuery'
 import { currentHourIndex, localNow, naiveMinutes } from './webData'
 import './StormCenter.css'
 
@@ -101,21 +103,6 @@ function Card({ id, title, label, sub, children }) {
   )
 }
 
-const plain = (v) => (Number.isInteger(+v.toFixed(1)) ? String(Math.round(v)) : v.toFixed(1))
-
-// "3 to 7 in", "Up to 4 in", "Over 8 in", in the reader's units.
-function rangeText({ lo, hi }, kind, units) {
-  const metric = units?.precip === 'mm'
-  const snow = kind === 'snow'
-  const unit = !metric ? 'in' : snow ? 'cm' : 'mm'
-  const per = !metric ? 1 : snow ? 2.54 : 25.4
-  const n = (v) => (metric ? String(Math.round(v * per)) : kind === 'ice' ? String(v) : plain(v))
-  // No-break spaces, so a number never loses its unit to the next line.
-  if (lo == null) return `Up to ${n(hi)}\u00a0${unit}`
-  if (hi == null) return `Over ${n(lo)}\u00a0${unit}`
-  return n(lo) === n(hi) ? `About ${n(lo)}\u00a0${unit}` : `${n(lo)} to ${n(hi)}\u00a0${unit}`
-}
-
 // The storm's one figure and what it is (`say` is the two as a phrase), with a word on the
 // model where it and the official forecast part ways.
 function headlineAmount(b, units) {
@@ -131,7 +118,7 @@ function headlineAmount(b, units) {
   const hasModel = b.total >= least
   const high = o && b.kind !== 'ice' && b.total > (o.hi ?? Infinity) * OUTLIER
   const low = o && b.kind !== 'ice' && hasModel && b.total < (o.lo ?? 0) / OUTLIER
-  const note = high || low ? `The model behind this graph totals ${amount(b.total)}. Plan on the official figure.` : ''
+  const note = high || low ? `The hourly forecast behind this graph totals ${amount(b.total)}. Plan on the official figure.` : ''
 
   if (b.phase === 'now' && hasModel && b.kind !== 'ice') {
     const left = Math.max(0, b.total - b.fallen)
@@ -151,25 +138,14 @@ function headlineAmount(b, units) {
   const total = amount(b.total)
   return b.kind === 'ice'
     ? { big: total, sub: 'of rain that freezes on contact', say: `${total} of rain that freezes on contact`, note }
-    : { big: total, sub: 'in all', say: `${total} expected`, note }
+    : { big: total, sub: b.kind === 'snow' ? 'total snow' : 'total rain', say: `${total} expected`, note }
 }
 
-// The storm in a sentence or two, beside its score.
+// What the storm turns to, if it does.
 function story(b, units, nowIso) {
-  const parts = []
-  // The day only when it isn't the one just named.
-  const then = (iso, named) => (iso.slice(0, 10) === named?.slice(0, 10) ? clock(iso) : whenWords(iso, nowIso))
-  if (b.worst && b.onset) {
-    const { from, to } = b.worst
-    const peak = isWindKind(b.kind) ? 'Strongest' : 'Heaviest'
-    parts.push(`${peak} ${from === to ? `around ${whenWords(from, nowIso)}` : `from ${spanWords(b.worst, nowIso)}`}`)
-    const ease = b.ease ?? b.end
-    // While it's on, the headline already says when it eases.
-    if (b.phase === 'ahead' && ease > to) parts.push(`easing around ${then(ease, to)}`)
-  }
   const { to, at, amount } = b.turn ?? {}
-  const turns = at > nowIso ? `Turns to ${to} around ${then(at, b.worst?.to)}, about ${to === 'snow' ? snowText(amount, units) : formatPrecip(amount, units)}` : ''
-  return holdUnits([parts.join(', '), turns].filter(Boolean).map((s) => `${s}.`).join(' '))
+  if (!(at > nowIso)) return ''
+  return holdUnits(`Turns to ${to} around ${whenWords(at, nowIso)}, about ${to === 'snow' ? snowText(amount, units) : formatPrecip(amount, units)}.`)
 }
 
 // The mark's colour by what's out for the storm.
@@ -177,33 +153,51 @@ const MARK = { warning: '#e5333f', watch: '#ee7a1a', advisory: '#d99a06', none: 
 
 const TIER = (event) => event.match(/(warning|watch|advisory|statement)$/i)?.[1].toLowerCase() ?? 'alert'
 
-// The alerts, across the foot of the scene like the banner on a TV forecast. Each opens in full.
-function Alerts({ alerts, lead, timezone, now, onRead }) {
+// The alerts as one round button beside the headline, so the scene stays in view. One alone
+// opens in full; several open as a list, the most serious first.
+function Alerts({ alerts, timezone, now, animate, onRead }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
   if (!alerts.length) return null
-  const list = lead ? [lead, ...alerts.filter((a) => a !== lead)] : alerts
+  const [top, ...others] = alerts
+  const color = (a) => ({ '--alert': resolveStyle(a.properties).color })
+  const many = others.length > 0
+  const warning = TIER(top.properties.event) === 'warning'
   return (
-    <ul className="sc-alerts" aria-label="Alerts in effect">
-      {list.map((a) => (
-        <li key={a.id}>
-          <button type="button" className="sc-alert" style={{ '--alert': resolveStyle(a.properties).color }} onClick={() => onRead(a.id)}>
-            <i><TriangleAlert size={18} aria-hidden="true" /></i>
-            <span><b>{a.properties.event}</b><small>{alertWhen(a.properties, timezone, now)}</small></span>
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div className="sc-alerts">
+      <button
+        type="button"
+        className={`sc-alert-dot${warning ? ' is-warning' : ''}${warning && animate ? ' is-pulsing' : ''}`}
+        style={color(top)}
+        onClick={() => (many ? setOpen(!open) : onRead(top.id))}
+        aria-label={many ? `${top.properties.event} and ${others.length} more` : top.properties.event}
+        aria-expanded={many ? open : undefined}
+        aria-controls={many && open ? id : undefined}
+      >
+        <TriangleAlert size={25} aria-hidden="true" />
+        {many && <i aria-hidden="true">{alerts.length}</i>}
+      </button>
+      {many && open && (
+        <ul id={id} aria-label="Alerts in effect">
+          {alerts.map((a) => (
+            <li key={a.id}>
+              <button type="button" style={color(a)} onClick={() => onRead(a.id)}>
+                <span><b>{a.properties.event}</b><small>{alertWhen(a.properties, timezone, now)}</small></span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
-const KIND_ICON = { snow: Snowflake, ice: Snowflake, rain: CloudRain, thunder: CloudLightning, wind: Wind }
-
-function Hero({ place, updated, mark, head: [what, when], stats, note, long, children }) {
+function Hero({ mark, head: [what, when], stats, note, long }) {
   return (
     <section className="sc-hero" aria-label="The storm here">
       <div className="sc-lockup">
         {mark}
-        {place && <p className="sc-place">{place}<UpdatedText date={updated} /></p>}
         <h2 className={long ? 'is-long' : undefined}><span>{what}</span>{when && <> <small>{when}</small></>}</h2>
       </div>
       {stats.some(Boolean) && (
@@ -212,7 +206,21 @@ function Hero({ place, updated, mark, head: [what, when], stats, note, long, chi
         </ul>
       )}
       {note && <p className="sc-hero-note">{note}</p>}
-      {children}
+    </section>
+  )
+}
+
+// The phone's: the same thing as one sentence, with what's worth adding on a line under it.
+function PhoneHero({ say, when, more, scene, children }) {
+  return (
+    <section className="sc-hero" aria-label="The storm here">
+      <div className="sc-lockup">
+        <h2 className={say.length > 22 ? 'is-long' : undefined}>{say}</h2>
+        {children}
+      </div>
+      {when && <p className="sc-hero-when">{when}</p>}
+      {more && <p className="sc-hero-more">{more}</p>}
+      {scene && <p className="sc-hero-scene"><b>{scene.time}</b>{scene.sky && <span>{scene.sky}</span>}</p>}
     </section>
   )
 }
@@ -242,7 +250,8 @@ function Steps({ steps, children }) {
   )
 }
 
-function Towns({ brief: b, location, units, sample }) {
+function Towns({ brief: b, location, units, nowIso, sample, nws }) {
+  const [hasArea, setHasArea] = useState(false)
   const windy = isWindKind(b.kind)
   const here = (windy ? b.gustMax : b.total) ?? 0
   const format = (v) => (windy ? formatWind(v, units)
@@ -250,27 +259,56 @@ function Towns({ brief: b, location, units, sample }) {
   return (
     <Card
       id="map"
-      title={windy ? 'Where it blows hardest' : 'Who gets the most'}
-      sub={`${windy ? 'Top gusts' : b.kind === 'snow' ? 'Snow' : 'Rain'} by town, from the model. Arrows show which way ${windy ? 'the wind blows' : 'the storm is heading'}.${b.alert ? ` The shaded area is under the ${TIER(b.alert.properties.event)}.` : ''}`}
+      title={`${windy ? 'Wind' : b.kind === 'snow' ? 'Snow' : 'Rain'} near ${location.name}`}
+      sub={holdUnits([
+        `${windy ? 'Strongest gusts' : 'Total'} expected in each town by ${whenWords(b.hours.at(-1).time, nowIso)}.`,
+        `Arrows show where the ${windy ? 'wind is blowing' : 'storm is heading'}.`,
+        b.alert && hasArea && `Pink is the ${b.alert.properties.event} area.`,
+      ].filter(Boolean).join(' '))}
     >
-      <StormTowns location={location} brief={b} homeValue={format(here)} format={format} sample={sample ? here : null} />
+      <StormTowns location={location} brief={b} homeValue={format(here)} format={format} sample={sample ? here : null} onArea={setHasArea} nws={nws} />
     </Card>
+  )
+}
+
+// The desktop's cards, one at a time in the strip along the foot of the scene, with its full
+// width to use. `sections` are { id, label, card }, the first showing unless `open` names another.
+function Dock({ sections, open, onOpen, children }) {
+  const id = useId()
+  const shown = sections.find((s) => s.id === open) ?? sections[0]
+  return (
+    <div className="sc-dock">
+      <div className="sc-dock-bar">
+        {sections.length > 1 && (
+          <div className="aw-glass sc-tabs" role="group" aria-label="More on the storm">
+            {sections.map((s) => (
+              <button key={s.id} type="button" aria-pressed={s === shown} aria-controls={id} onClick={() => onOpen(s.id)}>{s.label}</button>
+            ))}
+          </div>
+        )}
+        {children}
+      </div>
+      <div key={shown.id} id={id} className="sc-dock-card">{shown.card}</div>
+    </div>
   )
 }
 
 export function StormCenterPage({
   stormKind, onStormClose = null, active = true, weather, location, alerts: allAlerts, units,
-  radarClear, weatherAnimations = true, lastUpdated, onNavigate, mobile = false, crawlSlot = null,
-  stormLabel = null, stormColor = null, onShown = null, // the phone's sheet plays the opening itself, and is told when it can end
+  radarClear, weatherAnimations = true, onNavigate, mobile = false, crawlSlot = null,
+  stormLabel = null, stormSign = null, stormColor = null, onShown = null, // the phone's sheet plays the opening itself, and is told when it can end
   testScene = null, // the testing mode's picks: { place, day, sample }
 }) {
   const now = useClock(30000)
   const reduced = useReducedMotion()
+  const onSide = useMediaQuery('(min-width: 768px) and (orientation: landscape)')
   const [intro, setIntro] = useState(() => !mobile && stormIntroDue({ animate: weatherAnimations, needsAsk: true }))
   const [skyUp, setSkyUp] = useState(false)
   const [reading, setReading] = useState(null)
   // The hour picked on the graph, by its time, so it stays put as the forecast moves on.
   const [picked, setPicked] = useState(null)
+  // The desktop card picked, and the warning it was picked under: a new one shows what to do.
+  const [dock, setDock] = useState({ under: null, id: null })
   const { current, hourly, daily, timezone } = weather
   const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
   const start = currentHourIndex(hourly, timezone)
@@ -281,29 +319,27 @@ export function StormCenterPage({
   const agency = alertAgency(location, alerts)
   const brief = stormBrief({ weather, alerts, liveCode, start, now, toMs })
   const lead = brief?.alert ?? null
-  const place = [location.name, location.admin1 && location.admin1 !== location.name ? location.admin1 : null]
-    .filter(Boolean).join(', ')
 
   const act = brief?.phase === 'act'
+  // Once it's here, the present hour is the live scene: picking it lets go of the graph.
+  const present = act || brief?.phase === 'now' ? brief.hours[brief.nowAt] : null
+  const pick = (time) => setPicked(present && time === present.time ? null : time)
   const pickedHour = picked ? brief?.hours.find((h) => h.time === picked) : null
-  const seen = stormScene({
+  const forecast = stormScene({
     hourly,
     daily,
     i: pickedHour?.i ?? start,
+    falls: (pickedHour ?? present)?.i,
     onset: brief?.onset ?? (brief?.alertFrom > nowIso ? brief.alertFrom : null),
     kind: brief?.kind,
     live: pickedHour ? null : liveCode,
   })
-  if (act && !pickedHour) {
-    seen.dark = 1
-    seen.cloud = 1
-    if (/tornado|thunder/i.test(brief.event)) seen.thunder = 1
-  }
+  const seen = act && !pickedHour ? warningScene(forecast, brief.alert) : forecast
   if (testScene?.day != null) seen.day = testScene.day
 
   const steps = act ? stormSteps(brief.event) : null
   // Over the graph's hours, less any already gone by.
-  const travel = brief && !steps ? stormTravel({ hourly, start: Math.max(start, brief.hours[0].i), end: brief.hours[brief.hours.length - 1].i }) : null
+  const travel = brief && !steps ? stormTravel({ hourly, start: Math.max(start, hourly.time.indexOf(brief.hours[0].from)), end: brief.hours[brief.hours.length - 1].i }) : null
   const main = brief && headlineAmount(brief, units)
   const count = act && briefCountdown(brief, nowIso)
   const calm = brief ? null : calmHead({ daily, easing: !!stormKind, units })
@@ -313,23 +349,31 @@ export function StormCenterPage({
   const under = useRef(null)
 
   // The phone's crawl: the headline, the one figure and any alert, no more. An alert the
-  // headline already names isn't said twice.
+  // headline already names isn't said twice. What names the alert is in the alert's color.
+  const alertColor = lead && resolveStyle(lead.properties).color
   const crawl = brief ? [
-    briefHead(brief, nowIso).filter(Boolean).join(' '),
-    main?.say,
-    lead && brief.phase !== 'alert' && `${lead.properties.event} ${alertWhen(lead.properties, timezone, now).replace(/^[A-Z]/, (c) => c.toLowerCase())}`,
-  ].filter(Boolean) : [calm.head.join(', '), calm.note?.replace(/\.$/, '')].filter(Boolean)
+    { text: briefHead(brief, nowIso).filter(Boolean).join(' '), color: brief.phase === 'alert' ? alertColor : null },
+    main?.say && { text: main.say },
+    lead && brief.phase !== 'alert' && { text: `${lead.properties.event} ${alertWhen(lead.properties, timezone, now).replace(/^[A-Z]/, (c) => c.toLowerCase())}`, color: alertColor },
+  ].filter(Boolean) : [calm.head.join(', '), calm.note?.replace(/\.$/, '')].filter(Boolean).map((text) => ({ text }))
 
   const readingAlert = alerts.find((a) => a.id === reading)
-  const hero = (
+  const banner = <Alerts alerts={alerts} timezone={timezone} now={now} animate={animate} onRead={setReading} />
+  const sentence = !mobile ? null : brief ? stormSentence(brief, nowIso, units) : { say: calm.head[0], when: calm.head[1].replace(/^[a-z]/, (c) => c.toUpperCase()), more: calm.note?.replace(/\.$/, '') }
+  // What the scene is showing, said on it: by the graph's reading, or at its foot without one.
+  // Under a warning the sky is the warning's, which the headline has named.
+  const skyNow = getWeatherInfo(liveCode, !current.is_day, current.severe_storm).label.replace(/ [A-Z]/g, (c) => c.toLowerCase())
+  const windNow = !act && Number.isFinite(current.wind_speed_10m) ? `wind ${formatWind(current.wind_speed_10m, units)}` : null
+  const shaped = !!brief && rateWords(brief.kind, brief.peak.value) !== rateWords(brief.kind, 0)
+  const scene = shaped ? null
+    : pickedHour ? { time: clock(pickedHour.from) } : { time: 'Now', sky: act ? null : holdUnits([skyNow, windNow].filter(Boolean).join(', ')) }
+  // On the desktop the alerts are in the header, on every page.
+  const hero = sentence ? <PhoneHero {...sentence} scene={scene}>{banner}</PhoneHero> : (
     <Hero
-      place={mobile ? place : null}
-      updated={lastUpdated}
       // Red for a warning, as everywhere else; the app's own blue when there's no alert out.
-      // On the phone it's up in the bar.
-      mark={brief && !mobile && (
+      mark={brief && (
         <StormMark
-          Icon={act ? TriangleAlert : KIND_ICON[brief.kind]}
+          sign={act || brief.phase === 'alert' ? eventSign(brief.event) : brief.kind}
           color={lead ? MARK[TIER(lead.properties.event)] ?? MARK.none : MARK.none}
           still={!animate}
         />
@@ -342,21 +386,19 @@ export function StormCenterPage({
         brief?.gustMax >= 25 && !isWindKind(brief.kind) && { big: formatWind(brief.gustMax, units), sub: 'top gusts' },
       ]}
       note={calm?.note}
-    >
-      <Alerts alerts={alerts} lead={lead} timezone={timezone} now={now} onRead={setReading} />
-    </Hero>
+    />
   )
-  const radar = live && (
-    <button type="button" className="sc-link" onClick={() => (mobile ? onNavigate?.('radar') : onStormClose?.())}>
+  // The phone's; the desktop has its own beside the tabs.
+  const radar = mobile && live && (
+    <button type="button" className="sc-link" onClick={() => onNavigate?.('radar')}>
       See it on the radar
     </button>
   )
   // A warning can come with nothing in the forecast to draw: then there is no graph or map.
-  const shaped = !!brief && rateWords(brief.kind, brief.peak.value) !== rateWords(brief.kind, 0)
   const graph = shaped && (
     <Card id="graph" label="Hour by hour">
-      <StormGraph brief={brief} units={units} picked={picked} onPick={setPicked}>
-        {main?.note && <p className="sc-fine">{main.note}</p>}
+      <StormGraph brief={brief} units={units} picked={picked} onPick={pick} onNow={mobile ? null : () => setPicked(null)} sky={skyNow} wind={windNow}>
+        {mobile && main?.note && <p className="sc-fine">{main.note}</p>}
         {!steps && radar}
       </StormGraph>
     </Card>
@@ -365,53 +407,62 @@ export function StormCenterPage({
   const glance = brief && (
     <Card id="glance" label="The storm at a glance">
       <StormGlance brief={brief} nowIso={nowIso}><p>{story(brief, units, nowIso)}</p></StormGlance>
+      {!mobile && main?.note && <p className="sc-fine">{main.note}</p>}
     </Card>
   )
-  const more = (travel || shaped) && (
-    <>
-      {travel && (
-        <Card id="travel" title="Getting around" sub={holdUnits(travelLead(travel, nowIso))}>
-          <StormRoads rows={travel} nowIso={nowIso} />
-        </Card>
-      )}
-      {shaped && <Towns brief={brief} location={location} units={units} sample={testScene?.sample} />}
-    </>
+  const roads = travel && (
+    <Card id="travel" title="Travel" sub={holdUnits(travelLead(travel, nowIso))}>
+      <StormRoads rows={travel} nowIso={nowIso} />
+    </Card>
   )
-  const side = safety || glance || more
+  const towns = shaped && <Towns brief={brief} location={location} units={units} nowIso={nowIso} sample={testScene?.sample} nws={!!current.nws_forecast} />
+  const sections = [
+    { id: 'steps', label: 'What to do', card: safety },
+    { id: 'graph', label: 'Hour by hour', card: graph },
+    { id: 'glance', label: 'Timing', card: glance },
+    { id: 'travel', label: 'Travel', card: roads },
+    { id: 'map', label: 'Nearby', card: towns },
+  ].filter((s) => s.card)
+  const warning = act ? brief.event : null
+  // The sky goes back to the present along with the graph that picked its hour.
+  const openCard = (id) => { setPicked(null); setDock({ under: warning, id }) }
   const foot = (
-    <footer className={`sc-foot${mobile ? '' : ' aw-glass'}`}>
+    <footer className="sc-foot">
       <p>
         {agency
           ? <>Alerts come from {agency.the ? `the ${agency.name}` : agency.name}. </>
           : <>Official weather alerts aren&apos;t available for this area. </>}
-        Always follow official guidance.{travel && ' Getting around is judged by the weather, not road reports.'}{brief && ' Map data from OpenStreetMap.'}
+        Always follow official guidance.{travel && ' Travel is judged by the weather, not road reports.'}{brief && ' Map data from OpenStreetMap.'}
       </p>
     </footer>
   )
 
   return (
     <>
-      {active && <Backdrop inline={mobile} scene={seen} animate={animate} wide={!mobile} lat={location.latitude} lon={location.longitude} scenery={testScene?.place} under={under} onShown={() => { setSkyUp(true); onShown?.() }} />}
+      {active && <Backdrop inline={mobile} scene={seen} animate={animate} wide={!mobile || onSide} lat={location.latitude} lon={location.longitude} scenery={testScene?.place} under={under} onShown={() => { setSkyUp(true); onShown?.() }} />}
       {intro && createPortal(
-        <StormIntro tint={stormColor} label={stormLabel} ready={skyUp} onDone={() => setIntro(false)} />,
+        <StormIntro tint={stormColor} sign={stormSign} label={stormLabel} ready={skyUp} onDone={() => setIntro(false)} />,
         document.getElementById('alert-portal-root') ?? document.body,
       )}
       {mobile ? (
-        <div className={`sc sc--mobile${brief ? '' : ' is-calm'}${graph && !safety ? ' has-graph' : ''}`}>
+        <div className={`sc sc--mobile${brief ? '' : ' is-calm'}${graph ? ' has-graph' : ''}${safety ? ' has-steps' : ''}`}>
           {hero}
-          {brief ? <div ref={under} className="sc-under">{safety}{graph}{glance}{more}{foot}</div> : foot}
+          {brief ? <div ref={under} className="sc-under">{graph}{safety}{glance}{roads}{towns}{foot}</div> : foot}
         </div>
       ) : (
-        <div className={`web-page sc sc--desk${side ? '' : ' is-calm'}`}>
-          {/* The stage is sticky: without a row of its own to stay in, it covers the footer. */}
-          <div><div className="sc-stage">{hero}{graph}</div></div>
-          {side && <div className="sc-side">{safety}{glance}{more}</div>}
+        <div className={`web-page sc sc--desk${brief ? '' : ' is-calm'}`}>
+          {hero}
+          {sections.length > 0 && (
+            <Dock sections={sections} open={dock.under === warning ? dock.id : null} onOpen={openCard}>
+              {live && <button type="button" className="aw-glass sc-radar" onClick={() => onStormClose?.()}>See it on the radar</button>}
+            </Dock>
+          )}
           {foot}
         </div>
       )}
       {crawlSlot && createPortal(<StormCrawl items={crawl} still={!animate} />, crawlSlot)}
       {readingAlert && createPortal(
-        <AlertModal alert={readingAlert} location={location} onClose={() => setReading(null)} />,
+        <AlertModal alert={readingAlert} location={location} timezone={timezone} onClose={() => setReading(null)} />,
         document.getElementById('alert-portal-root') ?? document.body,
       )}
     </>

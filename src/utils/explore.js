@@ -208,6 +208,7 @@ export async function fetchNotableAlerts() {
         tier: TIER(p.event),
         areas: areaList(p.areaDesc),
         states,
+        county: ugc[0]?.[2] === 'C', // its areas are counties, not forecast zones
         office: (p.senderName ?? '').replace(/^NWS\s+/, ''),
         ends: p.ends ?? p.expires ?? null,
         sent: p.sent ?? null,
@@ -231,6 +232,14 @@ export function centroid(geometry) {
   return { latitude: lat / ring.length, longitude: lon / ring.length }
 }
 
+// Said as a county, so the one on Mississippi's coast isn't taken for the city of Jackson.
+// Alaska and the territories have none, and a city on its own already says so.
+const NO_COUNTIES = new Set(['AK', 'DC', 'PR', 'VI', 'GU', 'AS', 'MP'])
+export function countyName(name, state) {
+  if (NO_COUNTIES.has(state) || /\b(county|parish|city)\b/i.test(name)) return name
+  return `${name} ${state === 'LA' ? 'Parish' : 'County'}`
+}
+
 export async function alertPlace(alert) {
   let at = centroid(alert.geometry)
   if (!at && alert.zones[0]) {
@@ -238,9 +247,12 @@ export async function alertPlace(alert) {
     if (res.ok) at = centroid((await res.json()).geometry)
   }
   if (!at) return null
+  // Its state follows on its own, and some offices write it into the county's name.
+  const [, area, written] = alert.areas[0]?.match(/^(.*?)(?:, ([A-Z]{2}))?$/) ?? []
+  const state = written ?? alert.states[0] ?? ''
   return {
-    name: alert.areas[0] ?? alert.office,
-    admin1: alert.states[0] ?? '',
+    name: !area ? alert.office : alert.county ? countyName(area, state) : area,
+    admin1: state,
     country_code: 'US',
     latitude: Math.round(at.latitude * 1e4) / 1e4,
     longitude: Math.round(at.longitude * 1e4) / 1e4,

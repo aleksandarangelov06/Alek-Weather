@@ -1,5 +1,5 @@
 import { memo, useState, useRef, useEffect } from 'react'
-import { Droplets, Eye, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, ChevronRight, Navigation2, CloudRain, CloudLightning, CloudMoon, CloudSnow, CloudSun, History, SunMoon, Wind } from 'lucide-react'
+import { Droplets, Eye, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronRight, ChevronUp, Navigation2, CloudRain, CloudLightning, CloudMoon, CloudSnow, CloudSun, History, SunMoon, Wind } from 'lucide-react'
 import { ClimateView } from './ClimateView'
 import { useClimateGlance } from '../utils/climate'
 import { DEFAULT_TILE_ORDER } from '../utils/detailTiles'
@@ -9,9 +9,11 @@ import {
   dewPointF, getAQIInfo, getAQINote, getHumidityInfo, getHumidityNote, getPrecipInfo, getPressureInfo, getPressureTrend, pressureHours, pressureNow,
   getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
 } from '../utils/conditions'
+import { calmPressure, detailColor } from '../utils/colorCoding'
 import { formatPrecip, formatUnitDelta, unitSuffix, unitText, unitValue } from '../utils/units'
-import { coverAsPage, coverFrom, useCoverHistory } from '../utils/detailCover'
+import { leaveCover, useCoverHistory } from '../utils/detailCover'
 import { DetailCover } from './DetailCover'
+import { preloadStormCenter } from './stormCenterChunk'
 import { aqiDriver, pollutantReadings } from '../utils/airQuality'
 import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormNote, stormPartColor, stormParts, stormPeak } from '../utils/stormRisk'
 import { Sparkline } from './web/Sparkline'
@@ -211,15 +213,16 @@ export function SunDial({ progress, sunFill }) {
   )
 }
 
-// One reading in the Details list: its name, then the value with a short note after it.
-// The value takes its level's color (`tint`), the same one its opened page uses.
-function DetailRow({ label, value, note, tint, onClick, isExpanded }) {
+// One reading in the Details list, a pill: its name, then the value with a short note after it.
+// `tint` is its level's color, the same one its opened page uses, or nothing for plain text
+// (see detailColor).
+function DetailRow({ label, value, note, tint, onClick }) {
   return (
     <button
       type="button"
-      className={`detail-row${isExpanded ? ' detail-row--active' : ''}`}
+      className="detail-row"
       onClick={onClick}
-      aria-expanded={isExpanded}
+      aria-haspopup="dialog"
     >
       <span className="detail-row-text">
         <span className="detail-row-label">{label}</span>
@@ -228,23 +231,24 @@ function DetailRow({ label, value, note, tint, onClick, isExpanded }) {
           {note != null && note !== '' && <span className="detail-row-note"> {note}</span>}
         </span>
       </span>
-      <ChevronRight size={15} className="detail-row-chevron" aria-hidden="true" />
     </button>
   )
 }
 
+// The storm row's name says which kind of storm its level is about.
+const STORM_ROW_LABEL = {
+  thunder: 'Thunderstorm risk', rain: 'Rainstorm risk', snow: 'Snowstorm risk', wind: 'Windstorm risk',
+}
+
 const COVER_OUT_MS = 400
 
-// `order` is the tiles' order, set in Settings > Tiles > Details (see utils/detailTiles).
-export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude, current, daily, hourly, timezone, unit, units, airQuality, colorCoding = true, order = DEFAULT_TILE_ORDER }) {
+// `colorCoding` is false, 'alerts' (color only what's worth a look) or 'all'; the opened pages
+// use color with either. `order` is the tiles' order, set in Settings > Tiles > Details (see utils/detailTiles).
+export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude, current, daily, hourly, timezone, unit, units, airQuality, colorCoding = 'alerts', order = DEFAULT_TILE_ORDER, onStormCenter = null }) {
   const [expanded, setExpanded] = useState(null)
   const [closing, setClosing] = useState(false)
-  // The tapped tile's box, which the cover grows out of (see coverFrom).
-  const [from, setFrom] = useState(() => coverFrom(null))
-  const [asPage, setAsPage] = useState(false)
   // The day opened in the Storms view's week list, to show its hours.
   const [stormDayOpen, setStormDayOpen] = useState(null)
-  const cardRef = useRef(null)
   const closeTimer = useRef(null)
 
   const closeDetail = () => {
@@ -255,10 +259,8 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
 
   const dismissDetail = useCoverHistory(expanded !== null && !closing, closeDetail)
 
-  const openDetail = (key, e) => {
+  const openDetail = (key) => {
     if (expanded === key) { dismissDetail(); return }
-    setFrom(coverFrom(e?.currentTarget, '.card--details'))
-    setAsPage(coverAsPage())
     clearTimeout(closeTimer.current)
     setClosing(false)
     setExpanded(key)
@@ -266,8 +268,20 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
 
   useEffect(() => () => clearTimeout(closeTimer.current), [])
 
-  // Today's high against the stored normals, if this place has any yet (opening the tile loads them).
-  const climate = useClimateGlance({ latitude, longitude, timezone, high: daily.temperature_2m_max?.[0], unit })
+  // Today's high against the normals for the date. They take 30 requests the first time at a
+  // place, so they wait until the card is nearly in view.
+  const cardRef = useRef(null)
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    if (near || !cardRef.current) return
+    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) setNear(true) }, { rootMargin: '200px' })
+    io.observe(cardRef.current)
+    return () => io.disconnect()
+  }, [near])
+  const spot = `${latitude},${longitude}`
+  const [nearSpot, setNearSpot] = useState(spot)
+  if (spot !== nearSpot) { setNearSpot(spot); setNear(false) }
+  const climate = useClimateGlance({ latitude, longitude, timezone, high: daily.temperature_2m_max?.[0], unit, fetch: near && order.includes('averages') })
 
   useEffect(() => {
     if (!expanded) return
@@ -471,7 +485,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     } : null,
     humidity:   {
       icon: <Droplets size={19} />, label: 'Humidity',
-      value: `${current.relative_humidity_2m}%`,
+      value: `${Math.round(current.relative_humidity_2m)}%`,
       sub: <span style={{ color: humInfo.color, fontWeight: 600 }}>{humInfo.label}</span>,
       color: humInfo.color,
     },
@@ -546,7 +560,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   }
 
   // The same readings as one-line rows for the Details list (see DetailRow).
-  const tint = (c) => (colorCoding ? c : undefined)
+  const tint = (c, calm) => detailColor(colorCoding, c, calm)
   const windMph = current.wind_speed_10m
   const rowDefs = {
     precip: {
@@ -554,47 +568,51 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
       tint: tint(popInfo.color),
     },
     storm: stormNow ? {
-      label: 'Storms', value: stormNow.level.label,
-      note: stormNow.level.index > 0 ? STORM_KIND_NAME[stormNow.kind] : null,
+      label: (stormNow.level.index > 0 && STORM_ROW_LABEL[stormNow.kind]) || 'Storm risk',
+      value: stormNow.level.label,
       tint: tint(stormNow.level.color),
     } : null,
     humidity: {
-      label: 'Humidity', value: `${current.relative_humidity_2m}%`, note: null,
+      label: 'Humidity', value: `${Math.round(current.relative_humidity_2m)}%`, note: humInfo.label,
       tint: tint(humInfo.color),
     },
     wind: {
-      label: 'Wind', value: `${unitText('wind', windMph, units)} ${unitSuffix('wind', units)}`, note: windDir,
+      label: 'Wind', value: `${unitText('wind', windMph, units)} ${unitSuffix('wind', units)}`,
+      note: windMph >= 1 ? `from ${windDir}` : null,
       tint: tint(windInfo.color),
     },
     pressure: {
       label: 'Pressure', value: unitText('pressure', pressure, units),
-      note: [unitSuffix('pressure', units), presTrend?.label?.toLowerCase()].filter(Boolean).join(', '),
-      tint: tint(presInfo.color),
+      // The unit is on the opened page; it only stands in here until there is a trend.
+      note: presTrend?.label ?? unitSuffix('pressure', units),
+      tint: tint(presInfo.color, calmPressure(pressure)),
     },
     visibility: {
-      label: 'Visibility', value: `${unitText('visibility', current.visibility, units)} ${unitSuffix('visibility', units)}`,
-      note: visMi < 3 ? visInfo.label : null,
+      label: 'Visibility', value: `${unitText('visibility', current.visibility, units)?.replace(/\.0$/, '') ?? '-'} ${unitSuffix('visibility', units)}`,
+      note: visInfo.label,
       tint: tint(visInfo.color),
     },
     sun: {
       label: sunNext.label === 'until sunset' ? 'Sunset' : 'Sunrise',
       value: sunNext.label === 'until sunset' ? sunset : (nowMin < sun.rise ? sunrise : formatTime(daily.sunrise[1] ?? daily.sunrise[0], timezone)),
       note: `in ${formatSpan(sunNext.mins)}`,
-      tint: tint(skyTint),
+      tint: tint(skyTint, true),
     },
     uv: {
       label: 'UV index', value: Math.round(uvCurrent), note: uv.label,
       tint: tint(uv.color),
     },
     aqi: airQuality ? {
-      label: 'Air quality', value: airQuality.us_aqi, note: aqiInfo?.label,
+      label: 'Air quality', value: airQuality.us_aqi,
+      // The full name of this level is too long for a pill.
+      note: aqiInfo?.label === 'Unhealthy for Sensitive Groups' ? 'Unhealthy for some' : aqiInfo?.label,
       tint: tint(aqiInfo?.color),
     } : null,
-    averages: latitude != null && longitude != null ? {
-      label: 'Compared to normal', value: climate?.value ?? '30 yrs', note: climate?.note ? climate.note.toLowerCase() : 'past years',
-      // Warmer or colder than usual; plain until there is a figure.
-      tint: climate?.diff == null ? undefined
-        : tint(climate.diff > 0 ? 'var(--cond-orange)' : climate.diff < 0 ? 'var(--cond-info)' : 'var(--cond-green)'),
+    // Left out until there is a figure to show.
+    averages: climate ? {
+      label: 'Compared to normal', value: climate.diff === 0 ? 'Average' : climate.value,
+      note: climate.diff === 0 ? null : climate.diff > 0 ? 'warmer' : 'cooler',
+      tint: tint(climate.diff > 0 ? 'var(--cond-orange)' : climate.diff < 0 ? 'var(--cond-info)' : 'var(--cond-green)', true),
     } : null,
   }
 
@@ -764,6 +782,12 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
                 </div>
               </div>
             )}
+            {onStormCenter && (
+              <button type="button" className="storm-center-link" onPointerDown={preloadStormCenter} onClick={() => leaveCover(dismissDetail, onStormCenter)}>
+                Open Storm Center
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            )}
           </>
         ) : null
 
@@ -771,7 +795,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
         return (
           <>
             <DetailSummary
-              value={current.relative_humidity_2m} unit="%"
+              value={Math.round(current.relative_humidity_2m)} unit="%"
               label={humInfo.label} color={humInfo.color}
               note={getHumidityNote(current.relative_humidity_2m, dewNow)}
             />
@@ -1106,8 +1130,8 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const openDef = expanded ? cardDefs[expanded] : null
 
   return (
-    <div className={`card card--details${colorCoding ? '' : ' card--details--mono'}`} ref={cardRef}>
-      <div className="section-label">DETAILS</div>
+    <div ref={cardRef} className={`card card--details${colorCoding ? '' : ' card--details--mono'}`}>
+      <div className="section-label">Details</div>
       <div className="details-list">
         {order
           .filter(key => cardDefs[key] != null && rowDefs[key] != null)
@@ -1115,8 +1139,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
             <DetailRow
               key={key}
               {...rowDefs[key]}
-              onClick={(e) => openDetail(key, e)}
-              isExpanded={expanded === key && !asPage}
+              onClick={() => openDetail(key)}
             />
           ))
         }
@@ -1124,10 +1147,8 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
 
       {expanded && (
         <DetailCover
-          page={asPage}
           variant="details"
           closing={closing}
-          from={from}
           title={openDef?.label ?? 'Details'}
           icon={openDef?.icon}
           iconStyle={openDef?.color ? { color: openDef.color } : undefined}

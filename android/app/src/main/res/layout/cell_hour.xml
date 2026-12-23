@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One hour in the Hourly and Big combo strips. "Now" gets the tile background. -->
+<!-- One hour in a strip: when, the sky, and the temperature in the app's tinted pill. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/cell"
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:layout_weight="1"
     android:gravity="center_horizontal"
-    android:orientation="vertical"
-    android:paddingTop="5dp"
-    android:paddingBottom="5dp">
+    android:orientation="vertical">
 
     <TextView
         android:id="@+id/time"
@@ -22,11 +19,28 @@
         android:layout_marginTop="3dp"
         android:importantForAccessibility="no" />
 
-    <TextView
-        android:id="@+id/temp"
-        style="@style/WidgetText.Medium"
-        android:layout_marginTop="3dp"
-        android:textSize="15sp" />
+    <FrameLayout
+        android:layout_width="38dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:minHeight="22dp">
+
+        <ImageView
+            android:id="@+id/pill"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/hour_pill" />
+
+        <TextView
+            android:id="@+id/temp"
+            style="@style/WidgetText.Medium"
+            android:layout_gravity="center"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:textSize="14sp" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/pop"

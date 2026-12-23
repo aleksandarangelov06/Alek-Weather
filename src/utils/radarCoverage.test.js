@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { WORLD_RADAR, betterRadar, nextFrame, sitesNear } from './radarCoverage'
+import { WORLD_RADAR, autoRadar, betterRadar, frameAt, nextFrame, sitesNear } from './radarCoverage'
 
 const LWX = { id: 'LWX', lat: 38.975, lon: -77.478 }
 const BOX = { id: 'BOX', lat: 41.956, lon: -71.137 }
@@ -29,6 +29,43 @@ describe('nextFrame', () => {
   it('still moves through a forecast-only list', () => {
     expect(nextFrame(frames.slice(2), 1, false)).toBe(0)
     expect(nextFrame(frames.slice(2), 0, false)).toBe(1)
+  })
+})
+
+describe('frameAt', () => {
+  it('finds the frame closest to a time', () => {
+    const frames = [100, 200, 300].map((time) => ({ time }))
+    expect(frameAt(frames, 210)).toBe(1)
+    expect(frameAt(frames, 0)).toBe(0)
+    expect(frameAt(frames, 999)).toBe(2)
+  })
+})
+
+describe('autoRadar', () => {
+  it('stays on the station closest to the map', () => {
+    expect(autoRadar({ site: 'LWX' }, sites, baltimore, true)).toBeNull()
+  })
+  it('changes to a closer station, zoomed in', () => {
+    expect(autoRadar({ site: 'LWX' }, sites, boston, true)).toBe(BOX)
+    expect(autoRadar({ site: 'BOX' }, sites, baltimore, true)).toBe(LWX)
+  })
+  it('leaves the station alone under the national mosaic', () => {
+    expect(autoRadar({ site: 'LWX' }, sites, boston, false)).toBeNull()
+  })
+  it('does not flip about the line halfway between two', () => {
+    const middle = { lat: (LWX.lat + BOX.lat) / 2, lon: (LWX.lon + BOX.lon) / 2 }
+    expect(autoRadar({ site: 'LWX' }, sites, middle, true)).toBeNull()
+    expect(autoRadar({ site: 'BOX' }, sites, middle, true)).toBeNull()
+  })
+  it('goes to the world radar out of US coverage, at any zoom, and back', () => {
+    expect(autoRadar({ site: 'LWX' }, sites, paris, true)).toBe(WORLD_RADAR)
+    expect(autoRadar({ site: 'LWX' }, sites, paris, false)).toBe(WORLD_RADAR)
+    expect(autoRadar({ mosaic: 'rv' }, sites, paris, true)).toBeNull()
+    expect(autoRadar({ mosaic: 'rv' }, sites, boston, false)).toBe(BOX)
+  })
+  it('waits until it knows the stations and what is showing', () => {
+    expect(autoRadar(null, sites, boston, true)).toBeNull()
+    expect(autoRadar({ site: 'LWX' }, [], boston, true)).toBeNull()
   })
 })
 

@@ -1,6 +1,6 @@
 /* The Storm Center's opening (StormIntro.jsx): the mark and the name on a plain ground. The
-   mark's lines never move or scale, so they're drawn once at the screen's full sharpness; only
-   the light behind their mask turns. */
+   mark's rings never move or scale, so they're drawn once at the screen's full sharpness; only
+   the light behind their mask turns, and the storm's sign at the middle. */
 .storm-intro {
   --tint: #3b9cff;
   --size: min(36vw, 24vh, 180px);
@@ -52,11 +52,89 @@
 @keyframes si-sweep { to { transform: rotate(360deg); } }
 
 .si-mark > .si-sign {
-  inset: 31%;
-  width: 38%;
-  height: 38%;
+  inset: 34%;
+  width: 32%;
+  height: 32%;
   color: #fff;
+  overflow: visible;
 }
+
+/* Each sign moves the way its storm does. The bolt strikes as the beam comes round. */
+.si-mark > .si-sign--thunder {
+  inset: 33%;
+  width: 34%;
+  height: 34%;
+  animation: si-strike 2s linear infinite;
+}
+@keyframes si-strike {
+  0%        { clip-path: inset(0 0 100%); opacity: 1; }
+  9%        { clip-path: inset(0); opacity: 1; }
+  13%       { opacity: 0.25; }
+  17%       { opacity: 1; }
+  22%       { opacity: 0.45; }
+  27%, 84%  { clip-path: inset(0); opacity: 1; }
+  96%, 100% { clip-path: inset(0); opacity: 0; }
+}
+/* A sixth of a turn brings the flake back to itself. */
+.si-sign--snow { animation: si-flake 2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes si-flake { to { transform: rotate(60deg); } }
+
+.si-sign--hurricane { animation: si-spin 2.4s linear infinite; }
+@keyframes si-spin { to { transform: rotate(-360deg); } }
+
+.si-sign--ice path {
+  transform-origin: 0 8px;
+  animation: si-freeze 2.4s cubic-bezier(0.3, 0.7, 0.3, 1) infinite both;
+}
+@keyframes si-freeze {
+  0%        { transform: scaleY(0.12); opacity: 0; }
+  8%        { opacity: 1; }
+  45%, 88%  { transform: none; opacity: 1; }
+  100%      { transform: none; opacity: 0; }
+}
+
+.si-sign--rain path { animation: si-fall 0.9s linear infinite both; }
+@keyframes si-fall {
+  0%       { transform: translate(9px, -30px); opacity: 0; }
+  30%, 65% { opacity: 1; }
+  100%     { transform: translate(-9px, 30px); opacity: 0; }
+}
+
+.si-sign--flood path { animation: si-swell 1.1s ease-in-out infinite alternate; }
+@keyframes si-swell {
+  from { transform: translate(-4px, 3px); }
+  to   { transform: translate(4px, -3px); }
+}
+
+.si-sign--wind path {
+  stroke-dasharray: 1 1.2;
+  animation: si-gust 1.8s cubic-bezier(0.4, 0, 0.4, 1) infinite both;
+}
+@keyframes si-gust {
+  0%       { stroke-dashoffset: 1.1; }
+  45%, 60% { stroke-dashoffset: 0; }
+  100%     { stroke-dashoffset: -1.1; }
+}
+
+.si-sign--tornado path { animation: si-twist 0.7s ease-in-out infinite alternate; }
+@keyframes si-twist {
+  from { transform: translateX(-6px); }
+  to   { transform: translateX(6px); }
+}
+
+/* Each part a beat behind the one before. */
+.si-sign--ice path:nth-child(2) { animation-delay: 0.12s; }
+.si-sign--ice path:nth-child(3) { animation-delay: 0.24s; }
+.si-sign--rain path:nth-child(2) { animation-delay: -0.55s; }
+.si-sign--rain path:nth-child(3) { animation-delay: -0.25s; }
+.si-sign--flood path:nth-child(2) { animation-delay: -0.55s; }
+.si-sign--flood path:nth-child(3) { animation-delay: -1.1s; }
+.si-sign--wind path:nth-child(2) { animation-delay: 0.15s; }
+.si-sign--wind path:nth-child(3) { animation-delay: 0.3s; }
+.si-sign--tornado path:nth-child(2) { animation-delay: -0.14s; }
+.si-sign--tornado path:nth-child(3) { animation-delay: -0.28s; }
+.si-sign--tornado path:nth-child(4) { animation-delay: -0.42s; }
+.si-sign--tornado path:nth-child(5) { animation-delay: -0.56s; }
 
 .si-words {
   display: flex;

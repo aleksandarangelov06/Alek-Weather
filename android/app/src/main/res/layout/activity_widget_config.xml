@@ -55,7 +55,28 @@
 
         <TextView
             style="@style/ConfigSection"
-            android:text="Style" />
+            android:text="Theme" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:background="@drawable/cfg_segment"
+            android:orientation="horizontal"
+            android:padding="1dp">
+
+            <TextView android:id="@+id/look_default" style="@style/ConfigSegment" android:text="Default" />
+            <TextView android:id="@+id/look_android" style="@style/ConfigSegment" android:text="Android" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/look_desc"
+            style="@style/ConfigDesc"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="8dp" />
+
+        <TextView
+            style="@style/ConfigSection"
+            android:text="Background" />
 
         <LinearLayout android:id="@+id/option_sky" style="@style/ConfigOption">
             <RadioButton android:id="@+id/radio_sky" style="@style/ConfigRadio" />
@@ -66,13 +87,13 @@
             <ImageView style="@style/ConfigSwatch" android:src="@drawable/cfg_swatch_sky" />
         </LinearLayout>
 
-        <LinearLayout android:id="@+id/option_material" style="@style/ConfigOption">
-            <RadioButton android:id="@+id/radio_material" style="@style/ConfigRadio" />
+        <LinearLayout android:id="@+id/option_color" style="@style/ConfigOption">
+            <RadioButton android:id="@+id/radio_color" style="@style/ConfigRadio" />
             <LinearLayout style="@style/ConfigOptionText">
-                <TextView style="@style/ConfigTitle" android:text="Material You" />
-                <TextView android:id="@+id/material_desc" style="@style/ConfigDesc" android:text="Uses your wallpaper colors on Android 12 and later" />
+                <TextView style="@style/ConfigTitle" android:text="Theme colors" />
+                <TextView android:id="@+id/color_desc" style="@style/ConfigDesc" />
             </LinearLayout>
-            <ImageView style="@style/ConfigSwatch" android:src="@drawable/cfg_swatch_material" />
+            <ImageView android:id="@+id/color_swatch" style="@style/ConfigSwatch" />
         </LinearLayout>
 
         <LinearLayout android:id="@+id/option_frost" style="@style/ConfigOption">
@@ -92,7 +113,7 @@
 
             <TextView
                 style="@style/ConfigSection"
-                android:text="Theme" />
+                android:text="Light or dark" />
 
             <LinearLayout
                 android:layout_width="match_parent"

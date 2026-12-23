@@ -2,6 +2,9 @@
 // The peaks behind are the shader's.
 import { clamp, glowAt, lerp, plume, seeded } from './shared'
 
+// Snow buries only the lowest of a tree or a wall: the rest of its depth lifts them.
+const footAt = (env, x) => lerp(env.hill(x), env.snowTop(x), 0.65)
+
 // [across, height], in widths and view heights, back to front.
 const PINES = {
   tall: [[0.24, 0.050], [0.30, 0.066], [0.60, 0.072], [0.66, 0.056], [0.03, 0.105], [0.11, 0.076], [0.74, 0.135], [0.97, 0.215], [0.86, 0.285]],
@@ -12,14 +15,14 @@ const CABIN = { tall: 0.44, wide: 0.405 }
 const TIERS = 10
 
 function pine(ctx, env, x, tall, shape, near) {
-  const y = env.hill(x) + tall * 0.02
+  const y = footAt(env, x) + tall * 0.02
   const far = (1 - near) * 0.22
   const push = clamp(env.gust / 70)
   const bend = tall * (push * 0.13 + Math.sin(env.time * lerp(0.9, 2.3, push) + x) * lerp(0.006, 0.028, push))
   const at = (t) => x + bend * t * t
   const dark = env.tint([20, 52, 42], far)
   const lit = env.tint([50, 98, 60], far)
-  const snow = env.ground > 0.12 ? env.tint([236, 243, 252], far, clamp(env.ground * 1.5) * 0.92) : null
+  const snow = env.trees > 0.08 ? env.tint([236, 243, 252], far, clamp(env.trees) ** 1.4 * 0.92) : null
 
   ctx.fillStyle = env.tint([72, 54, 42], far)
   ctx.fillRect(x - tall * 0.012, y - tall * 0.12, tall * 0.024, tall * 0.13)
@@ -60,7 +63,7 @@ function pine(ctx, env, x, tall, shape, near) {
 
 function cabin(ctx, env, x) {
   const s = env.h * 0.062
-  const y = env.hill(x) + s * 0.06
+  const y = footAt(env, x) + s * 0.06
   const far = 0.10
   const eave = y - s * 0.42
   const ridge = y - s * 0.86
@@ -89,7 +92,7 @@ function cabin(ctx, env, x) {
   ctx.stroke()
   // Roof, white once it has snowed.
   const slate = [86, 66, 62]
-  ctx.fillStyle = env.tint(slate.map((v, k) => lerp(v, [236, 243, 252][k], clamp(env.ground * 1.8))), far)
+  ctx.fillStyle = env.tint(slate.map((v, k) => lerp(v, [236, 243, 252][k], clamp(env.roof * 1.4))), far)
   ctx.beginPath()
   ctx.moveTo(x - s * 0.39, ridge - s * 0.03)
   ctx.lineTo(x + s * 0.60, ridge - s * 0.03)

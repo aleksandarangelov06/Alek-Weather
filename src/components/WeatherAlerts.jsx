@@ -1,23 +1,20 @@
 import { memo, useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { TriangleAlert, X, ChevronRight, Map, Radar } from 'lucide-react'
+import { TriangleAlert, X, ChevronRight, Map, Radar, Tornado } from 'lucide-react'
+import { alertClock, alertElsewhere, alertUntil } from '../utils/alertTime'
+import { sortAlerts } from '../utils/stormCenter'
 import { resolveStyle } from '../utils/alertStyle'
 import { alertBlocks, alertParagraphs, alertTierName, headlineLines } from '../utils/alertText'
 import { lockScroll } from '../utils/scrollLock'
 import { alertSourceName } from '../utils/worldAlerts'
 import { AlertAreaMap } from './AlertAreaMapLazy'
 import { DetailCover } from './DetailCover'
-import { useCoverHistory } from '../utils/detailCover'
+import { leaveCover, useCoverHistory } from '../utils/detailCover'
 
-// "3:45 AM" today, "Sat 5:00 AM" on another day.
-function whenText(iso) {
-  if (!iso) return null
-  const d = new Date(iso)
-  if (Number.isNaN(+d)) return null
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-  return d.toDateString() === new Date().toDateString()
-    ? time
-    : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`
+// "3:45 AM" today, "Sat 5:00 AM" on another day, on the place's own clock.
+function whenText(iso, timezone) {
+  const at = alertClock(iso, timezone)
+  return at && [at.day, at.time].filter(Boolean).join(' ')
 }
 
 const URL_RE = /((?:https?:\/\/|www\.)[^\s]+|[a-z0-9][a-z0-9.-]*\.(?:gov|org|com|net|edu|us|mil)(?:\/[^\s]*)?)/gi
@@ -71,7 +68,7 @@ function AlertMessage({ headline, description, prefix }) {
   )
 }
 
-export function AlertModal({ alert, location, onClose, onStormCenter = null }) {
+export function AlertModal({ alert, location, timezone, onClose, onStormCenter = null }) {
   const [showMap, setShowMap] = useState(false)
   // When the sheet opened, for "Starts" against "In effect".
   const [openedAt] = useState(() => Date.now())
@@ -115,11 +112,11 @@ export function AlertModal({ alert, location, onClose, onStormCenter = null }) {
         <dl className="alert-sheet-times">
           <div>
             <dt>{started ? 'In effect' : 'Starts'}</dt>
-            <dd>{started ? 'Now' : whenText(startIso) ?? '-'}</dd>
+            <dd>{started ? 'Now' : whenText(startIso, timezone) ?? '-'}</dd>
           </div>
           <div>
-            <dt>Ends</dt>
-            <dd>{whenText(endIso) ?? 'Until further notice'}</dd>
+            <dt>{alertElsewhere(endIso, timezone) ? 'Ends, local time' : 'Ends'}</dt>
+            <dd>{whenText(endIso, timezone) ?? 'Until further notice'}</dd>
           </div>
           {office && (
             <div>
@@ -179,7 +176,7 @@ function alertParts(props, openedAt) {
   }
 }
 
-function AlertPage({ alert, closing, onClose, onMap, onStormCenter }) {
+function AlertPage({ alert, timezone, closing, onClose, onMap, onStormCenter }) {
   const [openedAt] = useState(() => Date.now())
   const props = alert.properties
   const cfg = resolveStyle(props)
@@ -188,7 +185,6 @@ function AlertPage({ alert, closing, onClose, onMap, onStormCenter }) {
 
   return (
     <DetailCover
-      page
       variant="alert"
       closing={closing}
       title={props.event}
@@ -214,13 +210,13 @@ function AlertPage({ alert, closing, onClose, onMap, onStormCenter }) {
       <div className="day-stats">
         <div className="day-stat">
           <span className="day-stat-label">{started ? 'In effect' : 'Starts'}</span>
-          <span className="day-stat-value">{started ? 'Now' : whenText(startIso) ?? '-'}</span>
-          <span className="day-stat-sub">{started && startIso ? `Since ${whenText(startIso)}` : 'Begins'}</span>
+          <span className="day-stat-value">{started ? 'Now' : whenText(startIso, timezone) ?? '-'}</span>
+          <span className="day-stat-sub">{started && startIso ? `Since ${whenText(startIso, timezone)}` : 'Begins'}</span>
         </div>
         <div className="day-stat">
           <span className="day-stat-label">Ends</span>
-          <span className="day-stat-value">{whenText(endIso) ?? 'Later'}</span>
-          <span className="day-stat-sub">{endIso ? 'Unless extended' : 'Until further notice'}</span>
+          <span className="day-stat-value">{whenText(endIso, timezone) ?? 'Later'}</span>
+          <span className="day-stat-sub">{!endIso ? 'Until further notice' : alertElsewhere(endIso, timezone) ? 'Local time there' : 'Unless extended'}</span>
         </div>
         <div className="day-stat">
           <span className="day-stat-label">Issued by</span>
@@ -261,20 +257,14 @@ function AlertPage({ alert, closing, onClose, onMap, onStormCenter }) {
   )
 }
 
+const isTornado = (alert) => /^tornado warning$/i.test((alert.properties?.event ?? '').trim())
+
 // How long the page takes to go (pageBgOut and its delay, App.css).
 const PAGE_OUT_MS = 220
 
-// "Until 11 AM" today, "Until Sat 11 AM" on another day.
-function untilText(iso) {
-  if (!iso) return null
-  const d = new Date(iso)
-  if (Number.isNaN(+d)) return null
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined })
-  const today = d.toDateString() === new Date().toDateString()
-  return `Until ${today ? time : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`}`
-}
-
-export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, onStormCenter = null, openRequest = null }) {
+// `pill` (the phone styles with two columns) shows one button for the header instead of the
+// card: it opens a lone alert, or a list of several.
+export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, timezone, onStormCenter = null, openRequest = null, pill = false }) {
   const [selected, setSelected] = useState(null)
   const [asPage, setAsPage] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -298,19 +288,21 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, onS
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [asPage, selected]) // eslint-disable-line react-hooks/exhaustive-deps
-  const pageToStormCenter = () => {
-    let done = false
-    const go = () => {
-      if (done) return
-      done = true
-      window.removeEventListener('popstate', go)
-      setTimeout(onStormCenter, 0)
-    }
-    window.addEventListener('popstate', go)
-    setTimeout(go, 400)
-    dismissPage()
-  }
+  const pageToStormCenter = () => leaveCover(dismissPage, onStormCenter)
   const [mapped, setMapped] = useState(null)
+  const [listed, setListed] = useState(false)
+  const pillRef = useRef(null)
+  useEffect(() => {
+    if (!listed) return
+    const onDown = (e) => { if (!pillRef.current?.contains(e.target)) setListed(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setListed(false) }
+    document.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [listed])
 
   // A tapped alert notification opens that alert's sheet once the alerts have loaded. Merged
   // alerts can carry another id, so the event name is the fallback.
@@ -326,58 +318,88 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, onS
     openAlert(match.id)
   }, [openRequest, alerts])
 
-  if (!alerts || alerts.length === 0) return null
+  // Keeps "38 min left" current.
+  const [now, setNow] = useState(() => Date.now())
+  const some = !!alerts?.length
+  useEffect(() => {
+    if (!some) return
+    const tick = () => setNow(Date.now())
+    const id = setInterval(tick, 30000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick) }
+  }, [some])
+
+  if (!some) return null
 
   const selectedAlert = alerts.find(a => a.id === selected)
   const mappedAlert   = alerts.find(a => a.id === mapped)
+  const sorted = sortAlerts(alerts)
+  const first = sorted[0]
+  const rows = sorted.map(alert => {
+    const props = alert.properties
+    const cfg = resolveStyle(props)
+    const until = alertUntil(props.ends ?? props.expires, timezone, now)
+    const event = props.event ?? ''
+    const Icon = /tornado/i.test(event) ? Tornado : TriangleAlert
+    return (
+      <div key={alert.id} className="alert-row-wrap">
+        <button
+          className={`alert-row${isTornado(alert) ? ' alert-row--tornado' : ''}`}
+          style={{ '--alert-color': cfg.color }}
+          onClick={() => { setListed(false); openAlert(alert.id) }}
+        >
+          <span className="alert-row-icon" aria-hidden="true">
+            <Icon size={18} />
+          </span>
+          <span className="alert-row-text">
+            <span className="alert-row-event">{event}</span>
+            {until && <span className="alert-row-when">{until}</span>}
+          </span>
+          <ChevronRight size={16} className="alert-row-chevron" aria-hidden="true" />
+        </button>
+        <button
+          className="alert-map-btn"
+          onClick={() => setMapped(alert.id)}
+          aria-label={`Show the area affected by the ${props.event} on a map`}
+          title="Show affected area on map"
+        >
+          <Map size={16} />
+        </button>
+      </div>
+    )
+  })
 
   return (
     <>
-      <div className="card alerts-card">
-        <div className="section-label">WEATHER ALERTS</div>
-        <div className="alerts-list">
-          {alerts.map(alert => {
-            const props = alert.properties
-            const cfg = resolveStyle(props)
-            const until = untilText(props.ends ?? props.expires)
-            return (
-              <div key={alert.id} className="alert-row-wrap">
-                <button
-                  className="alert-row"
-                  style={{ '--alert-color': cfg.color }}
-                  onClick={() => openAlert(alert.id)}
-                >
-                  <span className="alert-row-icon" aria-hidden="true">
-                    <TriangleAlert size={18} />
-                  </span>
-                  <span className="alert-row-text">
-                    <span className="alert-row-top">
-                      <span className="alert-row-event">{props.event}</span>
-                      {until && <span className="alert-row-when">{until}</span>}
-                    </span>
-                    {props.areaDesc && (
-                      <span className="alert-row-area">{props.areaDesc.split(';')[0]}</span>
-                    )}
-                  </span>
-                  <ChevronRight size={16} className="alert-row-chevron" aria-hidden="true" />
-                </button>
-                <button
-                  className="alert-map-btn"
-                  onClick={() => setMapped(alert.id)}
-                  aria-label={`Show the area affected by the ${props.event} on a map`}
-                  title="Show affected area on map"
-                >
-                  <Map size={16} />
-                </button>
-              </div>
-            )
-          })}
+      {pill ? (
+        <div ref={pillRef} className="alert-pill-wrap">
+          <button
+            type="button"
+            className={`alert-pill${isTornado(first) ? ' alert-pill--tornado' : ''}`}
+            style={{ '--alert-color': resolveStyle(first.properties).color }}
+            onClick={() => (sorted.length > 1 ? setListed(v => !v) : openAlert(first.id))}
+            aria-expanded={sorted.length > 1 ? listed : undefined}
+            aria-label={sorted.length > 1
+              ? `${sorted.length} weather alerts, first ${first.properties?.event ?? 'alert'}`
+              : `Weather alert: ${first.properties?.event ?? 'alert'}`}
+          >
+            <TriangleAlert size={18} strokeWidth={2.2} aria-hidden="true" />
+            <span className="alert-pill-event">{first.properties?.event ?? 'Weather alert'}</span>
+            {sorted.length > 1 && <span className="alert-pill-more">+{sorted.length - 1}</span>}
+          </button>
+          {listed && sorted.length > 1 && <div className="alert-menu"><div className="alerts-list">{rows}</div></div>}
         </div>
-      </div>
+      ) : (
+        <div className="card alerts-card">
+          <div className="section-label">Weather alerts</div>
+          <div className="alerts-list">{rows}</div>
+        </div>
+      )}
 
       {selectedAlert && asPage && (
         <AlertPage
           alert={selectedAlert}
+          timezone={timezone}
           closing={closing}
           onClose={dismissPage}
           onMap={() => setMapped(selectedAlert.id)}
@@ -388,6 +410,7 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, onS
       {selectedAlert && !asPage && createPortal(
         <AlertModal
           alert={selectedAlert}
+          timezone={timezone}
           location={location}
           onClose={() => setSelected(null)}
           onStormCenter={onStormCenter && (() => { setSelected(null); onStormCenter() })}

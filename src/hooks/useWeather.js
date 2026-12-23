@@ -1,12 +1,14 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { nowcastHourlyCode, precipTier, livePrecipRate, precipIsSnow, reconcileDryCodes } from '../utils/weatherCodes'
-import { gridHourly, gridHourlyAccum, gridHourlySpans } from '../utils/nwsGrid'
+import { nowcastHourlyCode, precipTier, livePrecipRate, precipIsSnow, reconcileDryCodes, skyCode, SNOW_CODES, startOfHourCodes } from '../utils/weatherCodes'
+import { gridHourly, gridHourlySpans, localHourKey } from '../utils/nwsGrid'
+import { layNwsAmounts } from '../utils/nwsAmounts'
 import { sampleRadar, radarVerdict } from './useRadarPrecip'
 import { IS_ANDROID_APP } from '../utils/version'
 import { deadline, fetchWithin } from '../utils/fetchTimeout'
 import { assertOpenMeteoQuota, noteOpenMeteo429, clearOpenMeteoBlock } from '../utils/openMeteoQuota'
 import { cachedNwsPoint, rememberNwsPoint, rememberNwsStations, forgetNwsPoint } from '../utils/nwsPoints'
-import { fetchWorldAlerts, hasWorldAlerts } from '../utils/worldAlerts'
+import { dayRange, dayStart, measuredYesterday, rememberYesterday } from '../utils/yesterday'
+import { fetchWorldAlerts, hasNwsAlerts, hasWorldAlerts } from '../utils/worldAlerts'
 
 function geoPlatform() {
   if (IS_ANDROID_APP) return 'android-app'
@@ -90,12 +92,12 @@ const NWS_ICON_PRIORITY = [
   'few', 'wind_few', 'skc', 'wind_skc', 'hot', 'cold',
 ]
 
-export function parseNWSIcon(iconUrl) {
+export function parseNWSIcon(iconUrl, skip = null) {
   if (!iconUrl) return null
   try {
     // e.g. "/icons/land/day/tsra,80" or "/icons/land/day/ovc/tsra,60"
     const parts = new URL(iconUrl).pathname.split('/').filter(Boolean)
-    const conditions = parts.slice(3).map(p => p.split(',')[0])
+    const conditions = parts.slice(3).map(p => p.split(',')[0]).filter(c => c !== skip)
     for (const code of NWS_ICON_PRIORITY) {
       if (conditions.includes(code)) return code
     }
@@ -103,6 +105,20 @@ export function parseNWSIcon(iconUrl) {
   } catch {
     return null
   }
+}
+
+// The icon code of a forecast period. The NWS draws its blizzard icon for snow that is only
+// blowing around too, so that one goes by the period's own words.
+// Mirrored by periodIcon in NwsForecast.kt.
+export function nwsPeriodIcon(period) {
+  const icon = parseNWSIcon(period?.icon)
+  if (icon !== 'blizzard') return icon
+  const text = period.shortForecast ?? ''
+  if (!text || /blizzard|heavy snow/i.test(text)) return icon
+  const rest = parseNWSIcon(period.icon, 'blizzard')
+  if (rest && precipTier(NWS_ICON_TO_WMO[rest]) > 0) return rest
+  if (/snow/i.test(text.replace(/(blowing|drifting) snow/gi, ''))) return 'snow'
+  return rest ?? 'bkn'
 }
 
 // Returns the icon code that ranks higher (more severe) in NWS_ICON_PRIORITY.
@@ -207,7 +223,7 @@ function mergeNWSHourly(hourly, periods, timezone, horizons) {
   const lookup = new Map()
   for (const period of periods) {
     const key = nwsLocalKey(period.startTime, timezone)
-    const iconCode = parseNWSIcon(period.icon)
+    const iconCode = nwsPeriodIcon(period)
     lookup.set(key, {
       wmoCode:  iconCode != null ? (NWS_ICON_TO_WMO[iconCode] ?? 3) : null,
       prob:     period.probabilityOfPrecipitation?.value ?? null,
@@ -245,7 +261,6 @@ function nwsGridMaps(grid, timezone) {
     vis:   gridHourly(grid.visibility, timezone),
     sky:   gridHourly(grid.skyCover, timezone),
     dew:   gridHourly(grid.dewpoint, timezone),
-    qpf:   gridHourlyAccum(grid.quantitativePrecipitation, timezone),
   }
 }
 
@@ -341,8 +356,8 @@ function mergeNWSDaily(daily, periods, timezone) {
     const { day, night } = entry
 
     // Weather code: pick the more severe icon between day and night
-    const dayIcon   = parseNWSIcon(day?.icon)
-    const nightIcon = parseNWSIcon(night?.icon)
+    const dayIcon   = nwsPeriodIcon(day)
+    const nightIcon = nwsPeriodIcon(night)
     const best = pickMoreSevere(dayIcon, nightIcon)
     if (best != null) daily.weather_code[i] = NWS_ICON_TO_WMO[best] ?? 3
 
@@ -358,20 +373,43 @@ function mergeNWSDaily(daily, periods, timezone) {
   }
 }
 
-function deriveDailyFromNWS(daily, hourly, maps) {
+/**
+ * Each date's high and low from its own hours, midnight to midnight, and for today what it
+ * is now. The NWS low is for the night after, so on its own it can sit above the hours
+ * listed for the day, or above the temperature outside. A date short of hours keeps its own.
+ */
+export function dailyRangeFromHours(data) {
+  const { daily, hourly, current } = data
+  if (!daily?.time || !daily.temperature_2m_max || !daily.temperature_2m_min || !hourly?.temperature_2m) return
+  daily.time.forEach((date, i) => {
+    const temps = hourly.temperature_2m.filter((t, j) => Number.isFinite(t) && hourly.time[j].startsWith(date))
+    // 23 on the day the clocks go forward.
+    const whole = temps.length >= 23
+    const range = whole ? temps : [daily.temperature_2m_max[i], daily.temperature_2m_min[i]].filter(Number.isFinite)
+    if (range.length < 2) return
+    if (current?.time?.startsWith(date) && Number.isFinite(current.temperature_2m)) range.push(current.temperature_2m)
+    daily.temperature_2m_max[i] = Math.max(...range)
+    daily.temperature_2m_min[i] = Math.min(...range)
+  })
+}
+
+// Each day's rain, snow and wind from its hours, where the NWS has any of them. `covered` is
+// the hours its amounts reach (nwsAmounts.js).
+function deriveDailyFromNWS(daily, hourly, covered) {
   for (let i = 0; i < daily.time.length; i++) {
     const date = daily.time[i]
-    let hours = 0, covered = 0, total = 0, windMax = null
+    let windMax = null
+    const day = []
     for (let j = 0; j < hourly.time.length; j++) {
       if (!hourly.time[j].startsWith(date)) continue
-      hours++
-      const q = maps.qpf.get(hourly.time[j].slice(0, 13) + ':00')
-      if (q != null) { total += q; covered++ }
+      day.push(j)
       const w = hourly.wind_speed_10m?.[j]
       if (w != null) windMax = windMax == null ? w : Math.max(windMax, w)
     }
-    if (hours > 0 && covered === hours && daily.precipitation_sum)
-      daily.precipitation_sum[i] = Math.round(total * 100) / 100
+    // An hour's amount is stamped at its end.
+    const total = (field) => Math.round(day.reduce((s, j) => s + (hourly[field]?.[j + 1] ?? 0), 0) * 100) / 100
+    if (daily.precipitation_sum && day.some((j) => covered.rain.has(j))) daily.precipitation_sum[i] = total('precipitation')
+    if (daily.snowfall_sum && day.some((j) => covered.snow.has(j))) daily.snowfall_sum[i] = total('snowfall')
     if (windMax != null && daily.wind_speed_10m_max)
       daily.wind_speed_10m_max[i] = windMax
   }
@@ -439,7 +477,7 @@ export function distanceKm(lat1, lon1, lat2, lon2) {
   return Math.sqrt(x * x + y * y) * 111.32
 }
 
-const MAX_OBS_AGE_MIN = { thunder: 25, precip: 45, fog: 75 }
+const MAX_OBS_AGE_MIN = { thunder: 25, precip: 45, snow: 75, fog: 75, reading: 75 }
 
 function classifyObs(obs, allowThunder) {
   const pw = obs.presentWeather ?? []
@@ -477,7 +515,9 @@ export function obsToWmoCode(obs) {
   const code = classifyObs(obs, ageMin <= MAX_OBS_AGE_MIN.thunder)
   if (code == null) return null
 
-  const limit = code === 45 ? MAX_OBS_AGE_MIN.fog : MAX_OBS_AGE_MIN.precip
+  const limit = code === 45 ? MAX_OBS_AGE_MIN.fog
+    : SNOW_CODES.has(code) ? MAX_OBS_AGE_MIN.snow
+    : MAX_OBS_AGE_MIN.precip
   return ageMin <= limit ? code : null
 }
 
@@ -487,6 +527,149 @@ export function obsIsDry(obs) {
   if (!(ageMin >= 0) || ageMin > MAX_OBS_AGE_MIN.fog) return false
   if (!obs.textDescription && !(obs.presentWeather?.length)) return false // reported nothing at all
   return classifyObs(obs, true) == null
+}
+
+// A station much higher or lower than the place has its own temperature.
+const MAX_STATION_CLIMB_M = 150
+// ASOS stations report no farther than 10 miles, so this much only means "at least".
+const STATION_VISIBILITY_CAP_M = 16000
+const BAD_QC = new Set(['X', 'Q', 'B']) // rejected, questioned, bad
+
+// Sky amounts in station reports: the code they show as, and the cloud cover (%) they span.
+const STATION_SKY = {
+  CLR: [0, 0, 12], SKC: [0, 0, 12], FEW: [1, 13, 31], SCT: [2, 32, 56], BKN: [3, 57, 94], OVC: [3, 95, 100], VV: [3, 95, 100],
+}
+
+function obsIsFresh(obs) {
+  const ageMin = (Date.now() - new Date(obs?.timestamp ?? NaN).getTime()) / 60000
+  return ageMin >= 0 && ageMin <= MAX_OBS_AGE_MIN.reading
+}
+
+function obsValue(q) {
+  return Number.isFinite(q?.value) && !BAD_QC.has(q.qualityControl) ? q.value : null
+}
+
+function obsSky(obs) {
+  const layers = (obs.cloudLayers ?? []).map((l) => STATION_SKY[l?.amount]).filter(Boolean)
+  return layers.length ? layers.reduce((most, l) => (l[1] > most[1] ? l : most)) : null
+}
+
+// The nearest station with a current temperature that holds for the place.
+function readingStation(data, reports) {
+  return (reports ?? []).find((o) => {
+    if (!obsIsFresh(o) || obsValue(o.temperature) == null) return false
+    const height = o.elevation?.value
+    return !Number.isFinite(height) || !Number.isFinite(data.elevation)
+      || Math.abs(height - data.elevation) <= MAX_STATION_CLIMB_M
+  })
+}
+
+const stationId = (obs) => obs.stationId ?? obs.station?.split('/').pop() ?? null
+
+const YESTERDAY_TIMEOUT_MS = 15000
+
+// Yesterday's high and low from the station's own reports, or null to keep the model's.
+async function fetchYesterday(data, reports, point) {
+  const date = data.yesterday?.date
+  const obs = date && readingStation(data, reports)
+  const id = obs && stationId(obs)
+  if (!id || !data.daily?.time?.[0]) return null
+  const range = new URLSearchParams({
+    start: dayStart(date, data.timezone).toISOString().replace('.000', ''),
+    end: dayStart(data.daily.time[0], data.timezone).toISOString().replace('.000', ''),
+  })
+  const res = await fetchWithin(`https://api.weather.gov/stations/${id}/observations?${range}`, YESTERDAY_TIMEOUT_MS, { headers: NWS_HEADERS })
+  if (!res.ok) return null
+  const readings = ((await res.json()).features ?? [])
+    .map((f) => ({ at: f.properties?.timestamp, tempC: obsValue(f.properties?.temperature) }))
+  const measured = dayRange(date, readings)
+  if (measured) rememberYesterday(point, measured)
+  return measured
+}
+
+// Lays what the nearest station measured over the forecast hour: the temperature, with the
+// feels-like and humidity that go with it, and the visibility. `reports` is nearest first.
+export function stampStationReading(data, reports) {
+  const c = data.current
+  const obs = c && readingStation(data, reports)
+  if (!obs) return
+  const toF = (v) => (v == null ? null : v * 9 / 5 + 32)
+  const temp = obsValue(obs.temperature)
+  const humidity = obsValue(obs.relativeHumidity)
+  const measured = {
+    temperature_2m: toF(temp),
+    apparent_temperature: toF(obsValue(obs.windChill) ?? obsValue(obs.heatIndex) ?? temp),
+    dew_point_2m: toF(obsValue(obs.dewpoint)),
+    // Stations work it out to a dozen decimals; the forecast it replaces is a whole percent.
+    relative_humidity_2m: humidity == null ? null : Math.round(humidity),
+  }
+  // The hour strips call this hour "Now", so it reads the same there.
+  const i = data.hourly?.time?.indexOf(currentHourKey(data.timezone)) ?? -1
+  for (const [field, value] of Object.entries(measured)) {
+    if (value == null) continue
+    c[field] = value
+    if (i !== -1 && data.hourly[field]) data.hourly[field][i] = value
+  }
+  const seen = obsValue(obs.visibility)
+  if (seen != null) {
+    c.visibility = seen < STATION_VISIBILITY_CAP_M ? seen : Math.max(seen, c.visibility ?? 0)
+  }
+}
+
+// The sky from the nearest station that reports one, else from the NWS hour, over the
+// model's. sky_code is also what shows once the radar finds nothing falling (weatherCodes).
+export function stampSky(data, reports) {
+  const c = data.current
+  if (!c) return
+  const obs = (reports ?? []).find((o) => obsIsFresh(o) && obsSky(o))
+  if (obs) {
+    const [code, least, most] = obsSky(obs)
+    c.sky_code = code
+    c.sky_source = 'station'
+    c.cloud_cover = Math.min(most, Math.max(least, c.cloud_cover ?? least))
+    if (!c.weather_code_confirmed) {
+      c.station_id = obs.stationId ?? obs.station?.split('/').pop() ?? null
+      c.station_name = obs.stationName ?? null
+    }
+  } else if (c.nws_hourly && c.forecast_hour_code != null) {
+    c.sky_code = precipTier(c.forecast_hour_code) === 0 ? c.forecast_hour_code : skyCode(c.cloud_cover)
+    c.sky_source = 'forecast'
+  } else return
+  if (!c.weather_code_confirmed && c.weather_code != null && precipTier(c.weather_code) === 0) c.weather_code = c.sky_code
+}
+
+const METERS_PER_FOOT = 0.3048
+
+// Open-Meteo gives visibility in feet when asked for inches; the app keeps it in meters.
+export function visibilityToMeters(data) {
+  for (const part of ['current', 'hourly']) {
+    const units = data[`${part}_units`]
+    const seen = data[part]?.visibility
+    if (units?.visibility !== 'ft' || seen == null) continue
+    data[part].visibility = Array.isArray(seen)
+      ? seen.map((v) => (v == null ? v : v * METERS_PER_FOOT))
+      : seen * METERS_PER_FOOT
+    units.visibility = 'm'
+  }
+  return data
+}
+
+const FOG_VISIBILITY_M = 1000
+const FOG_HUMIDITY = 90 // drier than this it's smoke or dust
+
+// The model can call the sky plain overcast while its own visibility says fog.
+export function markFog(data) {
+  const foggy = (seen, humidity) => seen != null && seen < FOG_VISIBILITY_M && (humidity ?? 100) >= FOG_HUMIDITY
+  const { current: c, hourly: h } = data
+  if (c && c.weather_code != null && foggy(c.visibility, c.relative_humidity_2m)) {
+    c.sky_code = 45
+    if (precipTier(c.weather_code) === 0 && c.weather_code !== 48) c.weather_code = 45
+  }
+  h?.visibility?.forEach((seen, i) => {
+    const code = h.weather_code?.[i]
+    if (code != null && code !== 48 && precipTier(code) === 0 && foggy(seen, h.relative_humidity_2m?.[i])) h.weather_code[i] = 45
+  })
+  return data
 }
 
 function stampCurrentFromNWS(data, maps) {
@@ -576,12 +759,12 @@ const PARAMS = [
   'wind_speed_unit=mph',
   'precipitation_unit=inch',
   'timezone=auto',
-  'forecast_days=10',
+  'forecast_days=15',
   'past_days=1',
 ].join('&')
 
 const LITE_PARAMS = [
-  'current=temperature_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover',
+  'current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,visibility',
   'hourly=temperature_2m,precipitation_probability,weather_code,is_day',
   'minutely_15=precipitation',
   'temperature_unit=fahrenheit',
@@ -634,18 +817,20 @@ async function startNwsChain(loc, key, nwsFetch, lite) {
     return results
   })
   const obs = walkStations(loc, key, point, cached?.stations, nwsFetch)
-    .catch(() => ({ obs: null, dry: false }))
+    .catch(() => ({ obs: null, dry: false, reports: [] }))
   return { forecasts, obs }
 }
 
 async function walkStations(loc, key, point, known, nwsFetch) {
   let dry = false
+  let dryNow = false // a nearer station just said nothing is falling
+  const read = [] // every report read on the way, nearest first
   let ids = Array.isArray(known) ? known : null
   if (!ids) {
     const stationsUrl = point.observationStations
-    if (!stationsUrl) return { obs: null, dry }
+    if (!stationsUrl) return { obs: null, dry, reports: read }
     const sRes = await nwsFetch(`${stationsUrl}?limit=8`)
-    if (!sRes.ok) return { obs: null, dry }
+    if (!sRes.ok) return { obs: null, dry, reports: read }
     const stations = (await sRes.json()).features ?? []
     ids = []
     for (const s of stations) {
@@ -666,26 +851,50 @@ async function walkStations(loc, key, point, known, nwsFetch) {
   for (const report of reports) {
     const obs = await report
     if (!obs) continue // no answer: try the next station
-    if (obsToWmoCode(obs) != null) return { obs, dry }
-    if (obsIsDry(obs)) dry = true
+    read.push(obs)
+    // Rain at a farther station isn't rain here when a nearer one is dry.
+    if (!dryNow && obsToWmoCode(obs) != null) return { obs, dry, reports: read }
+    if (obsIsDry(obs)) {
+      dry = true
+      dryNow ||= Date.now() - new Date(obs.timestamp).getTime() <= MAX_OBS_AGE_MIN.precip * 60000
+    }
   }
-  return { obs: null, dry }
+  return { obs: null, dry, reports: read }
 }
 
-export async function loadForecast(loc, { lite = false, quick = false } = {}) {
+// `onCurrent` hears the weather now as soon as it's in, before the stations and radar have had their say.
+export async function loadForecast(loc, { lite = false, quick = false, onCurrent = null } = {}) {
   assertOpenMeteoQuota()
   const radarPromise = sampleRadar(loc.latitude, loc.longitude)
   const radarWaitUntil = Date.now() + (quick ? RADAR_WAIT_QUICK_MS : RADAR_WAIT_MS)
   // One budget for every NWS request in this load; each also has its own limit.
   const nwsBudget = AbortSignal.timeout(NWS_BUDGET_MS)
-  const nwsFetch = (url) => fetchWithin(url, NWS_REQUEST_TIMEOUT_MS, { headers: NWS_HEADERS, signal: nwsBudget })
+  const askNws = (url) => fetchWithin(url, NWS_REQUEST_TIMEOUT_MS, { headers: NWS_HEADERS, signal: nwsBudget })
+  // The NWS now and then stalls or fails on a request that works a moment later: one more try.
+  const nwsFetch = async (url) => {
+    try {
+      const res = await askNws(url)
+      if (!(res.status >= 500)) return res
+    } catch (e) {
+      if (nwsBudget.aborted) throw e
+    }
+    return askNws(url)
+  }
   const point = `${loc.latitude.toFixed(4)},${loc.longitude.toFixed(4)}`
   const nwsChain = startNwsChain(loc, point, nwsFetch, lite)
+  // An alert service that didn't answer isn't the same as one with no alerts.
+  let alertsFailed = false
+  const checked = (res) => {
+    if (res.status >= 500 || res.status === 429) alertsFailed = true
+    return res
+  }
+  const missed = (e) => { alertsFailed = true; throw e }
   const nwsAlerts = nwsFetch(`${NOAA_ALERTS_URL}?point=${point}`)
+    .then(hasNwsAlerts(loc) ? checked : undefined, hasNwsAlerts(loc) ? missed : undefined)
     .then(async (res) => (res.ok ? (await res.json()).features ?? [] : []))
     .catch(() => [])
   const worldAlerts = hasWorldAlerts(loc)
-    ? fetchWorldAlerts(loc, (url) => fetchWithin(url, NWS_REQUEST_TIMEOUT_MS))
+    ? fetchWorldAlerts(loc, (url) => fetchWithin(url, NWS_REQUEST_TIMEOUT_MS).then(checked, missed))
     : Promise.resolve([])
   const alertsPromise = Promise.all([nwsAlerts, worldAlerts])
     .then(([us, world]) => collapseAlerts(dedupeAlerts([...us, ...world])))
@@ -702,7 +911,7 @@ export async function loadForecast(loc, { lite = false, quick = false } = {}) {
     err.status = weatherRes.status
     throw err
   }
-  const data = await weatherRes.json()
+  const data = visibilityToMeters(await weatherRes.json())
 
   // Slice daily from today so existing components are unaffected.
   const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: data.timezone })
@@ -713,22 +922,36 @@ export async function loadForecast(loc, { lite = false, quick = false } = {}) {
     max: data.daily.temperature_2m_max?.[start - 1] ?? null,
     min: data.daily.temperature_2m_min?.[start - 1] ?? null,
   } : null
-  if (start > 0) {
+  const measured = data.yesterday && measuredYesterday(point, data.yesterday.date)
+  if (measured) data.yesterday = measured
+  // The farthest day can come back without its temperatures.
+  const hasTemps = (i) => Number.isFinite(data.daily.temperature_2m_max?.[i]) && Number.isFinite(data.daily.temperature_2m_min?.[i])
+  let end = data.daily?.time.length ?? 0
+  while (end > start + 1 && !hasTemps(end - 1)) end--
+  if (start > 0 || end < (data.daily?.time.length ?? 0)) {
     data.daily = Object.fromEntries(
-      Object.entries(data.daily).map(([k, v]) => [k, Array.isArray(v) ? v.slice(start) : v])
+      Object.entries(data.daily).map(([k, v]) => [k, Array.isArray(v) ? v.slice(start, end) : v])
     )
   }
 
+  startOfHourCodes(data)
   reconcileDryCodes(data)
+  markFog(data)
+  dailyRangeFromHours(data)
+  onCurrent?.({ code: data.current?.weather_code, isDay: data.current?.is_day !== 0 })
 
   let reading = data
   let alertFeatures = []
   let nwsLate = null
+  let yesterdayPending = null
   if (lite) {
     alertFeatures = (await overlayNws(data, nwsChain, alertsPromise)).alertFeatures
   } else {
     const overlaid = structuredClone(data)
     const overlay = overlayNws(overlaid, nwsChain, alertsPromise)
+    if (data.yesterday && !measured) {
+      yesterdayPending = overlay.then(({ reports }) => fetchYesterday(data, reports, point)).catch(() => null)
+    }
     const GRACE = Symbol('grace')
     let graceTimer = 0
     const first = await Promise.race([
@@ -757,20 +980,25 @@ export async function loadForecast(loc, { lite = false, quick = false } = {}) {
   const late = obs === LATE
   applyRadar(reading, late ? { source: 'pending', sampledAt: Date.now() } : obs)
 
-  return { data: reading, alertFeatures, aqiPending, radarLate: late ? radarPromise : null, nwsLate }
+  // The alerts on their own, once every service has answered or given up.
+  const alertsResult = alertsPromise.then((features) => ({ features, failed: alertsFailed }))
+
+  return { data: reading, alertFeatures, alertsResult, aqiPending, radarLate: late ? radarPromise : null, nwsLate, yesterdayPending }
 }
 
 async function overlayNws(data, nwsChain, alertsPromise) {
   const [nws, alertFeatures] = await Promise.all([nwsChain, alertsPromise])
   let merged = false
+  let reports = []
   if (nws) {
     merged = true
     try {
       const [nwsHourlyRes, nwsForecastRes, nwsGridRes] = await nws.forecasts
-      let gridMaps = null, horizons = null
+      let gridMaps = null, horizons = null, grid = null
       if (nwsGridRes.status === 'fulfilled' && nwsGridRes.value.ok) {
         const d = await nwsGridRes.value.json()
         if (d.properties) {
+          grid = d.properties
           gridMaps = nwsGridMaps(d.properties, data.timezone)
           horizons = nwsFieldHorizons(d.properties, data.timezone)
         }
@@ -786,6 +1014,7 @@ async function overlayNws(data, nwsChain, alertsPromise) {
         }
       }
       if (gridMaps) mergeNWSGridHourly(data.hourly, gridMaps, horizons)
+      const amounts = grid && layNwsAmounts(data.hourly, grid, (ms) => localHourKey(new Date(ms), data.timezone))
 
       if (nwsHourlyMerged || gridMaps) stampCurrentFromNWS(data, gridMaps)
 
@@ -799,12 +1028,13 @@ async function overlayNws(data, nwsChain, alertsPromise) {
         alignDailyWithHourly(data.daily, data.hourly, data.minutely_15, data.current,
                              data.timezone, nwsDailyMerged, horizons?.weather_code)
       }
-      if (data.daily && gridMaps) deriveDailyFromNWS(data.daily, data.hourly, gridMaps)
+      if (data.daily && gridMaps) deriveDailyFromNWS(data.daily, data.hourly, amounts)
 
       // Credited in the source note under the phone forecast (SourceNote).
       if (data.current && (nwsHourlyMerged || nwsDailyMerged || gridMaps)) data.current.nws_forecast = true
 
-      const { obs, dry } = await nws.obs
+      const { obs, dry, reports: read } = await nws.obs
+      reports = read
       const obsCode = obsToWmoCode(obs)
       if (obsCode != null) {
         data.current.weather_code = obsCode
@@ -813,13 +1043,17 @@ async function overlayNws(data, nwsChain, alertsPromise) {
         data.current.station_id = obs.stationId ?? obs.station?.split('/').pop() ?? null
         data.current.station_name = obs.stationName ?? null
       }
+      stampStationReading(data, reports)
+      stampSky(data, reports)
+      if (data.current && dry && obsCode == null) data.current.station_dry = true
 
       if (!dry) preferForecastHour(data)
     } catch { /* non-fatal */ }
   }
   reconcileDryCodes(data)
+  dailyRangeFromHours(data)
   confirmCurrentCode(data, alertFeatures)
-  return { alertFeatures, merged }
+  return { alertFeatures, merged, reports }
 }
 
 export function applyRadar(data, obs) {
@@ -834,7 +1068,7 @@ export function applyRadar(data, obs) {
   // may overrule it even when it can't make a full call (radarVerdict).
   const source = cur?.weather_code_source
   const forecastPrecip = !!cur && precipTier(cur.weather_code ?? -1) > 0 && source !== 'station' && source !== 'warning'
-  const v = radarVerdict(obs, { snowy: precipIsSnow(cur), forecastPrecip })
+  const v = radarVerdict(obs, { snowy: precipIsSnow(cur), forecastPrecip, stationDry: !!cur?.station_dry })
   data.radar = obs ?? data.radar ?? null
   data.radarClear = v.clear
   if (cur) {
@@ -938,10 +1172,17 @@ export function useWeather(initialCity = null) {
   const [weather, setWeather] = useState(cached?.weather ?? null)
   const [airQuality, setAirQuality] = useState(cached?.airQuality ?? null)
   const [alerts, setAlerts] = useState(cached?.alerts ?? [])
+  // The last check for alerts got no answer, so an empty list may not mean none.
+  const [alertsFailed, setAlertsFailed] = useState(false)
+  const alertsLocRef = useRef(cached ? initialCity : null) // the place `alerts` is for
   const [lastUpdated, setLastUpdated] = useState(cached ? new Date(cached.updated) : null)
   const [searchResults, setSearchResults] = useState([])
   const searchAbortRef = useRef(null)
   const [loading, setLoading] = useState(!!initialCity && !cached)
+  // The place being loaded, while `location` is still the one on show. Null until it's known.
+  const [loadingPlace, setLoadingPlace] = useState(initialCity)
+  // And the weather there, { code, isDay }, once that much of its forecast is in.
+  const [loadingNow, setLoadingNow] = useState(null)
   const loadingRef = useRef(loading)
   useEffect(() => { loadingRef.current = loading }, [loading])
 
@@ -990,6 +1231,8 @@ export function useWeather(initialCity = null) {
     setWeather(null)
     setAirQuality(null)
     setAlerts([])
+    setAlertsFailed(false)
+    alertsLocRef.current = null
     setLastUpdated(null)
     setSearchResults([])
     setLoading(false)
@@ -1006,6 +1249,8 @@ export function useWeather(initialCity = null) {
     setWeather(r.weather)
     setAirQuality(r.airQuality ?? null)
     setAlerts(r.alerts ?? [])
+    setAlertsFailed(false)
+    alertsLocRef.current = loc
     setLastUpdated(new Date(r.updated))
     setLoading(false)
     setError(null)
@@ -1019,13 +1264,23 @@ export function useWeather(initialCity = null) {
     const fetchId = ++fetchIdRef.current
     if (!silent) {
       setLoading(true)
+      setLoadingPlace(loc)
+      setLoadingNow(null)
       setError(null)
       setAirQuality(null)
       setAlerts([])
+      setAlertsFailed(false)
     }
+    // Refreshing in place, the alerts on show stay until the services answer: one that
+    // can't be reached doesn't take a warning down.
+    const was = alertsLocRef.current
+    const keepAlerts = silent && !!was && was.latitude === loc.latitude && was.longitude === loc.longitude
     try {
       const quick = typeof document !== 'undefined' && !!document.getElementById('boot')
-      const { data, alertFeatures, aqiPending, radarLate, nwsLate } = await loadForecast(loc, { quick })
+      const { data, alertFeatures, alertsResult, aqiPending, radarLate, nwsLate, yesterdayPending } = await loadForecast(loc, {
+        quick,
+        onCurrent: silent ? null : (now) => { if (fetchIdRef.current === fetchId) setLoadingNow(now) },
+      })
 
       if (fetchIdRef.current !== fetchId) return
       setWeather(data)
@@ -1034,12 +1289,21 @@ export function useWeather(initialCity = null) {
       })
       nwsLate?.then((late) => {
         if (!late || fetchIdRef.current !== fetchId) return
-        setWeather(w => (w ? applyRadar(late.data, w.radar) : w))
-        setAlerts(late.alertFeatures)
+        setWeather(w => (w ? applyRadar({ ...late.data, yesterday: w.yesterday }, w.radar) : w))
+        if (!keepAlerts) setAlerts(late.alertFeatures)
+      })
+      yesterdayPending?.then((yesterday) => {
+        if (yesterday && fetchIdRef.current === fetchId) setWeather(w => (w ? { ...w, yesterday } : w))
       })
       setLocation(loc)
       setLastUpdated(new Date())
-      setAlerts(alertFeatures)
+      if (!keepAlerts) setAlerts(alertFeatures)
+      alertsLocRef.current = loc
+      alertsResult.then(({ features, failed }) => {
+        if (fetchIdRef.current !== fetchId) return
+        setAlertsFailed(failed)
+        if (!failed || features.length || !keepAlerts) setAlerts(features)
+      })
       setError(null)  // a silent refresh skips the clear up top; success clears it here
       // The reading is up; air quality fills its tile when it lands.
       if (!silent) {
@@ -1120,6 +1384,8 @@ export function useWeather(initialCity = null) {
     }
 
     setLoading(true)
+    setLoadingPlace(null)
+    setLoadingNow(null)
     setError(null)
     geoActiveRef.current = true
 
@@ -1184,7 +1450,7 @@ export function useWeather(initialCity = null) {
   }, [])
 
   return {
-    location, weather, airQuality, alerts, lastUpdated, searchResults, loading, error,
+    location, weather, airQuality, alerts, alertsFailed, lastUpdated, searchResults, loading, loadingPlace, loadingNow, error,
     searchCity, selectCity, locateMe, setSearchResults, fetchWeather, restoreReading, reset, clearError, retry,
     reapplyRadar,
   }

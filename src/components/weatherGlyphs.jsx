@@ -272,9 +272,9 @@ export function StormGlyph({ u }) {
   return (
     <>
       <defs>
-        <radialGradient id={`${u}-g0`} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(13.4368 5.74919) rotate(140.486) scale(3.98677 3.40611)"><stop stopColor="#4C42D7"/><stop offset="1" stopColor="#35209B"/></radialGradient>
-        <radialGradient id={`${u}-g1`} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(14.3176 19.5719) rotate(125.266) scale(8.30268 5.21837)"><stop offset="0.303281" stopColor="#381B90"/><stop offset="1" stopColor="#381B90" stopOpacity="0"/></radialGradient>
-        <radialGradient id={`${u}-g2`} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(24.6743 7.12758) rotate(142.503) scale(10.9332 11.9987)"><stop offset="0.141507" stopColor="#6051FF"/><stop offset="1" stopColor="#6051FF" stopOpacity="0"/></radialGradient>
+        <radialGradient id={`${u}-g0`} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(13.4368 5.74919) rotate(140.486) scale(3.98677 3.40611)"><stop stopColor="var(--wi-4C42D7, #4C42D7)"/><stop offset="1" stopColor="var(--wi-35209B, #35209B)"/></radialGradient>
+        <radialGradient id={`${u}-g1`} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(14.3176 19.5719) rotate(125.266) scale(8.30268 5.21837)"><stop offset="0.303281" stopColor="var(--wi-381B90, #381B90)"/><stop offset="1" stopColor="var(--wi-381B90, #381B90)" stopOpacity="0"/></radialGradient>
+        <radialGradient id={`${u}-g2`} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(24.6743 7.12758) rotate(142.503) scale(10.9332 11.9987)"><stop offset="0.141507" stopColor="var(--wi-6051FF, #6051FF)"/><stop offset="1" stopColor="var(--wi-6051FF, #6051FF)" stopOpacity="0"/></radialGradient>
         <linearGradient id={`${u}-g3`} x1="16.0347" y1="12.6133" x2="16.0347" y2="25.8114" gradientUnits="userSpaceOnUse"><stop offset="0.3542" stopColor="#FF9B49"/><stop offset="1" stopColor="#FF4E4B"/></linearGradient>
       </defs>
       <g className="wi-part wi-part--drops">
@@ -287,7 +287,7 @@ export function StormGlyph({ u }) {
       <path d="M12.457 12.0029C14.39 12.0029 15.957 10.4359 15.957 8.50286C15.957 6.56986 14.39 5.00287 12.457 5.00287C10.524 5.00287 8.95703 6.56986 8.95703 8.50286C8.95703 10.4359 10.524 12.0029 12.457 12.0029Z" fill={`url(#${u}-g0)`} />
       </g>
       <g className="wi-part wi-part--body">
-      <path d="M29.957 10.9944C29.957 15.9697 25.9276 20.0029 20.957 20.0029H8.56079C4.91348 20.0029 1.95703 16.9313 1.95703 13.4968C1.95703 10.0622 4.85437 7.06457 8.50168 7.06457C9.23471 7.06457 10.3239 7.33145 11.2252 7.67911C11.8941 7.93716 12.7947 7.61455 13.1152 6.97318C14.5014 4.1996 17.3848 2.12665 20.9825 2.12665C25.953 2.12665 29.957 6.01918 29.957 10.9944Z" fill="#3124C5" />
+      <path d="M29.957 10.9944C29.957 15.9697 25.9276 20.0029 20.957 20.0029H8.56079C4.91348 20.0029 1.95703 16.9313 1.95703 13.4968C1.95703 10.0622 4.85437 7.06457 8.50168 7.06457C9.23471 7.06457 10.3239 7.33145 11.2252 7.67911C11.8941 7.93716 12.7947 7.61455 13.1152 6.97318C14.5014 4.1996 17.3848 2.12665 20.9825 2.12665C25.953 2.12665 29.957 6.01918 29.957 10.9944Z" fill="var(--wi-3124C5, #3124C5)" />
       <path d="M29.957 10.9944C29.957 15.9697 25.9276 20.0029 20.957 20.0029H8.56079C4.91348 20.0029 1.95703 16.9313 1.95703 13.4968C1.95703 10.0622 4.85437 7.06457 8.50168 7.06457C9.23471 7.06457 10.3239 7.33145 11.2252 7.67911C11.8941 7.93716 12.7947 7.61455 13.1152 6.97318C14.5014 4.1996 17.3848 2.12665 20.9825 2.12665C25.953 2.12665 29.957 6.01918 29.957 10.9944Z" fill={`url(#${u}-g1)`} />
       </g>
       <g className="wi-part wi-part--base">

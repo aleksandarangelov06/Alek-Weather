@@ -70,45 +70,57 @@ function RequestLimits() {
 function OutsideUs() {
   return (
     <>
-      <h3>Two sources in the US, one everywhere else</h3>
       <p>
-        Every forecast starts at Open-Meteo, a free, open-source weather service
-        that covers the whole world. In the US and its territories, the app adds
-        data from the National Weather Service (NWS) and NOAA on top. Those are
-        US government services, and they only cover the US, so everywhere else
-        the forecast comes from Open-Meteo alone.
+        Every forecast in the app starts with Open-Meteo, a free service that
+        covers the whole world. In the US, the app also uses data from the
+        National Weather Service (NWS) and NOAA. Both are run by the US
+        government and mostly stick to the US, so in other countries you get
+        Open-Meteo with a lot less added to it.
       </p>
 
-      <h3>What you only get in the US</h3>
-      <ul>
-        <li><strong>Weather alerts.</strong> Watches, warnings and advisories come from the NWS. Canada, Norway and Germany are the exceptions: there they come from Environment Canada, MET Norway and the German Weather Service (DWD). Germany's warnings keep the DWD's own text, which is in German. Everywhere else there are no alerts, and the Storm Center goes by the forecast alone.</li>
-        <li><strong>Official snow, ice and wind amounts.</strong> In a storm, the Storm Center leads with the range in the official alert when it gives one. The graph and the amounts by town come from the forecast model, so they can differ, and it says so when they do. Elsewhere it uses the model alone.</li>
-        <li><strong>Forecaster details.</strong> The NWS forecast is blended in for temperature, feels-like, wind gusts, cloud cover, visibility, dew point and rain amounts.</li>
-        <li><strong>Live readings from weather stations.</strong> Current conditions are checked against the nearest NWS station.</li>
-        <li><strong>Sharper radar.</strong> In the US the radar map uses NOAA&apos;s own radar, drawn smoothly even zoomed in, plus a forecast radar for the next few hours. Elsewhere it uses RainViewer: past radar only, and blockier when zoomed in.</li>
-        <li><strong>The full Alek Weather Engine.</strong> Outside the US the engine checks a coarser worldwide radar instead, which can tell whether something is falling but not how hard. See &quot;How does the Alek Weather Engine work?&quot;</li>
-      </ul>
-
-      <h3>How much the quality drops</h3>
+      <h3>What&apos;s missing</h3>
       <p>
-        It depends on where you are. Open-Meteo picks the best weather model it
-        has for each place. Across much of Europe, Canada and Japan those are
-        detailed national models, and forecasts are very good. In other places
-        it relies on broader global models, which can miss local effects like
-        mountains, coastlines and summer storms that pop up quickly.
+        In the US, the NWS forecast is blended in for things like temperature,
+        wind gusts, cloud cover and rain amounts, and current conditions are
+        checked against the nearest weather station. Neither happens anywhere
+        else.
       </p>
       <p>
-        Without station readings or radar to check against, the current
-        conditions are the model&apos;s best estimate. They can now and then
-        say it&apos;s raining when it isn&apos;t, or the other way round.
+        Most countries don&apos;t have weather alerts in the app either. Canada,
+        Norway and Germany do, from their own weather services. Germany&apos;s
+        are written in German, and the app shows them as they are.
+      </p>
+      <p>
+        The Storm Center still works, but its snow, ice and wind amounts come
+        only from the forecast model. In the US it leads with the numbers from
+        the official alert when there are any.
+      </p>
+      <p>
+        Radar is more basic too, with no forecast frames. &quot;Where does the
+        radar come from?&quot; explains why. The Alek Weather Engine uses that
+        same radar, so it can tell that something is falling but not how hard.
       </p>
 
-      <h3>Why not add more sources?</h3>
+      <h3>Is the forecast still any good?</h3>
       <p>
-        Most national weather services outside the US don&apos;t offer a free,
-        open feed an app like this can use, or they cover only their own
-        country. Open-Meteo is what makes worldwide forecasts possible without
-        charging for the app.
+        Usually, yes. Open-Meteo picks the best weather model it has for each
+        place, and much of Europe, Canada and Japan have detailed ones of their
+        own. Other places rely on global models, which can miss what mountains
+        and coastlines do to the weather, or a summer storm that pops up in an
+        hour.
+      </p>
+      <p>
+        Current conditions are where you&apos;re most likely to notice. With no
+        weather station to check against, the app will sometimes say it&apos;s
+        raining when it isn&apos;t, or miss rain that&apos;s falling.
+      </p>
+
+      <h3>Why not add more countries?</h3>
+      <p>
+        Each country&apos;s weather service works differently, so each one has to
+        be added separately. Some charge for their data or don&apos;t share it in
+        a form the app can use. Open-Meteo already covers everywhere, and
+        it&apos;s free.
       </p>
     </>
   )
@@ -118,60 +130,123 @@ function WeatherEngine() {
   return (
     <>
       <p>
-        A forecast is a prediction. It can say rain at 3 PM while the sky stays
-        dry, or miss a shower that&apos;s falling on you right now. The Alek
-        Weather Engine closes that gap: it checks what the forecast says against
-        live radar over your exact location, and shows you what is really
-        happening.
+        Forecasts get the current weather wrong sometimes. They&apos;ll say
+        it&apos;s raining when it&apos;s dry out, or miss a shower that&apos;s
+        right over you. The Alek Weather Engine checks the forecast against live
+        radar and corrects the current conditions when the two don&apos;t match.
       </p>
 
-      <h3>How it works</h3>
-      <ul>
-        <li><strong>It reads the radar at your spot.</strong> Every time a forecast loads, and again every 5 minutes while it&apos;s open, the engine reads live radar at your location and at four points about a mile around it. Looking at five points tells a storm overhead apart from the edge of one passing by.</li>
-        <li><strong>It measures how hard it&apos;s falling.</strong> In the US the engine reads the strength of the radar echo from NOAA&apos;s nationwide radar, updated about every 5 minutes. Light drizzle and a downpour look very different, so the conditions you see say how heavy it is, not just that it&apos;s raining.</li>
-        <li><strong>It waits for a second look.</strong> A change has to show up on two radar scans in a row before the engine acts on it, so a cloud edge drifting past doesn&apos;t flip your screen between rain and sun. A strong storm is the exception: it shows at once.</li>
-        <li><strong>It knows rain from snow.</strong> Snow shows up weaker on radar than rain does, so the engine uses a lower bar when it&apos;s snowing, and light snow isn&apos;t missed.</li>
-      </ul>
-
-      <h3>What you&apos;ll notice</h3>
-      <ul>
-        <li><strong>No phantom rain.</strong> If the forecast says rain but the radar shows nothing over you, you see the actual sky instead, even with rain close by. If the radar shows only a faint echo, you see light rain at most, not the forecast&apos;s downpour.</li>
-        <li><strong>No missed showers.</strong> If rain is falling on you that the forecast didn&apos;t expect, you see it, at the strength the radar measures.</li>
-        <li><strong>Calmer updates.</strong> Conditions change when the weather really changes, not with every flicker on the radar.</li>
-      </ul>
-
-      <h3>What it won&apos;t override</h3>
+      <h3>What it checks</h3>
       <p>
-        An active warning from the National Weather Service always wins: radar
-        can show brief gaps inside a storm, and a warning is an official call.
-        Radar also can&apos;t see lightning, so the engine never adds a
-        thunderstorm the forecast didn&apos;t already call for.
+        When a forecast loads, and every 5 minutes while the app is open, the
+        engine looks at the radar over your location and at four points about a
+        mile around it. The extra points help it tell a storm that&apos;s on top
+        of you from one that&apos;s just clipping the area.
+      </p>
+      <p>
+        In the US it uses NOAA&apos;s national radar, which also shows how hard
+        the rain is coming down. Snow looks weaker than rain on radar, so when
+        it&apos;s snowing the engine counts fainter echoes too.
+      </p>
+
+      <h3>When it changes what you see</h3>
+      <p>
+        If the forecast says rain and the radar has nothing over you, the app
+        shows the sky without it. If the radar only picks up something faint,
+        you&apos;ll see light rain at most. And if it&apos;s raining when the
+        forecast said it wouldn&apos;t be, the app shows the rain.
+      </p>
+      <p>
+        It usually waits for two radar scans in a row to agree, so the screen
+        doesn&apos;t keep flipping between rain and sun. That means it can be a
+        few minutes late. Strong storms show up right away.
+      </p>
+
+      <h3>When it stays out of the way</h3>
+      <p>
+        If the National Weather Service has a warning out for your area, the
+        warning wins, even if the radar looks clear for a moment. The engine
+        also never adds thunder on its own, because radar can&apos;t see
+        lightning.
       </p>
 
       <h3>Outside the US</h3>
       <p>
-        The engine checks RainViewer&apos;s worldwide radar instead. It can tell
-        whether something is falling over you, but not how hard, and it
-        can&apos;t take the second look, so it&apos;s a lighter check than in
+        The engine uses RainViewer&apos;s radar there. It can tell that something
+        is falling, but not how hard, and it goes by a single scan instead of
+        waiting for two.
+      </p>
+
+      <h3>Changing it or turning it off</h3>
+      <p>
+        Look for Enhanced accuracy in Settings. On a phone it&apos;s under Radar.
+        It&apos;s on by default. With it off, the app shows whatever the forecast says. You can
+        also see what the forecast and the radar each say right now, and which
+        one the app is using.
+      </p>
+      <p>
+        Sensitivity is how easily the radar can overrule the forecast. Light
+        only steps in for steady rain or snow, or when there&apos;s nothing
+        nearby at all. Strong also adds drizzle the forecast missed, and is
+        quicker to clear rain the radar can&apos;t see. Balanced is in between,
+        and it&apos;s the default. Sensitivity doesn&apos;t do anything outside
         the US.
       </p>
+    </>
+  )
+}
 
-      <h3>Turning it off</h3>
+function RadarMap() {
+  return (
+    <>
       <p>
-        The engine is on by default. It&apos;s the Enhanced accuracy switch in
-        Settings, under Radar. With it off, you see the forecast&apos;s own
-        reading for right now.
+        Radar works by sending out pulses of radio waves and listening for what
+        bounces back off rain, snow and hail. The colors on the map show how
+        strong that echo is. Stronger usually means heavier.
       </p>
 
-      <h3>Fine-tuning it</h3>
+      <h3>In the US</h3>
       <p>
-        The same page shows what the forecast says right now, what the radar
-        sees, and which one the app is showing. Sensitivity sets how readily
-        the radar wins. Light only steps in for steady rain or snow, or a sky
-        with nothing nearby. Strong trusts the radar sooner, adding drizzle the
-        forecast missed and clearing rain the radar can&apos;t see. Balanced,
-        the default, sits between them. It has no effect outside the US, since
-        RainViewer can&apos;t tell how hard it&apos;s falling.
+        The National Weather Service and its partners run about 160 radar
+        stations, a network called NEXRAD. Each one sees rain well out to about
+        140 miles. Up close, a single station gives the sharpest picture you
+        can get.
+      </p>
+      <p>
+        NOAA also stitches the stations together into one map of the country,
+        called MRMS. It&apos;s a little softer and usually runs several minutes
+        behind, but it doesn&apos;t stop at the edge of one station&apos;s range.
+      </p>
+      <p>
+        On the Default setting you get both: the national map when you&apos;re
+        zoomed out, and the nearest station once you zoom in. To stick with one,
+        go to Settings, then Radar. If you choose NEXRAD, anything beyond that
+        one station&apos;s range looks empty, even when it&apos;s raining there.
+      </p>
+
+      <h3>The forecast part</h3>
+      <p>
+        Frames marked Forecast haven&apos;t happened yet. They come from HRRR, a
+        NOAA weather model, and run up to three hours ahead. Rain can jump a bit
+        where the real radar ends and the forecast starts, because the model
+        doesn&apos;t always put a storm exactly where it is. Go by it for roughly
+        when rain will arrive, not for which street gets wet.
+      </p>
+
+      <h3>Outside the US</h3>
+      <p>
+        Everywhere else the map uses RainViewer, which collects radar from many
+        countries. You get about the last two hours and no forecast, and it
+        turns blocky when you zoom in. Places with no radar nearby show nothing
+        at all.
+      </p>
+      <p>
+        The difference comes down to who shares their data. NOAA puts radar for
+        the whole US online for free, and anyone can use it. Plenty of other
+        countries have good radar too, but many charge for it or limit who can
+        use it. Some do share it for free, Germany for one, but each covers
+        mostly its own country and publishes it in its own way. The app
+        doesn&apos;t use any of those yet.
       </p>
     </>
   )
@@ -187,13 +262,19 @@ const HELP_ARTICLES = [
   {
     id: 'outside-us',
     title: 'Why are forecasts outside the US less detailed?',
-    summary: 'What changes outside the US, and why.',
+    summary: 'What you miss in other countries, and why.',
     Body: OutsideUs,
+  },
+  {
+    id: 'radar',
+    title: 'Where does the radar come from?',
+    summary: 'What the map shows, and why the US gets more of it.',
+    Body: RadarMap,
   },
   {
     id: 'weather-engine',
     title: 'How does the Alek Weather Engine work?',
-    summary: 'How live radar keeps the current conditions honest.',
+    summary: 'How the app uses radar to fix the current conditions.',
     Body: WeatherEngine,
   },
 ]

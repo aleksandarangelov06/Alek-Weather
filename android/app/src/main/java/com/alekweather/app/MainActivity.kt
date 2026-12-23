@@ -514,6 +514,7 @@ class MainActivity : AppCompatActivity() {
             val lon = obj.optDouble("longitude").takeIf { !it.isNaN() } ?: store.longitude
 
             val before = listOf(store.latitude, store.longitude, store.placeName, store.unit, store.units.wind, store.units.pressure)
+            val placeBefore = store.notifyLatitude to store.notifyLongitude
             val units = obj.optJSONObject("units")
             store.saveSettings(
                 enabled, types, lat, lon, obj.optString("unit", "F"),
@@ -527,6 +528,22 @@ class MainActivity : AppCompatActivity() {
                     store.summaryAt
                 },
             )
+            val own = obj.optJSONObject("notifyPlace")
+            store.saveNotifyPlace(
+                own?.optDouble("latitude")?.takeIf { !it.isNaN() },
+                own?.optDouble("longitude")?.takeIf { !it.isNaN() },
+                own?.optString("name")?.takeIf { it.isNotEmpty() && it != "null" },
+            )
+            obj.optString("rainLevel").takeIf { it.isNotEmpty() && it != "null" }?.let { store.rainLevel = it }
+            obj.optJSONObject("quiet")?.let {
+                store.saveQuietHours(
+                    it.optBoolean("on", true),
+                    NotifyLogic.clampSummaryAt(it.optInt("start", NotifyLogic.DEFAULT_QUIET_START)),
+                    NotifyLogic.clampSummaryAt(it.optInt("end", NotifyLogic.DEFAULT_QUIET_END)),
+                )
+            }
+            WeatherCheckWorker.placeMaybeMoved(applicationContext, store, placeBefore)
+
             val after = listOf(store.latitude, store.longitude, store.placeName, store.unit, store.units.wind, store.units.pressure)
             if (before != after) {
                 WidgetRenderer.updateAll(applicationContext)
@@ -537,7 +554,7 @@ class MainActivity : AppCompatActivity() {
             WearSync.push(applicationContext, store.latitude, store.longitude, store.placeName, store.unit)
 
             if (enabled && lat != null && lon != null) {
-                WeatherCheckWorker.schedule(applicationContext)
+                WeatherCheckWorker.schedule(applicationContext, store)
                 WeatherCheckWorker.checkNow(applicationContext)
                 // A new summary time may be within the hour.
                 WeatherCheckWorker.planSummary(applicationContext, store)
@@ -558,6 +575,24 @@ class MainActivity : AppCompatActivity() {
                     startActivity(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
                     )
+                }
+            }
+        }
+
+        /** One kind's page in system notification settings, where its sound is picked. */
+        @JavascriptInterface
+        fun openSound(kind: String) {
+            val channel = WeatherNotifier.channelFor(kind) ?: return openSettings()
+            runOnUiThread {
+                WeatherNotifier.ensureChannels(this@MainActivity)
+                try {
+                    startActivity(
+                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                            .putExtra(Settings.EXTRA_CHANNEL_ID, channel),
+                    )
+                } catch (e: android.content.ActivityNotFoundException) {
+                    openSettings()
                 }
             }
         }

@@ -1,250 +1,211 @@
-/* The 7-day forecast. Part of App.css; the parts load in order. */
+/* The daily forecast. Part of App.css; the parts load in order. */
 
-/* ── Daily forecast ── */
-.daily-list {
+/* ── Daily forecast: every day on one temperature scale, a few at a time. On a tablet each
+      has a container; on a phone they stand open (.daily-days--phone, below) ── */
+.daily-days {
+  /* Set by DailyForecast.jsx: how many days fit side by side. */
+  --shown: 3;
+  display: flex;
+  /* Half a gap, so the outer days line up with the cards below. */
+  margin-inline: -2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.daily-days::-webkit-scrollbar { display: none; }
+
+.daily-col {
+  flex: 0 0 calc(100% / var(--shown));
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-inline: -12px;
-  will-change: transform;
-}
-
-.daily-row {
-  display: grid;
-  grid-template-columns: 60px 44px 1fr;
-  grid-template-areas:
-    "day    icon range"
-    "precip icon range";
   align-items: center;
-  gap: 3px 8px;
-  padding: 8px 8px;
-  border-radius: 12px;
-  transition: background 0.15s;
-}
-
-.daily-row--expand {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0;
+  border: none;
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  /* Its rounded shape, and the gap between days. A clip, so the glow stays in its own day
+     and each one still takes an even share of the width, which the swipe counts on. */
+  clip-path: inset(0 2px round 16px);
+  font: inherit;
+  color: inherit;
+  /* Buttons drop these; the sky's text shadow has to reach the day name. */
+  text-shadow: inherit;
+  letter-spacing: inherit;
   cursor: pointer;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
 }
-
-.daily-row--active { background: var(--accent-light); }
+/* The first day of a page, where a swipe comes to rest. */
+.daily-col--stop {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.daily-col--today { background: color-mix(in srgb, var(--text-primary) 14%, transparent); }
+/* Inside the clip. */
+.daily-col:focus-visible { outline: 2px solid var(--accent); outline-offset: -5px; border-radius: 16px; }
 
 .daily-day {
-  grid-area: day;
-  align-self: end;
-  font-size: 13.5px;
-  /* Left-aligned so the abbreviated names share a common left edge. */
-  text-align: left;
-  /* Never wrap "Today" onto a second line at the tightened column width. */
-  white-space: nowrap;
-  /* Display face (Google Sans), same as the big temp and section headers. */
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: 0.2px;
-  color: color-mix(in srgb, var(--text-primary) 55%, var(--text-secondary));
-  line-height: 1.2;
-}
-
-[data-theme="dark"] .daily-day {
-  color: color-mix(in srgb, var(--text-primary) 32%, var(--text-secondary));
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .daily-day {
-    color: color-mix(in srgb, var(--text-primary) 32%, var(--text-secondary));
-  }
-}
-
-.daily-row:first-child .daily-day,
-[data-theme="dark"] .daily-row:first-child .daily-day,
-:root:not([data-theme="light"]) .daily-row:first-child .daily-day {
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
-/* Days past FIRM_DAYS (weatherCodes.js): less certain, so drawn a little lighter. */
-.daily-row--far > * {
-  opacity: 0.62;
-}
-
-.daily-icon {
-  grid-area: icon;
-  position: relative;
-  font-size: 38px;
-  user-select: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-
-.daily-precip-badge {
-  grid-area: precip;
-  align-self: start;
-  display: flex;
-  align-items: center;
-  /* Under the day name, sharing its left edge. */
-  justify-content: flex-start;
-  gap: 2px;
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0;
-  line-height: 1;
-  color: var(--accent);
-}
-
-.daily-precip-drop {
-  width: 10px;
-  height: 10px;
-  flex: none;
-  fill: currentColor;
-  stroke: none;
-}
-
-.daily-precip-num {
-  font-variant-numeric: tabular-nums;
-}
-
-.daily-range {
-  grid-area: range;
-  position: relative;
-  height: 28px;
-}
-
-.daily-range-inner {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: clamp(28px, 8vw, 32px);
-  right: clamp(28px, 8vw, 32px);
-}
-
-.bar-fill {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  height: 14px;
-  min-width: 10px;
-  border-radius: 999px;
-}
-
-.daily-low,
-.daily-high {
-  position: absolute;
-  top: 50%;
-  font-size: clamp(13px, 3.9vw, 15px);
-  font-family: var(--font);
-  white-space: nowrap;
-}
-
-/* Right-aligned to the pill's left edge, with a small gap */
-.daily-low {
-  transform: translate(calc(-100% - 6px), -50%);
-  font-weight: 400;
-  color: var(--text-tertiary);
-}
-
-/* Left-aligned to the pill's right edge, with a small gap */
-.daily-high {
-  transform: translate(6px, -50%);
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-@media (max-width: 400px) {
-  .daily-row {
-    grid-template-columns: 50px 38px 1fr;
-    gap: 2px 6px;
-    padding: 7px 6px;
-  }
-  .daily-icon { font-size: 34px; }
-  .daily-day { font-size: 13px; }
-  .daily-precip-badge { font-size: 11px; }
-  .daily-precip-drop { width: 9px; height: 9px; }
-  .daily-range { height: 24px; }
-  .bar-fill { height: 14px; }
-  .daily-low,
-  .daily-high { font-size: clamp(12.5px, 3.9vw, 15px); }
-  .daily-low  { transform: translate(calc(-100% - 6px), -50%); }
-  .daily-high { transform: translate(6px, -50%); }
-}
-
-@media (max-width: 320px) {
-  .daily-row {
-    grid-template-columns: minmax(0, 40fr) minmax(0, 28fr) minmax(0, 60fr);
-    gap: 1px 4px;
-    padding: 6px 0;
-    max-width: 240px;
-    margin-inline: auto;
-    width: 100%;
-    box-sizing: border-box;
-  }
-  .daily-icon { font-size: 26px; }
-  .daily-day { font-size: 12.5px; overflow: hidden; text-overflow: clip; }
-  .daily-precip-badge { font-size: 10.5px; gap: 1px; }
-  .daily-precip-drop { width: 8px; height: 8px; }
-  .daily-range { min-width: 0; }
-  .daily-low,
-  .daily-high { font-size: 12.5px; }
-  .daily-range .bar-fill { display: none; }
-  .daily-range-inner {
-    position: static;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-  }
-  .daily-low,
-  .daily-high {
-    min-width: 3ch;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-  .daily-low,
-  .daily-high {
-    position: static;
-    transform: none;
-  }
-}
-
-:root[data-shell="mobile"] .daily-day,
-:root[data-shell="mobile"] .daily-row:first-child .daily-day {
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  color: var(--text-primary);
-}
-:root[data-shell="mobile"] .daily-range-inner {
-  left: 46px;
-  right: 46px;
-}
-:root[data-shell="mobile"] :is(.daily-low, .daily-high) {
-  box-sizing: border-box;
-  min-width: 40px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  text-align: center;
   font-family: var(--font-display);
   font-size: 14px;
   font-weight: 600;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  white-space: nowrap;
   color: var(--text-primary);
-  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 8%, transparent);
-  text-shadow: none;
-  filter: none;
 }
-@media (max-width: 400px) {
-  :root[data-shell="mobile"] .daily-day,
-  :root[data-shell="mobile"] .daily-row:first-child .daily-day { font-size: 12.5px; }
-  :root[data-shell="mobile"] .daily-range-inner { left: 42px; right: 42px; }
-  :root[data-shell="mobile"] :is(.daily-low, .daily-high) {
-    min-width: 36px;
-    padding: 3px 6px;
-    font-size: 13px;
-  }
+
+/* The weekdays repeat, so each one after today has its date too. */
+.daily-date {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
 }
-@media (max-width: 320px) {
-  :root[data-shell="mobile"] :is(.daily-low, .daily-high) { font-size: 12px; }
+
+.daily-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+  font-size: 52px;
+  line-height: 1;
 }
+
+/* The drawings sit off center in their boxes, each by its own amount. This lines their middles
+   up across the days, and the full sun, the heaviest, comes down a little to match. */
+.daily-icon .weather-icon--sun { translate: 0.02em -0.01em; scale: 0.93; }
+.daily-icon .weather-icon--moon { translate: -0.02em -0.045em; }
+.daily-icon .weather-icon--sunSmall { translate: 0.015em -0.055em; }
+.daily-icon :is(.weather-icon--sunCloud, .weather-icon--cloud) { translate: 0.03em -0.045em; }
+.daily-icon .weather-icon--sunRain { translate: 0.03em 0.01em; }
+.daily-icon .weather-icon--rain { translate: 0.03em 0.02em; }
+.daily-icon .weather-icon--snow { translate: 0.015em -0.03em; }
+
+/* How much falls. Its line is kept on a dry day, so the bars line up. */
+.daily-precip-badge {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+/* The high and low keep their own rows, so they line up across the days and nothing
+   drops away from the icon on a colder one. */
+.daily-hi,
+.daily-lo {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.daily-hi {
+  margin-top: 6px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.daily-lo {
+  font-weight: 500;
+  color: color-mix(in srgb, var(--text-primary) 75%, transparent);
+}
+
+/* The whole scale, coldest to warmest of all the days. The same length every day. */
+.daily-track {
+  --pill: 16px;
+  position: relative;
+  width: var(--pill);
+  height: 160px;
+  margin-block: 6px;
+  border-radius: 999px;
+  /* Faint, so the day's own colors stand out. */
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+/* --at: where the high sits, 0 (the top of the track) to 1. --len: low to high, same scale. */
+.daily-span {
+  position: absolute;
+  inset-inline: 0;
+  top: min(100% * var(--at), 100% - var(--pill));
+  /* Still a pill on a day that hardly changes. */
+  height: max(var(--pill), 100% * var(--len));
+}
+.daily-pill,
+.daily-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+}
+.daily-pill {
+  /* With color coding off. */
+  background: color-mix(in srgb, var(--text-primary) 70%, transparent);
+}
+/* Behind the pill, so only the glow around it shows. --part: how much of the pill it goes round. */
+.daily-glow { height: max(var(--pill), 100% * var(--part)); }
+.daily-glow--cold { top: auto; }
+
+/* The temperature now. --now: 0 at the day's high to 1 at its low; it stays inside the pill. */
+.daily-now {
+  position: absolute;
+  --in: 3px; /* the bar's color, left showing all the way round */
+  inset-inline: var(--in);
+  top: calc((100% - var(--pill)) * var(--now) + var(--in));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  /* Sets it apart from the light greens and yellows under it. */
+  box-shadow: 0 1px 3px rgb(10 16 32 / 0.4);
+}
+
+/* ── Phones: no containers, and fewer days at a time, so each one gets more room ── */
+.daily-days--phone .daily-col {
+  padding: 8px 0;
+  background: none;
+  clip-path: none;
+}
+.daily-days--phone .daily-col:focus-visible { outline-offset: -2px; }
+.daily-days--phone .daily-day { font-size: 16px; line-height: 20px; }
+.daily-days--phone .daily-date { font-size: 14px; }
+.daily-days--phone .daily-icon { font-size: min(80px, 20vw); }
+.daily-days--phone .daily-precip-badge { margin-top: 6px; font-size: 13px; }
+.daily-days--phone .daily-track { --pill: 18px; height: 160px; }
+.daily-days--phone :is(.daily-hi, .daily-lo) { font-size: 19px; }
+
+.daily-dots {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+.daily-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.daily-dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+.daily-dot[aria-current]::before { opacity: 1; }
+.daily-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }

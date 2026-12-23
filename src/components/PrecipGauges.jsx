@@ -1,36 +1,49 @@
 import { CloudRain, Snowflake } from 'lucide-react'
-import { precipTier, SNOW_CODES } from '../utils/weatherCodes'
+import { fallsNow } from '../utils/weatherCodes'
 import { formatPrecip, snowText } from '../utils/units'
 import './PrecipGauges.css'
 
-export function GaugeList({ precip, window: w, clock, units, liveCode }) {
+// `lead`: nothing is over the totals, so they're the card's headline. Under the intensity
+// they're one small line, with no bar: the intensity's is the only one on the card then.
+export function GaugeList({ precip, window: w, clock, units, liveCode, lead }) {
   const gauges = [
     precip?.rain && { id: 'rain', name: 'Rain', Icon: CloudRain, fmt: (x) => formatPrecip(x, units), ...precip.rain },
     precip?.snow && { id: 'snow', name: 'Snow', Icon: Snowflake, fmt: (x) => snowText(x, units), ...precip.snow },
   ].filter(Boolean)
   if (!gauges.length) return null
   return (
-    <div className="sc-accum-gauges">
-      {gauges.map((g) => <PrecipGauge key={g.id} gauge={g} window={w} clock={clock} liveCode={liveCode} />)}
+    <div className={`sc-accum-gauges${lead ? ' sc-accum-gauges--lead' : ''}`}>
+      {gauges.map((g) => (
+        <PrecipGauge key={g.id} gauge={g} window={w} clock={clock} liveCode={liveCode} lead={lead} icon={lead || gauges.length > 1} />
+      ))}
     </div>
   )
 }
 
-function PrecipGauge({ gauge: g, window: w, clock, liveCode }) {
-  const pct = Math.round(g.frac * 100)
-  const left = Math.max(0, g.total - g.fallen)
+// What has fallen is counted from the forecast's hours, not measured. With nothing counted yet,
+// only the total is shown: rain can be falling hard ahead of the hour it was forecast for.
+function PrecipGauge({ gauge: g, window: w, clock, liveCode, lead, icon }) {
   const total = `${w.openEnded ? 'at least ' : ''}${g.fmt(g.total)}`
-  const snowNow = SNOW_CODES.has(liveCode)
-  const fallingNow = g.id === 'snow' ? snowNow : precipTier(liveCode) > 0 && !snowNow
-  const nothingShown = g.fmt(g.fallen) === g.fmt(0)
-  const amount = nothingShown && fallingNow ? `Under ${g.fmt(g.id === 'snow' ? 0.1 : 0.01)}` : g.fmt(g.fallen)
-  const verb = g.id === 'snow' ? 'Snowing' : 'Raining'
-  const status = fallingNow && nothingShown ? `${verb} now, too light to measure yet`
-    : clock < w.start ? 'Expected once it starts'
-    : clock >= w.end || pct >= 100 ? (w.openEnded ? 'Still coming down' : 'All of it is down')
-    : nothingShown ? 'None yet'
-    : `${pct}% down, about ${g.fmt(left)} to go`
+  const fallingNow = fallsNow(g.id, liveCode)
+  const counted = g.fmt(g.fallen) !== g.fmt(0)
+  const done = clock >= w.end || g.frac >= 1
+  const note = counted
+    ? (!done ? `about ${g.fmt(Math.max(0, g.total - g.fallen))} to go`
+      : fallingNow || w.openEnded ? 'Still coming down' : 'All of it is down')
+    : clock < w.start ? (fallingNow ? 'Started earlier than forecast' : null)
+    : fallingNow ? 'Just started' : 'None yet'
   const { Icon } = g
+
+  const words = (
+    <div className="precip-line">
+      <span className="precip-line-main">
+        {icon && <Icon size={19} aria-hidden="true" />}
+        {counted ? <><strong>{g.fmt(g.fallen)}</strong> of {total} so far</> : <><strong>{total}</strong> expected</>}
+      </span>
+      {lead && note && <span className="precip-line-side">{note}</span>}
+    </div>
+  )
+  if (!counted || !lead) return <div className={`sc-gauge sc-gauge--${g.id}`}>{words}</div>
 
   return (
     <div
@@ -39,27 +52,12 @@ function PrecipGauge({ gauge: g, window: w, clock, liveCode }) {
       aria-label={`${g.name} so far`}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={pct}
-      aria-valuetext={`${amount} of ${total}. ${status}.`}
+      aria-valuenow={Math.round(g.frac * 100)}
+      aria-valuetext={`${g.fmt(g.fallen)} of ${total}. ${note}.`}
     >
-      <div className="sc-gauge-tube" aria-hidden="true">
-        {/* Flakes or drops falling into the tube while it is coming down now. */}
-        {fallingNow && (
-          <span className="sc-gauge-falling">
-            <i /><i /><i /><i />
-          </span>
-        )}
-        {/* Not drawn at all when empty: the rain's ripple would sit on the bottom. */}
-        {g.frac > 0 && <span className="sc-gauge-fill" style={{ height: `${g.frac * 100}%` }} />}
-        <span className="sc-gauge-ticks" />
-      </div>
-      <div className="sc-gauge-text">
-        <span className="sc-gauge-kind"><Icon size={15} aria-hidden="true" />{g.name} so far</span>
-        <span className="sc-gauge-amount">
-          <strong>{amount}</strong>
-          <span className="sc-gauge-of"> of {total}</span>
-        </span>
-        <span className="sc-gauge-status">{status}</span>
+      {words}
+      <div className="sc-gauge-bar" aria-hidden="true">
+        <span className="sc-gauge-fill" style={{ width: `${Math.min(1, g.frac) * 100}%` }} />
       </div>
     </div>
   )

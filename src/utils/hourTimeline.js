@@ -1,6 +1,6 @@
 // The hour-by-hour timeline's readings, words and sky bands. Pure, so it can be tested
 // (dayPage.test.js); HourTimeline.jsx draws it on the home screen and on a day's page.
-import { toTemp } from './weatherCodes'
+import { toTemp, WEATHER_LABELS } from './weatherCodes'
 import { unitText, unitSuffix } from './units'
 
 export const METRICS = [
@@ -69,18 +69,32 @@ const BAR_TONE = {
   85: 'snow-light', 86: 'snow-heavy',
   95: 'storm', 96: 'storm', 99: 'storm',
 }
-const DRY_TONES = new Set(['clear', 'mainly', 'partly', 'overcast', 'fog'])
-const CLEAR_LABEL = (isDay) => (isDay === 0 ? 'Clear' : 'Sunny')
+// Names a band shortens, so each fits a narrow band in two lines. Its color says how heavy it is.
+const BAND_NAME = {
+  56: 'Freezing Drizzle', 66: 'Freezing Rain', 85: 'Snow Showers', 86: 'Heavy Snow',
+  95: 'Stormy', 96: 'Heavy Storms', 99: 'Severe Storms',
+}
+// Light and regular ice share a color, so a band tall enough for three lines says which it is.
+const TALL_NAME = { 56: WEATHER_LABELS[56], 66: WEATHER_LABELS[66] }
+/** Every word a band can show: the bands are as wide as the longest, whatever the forecast. */
+export const BAND_WORDS = [...new Set(
+  ['Sunny', ...Object.entries(WEATHER_LABELS).flatMap(([code, label]) => (BAND_NAME[code] ?? label).split(' '))],
+)]
 
-/** The sky in bands, one per stretch of the same weather: { tone, label, start, end }. */
+const DRY_TONES = new Set(['sunny', 'clear', 'mainly', 'partly', 'overcast', 'fog'])
+
+/** The sky in bands, one per stretch of the same weather: { tone, label, icon, start, end }, and
+    `tall`, a fuller name for a band with room for three lines. */
 export function skyRuns(infos, isDay) {
   const runs = []
-  infos.forEach(({ code, label }, i) => {
-    // Clear and mainly clear read as one stretch of sky.
-    const tone = BAR_TONE[code] === 'mainly' ? 'clear' : (BAR_TONE[code] ?? 'clear')
+  infos.forEach(({ code, label, icon }, i) => {
+    // Clear and mainly clear read as one stretch of sky: sunny by day, clear after dark.
+    const sky = BAR_TONE[code] ?? 'clear'
+    const isClear = sky === 'clear' || sky === 'mainly'
+    const tone = !isClear ? sky : isDay[i] === 0 ? 'clear' : 'sunny'
     const last = runs[runs.length - 1]
     if (last && last.tone === tone) last.end = i + 1
-    else runs.push({ tone, label: tone === 'clear' ? CLEAR_LABEL(isDay[i]) : label, start: i, end: i + 1 })
+    else runs.push({ tone, label: tone === 'sunny' ? 'Sunny' : tone === 'clear' ? 'Clear' : BAND_NAME[code] ?? label, icon: tone === 'sunny' ? 'sun' : tone === 'clear' ? 'moon' : icon, start: i, end: i + 1, ...(TALL_NAME[code] && { tall: TALL_NAME[code] }) })
   })
   // A one-hour blip of dry sky joins the band before it, so the strip reads in stretches.
   // Rain, snow, ice and storms always keep their own band, however short.

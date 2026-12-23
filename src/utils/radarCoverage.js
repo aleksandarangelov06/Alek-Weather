@@ -6,6 +6,10 @@ import { inMrmsDomain } from './mrms'
 const GOOD_KM = 300
 // A station's picture ends here.
 const EDGE_KM = 460
+// Automatic changes stations only for one closer by this much, so it doesn't flip back and
+// forth along the line halfway between two.
+const CLOSER_KM = 40
+const CLOSER_SHARE = 0.75
 
 /** RainViewer's global mosaic, picked like a station. */
 export const WORLD_RADAR = { id: null, world: true, label: 'World radar', name: 'RainViewer, worldwide' }
@@ -31,6 +35,15 @@ export function nextFrame(frames, idx, forecastHere) {
   return (idx + 1) % n
 }
 
+/** The frame closest to a time (unix seconds): where the timeline stays when the radar changes. */
+export function frameAt(frames, time) {
+  let best = 0
+  frames.forEach((f, i) => {
+    if (Math.abs(f.time - time) < Math.abs(frames[best].time - time)) best = i
+  })
+  return best
+}
+
 /** The station closest to a spot: { site, km }, or null with no stations. */
 export function nearestSite(sites, spot) {
   let best = null
@@ -48,6 +61,24 @@ export function sitesNear(sites, spot, max = 6) {
     .filter((s) => s.km <= EDGE_KM)
     .sort((a, b) => a.km - b.km)
     .slice(0, max)
+}
+
+/**
+ * The radar Automatic changes to once the map is at `spot`, or null to stay. `shown` is as for
+ * betterRadar. `closeUp`: a single station is what's drawn, not the national mosaic, so which
+ * one it is matters.
+ */
+export function autoRadar(shown, sites, spot, closeUp) {
+  if (!shown || !sites.length) return null
+  const near = nearestSite(sites, spot)
+  const inUs = inMrmsDomain(spot.lat, spot.lon)
+  if (shown.mosaic === 'rv') return inUs || near.km <= GOOD_KM ? near.site : null
+  if (!inUs && near.km > EDGE_KM) return WORLD_RADAR
+  if (!closeUp || near.km > EDGE_KM || near.site.id === shown.site) return null
+  const now = sites.find((s) => s.id === shown.site)
+  if (!now) return near.site
+  const km = distanceKm(now, spot)
+  return km - near.km >= CLOSER_KM && near.km <= km * CLOSER_SHARE ? near.site : null
 }
 
 /**

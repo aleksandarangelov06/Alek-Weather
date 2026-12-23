@@ -1,14 +1,14 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CloudRain, Snowflake, Sun, Thermometer, ThermometerSnowflake, Wind } from 'lucide-react'
 import { getUVLabel, getWindDirection, toTemp } from '../../utils/weatherCodes'
 import { formatPrecip, formatWind, unitSuffix, unitValue } from '../../utils/units'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import { HourGraph } from './HomeHours'
 import { PAD_L, PAD_R, buildHours, whenLabel } from './hoursData'
+import { useSpareHeight } from './useSpareHeight'
 
-const MH = 128
 const M_TOP = 18
-const M_BOTTOM = 112
 
 const METRICS = [
   { id: 'precip', label: 'Precipitation' },
@@ -21,24 +21,26 @@ const isSnowCode = (code) => (code >= 71 && code <= 77) || code === 85 || code =
 
 // The 48-hour view: the temperature graph with the sky above it and the sun's
 // times under it, a second graph you switch between precipitation, wind, feels
-// like and UV, and the hours worth knowing. Both graphs share one picked hour.
-export function HoursExplorer({ weather, unit, units, colorCoding, radarClear }) {
+// like and UV, and the hours worth knowing. Both graphs share one picked hour, and take up
+// what height there is. The first graph's key goes in the overlay's header (`headSlot`).
+export function HoursExplorer({ weather, unit, units, colorCoding, radarClear, headSlot }) {
+  const [pageRef, spare] = useSpareHeight()
   const [cursor, setCursor] = useState(null)
   const [metric, setMetric] = useState('precip')
   const hours = buildHours(weather, radarClear)
   if (hours.length < 2) return null
 
   return (
-    <div className="wh wm-stack wm-hours">
+    <div className="wh wm-stack wm-hours" ref={pageRef}>
       <section className="card wh-panel wh-hours" aria-label="Next 48 hours">
-        <div className="wh-head">
-          <span />
-          <div className="wh-legend" aria-hidden="true">
+        {headSlot && createPortal(
+          <div className="wh-legend wm-head-key" aria-hidden="true">
             <span><i className="wh-legend-line" />Temperature</span>
             <span><i className="wh-legend-bar" />Chance of precipitation</span>
             <span className="wh-legend-night"><i />Night</span>
-          </div>
-        </div>
+          </div>,
+          headSlot,
+        )}
         <HourGraph
           weather={weather}
           unit={unit}
@@ -47,6 +49,7 @@ export function HoursExplorer({ weather, unit, units, colorCoding, radarClear })
           radarClear={radarClear}
           icons
           sun
+          grow={Math.round(spare * 0.65)}
           cursor={cursor}
           onCursor={setCursor}
         />
@@ -68,6 +71,7 @@ export function HoursExplorer({ weather, unit, units, colorCoding, radarClear })
           <MetricKey metric={metric} />
         </div>
         <MetricGraph
+          grow={spare - Math.round(spare * 0.65)}
           metric={metric}
           hours={hours}
           unit={unit}
@@ -99,7 +103,9 @@ function MetricKey({ metric }) {
 }
 
 // One reading across the same 48 hours, lined up with the graph above it.
-function MetricGraph({ metric, hours, unit, units, cursor, onCursor }) {
+function MetricGraph({ metric, hours, unit, units, cursor, onCursor, grow }) {
+  const M_BOTTOM = 112 + grow
+  const MH = M_BOTTOM + 16
   const [ref, width] = useMeasure()
   const n = hours.length
   const plotW = Math.max(1, width - PAD_L - PAD_R)

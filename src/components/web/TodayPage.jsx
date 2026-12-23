@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import {
-  ArrowRight, Bookmark, CloudRain, Droplets, Eye, House, Leaf, MapPin, RefreshCw, Sun, Sunrise, Sunset, Wind,
+  Bookmark, CloudRain, Droplets, Eye, House, Leaf, MapPin, RefreshCw, Sun, Sunrise, Sunset, Wind,
 } from 'lucide-react'
 import { HouseFilled, UpdatedText } from '../CurrentWeather'
 import { BriefingCard } from '../BriefingCard'
@@ -11,6 +11,8 @@ import { WeatherIcon } from '../WeatherIcon'
 import { SourceNote } from '../SourceNote'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { HourGraph } from './HomeHours'
+import { hourWet } from '../../utils/briefing'
+import { detailColor } from '../../utils/colorCoding'
 import { isSnowing, dewPointF, getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
 import {
   getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, nowcastHourlyCode, precipTier,
@@ -18,9 +20,9 @@ import {
 } from '../../utils/weatherCodes'
 import { formatPrecip, formatVisibility, formatWind } from '../../utils/units'
 import { formatMinutes, isoMinutes } from '../../utils/sunTimes'
-import { sameCity } from '../../utils/location'
+import { placeName, sameCity } from '../../utils/location'
 import {
-  currentHourIndex, daylightLength, hourLabel, localNow, METERS_PER_MILE, naiveMinutes, shortDate, weekdayLabel,
+  currentHourIndex, dayRange, daylightLength, hourLabel, localNow, METERS_PER_MILE, naiveMinutes, shortDate, weekdayLabel,
 } from './webData'
 import './HomePage.css'
 
@@ -46,25 +48,31 @@ function sunEvents(daily) {
   return out
 }
 
-const placeName = (p) => [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : null].filter(Boolean).join(', ')
-
-// One or two plain sentences on what the next twelve hours hold.
+// What the next twelve hours hold, in plain sentences: { wet, rest }, `wet` being the one on
+// rain or snow. It goes by the same hours as the Briefing (hourWet), so the two agree.
 function headline({ hourly, current }, start, liveCode, unit, units) {
   const n = Math.min(13, hourly.time.length - start)
-  if (n < 2) return null
-  const wet = (i) => (hourly.precipitation_probability?.[i] ?? 0) >= 50 || precipTier(hourly.weather_code[i]) > 0
-  const kind = (i) => (SNOW_CODES.has(hourly.weather_code[i]) || (hourly.snowfall?.[i] ?? 0) > 0 ? 'Snow' : 'Rain')
+  if (n < 2) return { wet: '', rest: '' }
+  const wet = (i) => !!hourWet(hourly, i)?.sure
+  const kind = (i) => (SNOW_CODES.has(hourly.weather_code[i]) || (hourly.snowfall?.[i + 1] ?? 0) > 0 ? 'Snow' : 'Rain')
   const out = []
+  let rain
 
   if (precipTier(liveCode) > 0) {
     let end = -1
     for (let k = 1; k < n; k++) if (!wet(start + k)) { end = start + k; break }
     const what = SNOW_CODES.has(liveCode) ? 'Snow' : 'Rain'
-    out.push(end >= 0 ? `${what} until around ${hourLabel(hourly.time[end])}.` : `${what} on and off for the next 12 hours.`)
+    rain = end >= 0 ? `${what} until around ${hourLabel(hourly.time[end])}.` : `${what} on and off for the next 12 hours.`
   } else {
-    let first = -1
-    for (let k = 1; k < n; k++) if (wet(start + k)) { first = start + k; break }
-    out.push(first >= 0 ? `${kind(first)} likely from around ${hourLabel(hourly.time[first])}.` : 'Dry for the next 12 hours.')
+    let first = -1, maybe = -1
+    for (let k = 1; k < n && first < 0; k++) {
+      const w = hourWet(hourly, start + k)
+      if (w?.sure) first = start + k
+      else if (w && maybe < 0) maybe = start + k
+    }
+    rain = first >= 0 ? `${kind(first)} likely from around ${hourLabel(hourly.time[first])}.`
+      : maybe >= 0 ? `A chance of ${kind(maybe).toLowerCase()} from around ${hourLabel(hourly.time[maybe])}.`
+      : 'Dry for the next 12 hours.'
   }
 
   const now = current.temperature_2m
@@ -81,7 +89,7 @@ function headline({ hourly, current }, start, liveCode, unit, units) {
 
   const gust = Math.max(...(hourly.wind_gusts_10m?.slice(start, start + n) ?? [0]).filter(Number.isFinite), 0)
   if (gust >= 30) out.push(`Gusts up to ${formatWind(gust, units)}.`)
-  return out.join(' ')
+  return { wet: rain, rest: out.join(' ') }
 }
 
 export function PlaceBar({
@@ -172,16 +180,17 @@ export function PlaceBar({
   )
 }
 
-// `aside`, when given, sits to the right of the reading.
-export function NowPanel({ weather, unit, units, colorCoding, liveCode, aside = null }) {
-  const { current, daily, hourly, timezone } = weather
+// `aside`, when given, sits to the right of the reading. As a function, it gets the words about
+// the next hours ({ wet, rest }) to place itself. `hours` false leaves out the row of hours at the foot.
+export function NowPanel({ weather, unit, units, colorCoding, liveCode, aside = null, hours = true }) {
+  const { current, hourly, timezone } = weather
   const info = getWeatherInfo(liveCode, !current.is_day, current.severe_storm)
-  const hi = daily.temperature_2m_max?.[0]
-  const lo = daily.temperature_2m_min?.[0]
+  const { lo, hi } = dayRange(weather, 0)
   const dayTemp = (f) => (
     <b style={tempStyle(f, colorCoding.current, 0.3, colorCoding.glow, colorCoding.frost)}>{toTemp(f, unit)}°</b>
   )
-  const line = headline(weather, currentHourIndex(hourly, timezone), liveCode, unit, units)
+  const words = headline(weather, currentHourIndex(hourly, timezone), liveCode, unit, units)
+  const line = [words.wet, words.rest].filter(Boolean).join(' ')
 
   const main = (
     <>
@@ -209,11 +218,11 @@ export function NowPanel({ weather, unit, units, colorCoding, liveCode, aside = 
       {aside ? (
         <div className="wh-now-top">
           <div className="wh-now-main">{main}</div>
-          <div className="wh-now-aside">{aside}</div>
+          <div className="wh-now-aside">{typeof aside === 'function' ? aside(words) : aside}</div>
         </div>
       ) : main}
-      {line && <p className="wh-headline">{line}</p>}
-      <NextHours weather={weather} liveCode={liveCode} unit={unit} colorCoding={colorCoding} />
+      {line && typeof aside !== 'function' && <p className="wh-headline">{line}</p>}
+      {hours && <NextHours weather={weather} liveCode={liveCode} unit={unit} colorCoding={colorCoding} />}
     </section>
   )
 }
@@ -270,13 +279,12 @@ function NextHours({ weather, liveCode, unit, colorCoding }) {
   )
 }
 
-function RadarPanel({ location, weather, radarMode, radarSource, weatherAnimations, onNavigate }) {
+function RadarPanel({ location, weather, radarSource, weatherAnimations, onNavigate }) {
   return (
     <section className="card wh-panel wh-radar" aria-label="Radar">
       <WeatherRadar
         location={location}
         timezone={weather.timezone}
-        mode={radarMode}
         source={radarSource}
         rainFx={weatherAnimations}
         snow={isSnowing(weather.current)}
@@ -314,7 +322,6 @@ function DayColumns({ weather, unit, colorCoding, onOpenDay, onNavigate }) {
         <h2 id="wh-days-title" className="wh-title">{n}-day forecast</h2>
         <button type="button" className="wh-link" onClick={() => onNavigate('daily')} title="This week">
           This week
-          <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
       <ol className="wh-day-cols" ref={listRef} onKeyDown={onKeyDown} style={{ '--days': n }}>
@@ -387,7 +394,7 @@ function Tile({ icon: Icon, label, value, sub, color, meter, visual, onOpen }) {
 
 export function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, onOpenDetail }) {
   const { current, daily } = weather
-  const tint = (c) => (colorCoding.details ? c : undefined)
+  const tint = (c) => detailColor(colorCoding.details, c)
   const open = (id) => () => onOpenDetail(id)
 
   const rain = daily.precipitation_probability_max?.[0]

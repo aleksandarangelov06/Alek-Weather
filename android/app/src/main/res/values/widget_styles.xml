@@ -14,11 +14,6 @@
         <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
-    <style name="WidgetTemp" parent="WidgetText">
-        <item name="android:fontFamily">sans-serif-light</item>
-        <item name="android:letterSpacing">-0.03</item>
-    </style>
-
     <!-- The widget setup screen. -->
     <style name="WidgetConfigTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/cfg_bg</item>

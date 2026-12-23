@@ -15,8 +15,8 @@ const PHONE = {
   bandFont: 7, timeFont: 7.5, hair: 0.8, dash: '3 3', stroke: 1.5, gap: 4,
 }
 const WIDE = {
-  h: 148, pl: 62, pr: 14, pt: 12, pb: 26,
-  bandFont: 11, timeFont: 11, hair: 1, dash: '4 4', stroke: 2, gap: 10,
+  h: 152, pl: 66, pr: 8, pt: 10, pb: 26,
+  bandFont: 12.5, timeFont: 12.5, hair: 1, dash: '4 4', stroke: 2, gap: 10,
 }
 const WIDE_FALLBACK_W = 900
 
@@ -44,7 +44,7 @@ function buildPath(pts, cb) {
   }
 }
 
-export const PrecipNowcast = memo(function PrecipNowcast({ minutely, currentTime, mode = 'auto', current = null, radarClear = null, radarTrend = null, wide = false }) {
+export const PrecipNowcast = memo(function PrecipNowcast({ minutely, currentTime, mode = 'auto', current = null, radarClear = null, radarTrend = null, wide = false, title = 'Precipitation' }) {
   const [plotRef, measured] = useMeasure()
 
   const L = wide ? WIDE : PHONE
@@ -107,9 +107,13 @@ export const PrecipNowcast = memo(function PrecipNowcast({ minutely, currentTime
 
   const { line, area } = buildPath(pts, CB)
 
-  const xLabels = pts.slice(1).map(p => ({
+  // The wide graph has room for whole words, and names its left edge.
+  const bands = wide ? ['Heavy', 'Medium', 'Light'] : ['HEAVY', 'MED', 'LIGHT']
+  const xLabels = (wide ? pts : pts.slice(1)).map((p, i, all) => ({
     x: p.x,
-    label: p.min >= 60 ? '+1hr' : `+${p.min}m`,
+    anchor: !wide ? 'middle' : i === 0 ? 'start' : i === all.length - 1 ? 'end' : 'middle',
+    label: !wide ? (p.min >= 60 ? '+1hr' : `+${p.min}m`)
+      : p.min === 0 ? 'Now' : p.min >= 60 ? '1 hr' : `${p.min} min`,
   }))
 
   const nudge = L.bandFont * 0.36
@@ -120,7 +124,7 @@ export const PrecipNowcast = memo(function PrecipNowcast({ minutely, currentTime
   return (
     <div className="card nowcast-card">
       <div className="nowcast-header">
-        <span className="section-label" style={{ margin: 0 }}>PRECIPITATION</span>
+        <span className="section-label" style={{ margin: 0 }}>{title}</span>
         {rainingNow
           ? <span className="nowcast-now">{nowLabel(SNOW_CODES.has(liveCode), radarTrend)}</span>
           : radarTrend === 'ending'
@@ -155,15 +159,15 @@ export const PrecipNowcast = memo(function PrecipNowcast({ minutely, currentTime
 
           {/* Y-axis labels */}
           <text x={CX - L.gap} y={yHeavyLabel} textAnchor="end" fontSize={L.bandFont}
-            fill="var(--text-tertiary)" fontFamily="inherit" fontWeight="600">HEAVY</text>
+            fill="var(--text-tertiary)" fontFamily="inherit" fontWeight="600">{bands[0]}</text>
           <text x={CX - L.gap} y={yMedLabel}   textAnchor="end" fontSize={L.bandFont}
-            fill="var(--text-tertiary)" fontFamily="inherit" fontWeight="600">MED</text>
+            fill="var(--text-tertiary)" fontFamily="inherit" fontWeight="600">{bands[1]}</text>
           <text x={CX - L.gap} y={yLightLabel} textAnchor="end" fontSize={L.bandFont}
-            fill="var(--text-tertiary)" fontFamily="inherit" fontWeight="600">LIGHT</text>
+            fill="var(--text-tertiary)" fontFamily="inherit" fontWeight="600">{bands[2]}</text>
 
           {/* X-axis time labels */}
-          {xLabels.map(({ x, label }) => (
-            <text key={label} x={x} y={VH - L.pb / 4} textAnchor="middle" fontSize={L.timeFont}
+          {xLabels.map(({ x, label, anchor }) => (
+            <text key={label} x={x} y={VH - L.pb / 4} textAnchor={anchor} fontSize={L.timeFont}
               fill="var(--text-tertiary)" fontFamily="inherit">
               {label}
             </text>

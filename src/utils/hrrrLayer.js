@@ -1,11 +1,12 @@
 import L from 'leaflet'
 import { waitForTileHost, noteTileFailure, noteTileSuccess, tileWait } from './tileTrip'
-import { T, MIN_DBZ, IEM_RGB, RV_MIN, RV_RAMP, idxToDbz, decodePixels, gaussian, renderField, sourcesWithFallback } from './hrrrCore'
+import { T, MIN_DBZ, RV_MIN, RV_RAMP, idxToDbz, decodePixels, gaussian, renderField, sourcesWithFallback } from './hrrrCore'
 
 export { colorDbz } from './hrrrCore'
 
 const SRC_MAX_ZOOM = 7
 
+// Softening, in km: every radar gets the same, so they all have RainViewer's rounded edges.
 const BLUR_KM = 2
 const MIN_BLUR_PX = 0.6
 
@@ -14,16 +15,15 @@ const COARSE_BELOW = 7
 const byte = (s, at) => parseInt(s.slice(at, at + 2), 16)
 const pack = (r, g, b, a) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0
 
-const LUTS = { nws: new Uint32Array(256), rv: new Uint32Array(256) }
+// Every radar is painted in RainViewer's colors, whichever service its data came from.
+const LUT = new Uint32Array(256)
 for (let i = 1; i < 256; i++) {
   const dbz = idxToDbz(i)
   if (dbz < MIN_DBZ) continue
-  const c = IEM_RGB[i]
-  LUTS.nws[i] = pack(c >> 16, (c >> 8) & 255, c & 255, 255)
   const k = Math.min(Math.floor(dbz), 65) - RV_MIN
   if (k >= 0) {
     const o = k * 8
-    LUTS.rv[i] = pack(byte(RV_RAMP, o), byte(RV_RAMP, o + 2), byte(RV_RAMP, o + 4), byte(RV_RAMP, o + 6))
+    LUT[i] = pack(byte(RV_RAMP, o), byte(RV_RAMP, o + 2), byte(RV_RAMP, o + 4), byte(RV_RAMP, o + 6))
   }
 }
 
@@ -251,15 +251,14 @@ async function storeTile(key, run, rec) {
   try { db.transaction(STORE, 'readwrite').objectStore(STORE).put({ run, rec }, key) } catch { /* not kept */ }
 }
 
-function paint(tile, rec, palette) {
+function paint(tile, rec) {
   const ctx = tile.getContext('2d')
   ctx.clearRect(0, 0, tile.width, tile.height)
   if (!rec) return
   const img = ctx.createImageData(tile.width, rec.rows)
   const out = new Uint32Array(img.data.buffer)
-  const lut = LUTS[palette] ?? LUTS.nws
   const data = rec.data
-  for (let i = 0; i < data.length; i++) out[i] = lut[data[i]]
+  for (let i = 0; i < data.length; i++) out[i] = LUT[data[i]]
   ctx.putImageData(img, 0, rec.y0)
 }
 
@@ -271,10 +270,44 @@ export function setLayerOpacity() {
   else L.DomUtil.setOpacity(this._container, this.options.opacity)
 }
 
+const FADE_MS = 320
+const FADE_EASE = 'cubic-bezier(0.2, 0, 0.2, 1)'
+
+function fade(el, from, to) {
+  if (!el?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  el.animate([{ opacity: from }, { opacity: to }], { duration: FADE_MS, easing: FADE_EASE })
+  return true
+}
+
+// Eases a whole radar layer from one opacity to another. Its real opacity is already set, so
+// nothing is left to undo when this ends or is cut short.
+export const fadeLayer = (layer, from, to) => fade(layer?.getContainer?.(), from, to)
+
+// Tiles arriving on a radar layer that is on screen (after a pan or a zoom) fade in. Leaflet
+// drops the last zoom's tiles as soon as the new ones cover them, which would show bare map
+// through the fade, so that waits until it's over. A hidden layer's tiles don't fade: playback
+// loads its frames that way, and shows each one whole.
+export const tileFade = (Base) => ({
+  _tileReady(coords, err, tile) {
+    if (!err && this._map && this.options.opacity > 0 && fade(tile, 0, 1)) {
+      this._fadeEnd = performance.now() + FADE_MS
+      clearTimeout(this._fadeTimer)
+      this._fadeTimer = setTimeout(() => { this._fadeEnd = 0; this._pruneTiles() }, FADE_MS)
+    }
+    return Base.prototype._tileReady.call(this, coords, err, tile)
+  },
+  _pruneTiles() {
+    if (performance.now() < (this._fadeEnd ?? 0)) return
+    Base.prototype._pruneTiles.call(this)
+  },
+})
+
 export const HrrrLayer = L.GridLayer.extend({
+  ...tileFade(L.GridLayer),
+
   _updateOpacity: setLayerOpacity,
 
-  options: { palette: 'nws', run: '', srcMaxZoom: SRC_MAX_ZOOM, blurKm: BLUR_KM, coarseBelow: COARSE_BELOW },
+  options: { run: '', srcMaxZoom: SRC_MAX_ZOOM, blurKm: BLUR_KM, coarseBelow: COARSE_BELOW },
 
   initialize(url, options) {
     this._url = url
@@ -300,10 +333,10 @@ export const HrrrLayer = L.GridLayer.extend({
     tile.width = size.x
     tile.height = size.y
     // Everything the tile's ramp indices depend on (see "Finished tiles, kept").
-    const key = `${this.options.run}|${this._url}|${coords.z}/${coords.x}/${coords.y}|${tile.width}`
+    const key = `${this.options.run}|${this._url}|${coords.z}/${coords.x}/${coords.y}|${tile.width}|${this.options.blurKm}`
     const rec = heldGet(key)
     if (rec !== undefined) {
-      paint(tile, rec, this.options.palette)
+      paint(tile, rec)
       // Leaflet only counts done() once createTile has returned.
       Promise.resolve().then(() => done(null, tile))
       return tile
@@ -334,7 +367,7 @@ export const HrrrLayer = L.GridLayer.extend({
     const rec = await storedTile(key)
     if (rec !== undefined) {
       heldSet(key, rec)
-      if (tile.isConnected) paint(tile, rec, this.options.palette)
+      if (tile.isConnected) paint(tile, rec)
       return
     }
     await this._draw(tile, coords, key)
@@ -367,7 +400,7 @@ export const HrrrLayer = L.GridLayer.extend({
       // down), and painting it would wipe radar off the map: the hole would
       // grow with every retry instead of closing. Only a full drawing replaces.
       if (complete || !tile._hrrrPainted) {
-        paint(tile, rec, this.options.palette)
+        paint(tile, rec)
         tile._hrrrPainted = true
       }
       if (!complete) { this._retry(tile, coords, key, attempt); return }

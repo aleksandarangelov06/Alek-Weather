@@ -1,5 +1,5 @@
 // The sky, the clouds and the ground, for one fragment of the view. Heights are measured in
-// view heights from the bottom; hill() and shore() are matched in scenery/shared.js, which
+// view heights from the bottom; hill(), pileAt() and shore() are matched in scenery/shared.js, which
 // stands things on them. Each kind of place gets only its own ground.
 //
 // Three passes: the lie of the ground (its slow, broad patterns, in a small picture of their
@@ -16,7 +16,7 @@ precision mediump float;
 #endif
 uniform vec2 uRes;
 uniform float uHorizon, uTime, uDrift;
-uniform float uDay, uCloud, uDark, uLoom, uFog, uGround, uFlash, uFlashX, uSway, uGust, uSpot, uWarm, uAspect;
+uniform float uDay, uCloud, uDark, uLoom, uFog, uGround, uPile, uBlown, uSlush, uFunnel, uTouch, uFlash, uFlashX, uSway, uGust, uSpot, uWarm, uAspect;
 
 // Set by air() for everything after it: the storm, the overcast, the air at the horizon, and
 // how lit the ground and the snow on it are.
@@ -72,6 +72,50 @@ void air() {
   glow = mix(.44, 1., uDay) * mix(1., .70, storm) * mix(1., .90, over);
   // Snow keeps what light there is.
   snowGlow = mix(.60, 1., uDay) * mix(1., .84, storm);
+}
+`
+
+// A tornado under the storm: the cloud base drawn down over it, a funnel turning, and, once
+// it's on the ground, what it has picked up. `up` is 0 at the horizon and 1 at the top.
+const FUNNEL = `
+vec3 twister(vec3 col, float x, float up) {
+  const float BASE = .50;
+  float mid = -.035 + .012 * sin(uTime * .11);
+  float away = x - mid;
+  vec3 dark = mix(vec3(.018, .032, .055), vec3(.17, .20, .23), uDay);
+  vec3 edge = mix(vec3(.16, .22, .31), vec3(.50, .55, .57), uDay);
+  // The clearing behind it, which it stands dark against.
+  col = mix(col, low * mix(1.25, 1.06, uDay) * vec3(.94, 1.05, .96), uFunnel * .62 * exp(-up * up * 9.) * exp(-away * away * 7.));
+
+  // The wall cloud, lowest over the funnel.
+  float rag = noise(vec2(x * 13. - uTime * .10, up * 9.)) - .5;
+  float wall = smoothstep(-.03, .10, up - (BASE - .07 + away * away * 3.2 + rag * .10)) * smoothstep(1.02, .55, up);
+  col = mix(col, mix(dark * 1.25, edge, clamp(.12 + rag * .5, 0., 1.)), wall * uFunnel * .80 * exp(-away * away * 5.));
+
+  float tip = mix(BASE, mix(.15, -.05, uTouch), uFunnel);
+  if (up < BASE + .10) {
+    float t = clamp((up - tip) / (BASE - tip), 0., 1.2);
+    // It leans, and its foot trails and wanders.
+    float bend = mid + .075 * (1. - t) * (1. - t) + .010 * sin(up * 17. - uTime * 1.5) * (1.1 - t);
+    float wide = mix(.0035, .015, uTouch) + .030 * t + .085 * t * t * t * t;
+    float d = (x - bend) / wide;
+    if (abs(d) < 1.5) {
+      // Wrapped round it and turning: the far side comes round again.
+      float turn = asin(clamp(d, -1., 1.));
+      float n = noise(vec2(turn * 1.5 - uTime * 3.4, up * 24. + turn * 1.3)) * .6 + noise(vec2(turn * 3.4 - uTime * 5., up * 60. + turn * 2.)) * .4;
+      float body = smoothstep(1.12, .74, abs(d) + (n - .5) * .5) * smoothstep(tip - .015, tip + .05, up) * smoothstep(BASE + .10, BASE - .02, up);
+      vec3 c = mix(dark, edge, clamp(.20 + d * .34 + (n - .5) * 1.0, 0., 1.));
+      col = mix(col, c, body * mix(.82, .97, uTouch) * uFunnel);
+    }
+  }
+  // Dirt and wreckage thrown up around the foot.
+  if (uTouch > .01 && up < .30) {
+    vec2 q = vec2((x - mid - .070) / .105, (up - .045) / .135);
+    float n = fbm(vec2(q.x * 2.2 - uTime * 1.6 * (1. - .4 * q.y), q.y * 2.4 - uTime * .7));
+    float cloud = smoothstep(1.15, .45, length(q) + (n - .5) * 1.2);
+    col = mix(col, mix(dark * vec3(1.25, 1.1, .9), edge * vec3(1.0, .92, .80), clamp(n * 1.3 - .25, 0., 1.)), cloud * .90 * uTouch * uFunnel);
+  }
+  return col;
 }
 `
 
@@ -148,6 +192,8 @@ vec3 heavens(vec2 p, float x) {
     bank = mix(mix(low * .62, deep, .35), bank, smoothstep(.0, .13, up));
     col = mix(col, bank, in_ * .95);
   }
+
+  if (uFunnel > .01) col = twister(col, x, up);
 
   // Lightning lights the cloud around it.
   if (uFlash > .001) {
@@ -273,15 +319,34 @@ vec3 meadow(float x, float d, out float cover) {
 // Green hills, one behind the other.
 const HILL = `
 float hill(float x) { return uHorizon + .034 * sin(x * 1.5 + .5) + .010 * sin(x * 4.1 + 1.); }
-float crestAt(float x) { return hill(x); }
+float pileAt(float x) { return uPile * (.030 + .0065 * sin(x * 7. + 1.) + .0030 * sin(x * 17. + 2.)); }
+float crestAt(float x) { return hill(x) + pileAt(x); }
+// Drifts: long backs with a sharp lip, as wind leaves them. A calm fall only rolls a little.
+float drift(vec2 q) {
+  float n = 1. - abs(noise(q + .4 * noise(q * 1.7 + 5.)) * 2. - 1.);
+  return n * n * .75 + noise(q * 2.3 + 11.) * .25;
+}
 vec3 near(vec3 col, vec2 p, float x) {
-  float h = hill(x);
+  float h = crestAt(x);
   float d = h - p.y;
   if (d < -SMALL) return col;
   float down = clamp(d / max(h, .001), 0., 1.);
   float mottle = lie.g;
   float tips = 0., lies = 1.;
   vec3 g = mix(vec3(.93, .96, 1.), vec3(.70, .80, .90), down * .7) * (.90 + .16 * mottle) * snowGlow;
+  // Wet snow is grey, and darkest where the water stands.
+  g *= mix(vec3(1.), vec3(.74, .80, .85), uSlush * smoothstep(.25, .75, mottle));
+  if (uPile > .01 && d > -px) {
+    float deep = sqrt(max(d, 0.));
+    vec2 q = vec2(x * mix(5.2, 2.6, down) + deep * 1.5, deep * 9.);
+    float here = drift(q);
+    float light = clamp((here - drift(q + vec2(.16, -.12))) * 2.6, -1., 1.);
+    // The far ones are small and pale with distance.
+    float tall = smoothstep(.0, .55, uPile) * smoothstep(.0, .10, deep) * mix(.30, 1., uBlown);
+    vec3 lee = vec3(.75, .84, .95), sun = vec3(1.10, 1.08, 1.05);
+    g *= mix(vec3(1.), light < 0. ? lee : sun, abs(light) * tall);
+    g *= mix(1., .90 + .16 * here, tall);
+  }
   if (uGround < 1.) {
     vec3 grass = meadow(x, d, tips) * mix(1.10, .86, pow(down, .6));
     // Cloud shadows sliding over it.
@@ -299,7 +364,7 @@ vec3 near(vec3 col, vec2 p, float x) {
 }
 `
 const FAR_HILL = `
-float farHill(float x) { return uHorizon + .030 + .016 * sin(x * 2.3 + 2.4) + .008 * sin(x * 6.7); }
+float farHill(float x) { return uHorizon + .030 + .010 * uPile + .016 * sin(x * 2.3 + 2.4) + .008 * sin(x * 6.7); }
 vec3 beyond(vec3 col, vec2 p, float x) {
   float inFar = smoothstep(px, -px, p.y - farHill(x));
   if (inFar <= 0.) return col;
@@ -465,7 +530,7 @@ export function shadersFor({ kind, peaks }) {
   const coast = kind === 'coast'
   return {
     lie: COMMON + LIE,
-    sky: COMMON + (coast ? SHORE + SEA : peaks ? RANGES : FAR_HILL) + SKY,
+    sky: COMMON + (coast ? SHORE + SEA : peaks ? RANGES : FAR_HILL) + FUNNEL + SKY,
     ground: COMMON + (coast ? SHORE + GRASS + BEACH : GRASS + HILL) + GROUND,
   }
 }

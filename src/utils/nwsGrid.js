@@ -22,6 +22,17 @@ export function localHourKey(date, timezone) {
     .slice(0, 13) + ':00'
 }
 
+/** A series as its blocks, converted: { from (ms), hours, value } each. */
+export function gridBlocks(series) {
+  const convert = UOM_TO_CANONICAL[series?.uom] ?? ((v) => v)
+  return (series?.values ?? []).flatMap(({ validTime, value }) => {
+    const [startIso, duration] = (validTime ?? '').split('/')
+    const from = Date.parse(startIso)
+    if (value == null || Number.isNaN(from)) return []
+    return [{ from, hours: Math.min(MAX_SPAN_HOURS, Math.max(1, Math.round(durationHours(duration)))), value: convert(value) }]
+  })
+}
+
 function eachHour(series, timezone, visit) {
   for (const entry of series?.values ?? []) {
     if (entry?.value == null) continue
@@ -45,12 +56,5 @@ export function gridHourly(series, timezone) {
 export function gridHourlySpans(series, timezone) {
   const out = new Map()
   eachHour(series, timezone, (key, value, span) => out.set(key, span))
-  return out
-}
-
-export function gridHourlyAccum(series, timezone) {
-  const convert = UOM_TO_CANONICAL[series?.uom] ?? ((v) => v)
-  const out = new Map()
-  eachHour(series, timezone, (key, value, span) => out.set(key, convert(value) / span))
   return out
 }

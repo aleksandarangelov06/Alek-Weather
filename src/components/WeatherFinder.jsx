@@ -15,8 +15,9 @@ const NO_READINGS = []
 // carries on with the same search.
 let lastPick = { typeId: null, time: 'any' }
 
-/** Explore's search by weather. `readings` are the world check's, once `ready`. */
-export function WeatherFinder({ readings = NO_READINGS, ready, renderPlace }) {
+/** Explore's search by weather. `readings` are the world check's, once `ready`; `card` is the
+    class its two blocks take on the web's page. */
+export function WeatherFinder({ readings = NO_READINGS, ready, renderPlace, card = '' }) {
   const [pick, setPick] = useState(lastPick)
   const [ask, setAsk] = useState({ n: 0, more: false })
   const [state, setState] = useState({ key: null, data: null, error: null })
@@ -49,7 +50,7 @@ export function WeatherFinder({ readings = NO_READINGS, ready, renderPlace }) {
 
   return (
     <>
-      <section className="ss-section" aria-labelledby="explore-find">
+      <section className={`ss-section${card}`} aria-labelledby="explore-find">
         <h2 id="explore-find" className="ss-section-title">Find weather</h2>
         <div className="explore-chips" role="group" aria-label="Weather to find">
           {WEATHER_TYPES.map((t) => (
@@ -67,7 +68,7 @@ export function WeatherFinder({ readings = NO_READINGS, ready, renderPlace }) {
       </section>
 
       {type && (
-        <div className="explore-found" aria-live="polite">
+        <div className={`explore-found${card}`} aria-live="polite">
           <div className="explore-times" role="group" aria-label="Time of day there">
             {TIMES.map((t) => (
               <button

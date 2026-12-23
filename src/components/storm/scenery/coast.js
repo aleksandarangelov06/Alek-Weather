@@ -62,7 +62,7 @@ function drawPier(ctx, env, at) {
   quad([[hx - s * 0.72, hy - s * 0.02], [hx + s * 0.72, hy - s * 0.02], [hx + s * 0.72, hy + s * 0.06], [hx - s * 0.72, hy + s * 0.06]], env.tint(WOOD, f))
   quad([[hx - s * 0.6, hy], [hx - s * 0.6, hy - s * 0.52], [hx + s * 0.6, hy - s * 0.52], [hx + s * 0.6, hy]], env.tint([226, 220, 206], f))
   quad([[hx + s * 0.2, hy], [hx + s * 0.2, hy - s * 0.52], [hx + s * 0.6, hy - s * 0.52], [hx + s * 0.6, hy]], env.tint([186, 184, 178], f))
-  const roof = env.ground > 0.25 ? [232, 238, 246] : [176, 84, 62]
+  const roof = env.roof > 0.25 ? [232, 238, 246] : [176, 84, 62]
   quad([[hx - s * 0.74, hy - s * 0.50], [hx - s * 0.36, hy - s * 0.94], [hx + s * 0.36, hy - s * 0.94], [hx + s * 0.74, hy - s * 0.50]], env.tint(roof, f))
   for (const k of [-0.44, -0.18, 0.08, 0.34]) {
     ctx.fillStyle = env.tint([74, 96, 114], f)
@@ -92,7 +92,7 @@ function drawPier(ctx, env, at) {
       line(px(u, edge, DECK + 0.12), px(v, edge, DECK + 0.12), size(u) * 0.010, c)
       line(px(u, edge, DECK), px(u, edge, DECK + 0.22), size(u) * 0.020, c)
     }
-    if (env.ground > 0.25) line(px(u, 1, DECK + 0.225), px(v, 1, DECK + 0.225), size(u) * 0.016, env.tint([240, 245, 252], mid))
+    if (env.roof > 0.25) line(px(u, 1, DECK + 0.225), px(v, 1, DECK + 0.225), size(u) * 0.016, env.tint([240, 245, 252], mid))
     if (k % 3 === 1) line(px(u, 1, DECK), px(u, 1, DECK + 0.56), size(u) * 0.022, env.tint([64, 70, 78], mid))
   }
 }
@@ -215,7 +215,7 @@ function lighthouse(ctx, env, x, y, tall) {
   // The keeper's house.
   const s = tall * 0.24
   const hx = x + foot + s * 0.40
-  const roof = env.ground > 0.25 ? [234, 240, 248] : [150, 62, 52]
+  const roof = env.roof > 0.25 ? [234, 240, 248] : [150, 62, 52]
   ctx.fillStyle = env.tint([232, 232, 226])
   ctx.fillRect(hx - s * 0.5, y - s * 0.46, s * 1.25, s * 0.6)
   ctx.fillStyle = env.tint([184, 190, 196])

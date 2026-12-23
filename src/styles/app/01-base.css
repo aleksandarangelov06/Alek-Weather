@@ -236,8 +236,8 @@
 }
 
 /* Dark mode dims the clouds for a black page, but over a dark sky they sink
-   into it: bring back the light set's clouds there, and lift the deep blue
-   raindrops, which all but vanish on navy. */
+   into it: bring back the light set's clouds there, and lift the indigo storm
+   cloud and the deep blue raindrops, which all but vanish on navy. */
 [data-theme="dark"] .app.sky-active {
   --wi-FCFBFE: #FCFBFE;
   --wi-E8E8E9: #E9E2FF;
@@ -251,6 +251,11 @@
   --wi-D1C8FF: #D1C8FF;
   --wi-CECDFF: #CECDFF;
   --wi-B7B6FA: #B7B6FA;
+  --wi-3124C5: #8E84E6;
+  --wi-381B90: #6C5EC8;
+  --wi-4C42D7: #9A90EE;
+  --wi-35209B: #7466D2;
+  --wi-6051FF: #B9B0FF;
 }
 [data-theme="dark"] .app.sky-active .wi-part--drops .wi-mote { fill: #7f97ff; }
 @media (prefers-color-scheme: dark) {
@@ -267,6 +272,11 @@
     --wi-D1C8FF: #D1C8FF;
     --wi-CECDFF: #CECDFF;
     --wi-B7B6FA: #B7B6FA;
+    --wi-3124C5: #8E84E6;
+    --wi-381B90: #6C5EC8;
+    --wi-4C42D7: #9A90EE;
+    --wi-35209B: #7466D2;
+    --wi-6051FF: #B9B0FF;
   }
   :root:not([data-theme="light"]) .app.sky-active .wi-part--drops .wi-mote { fill: #7f97ff; }
 }
@@ -354,10 +364,16 @@ body {
   :root:not([data-theme="light"]) .sky-lvl-darkest .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline) { background: var(--card-bg); }
 }
 
+/* A card's heading, the same on every card: 15px on the web, as .wh-title, and 17px on phones. */
 .section-label {
-  font-size: 12.5px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.1px;
+  line-height: 1.25;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+}
+:root[data-shell="mobile"] .section-label {
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: 1.2px;
-  color: var(--text-tertiary);
-  margin-bottom: 16px;
 }

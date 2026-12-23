@@ -111,8 +111,8 @@ function tower(ctx, env, t, foot) {
   ctx.fillStyle = env.tint([12, 30, 56], t.far, 0.24)
   ctx.fillRect(x, y - w, w * 0.24, foot - y + w * 2)
   // Snow along the top.
-  if (env.ground > 0.2 && t.top !== 5) {
-    ctx.fillStyle = env.tint([240, 246, 252], t.far, clamp(env.ground))
+  if (env.roof > 0.2 && t.top !== 5) {
+    ctx.fillStyle = env.tint([240, 246, 252], t.far, clamp(env.roof))
     ctx.fillRect(x, y - 1, w, Math.max(1, step * 0.45))
   }
   ctx.restore()
@@ -158,7 +158,7 @@ function tree(ctx, env, x, tall, puffs) {
   ctx.moveTo(x, y)
   ctx.quadraticCurveTo(x, y - tall * 0.2, x + bend * 0.2, y - tall * 0.45)
   ctx.stroke()
-  const white = clamp(env.ground * 1.4) * 0.85
+  const white = clamp(env.trees * 1.2) * 0.85
   for (const [color, dx, dy, size] of [[[34, 84, 42], 0, 0, 1], [[58, 118, 48], 0.045, -0.045, 0.82], [[94, 152, 58], 0.085, -0.095, 0.52]]) {
     ctx.fillStyle = env.tint(color.map((v) => lerp(v, 238, white * (size < 1 ? 1 : 0.35))), 0.03)
     ctx.beginPath()

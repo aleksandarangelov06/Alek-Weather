@@ -1,6 +1,6 @@
 /* The Storm Center. The scene behind it is the weather of the hour picked on the graph; what
    sits in front is the app's own: on the web, the cards of the Home map (.aw-glass); on the
-   phone, plain sections under small heads, on one sheet in the sky's colour.
+   phone, plain sections under small heads, where the ground fades into the sky's colour.
    The glossy 2000s version of this page is kept in docs/frutiger-theme. */
 
 :root[data-storm],
@@ -66,32 +66,44 @@
 
 .sc :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
+/* The desktop page is one screen: the headline at the top left, the scene open across the
+   middle, and one card at a time along the foot, as wide as the page. */
+:root[data-storm][data-shell="desktop"] .app-grid { padding-bottom: calc(12px + var(--sa-bottom, 0px)); }
+
 /* Two classes, so these beat .web-page whichever stylesheet loads first. */
 .web-page.sc--desk {
   display: grid;
-  grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
-  gap: 14px 18px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 10px;
   width: 100%;
-  max-width: 1360px;
+  max-width: 1720px;
+  min-height: calc(100dvh - var(--web-header-h, 92px) - clamp(14px, 2vw, 24px) - 12px - var(--sa-bottom, 0px));
   margin-inline: auto;
 }
 
-.web-page.sc--desk.is-calm { grid-template-columns: minmax(0, 1fr); }
-.sc--desk .sc-foot { grid-column: 1 / -1; }
+.sc-dock { --reading: 330px; min-width: 0; }
+.sc-dock-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.sc-dock-card { animation: sc-dock-in 0.2s ease-out; }
+@keyframes sc-dock-in { from { opacity: 0; } }
 
-/* The graph sits along the foot of the first screen, with the field in view above it. */
-.sc--desk .sc-stage {
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100dvh - var(--web-header-h, 92px) - 40px);
+.sc--desk .sc-tabs { display: flex; flex: none; gap: 2px; padding: 4px; border-radius: 26px; color: var(--text-primary); }
+.sc .sc-tabs button {
+  min-height: 42px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 21px;
+  background: none;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
 }
+.sc .sc-tabs button:hover { background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+.sc .sc-tabs button[aria-pressed="true"] { background: color-mix(in srgb, var(--text-primary) 20%, transparent); }
 
-/* Holds still beside a longer column, wherever it fits on the screen. */
-@media (min-width: 1100px) and (min-height: 820px) {
-  .sc--desk .sc-stage { position: sticky; top: calc(var(--web-header-h, 92px) + 16px); }
-}
-
-.sc--desk .sc-side { display: grid; align-content: start; gap: 14px; }
+.sc--desk .sc-radar { min-height: 44px; margin-left: auto; padding: 0 18px; border-radius: 22px; font-weight: 600; color: var(--text-primary); text-shadow: none; }
+.sc--desk .sc-radar:hover { filter: brightness(1.12); }
 
 .sc--mobile {
   --text-primary: #fff;
@@ -127,7 +139,9 @@
   pointer-events: none;
 }
 
-.sc--desk .sc-hero::before { inset: -140px auto auto -260px; width: 980px; height: 580px; }
+/* The phone keeps it to the words, so the country under them stays clear. */
+.sc--mobile .sc-hero::before { inset: -160px -20% auto -40%; height: 400px; }
+.sc--desk .sc-hero::before { inset: -140px auto auto -240px; width: 860px; height: 500px; }
 /* A clear day stays clear: only a breath of shade, right behind the words. */
 .sc.is-calm .sc-hero::before { opacity: 0.62; }
 .sc--desk.is-calm .sc-hero::before { height: 440px; }
@@ -135,26 +149,20 @@
 .sc--mobile.is-calm .sc-hero::before { inset: -160px 26% auto -60%; height: 460px; }
 
 .sc--mobile .sc-hero {
+  z-index: 1; /* over the top of the fade */
   flex: none;
   min-height: calc(64svh - 52px - var(--sa-top, 0px));
   padding: 10px 24px 16px;
 }
-/* The graph changes the sky, so both fit on the first screen: 292px is the graph and its padding. */
-.sc--mobile.has-graph .sc-hero { min-height: calc(100svh - 52px - 292px - var(--sa-top, 0px) - var(--sa-bottom, 0px)); }
+/* The graph changes the sky, so both fit on the first screen: 262px is the hour's reading and the graph's panel. */
+.sc--mobile.has-graph .sc-hero { min-height: calc(100svh - 52px - 262px - var(--sa-top, 0px) - var(--sa-bottom, 0px)); }
 .sc--mobile.is-calm .sc-hero { min-height: calc(100svh - 170px - var(--sa-top, 0px)); }
-.sc--desk .sc-hero { padding: 16px 0 14px; }
+.sc--desk .sc-hero { align-self: start; max-width: 600px; padding: 4px 0 0; }
 
-.sc-lockup { display: flex; align-items: center; gap: 24px; }
-.sc--mobile .sc-lockup { flex-direction: column; align-items: flex-start; gap: 6px; }
+.sc-lockup { display: flex; align-items: center; gap: 20px; }
+.sc--mobile .sc-lockup { align-items: flex-start; justify-content: space-between; gap: 14px; width: 100%; }
 
-.sc-place {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.sc-place .updated-text { display: block; margin: 1px 0 8px; font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.84); }
-
-.sc--desk .storm-mark { --size: 104px; }
+.sc--desk .storm-mark { --size: 76px; }
 
 .sc-hero h2 {
   font-family: var(--sc-face);
@@ -177,9 +185,19 @@
 }
 
 .sc-hero h2.is-long { max-width: 12em; font-size: clamp(34px, 9.6vw, 42px); }
-.sc--desk .sc-hero h2 { font-size: clamp(52px, 5.4vw, 78px); }
-.sc--desk .sc-hero h2.is-long { font-size: clamp(44px, 4.4vw, 62px); }
+.sc--desk .sc-hero h2 { font-size: clamp(38px, 3.6vw, 56px); }
+.sc--desk .sc-hero h2.is-long { font-size: clamp(34px, 3.1vw, 48px); }
 .sc--desk .sc-hero h2 small { font-size: 0.44em; }
+/* The phone says it all in one sentence, so it needs no weight to stand out. */
+.sc--mobile .sc-hero h2 { font-size: clamp(34px, 10vw, 44px); font-weight: 400; line-height: 1.08; letter-spacing: -0.03em; }
+.sc--mobile .sc-hero h2.is-long { font-size: clamp(27px, 7.9vw, 34px); line-height: 1.16; }
+.sc-hero-when { margin-top: 8px !important; font-size: 19px; }
+.sc-hero-more { margin-top: 6px !important; font-size: 16px; color: rgba(255, 255, 255, 0.86); text-wrap: pretty; }
+/* At the foot of the scene, as the graph's reading is. */
+.sc-hero-scene { margin-top: auto !important; padding-top: 24px !important; }
+.sc-hero-scene :is(b, span) { display: block; }
+.sc-hero-scene b { font-family: var(--sc-face); font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+.sc-hero-scene span { font-size: 14px; line-height: 1.35; color: rgba(255, 255, 255, 0.9); }
 .sc-hero-note { max-width: 30em; margin-top: 14px !important; font-size: 17px; }
 
 /* ── The two figures ── */
@@ -198,62 +216,156 @@
 }
 
 .sc-stats span { max-width: 15em; margin-top: 2px; text-wrap: balance; font-size: 14px; font-weight: 500; line-height: 1.3; }
-.sc--desk .sc-stats b { font-size: 36px; }
-.sc--desk .sc-stats span { font-size: 15px; }
 
 /* ── Alerts, across the foot of the scene ── */
 
-.sc-alerts { display: grid; gap: 8px; width: 100%; margin-top: auto !important; padding-top: 24px !important; }
-
-.sc .sc-alert {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: 100%;
-  min-height: 54px;
-  padding: 9px 14px 9px 10px;
-  border: 0;
-  border-radius: 16px;
-  /* The row Home gives an alert, over a scene instead of a card. */
-  background: linear-gradient(color-mix(in srgb, var(--alert) 24%, transparent) 0 100%), color-mix(in srgb, var(--sky-card-deep, #1b2734) 88%, transparent);
+.sc-alerts {
+  position: relative;
+  z-index: 2;
+  flex: none;
   text-shadow: none;
 }
 
-.sc--mobile .sc-alert { width: 100%; }
-
-.sc-alert > i {
+/* Glass lit by the alert's color, with the sign solid on it. */
+.sc .sc-alert-dot {
+  position: relative;
   display: grid;
   place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--alert) 34%, transparent);
-  color: color-mix(in oklab, var(--alert) 55%, #fff);
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: 2px solid var(--alert);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--alert) 26%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--alert) 50%, transparent);
+  color: #16202e;
+}
+.sc .sc-alert-dot.is-warning { color: #fff; }
+.sc-alert-dot svg { translate: 0 -1px; }
+.sc-alert-dot svg path:first-child { fill: var(--alert); stroke: var(--alert); }
+
+/* A warning is happening or about to: rings go out from it. A watch or advisory holds still. */
+.sc-alert-dot.is-pulsing::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--alert);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: sc-alert-ring 1.8s ease-out infinite;
+}
+@keyframes sc-alert-ring {
+  from { opacity: 0.9; scale: 1; }
+  80%, to { opacity: 0; scale: 1.55; }
+}
+@media (prefers-reduced-motion: reduce) { .sc-alert-dot.is-pulsing::before { animation: none; opacity: 0; } }
+
+.sc-alert-dot i {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #fff;
+  color: #16202e;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
 }
 
-.sc-alert > span { flex: 1; min-width: 0; }
-.sc-alert :is(b, small) { display: block; line-height: 1.3; }
-.sc-alert b { font-family: var(--sc-face); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-.sc-alert small { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.84); }
-.sc-alert > svg { flex: none; opacity: 0.7; }
-.sc-alert:active { opacity: 0.8; }
+/* Over the scene, not pushing it down. */
+.sc .sc-alerts > ul {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(320px, calc(100vw - 48px));
+  padding: 4px 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: var(--sky-card-deep, #1b2734);
+  color: #fff;
+  letter-spacing: normal;
+}
+.sc .sc-alerts li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 7px 12px 7px 14px; border: 0; background: none; }
+.sc-alerts li + li { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.sc-alerts li span { flex: 1; min-width: 0; }
+.sc-alerts li :is(b, small) { display: block; line-height: 1.3; }
+.sc-alerts li b { font-size: 15px; font-weight: 600; color: var(--alert); }
+.sc-alerts li small { font-size: 13px; color: rgba(255, 255, 255, 0.84); }
+.sc-alerts li svg { flex: none; opacity: 0.7; }
+.sc-alerts button:active { opacity: 0.8; }
 
 /* ── The cards ── */
 
+/* The words at the left, the picture beside them. The same height for each chart, so the
+   scene above doesn't move from one to the next. */
 .sc--desk .sc-card {
-  padding: 14px 16px 16px;
+  display: grid;
+  align-content: center;
+  min-height: 184px;
+  padding: 14px 20px;
   border-radius: 20px;
   color: var(--text-primary);
 }
+.sc--desk :is(.sc-card--glance, .sc-card--travel, .sc-card--map) {
+  grid-template-columns: var(--reading) minmax(0, 1fr);
+  grid-template-rows: repeat(4, auto) 1fr;
+  column-gap: 28px;
+}
+.sc--desk .sc-card > :is(h3, p) { grid-column: 1; }
+.sc--desk .sc-card > :is(.sc-swell, .sc-roads, .sc-towns-frame) { grid-column: 2; grid-row: 1 / -1; align-self: center; margin-top: 0; }
 
 /* The phone's sections run on under one another, as they do on Home. */
 .sc-under {
+  position: relative;
   display: grid;
   gap: 36px;
   padding: 24px 24px calc(24px + var(--sa-bottom, 0px));
-  border-radius: 28px 28px 0 0;
-  background: color-mix(in srgb, var(--sky-card-deep, #1b2734) 90%, transparent);
+}
+
+/* No sheet, no edge: the ground darkens into the page, from a little above the first words.
+   It's solid well before 420px down, which is as far as the ground is drawn (FADE_PX in StormSky.jsx). */
+.sc-under::before {
+  --deep: var(--sky-card-deep, #1b2734);
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -110px 0 0;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--deep) 34%, transparent) 60px,
+    color-mix(in srgb, var(--deep) 74%, transparent) 130px,
+    color-mix(in srgb, var(--deep) 92%, transparent) 240px,
+    var(--deep) 430px
+  );
+  pointer-events: none;
+}
+
+/* With the graph on a panel of its own, the field stays in the open down to it. */
+.has-graph .sc-under { padding-top: 0; }
+.has-graph .sc-under::before {
+  inset: 0;
+  background: linear-gradient(
+    transparent 60px,
+    color-mix(in srgb, var(--deep) 45%, transparent) 160px,
+    color-mix(in srgb, var(--deep) 88%, transparent) 260px,
+    var(--deep) 400px
+  );
+}
+
+/* The graph is on the phone radar's own control panel, and play is one of its round buttons
+   (15-controls-platform.css, --rx-*). */
+.sc--mobile .sc-card--graph { margin-inline: -12px; }
+.sc--mobile .sc-panel { padding: 16px 18px 12px; border-radius: 30px; }
+.sc.sc--mobile :is(.sc-panel, .sc-play) {
+  border: 0.5px solid rgb(255 255 255 / 0.12);
+  background: rgb(22 24 31 / calc(0.78 - 0.33 * var(--card-glass-t, 0)));
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10), 0 8px 28px rgb(0 0 0 / 0.28), 0 1px 3px rgb(0 0 0 / 0.2);
 }
 
 .sc-card h3 {
@@ -275,85 +387,44 @@
   border: 0;
   background: none;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .sc-card--steps .sc-link { margin-top: 4px; }
 .sc-card--steps h3 { margin-bottom: 14px; }
-.sc--mobile .sc-link { color: var(--text-primary); text-decoration: underline; text-underline-offset: 4px; }
 
-/* ── At a glance: the score, and the storm end to end ── */
+/* ── At a glance: how long, how bad, and how far along ── */
 
-.sc-glance { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 18px; }
-.sc--desk .sc-glance { grid-template-columns: 132px minmax(0, 1fr); }
-.sc-glance p { margin-top: 5px; line-height: 1.4; color: var(--text-secondary); }
-.sc-glance p:empty { display: none; }
-.sc--mobile .sc-glance h3 { font-size: 22px; }
+.sc-card--glance p { margin-top: 5px; line-height: 1.4; color: var(--text-secondary); }
+.sc-card--glance p:empty { display: none; }
+.sc--mobile .sc-card--glance h3 { font-size: 24px; font-weight: 500; }
 
-.sc-meter { --cond-red: #f2525c; position: relative; text-align: center; }
-.sc-meter svg { display: block; width: 100%; }
-.sc-meter line { stroke: currentColor; stroke-opacity: 0.2; stroke-width: 2.6; stroke-linecap: round; }
-.sc-meter p { position: absolute; inset: 0 0 auto; display: grid; align-content: center; aspect-ratio: 1; margin: 0; line-height: 1; color: inherit; }
-.sc-meter b { font-family: var(--sc-face); font-size: 38px; font-weight: 600; letter-spacing: -0.03em; }
-.sc-meter span { margin-top: 3px; font-size: 14px; font-weight: 600; }
-.sc-meter small { display: block; margin-top: -14px; font-size: 12px; font-weight: 500; line-height: 1.2; color: var(--text-secondary); }
+/* The graph's colors: each kind light at the foot, full at the top. */
+.sc-swell { --foot: #93c5fd; --kind: #3f8df5; margin-top: 18px; }
+.sc-swell [data-kind="rain"] { --foot: #93c5fd; --kind: #3f8df5; }
+.sc-swell [data-kind="snow"] { --foot: #c4c8fb; --kind: #e6e8ff; }
+/* On a card that can be white. */
+.sc--desk .sc-swell [data-kind="snow"] { --kind: #a3a8f6; }
+.sc--desk .sc-swell .sc-past { opacity: 0.5; }
+.sc-swell [data-kind="ice"] { --foot: #b2ebf4; --kind: #45c1d8; }
+.sc-swell [data-kind="thunder"] { --foot: #a5a0fb; --kind: #8b5cf6; }
+.sc-swell [data-kind="wind"] { --foot: #a9ded5; --kind: #3fb3a3; }
 
-/* What falls, in the graph's colors, light enough to show on a daytime card. */
-.sc-span [data-kind] { --kind: #6db1ff; }
-.sc-span [data-kind="snow"] { --kind: #d3d5ff; }
-.sc-span [data-kind="ice"] { --kind: #67d3e6; }
-.sc-span [data-kind="thunder"] { --kind: #f5b83d; }
-.sc-span [data-kind="wind"] { --kind: #5cc3b5; }
+.sc-swell-flat { position: absolute; inset: 55% 0 0; border-radius: 12px 12px 0 0; background: linear-gradient(var(--kind), var(--foot)); }
+/* Where one phase turns to the next. */
+.sc-swell-turn { position: absolute; top: 0; bottom: 0; border-left: 1px dotted color-mix(in srgb, var(--text-primary) 55%, transparent); }
 
-.sc-span { margin-top: 18px; }
-.sc-span-bar { position: relative; }
-
-.sc-span-bar > span {
-  position: relative;
-  display: flex;
-  height: 14px;
-  overflow: hidden;
-  border-radius: 7px;
-  background: rgba(62, 78, 108, 0.75);
-}
-
-.sc-span-bar span > [data-kind] { background: var(--kind); }
-.sc-span-bar span > i:not(.sc-span-past) { flex: 1 1 0; }
-.sc-span-past { position: absolute; inset: 0 auto 0 0; background: rgba(20, 28, 42, 0.62); }
-
-/* The graph's own handle, where the storm has got to. */
-.sc-span-now {
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 4px;
-  margin-left: -2px;
-  border-radius: 2px;
-  background: #fff;
-  box-shadow: 0 0 0 2px rgba(20, 28, 42, 0.5);
-}
-
-.sc-span-ends { display: flex; justify-content: space-between; gap: 16px; margin-top: 7px !important; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
-.sc-lanes { margin-top: 14px !important; }
-
-.sc-lanes li {
-  display: grid;
-  grid-template-columns: 18px auto minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  padding: 5px 0;
-  font-size: 15px;
-  line-height: 1.35;
-}
-
-.sc-lanes svg { margin-top: 1px; color: var(--kind); }
-.sc-lanes b { font-weight: 600; }
-.sc-lanes li > span { text-align: end; color: var(--text-secondary); }
-.sc-lanes li > span > span { display: block; }
+.sc-swell ul { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
+.sc-swell li { display: flex; align-items: center; gap: 7px; }
+.sc-swell li::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--kind); }
 
 /* ── The graph ── */
 
 .sc-graph-head { display: flex; align-items: center; gap: 14px; }
-.sc-graph-head p { flex: 1; min-width: 0; }
+.sc-reading { display: grid; flex: 1; align-items: center; min-width: 0; }
+.sc-reading > p { grid-area: 1 / 1; min-width: 0; }
+.sc-reading > p[aria-hidden] { visibility: hidden; }
 .sc-graph-head :is(b, span) { display: block; }
 
 .sc-graph-head b {
@@ -365,9 +436,38 @@
 }
 
 .sc-graph-head span { line-height: 1.35; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-/* Room for two lines, so the graph doesn't jump as the words change. */
-.sc--mobile .sc-graph-head p { display: grid; align-content: center; min-height: 70px; }
-.sc--mobile .sc-graph-head b { font-size: 26px; }
+/* Over the field. */
+.sc--mobile .sc-graph-head { min-height: 48px; margin-bottom: 12px; padding-inline: 12px 0; text-shadow: 0 1px 2px rgba(6, 14, 26, 0.5), 0 1px 12px rgba(6, 14, 26, 0.6); }
+.sc--mobile .sc-graph-head b { font-size: 20px; }
+.sc--mobile .sc-graph-head span { font-size: 14px; color: rgba(255, 255, 255, 0.9); }
+.sc--mobile .sc-panel .sc-scale { margin-top: 6px; }
+/* Under a warning it's a strip to move through the hours by: what to do starts on the first
+   screen too, and neither rises over the scene. */
+.sc--mobile.has-steps .sc-plot:not(.sc-plot--still) { height: 52px; }
+.sc--mobile.has-steps .sc-graph :is(.sc-names, .sc-line) { display: none; }
+
+/* On the desktop it's one low strip: the hour's reading, then the graph. */
+.sc--desk .sc-graph { display: grid; grid-template-columns: var(--reading) minmax(0, 1fr); align-items: center; gap: 12px 28px; }
+.sc--desk .sc-graph-head { min-height: 86px; }
+.sc--desk .sc-graph-head b { font-size: 22px; }
+.sc--desk .sc-graph-head span { font-size: 14px; }
+.sc--desk .sc-panel .sc-scale { margin-top: 8px; }
+.sc--desk .sc-play { width: 48px; height: 48px; }
+
+.sc .sc-now {
+  flex: none;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--text-primary) 13%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Its room is kept, so the reading beside it doesn't wrap anew when it comes. */
+.sc .sc-now.is-off { visibility: hidden; }
+.sc .sc-now:hover { background: color-mix(in srgb, var(--text-primary) 22%, transparent); }
 
 /* The radar's own play button, in each of its shapes. */
 .sc .sc-play {
@@ -387,8 +487,7 @@
 .sc-play svg { fill: currentColor; stroke-linejoin: round; }
 .sc-play svg.lucide-play { translate: 1px; }
 .sc-play:active { scale: 0.94; }
-.sc--mobile .sc-play { order: 1; width: 56px; height: 56px; border-radius: 18px; background: #dde2f3; color: #15172a; }
-:root[data-platform="ios"] .sc--mobile .sc-play { width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); color: #fff; }
+.sc--mobile .sc-play { order: 1; }
 
 /* The hourly forecast's colours for the same weather, light at the foot to heavy at the top. */
 .sc-graph { --low: #93c5fd; --mid: #4f9cf7; --high: #2563eb; }
@@ -400,7 +499,6 @@
 .sc-plot {
   position: relative;
   height: 128px;
-  margin-top: 18px;
   border-bottom: 1.5px solid color-mix(in srgb, var(--text-primary) 60%, transparent);
   cursor: pointer;
   touch-action: pan-y;
@@ -408,22 +506,20 @@
   -webkit-user-select: none;
 }
 
-.sc--desk .sc-plot { height: 140px; }
+.sc--desk .sc-plot { height: 108px; }
+/* The hours under the graph, and a little over it, can be pressed too. */
+.sc--desk .sc-panel .sc-plot::before { content: ''; position: absolute; inset: -12px 0 -28px; }
+.sc--desk .sc-ticks { pointer-events: none; }
 .sc-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-.sc-band {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 33.34%;
-  padding-top: 5px;
-  border-top: 1px dotted color-mix(in srgb, var(--text-primary) 42%, transparent);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--text-primary);
-  pointer-events: none;
-}
+/* The levels' names beside a chart, each level with its own line. */
+.sc-scale { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: 18px; }
+.sc-scale > :not(.sc-names) { grid-column: 2; }
+.sc-names { display: flex; flex-direction: column; grid-area: 1 / 1; margin-inline-end: 10px; font-size: 13px; font-weight: 500; text-align: end; white-space: nowrap; color: var(--text-secondary); }
+.sc-names span { flex: 1; display: grid; align-items: center; line-height: 1; }
+/* The ones the storm reaches. */
+.sc-names .on { font-weight: 600; color: var(--text-primary); }
+.sc-line { position: absolute; left: 0; right: 0; border-top: 1px dotted color-mix(in srgb, var(--text-primary) 42%, transparent); }
 
 .sc-past { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(115deg, rgba(20, 30, 44, 0.42) 0 4px, rgba(20, 30, 44, 0.2) 4px 8px); }
 
@@ -467,32 +563,27 @@
 
 .sc-ticks { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
 
-/* ── Getting around ── */
+/* ── The graph's smaller kin: at a glance, and travel ── */
 
-.sc-level--0 { --level: var(--cond-green); }
-.sc-level--1 { --level: var(--cond-yellow); }
-.sc-level--2 { --level: var(--cond-orange); }
-.sc-level--3 { --level: #e5333f; }
+.sc .sc-plot--still { height: 92px; cursor: default; touch-action: auto; }
 
-.sc-roads { margin-top: 14px; }
+.sc-along { position: relative; height: 16px; font-size: 12.5px; font-weight: 500; line-height: 16px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.sc-along span { position: absolute; white-space: nowrap; }
+.sc-along .on { font-weight: 600; color: var(--text-primary); }
+.sc-phases { margin-bottom: 16px; }
+.sc-times { margin-top: 8px; }
 
-.sc-roads-days { display: flex; height: 22px; font-size: 13px; font-weight: 600; text-align: center; color: var(--text-secondary); }
-.sc-roads-days span { flex: 1 1 0; min-width: 0; white-space: nowrap; }
-.sc-roads-days span + span { border-left: 1px dashed color-mix(in srgb, var(--text-primary) 30%, transparent); }
+.sc-roads { --level-0: var(--cond-green); --level-1: var(--cond-yellow); --level-2: var(--cond-orange); --level-3: #e5333f; }
+.sc-roads .sc-plot--still { height: 116px; }
+/* Faint at the foot, so a fine stretch stays quiet and a bad one stands out. */
+.sc-roads svg { -webkit-mask-image: linear-gradient(rgb(0 0 0 / 0.95), rgb(0 0 0 / 0.3)); mask-image: linear-gradient(rgb(0 0 0 / 0.95), rgb(0 0 0 / 0.3)); }
 
-/* Worse is taller as well as redder, so it doesn't take the color to tell. */
-.sc-roads-steps { display: flex; align-items: flex-end; gap: 2px; height: 72px; }
-.sc-roads-steps i { flex: 1 1 0; height: 25%; border-top: 3px solid var(--level); background: color-mix(in srgb, var(--level) 38%, transparent); }
-.sc-roads-steps .sc-level--1 { height: 50%; }
-.sc-roads-steps .sc-level--2 { height: 75%; }
-.sc-roads-steps .sc-level--3 { height: 100%; }
-
-.sc-roads-hours { position: relative; height: 18px; margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.sc-roads-hours span { position: absolute; text-align: center; white-space: nowrap; }
-
-.sc-key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px !important; font-size: 14px; }
-.sc-key li { display: flex; align-items: center; gap: 7px; }
-.sc-key i { width: 14px; height: 14px; border-top: 3px solid var(--level); background: color-mix(in srgb, var(--level) 38%, transparent); }
+/* The width is there, so the height goes to the scene. */
+.sc--desk .sc-roads .sc-scale { margin-top: 0; }
+.sc--desk .sc-roads .sc-plot--still { height: 112px; }
+.sc--desk .sc-swell .sc-plot--still { height: 74px; }
+.sc--desk .sc-swell .sc-phases { margin-bottom: 14px; }
+.sc--desk .sc-swell ul { margin-top: 8px; }
 
 /* ── Do this now ── */
 
@@ -526,6 +617,10 @@
 .sc-steps b { font-size: 17px; font-weight: 600; line-height: 1.35; }
 .sc-steps span { grid-column: 2; margin-top: 1px; color: var(--text-secondary); }
 
+/* Side by side, in order. */
+.sc--desk .sc-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 28px; }
+.sc--desk .sc-steps li { align-content: start; padding: 0; }
+
 /* ── The map ── */
 
 .sc-towns-frame { margin-top: 12px; }
@@ -537,6 +632,9 @@
   border-radius: 14px;
   pointer-events: none;
 }
+
+/* As tall as leaves the headline its room. */
+:root .sc.sc.sc--desk .sc-towns { height: clamp(200px, 100dvh - 420px, 400px); }
 
 .sc--mobile .sc-towns { border-radius: 20px; }
 
@@ -589,16 +687,46 @@
 /* ── Foot ── */
 
 .sc-foot { font-size: 11px; line-height: 1.4; color: var(--text-tertiary); }
-.sc--desk .sc-foot { width: fit-content; padding: 8px 14px; border-radius: 14px; }
+.sc--desk .sc-foot { align-self: end; color: #fff; text-shadow: 0 1px 3px rgba(6, 14, 26, 0.8), 0 0 8px rgba(6, 14, 26, 0.6); }
 .sc--mobile.is-calm .sc-foot { padding: 0 24px calc(24px + var(--sa-bottom, 0px)); color: #fff; text-shadow: 0 1px 3px rgba(6, 14, 26, 0.7); }
+
+/* ── The phone's page on a tablet: one column's width, with the smaller charts in pairs ── */
+
+@media (min-width: 768px) {
+  .sc--mobile { --edge: max(32px, calc((100% - 1080px) / 2)); }
+  .sc--mobile .sc-hero { padding-inline: var(--edge); }
+  .sc--mobile.has-graph .sc-hero { min-height: calc(100svh - 52px - 292px - var(--sa-top, 0px) - var(--sa-bottom, 0px)); }
+  .sc--mobile .sc-under { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px; align-items: start; padding-inline: var(--edge); }
+  .sc--mobile .sc-under > :is(.sc-card--graph, .sc-card--map, .sc-foot) { grid-column: 1 / -1; }
+  /* Nothing else to stand beside the glance. */
+  .sc--mobile .sc-under:not(:has(.sc-card--travel, .sc-card--steps)) > .sc-card--map { grid-column: auto; }
+  .sc--mobile.is-calm .sc-foot { padding-inline: var(--edge); }
+}
+
+/* Tall enough for the whole graph and what to do. */
+@media (min-width: 768px) and (min-height: 900px) {
+  .sc--mobile.has-graph.has-steps .sc-hero { min-height: calc(100svh - 52px - 460px - var(--sa-top, 0px) - var(--sa-bottom, 0px)); }
+  .sc--mobile.has-steps .sc-plot:not(.sc-plot--still) { height: 128px; }
+  .sc--mobile.has-steps .sc-graph .sc-names { display: flex; }
+  .sc--mobile.has-steps .sc-graph .sc-line { display: block; }
+}
 
 /* ── In between ── */
 
 @media (max-width: 1099px) {
-  .web-page.sc--desk { grid-template-columns: minmax(0, 1fr); }
-  .sc--desk .storm-mark { --size: 84px; }
+  .sc-dock { --reading: 280px; }
+  .sc--desk .storm-mark { --size: 64px; }
+}
+
+/* Too narrow for the words beside the picture: they go over it. */
+@media (max-width: 899px) {
+  .sc--desk :is(.sc-card--glance, .sc-card--travel, .sc-card--map) { grid-template: none; }
+  .sc--desk .sc-card > :is(.sc-swell, .sc-roads, .sc-towns-frame) { grid-area: auto; align-self: auto; margin-top: 14px; }
+  .sc--desk .sc-graph { grid-template-columns: minmax(0, 1fr); }
+  .sc--desk .sc-graph-head { min-height: 66px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sc-head { transition: none; }
+  .sc-dock-card { animation: none; }
 }

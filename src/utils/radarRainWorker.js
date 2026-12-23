@@ -18,7 +18,7 @@ function loop(now) {
   rain.frame(now, origin, zoom)
 }
 
-function buildMask({ parts, mw, mh, ramp, origin: at, place, fb }) {
+function buildMask({ parts, mw, mh, origin: at, place, fb }) {
   if (!mctx) {
     mctx = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
   }
@@ -39,7 +39,7 @@ function buildMask({ parts, mw, mh, ramp, origin: at, place, fb }) {
     self.postMessage({ type: 'tainted' })
     return
   }
-  const m = classifyMask(px, mw, mh, ramp, place, fb)
+  const m = classifyMask(px, mw, mh, place, fb)
   rain.setMask({ mask: m.mask, kind: m.kind, wet: m.wet, mw, mh }, at)
   self.postMessage({ type: 'echo', echo: m.echo })
 }

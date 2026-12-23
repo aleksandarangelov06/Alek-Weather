@@ -19,6 +19,7 @@ import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormNote, stormPartColo
 import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../../utils/sunTimes'
 import { DetailChart } from './DetailChart'
 import { currentHourIndex, METERS_PER_MILE, weekdayLabel } from './webData'
+import { calmPressure, detailColor } from '../../utils/colorCoding'
 import { formatPrecip, formatUnitDelta, unitSuffix, unitText } from '../../utils/units'
 import { useRef, useState } from 'react'
 
@@ -336,7 +337,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
   const metricSnow = units.precip === 'mm'
   const snowNumber = (inches) => (metricSnow ? inches * 2.54 : inches).toFixed(1)
   const snowText = (inches) => `${snowNumber(inches)} ${metricSnow ? 'cm' : 'in'}`
-  const snowSeries = nextDay(hourly.snowfall)
+  const snowSeries = nextDay(hourly.snowfall?.slice(1))
   const snowDay = snowSeries.reduce((sum, v) => sum + (v ?? 0), 0)
   const snowWeek = (daily.snowfall_sum ?? []).slice(0, 7).reduce((sum, v) => sum + (v ?? 0), 0)
   const snowDepthIn = current.snow_depth != null ? current.snow_depth * 12 : 0
@@ -362,7 +363,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     precip: (
       <Panel
         icon={<CloudRain size={18} />}
-        title="PRECIPITATION"
+        title="Precipitation"
         value={Math.round(popNow)}
         unit="%"
         status={popInfo.label}
@@ -389,7 +390,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     snow: snowWeek > 0 || snowDepthIn > 0 ? (
       <Panel
         icon={<Snowflake size={18} />}
-        title="SNOW"
+        title="Snow"
         value={snowNumber(snowDay)}
         unit={` ${metricSnow ? 'cm' : 'in'}`}
         status={snowDay > 0 ? `${snowInfo.label} · next 24h` : 'Next 24h'}
@@ -398,7 +399,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
       >
         {chart({
           label: 'Snowfall',
-          values: ahead(hourly.snowfall),
+          values: ahead(hourly.snowfall?.slice(1)),
           color: tint(snowDay > 0 ? snowInfo.color : 'var(--cond-blue)'),
           step: 0.5,
           format: snowText,
@@ -415,7 +416,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     storm: stormNow ? (
       <Panel
         icon={<CloudLightning size={18} />}
-        title="STORMS"
+        title="Storms"
         value={stormNow.level.label}
         status={stormNow.level.index > 0 ? STORM_KIND_NAME[stormNow.kind] : 'Quiet'}
         note={stormNote(stormNow, stormNext, stormNext ? formatHour(stormNext.time, timezone) : '')}
@@ -544,7 +545,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
       <div className="card web-detail">
         <div className="web-detail-head">
           <span className="web-detail-head-icon"><Moon size={18} /></span>
-          <span className="section-label">MOON</span>
+          <span className="section-label">Moon</span>
         </div>
         <div className="web-moon-main">
           <div className="web-moon-art">
@@ -573,7 +574,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     humidity: (
       <Panel
         icon={<Droplets size={18} />}
-        title="HUMIDITY"
+        title="Humidity"
         value={Math.round(humidity)}
         unit="%"
         status={humInfo.label}
@@ -600,7 +601,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     wind: (
       <Panel
         icon={<WindTurbine size={19} style={{ color: tint(windInfo.color) }} />}
-        title="WIND"
+        title="Wind"
         value={unitText('wind', windSpeed, units)}
         unit={` ${unitSuffix('wind', units)}`}
         status={`From the ${windDir}`}
@@ -635,7 +636,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     pressure: (
       <Panel
         icon={<Gauge size={18} />}
-        title="PRESSURE"
+        title="Pressure"
         value={unitText('pressure', pressure, units)}
         unit={` ${unitSuffix('pressure', units)}`}
         status={presInfo.label}
@@ -675,7 +676,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     visibility: (
       <Panel
         icon={<Eye size={18} />}
-        title="VISIBILITY"
+        title="Visibility"
         value={unitText('visibility', current.visibility, units) ?? '-'}
         unit={` ${unitSuffix('visibility', units)}`}
         status={visInfo?.label}
@@ -707,7 +708,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
               <Moon size={18} className="sun-tile-glyph sun-tile-glyph--moon" />
             </span>
           </span>
-          <span className="section-label">SUN</span>
+          <span className="section-label">Sun</span>
         </div>
         <div className="web-detail-hero">
           <span className="web-detail-value">{formatSpan(sunNext.mins)}</span>
@@ -747,7 +748,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     uv: (
       <Panel
         icon={<Sun size={18} />}
-        title="UV INDEX"
+        title="UV index"
         value={uvNow}
         status={uv.label}
         note={uvNote}
@@ -801,21 +802,23 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     ),
   }
 
-  // Each reading in the sidebar: its name, what it reads now, and its color.
+  // Each reading in the sidebar: its name, what it reads now, and its color. Like the phone's
+  // Details list, normal ones can stay plain; the reading's own pane keeps its level's color.
+  const mark = (c, calm) => detailColor(colorCoding.details, c, calm) ?? 'var(--text-primary)'
   const aqi = airQuality?.us_aqi
   const aqiInfo = aqi != null ? getAQIInfo(aqi) : null
   const summaries = {
-    precip: { name: 'Precipitation', Icon: CloudRain, value: `${Math.round(popNow)}%`, status: popInfo.label, color: tint(popInfo.color) },
-    snow: { name: 'Snow', Icon: Snowflake, value: snowText(snowDay), status: 'Next 24h', color: tint(snowInfo.color) },
-    storm: stormNow && { name: 'Storms', Icon: CloudLightning, value: stormNow.level.label, color: tint(stormNow.level.color) },
-    wind: { name: 'Wind', Icon: Wind, value: `${unitText('wind', windSpeed, units)} ${unitSuffix('wind', units)}`, status: windDir, color: tint(windInfo.color) },
-    humidity: { name: 'Humidity', Icon: Droplets, value: `${Math.round(humidity)}%`, status: humInfo.label, color: tint(humInfo.color) },
-    pressure: { name: 'Pressure', Icon: Gauge, value: `${unitText('pressure', pressure, units)} ${unitSuffix('pressure', units)}`, status: presTrend?.label, color: tint(presInfo.color) },
-    visibility: { name: 'Visibility', Icon: Eye, value: visMi != null ? `${unitText('visibility', current.visibility, units)} ${unitSuffix('visibility', units)}` : null, status: visInfo?.label, color: visInfo ? tint(visInfo.color) : undefined },
-    sun: { name: 'Sun', Icon: Sunset, value: formatSpan(sunNext.mins), status: sunNext.label, color: skyTint },
-    uv: { name: 'UV index', Icon: Sun, value: `${uvNow}`, status: uv.label, color: tint(uv.color) },
+    precip: { name: 'Precipitation', Icon: CloudRain, value: `${Math.round(popNow)}%`, status: popInfo.label, color: mark(popInfo.color) },
+    snow: { name: 'Snow', Icon: Snowflake, value: snowText(snowDay), status: 'Next 24h', color: mark(snowInfo.color) },
+    storm: stormNow && { name: 'Storms', Icon: CloudLightning, value: stormNow.level.label, color: mark(stormNow.level.color) },
+    wind: { name: 'Wind', Icon: Wind, value: `${unitText('wind', windSpeed, units)} ${unitSuffix('wind', units)}`, status: windDir, color: mark(windInfo.color) },
+    humidity: { name: 'Humidity', Icon: Droplets, value: `${Math.round(humidity)}%`, status: humInfo.label, color: mark(humInfo.color) },
+    pressure: { name: 'Pressure', Icon: Gauge, value: `${unitText('pressure', pressure, units)} ${unitSuffix('pressure', units)}`, status: presTrend?.label, color: mark(presInfo.color, calmPressure(pressure)) },
+    visibility: { name: 'Visibility', Icon: Eye, value: visMi != null ? `${unitText('visibility', current.visibility, units)} ${unitSuffix('visibility', units)}` : null, status: visInfo?.label, color: visInfo ? mark(visInfo.color) : undefined },
+    sun: { name: 'Sun', Icon: Sunset, value: formatSpan(sunNext.mins), status: sunNext.label, color: mark(skyTint, true) },
+    uv: { name: 'UV index', Icon: Sun, value: `${uvNow}`, status: uv.label, color: mark(uv.color) },
     moon: { name: 'Moon', Icon: Moon, value: `${Math.round(moon.illumination * 100)}%`, status: moon.name },
-    air: { name: 'Air quality', Icon: Leaf, value: aqi != null ? `${Math.round(aqi)}` : null, status: aqiInfo?.label, color: aqiInfo ? tint(aqiInfo.color) : undefined },
+    air: { name: 'Air quality', Icon: Leaf, value: aqi != null ? `${Math.round(aqi)}` : null, status: aqiInfo?.label, color: aqiInfo ? mark(aqiInfo.color) : undefined },
     averages: { name: 'Averages', Icon: History, value: glance?.value ?? null, status: glance?.note ?? 'Past 30 years' },
   }
 

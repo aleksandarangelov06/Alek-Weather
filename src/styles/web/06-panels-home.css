@@ -413,11 +413,8 @@
   }
 }
 
-/* Clears out ahead of the logo so the wordmark flies to the header alone. */
 .splash-home--exit {
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
 }
 
 .splash-home--busy {
@@ -433,6 +430,43 @@
 .splash-search {
   position: relative;
   z-index: 2;
+  animation: splash-search-in 0.56s;
+}
+
+/* The search bar bounces in and out as the nav bar's tabs do (WebTabs), with a
+   smaller swing for its width. */
+@keyframes splash-search-in {
+  0%   { transform: scale(0.6); opacity: 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  45%  { transform: scale(1.05); opacity: 1; animation-timing-function: ease-in-out; }
+  70%  { transform: scale(0.98); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+@keyframes splash-search-out {
+  0%   { transform: none; animation-timing-function: ease-out; }
+  35%  { transform: scale(1.05); opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  100% { transform: scale(0.6); opacity: 0; }
+}
+/* The places below it follow, one card just after another. */
+.splash-city,
+.splash-here { animation: splash-search-in 0.56s calc(60ms + var(--nth, 0) * 45ms) backwards; }
+.splash-city:nth-child(2) { --nth: 1; }
+.splash-city:nth-child(3) { --nth: 2; }
+.splash-city:nth-child(4) { --nth: 3; }
+.splash-city:nth-child(5) { --nth: 4; }
+.splash-city:nth-child(n + 6) { --nth: 5; }
+
+/* On the way out they bounce away together and the rest fades around them. */
+.splash-home--exit > :not(.splash-search, .splash-places, .splash-here),
+.splash-home--exit .splash-recents .section-label {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.splash-home--exit :is(.splash-search, .splash-city, .splash-here) { animation: splash-search-out 0.4s both; }
+@media (prefers-reduced-motion: reduce) {
+  .splash-search,
+  .splash-city,
+  .splash-here { animation: none; }
+  .splash-home--exit :is(.splash-search, .splash-city, .splash-here) { animation: none; opacity: 0; }
 }
 
 .splash-home:has(.search-dropdown) {
@@ -465,13 +499,13 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .splash-search .search-bar:hover:not(:active) {
-    scale: 1.004;
+    scale: 1.008;
     background: var(--glass-bg-hover, var(--card-bg));
     box-shadow: var(--glass-shadow-lift, var(--shadow), 0 6px 18px rgba(0, 0, 0, 0.12));
   }
 }
 .splash-search .search-bar:active {
-  scale: 0.99;
+  scale: 0.985;
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.1);
   transition:
     scale 0.06s cubic-bezier(0.4, 0, 0.6, 1),
@@ -485,8 +519,25 @@
   }
 }
 
+/* The whole box of places bounces open from under the bar, and away again. */
 .splash-search .search-dropdown {
   border-radius: 20px;
+  transform-origin: top center;
+  animation: splash-search-in 0.56s;
+}
+.splash-search .search-dropdown.is-leaving {
+  pointer-events: none;
+  animation: search-box-out 0.4s both;
+}
+@keyframes search-box-out {
+  0%   { transform: none; opacity: 1; animation-timing-function: ease-out; }
+  35%  { transform: scale(1.05); opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  100% { transform: scale(0.6); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-search .search-dropdown { animation: none; }
+  /* Over at once, but still run: its end is what takes the box off the page. */
+  .splash-search .search-dropdown.is-leaving { animation-name: search-box-out; animation-duration: 1ms; }
 }
 
 .splash-places {

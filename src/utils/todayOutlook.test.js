@@ -158,7 +158,7 @@ describe('dayHazards', () => {
   it('totals the snow and drops the dry line', () => {
     const hourly = makeHourly({
       weather_code: (t, i, v) => (t.startsWith('2026-11-08') && t.slice(11, 13) >= '18' ? 73 : v),
-      snowfall: (t) => (t.startsWith('2026-11-08') && t.slice(11, 13) >= '18' ? 0.4 : 0),
+      snowfall: (t) => (t.startsWith('2026-11-08') && t.slice(11, 13) > '18' ? 0.4 : 0),
       temperature_2m: () => 28,
       apparent_temperature: () => 20,
     })

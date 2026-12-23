@@ -38,19 +38,25 @@
   border-radius: 50%;
   background: radial-gradient(closest-side, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.28) 55%, transparent);
   opacity: 0;
-  animation: storm-glow 4s linear infinite;
 }
+.storm-mark:has(> .storm-mark-sign--thunder)::after { animation: storm-glow 4s linear infinite; }
 
 .storm-mark svg.storm-mark-sign {
-  inset: 31%;
-  width: 38%;
-  height: 38%;
+  inset: 34%;
+  width: 32%;
+  height: 32%;
   color: #fff;
+}
+/* The bolt is slim and sits clear of the hub's edge. Only it flickers. */
+.storm-mark svg.storm-mark-sign--thunder {
+  inset: 33%;
+  width: 34%;
+  height: 34%;
   animation: storm-flash 4s linear infinite;
 }
 
 .storm-mark.is-still :is(.storm-mark-lit, .storm-mark-lit svg, .storm-mark-sign),
-.storm-mark.is-still::after { animation: none; }
+.storm-mark.is-still:has(> .storm-mark-sign)::after { animation: none; }
 
 @keyframes storm-beam {
   from { transform: rotate(0deg); }
@@ -71,5 +77,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .storm-mark :is(.storm-mark-lit, .storm-mark-lit svg, .storm-mark-sign),
-  .storm-mark::after { animation: none; }
+  .storm-mark:has(> .storm-mark-sign)::after { animation: none; }
 }

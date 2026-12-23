@@ -1,13 +1,21 @@
 import { useState, useCallback, useEffect } from 'react'
-import { getPermission, requestPermission, DEFAULT_SUMMARY_AT } from '../utils/notifications'
+import { usePersistentSetting } from './usePersistentSetting'
+import { hasLocationPermission, askLocationPermission } from '../utils/openPlace'
+import { getPermission, requestPermission, DEFAULT_SUMMARY_AT, readRainLevel, readQuiet } from '../utils/notifications'
 
 const NOTIFY_KEY = 'alek-weather-notify'
 const NOTIFY_TYPES_KEY = 'alek-weather-notify-types'
 const SUMMARY_AT_KEY = 'alek-weather-notify-summary-at'
+const RAIN_LEVEL_KEY = 'alek-weather-notify-rain-level'
+const QUIET_KEY = 'alek-weather-notify-quiet'
+const NOTIFY_AT_KEY = 'alek-weather-notify-at'
+// The first freeze, heat, wind and air types start off: they're for whoever wants them.
 export const DEFAULT_TYPES = ['rain', 'soon', 'alerts', 'tomorrow']
 // 'soon' (rain starting soon) came after the other types. Once, turn it on for anyone
 // whose choices were saved before it existed; after that, turning it off sticks.
 const SOON_ADDED_KEY = 'alek-weather-notify-soon-added'
+
+const readNotifyAt = (raw) => (raw === 'here' ? 'here' : 'home')
 
 function loadTypes() {
   try {
@@ -71,5 +79,17 @@ export function useNotifications() {
     localStorage.setItem(SUMMARY_AT_KEY, String(minutes))
   }, [])
 
-  return { notifyEnabled, notifyTypes, permission, summaryAt, toggleNotifyEnabled, toggleType, setSummaryAt }
+  const [rainLevel, setRainLevel] = usePersistentSetting(RAIN_LEVEL_KEY, readRainLevel)
+  const [quiet, setQuiet] = usePersistentSetting(QUIET_KEY, readQuiet, JSON.stringify)
+  const [notifyAt, storeNotifyAt] = usePersistentSetting(NOTIFY_AT_KEY, readNotifyAt)
+  const setNotifyAt = useCallback(async (next) => {
+    // My location needs the phone's position: ask first, and stay on Home if it's refused.
+    if (next === 'here' && !hasLocationPermission() && !(await askLocationPermission())) return
+    storeNotifyAt(next)
+  }, [storeNotifyAt])
+
+  return {
+    notifyEnabled, notifyTypes, permission, summaryAt, rainLevel, quiet, notifyAt,
+    toggleNotifyEnabled, toggleType, setSummaryAt, setRainLevel, setQuiet, setNotifyAt,
+  }
 }

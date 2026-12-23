@@ -19,8 +19,9 @@ const LATE_MS = 24    // a frame that took longer than this was late
 const SETTLE_S = 2    // the page is still loading at first, which says nothing about the sky
 const EASE_S = 0.7
 const MAX_DROPS = LOW_END ? 110 : 240
+const MAX_DEBRIS = LOW_END ? 18 : 34
 const MAX_FLAKES = LOW_END ? 120 : 260
-const UNIFORMS = ['uRes', 'uHorizon', 'uTime', 'uDrift', 'uDay', 'uCloud', 'uDark', 'uLoom', 'uFog', 'uGround', 'uFlash', 'uFlashX', 'uSway', 'uGust', 'uSpot', 'uWarm', 'uAspect', 'uCut']
+const UNIFORMS = ['uRes', 'uHorizon', 'uTime', 'uDrift', 'uDay', 'uCloud', 'uDark', 'uLoom', 'uFog', 'uGround', 'uPile', 'uBlown', 'uSlush', 'uFunnel', 'uTouch', 'uFlash', 'uFlashX', 'uSway', 'uGust', 'uSpot', 'uWarm', 'uAspect', 'uCut']
 
 const rand = (a, b) => a + Math.random() * (b - a)
 
@@ -173,6 +174,10 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
   const drops = Array.from({ length: MAX_DROPS }, () => ({ x: Math.random(), y: Math.random(), z: rand(0.35, 1) }))
   const flakes = Array.from({ length: MAX_FLAKES }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() ** 1.6, sway: rand(0, 6.28) }))
 
+  // What a gale carries past: leaves and scraps, and streaks of blown rain or dust.
+  const debris = Array.from({ length: MAX_DEBRIS }, () => ({ x: Math.random(), y: rand(0.30, 0.98), z: rand(0.3, 1), turn: rand(0, 6.28), spin: rand(5, 14) * (Math.random() < 0.5 ? -1 : 1) }))
+  const streaks = Array.from({ length: 16 }, () => ({ x: rand(-0.5, 1), y: rand(0.12, 0.95), z: rand(0.4, 1) }))
+
   // The system can take the graphics back at any time: in the background, or with too many
   // maps open. Asking to keep it (preventDefault) brings a restored event later.
   const onLost = (e) => {
@@ -246,6 +251,11 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
       uLoom: now.loom,
       uFog: now.fog,
       uGround: now.ground,
+      uPile: now.pile,
+      uBlown: now.blown,
+      uSlush: now.slush,
+      uFunnel: now.funnel,
+      uTouch: now.touch,
       uFlash: flashAt(),
       uFlashX: strike ? strike.x : 0,
       uSway: sway,
@@ -263,7 +273,7 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
   const drawRain = (dt) => {
     const count = Math.round(MAX_DROPS * now.rain)
     if (!count) return
-    const lean = Math.min(0.75, now.gust / 85)
+    const lean = Math.min(1.15, now.gust / 85)
     ctx.lineCap = 'round'
     ctx.strokeStyle = `rgba(${now.day > 0.5 ? '235,246,255' : '176,200,228'},${0.2 + 0.22 * now.rain})`
     for (const near of [false, true]) {
@@ -305,6 +315,50 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
     ctx.fill()
   }
 
+  // From a gale up: nothing under 45 mph, all of it by 80.
+  const drawWind = (dt) => {
+    const force = Math.min(1, Math.max(0, (now.gust - 45) / 35))
+    if (!force) return
+    const lit = now.day > 0.5
+    ctx.lineCap = 'round'
+    for (const s of streaks) {
+      s.x += (dt * (1.1 + s.z * 1.5) * h) / w
+      if (s.x > 1.1) { s.x = rand(-1.2, -0.5); s.y = rand(0.12, 0.95) }
+      const len = h * (0.14 + 0.22 * s.z)
+      const [x, y] = [s.x * w, s.y * h]
+      const g = ctx.createLinearGradient(x - len, 0, x, 0)
+      const tone = lit ? '236,242,248' : '176,196,222'
+      g.addColorStop(0, `rgba(${tone},0)`)
+      g.addColorStop(0.7, `rgba(${tone},${0.17 * force * s.z})`)
+      g.addColorStop(1, `rgba(${tone},0)`)
+      ctx.strokeStyle = g
+      ctx.lineWidth = 1 + s.z * 2.2
+      ctx.beginPath()
+      ctx.moveTo(x - len, y - len * 0.05)
+      ctx.quadraticCurveTo(x - len * 0.5, y + Math.sin(time * 2 + s.y * 20) * 7, x, y + len * 0.05)
+      ctx.stroke()
+    }
+    // Snow has buried the leaves.
+    if (now.ground > 0.4) return
+    ctx.fillStyle = lit ? 'rgba(58,50,36,0.85)' : 'rgba(10,14,20,0.85)'
+    ctx.beginPath()
+    for (const d of debris.slice(0, Math.round(MAX_DEBRIS * force))) {
+      d.x += (dt * (0.55 + d.z * 0.95) * h) / w
+      d.y += dt * (0.05 + Math.sin(time * 3 + d.turn) * 0.13)
+      d.turn += dt * d.spin
+      if (d.x > 1.05 || d.y > 1.03) { d.x = rand(-0.4, -0.03); d.y = rand(0.30, 0.95) }
+      const r = (1.4 + d.z * 3.4)
+      const [c, n] = [Math.cos(d.turn) * r, Math.sin(d.turn) * r]
+      const flat = 0.35 + 0.3 * Math.abs(Math.sin(d.turn * 0.7)) // turning edge on
+      const [x, y] = [d.x * w, d.y * h]
+      ctx.moveTo(x + c, y + n)
+      ctx.lineTo(x - n * flat, y + c * flat)
+      ctx.lineTo(x - c, y - n)
+      ctx.lineTo(x + n * flat, y - c * flat)
+    }
+    ctx.fill()
+  }
+
   const drawBolt = () => {
     if (!strike?.paths || strike.age > 0.32) return
     const a = Math.max(0, 1 - strike.age / 0.32)
@@ -320,10 +374,27 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
     }
   }
 
+  // Whatever stands on the hill stands in the snow, not on it: what's below the top of the
+  // snow is taken away, and the snow behind shows.
+  const bury = (env) => {
+    if (now.pile < 0.01) return
+    ctx.fillStyle = '#000' // solid, or what's under it would show faintly
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.beginPath()
+    ctx.moveTo(0, h)
+    for (let x = 0; x < w + 6; x += 6) ctx.lineTo(x, env.snowTop(x))
+    ctx.lineTo(w + 6, h)
+    ctx.fill()
+    ctx.globalCompositeOperation = 'source-over'
+  }
+
   const paint = (dt) => {
     ctx.clearRect(0, 0, w, h)
     drawBolt()
-    scenery.draw(ctx, lightOn(now, { w, h, horizon, time, sway }))
+    const env = lightOn(now, { w, h, horizon, time, sway })
+    scenery.draw(ctx, env)
+    if (sky && place.kind !== 'coast') bury(env)
+    drawWind(dt)
     drawRain(dt)
     drawSnow(dt)
   }
@@ -352,7 +423,7 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
           power: near ? rand(0.55, 0.9) : 0.35,
           paths: seen ? bolt((x + w / h / 2) * h, h * 0.06, h * (1 - horizon) - 4) : null,
         }
-        nextStrike = near ? rand(5, 11) : rand(6, 14)
+        nextStrike = !near ? rand(6, 14) : now.gust >= 55 ? rand(2, 5.5) : rand(5, 11)
       }
     }
   }

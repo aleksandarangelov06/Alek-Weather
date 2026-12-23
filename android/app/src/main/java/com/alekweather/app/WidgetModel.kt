@@ -54,7 +54,9 @@ class WidgetSnapshot(
 
     companion object {
         /** Under this chance a wet code is a contradiction; see DRY_POP in weatherCodes.js. */
-        private const val DRY_POP = 5
+        private const val DRY_POP = 15
+        /** The same for the current hour. */
+        private const val DRY_POP_NOW = 5
         private const val DRY_CODE = 3
         /** Past this, the "current" block is too old to stand for right now. */
         private const val STALE_CURRENT_MIN = 90L
@@ -92,11 +94,12 @@ class WidgetSnapshot(
 
             val idx = hourIndex(times, now) ?: return null
             fun popAt(i: Int): Int? = hPop?.intOrNull(i)
-            fun codeAt(i: Int): Int = dry(hCode?.optInt(i, DRY_CODE) ?: DRY_CODE, popAt(i))
+            fun codeAt(i: Int): Int = 
+                dry(hCode?.optInt(i, DRY_CODE) ?: DRY_CODE, popAt(i), if (i == idx) DRY_POP_NOW else DRY_POP)
 
             val stale = java.time.Duration.between(fetchedAt, now).toMinutes() > STALE_CURRENT_MIN
             val tempF = if (stale) hTemp?.doubleOrNull(idx) else current.doubleOrNull("temperature_2m") ?: hTemp?.doubleOrNull(idx)
-            val code = if (nwsHourly || stale) codeAt(idx) else dry(current.optInt("weather_code", codeAt(idx)), popAt(idx))
+            val code = if (nwsHourly || stale) codeAt(idx) else dry(current.optInt("weather_code", codeAt(idx)), popAt(idx), DRY_POP_NOW)
             val isDay = if (stale) hDay?.optInt(idx, 1) != 0 else current.optInt("is_day", hDay?.optInt(idx, 1) ?: 1) != 0
 
             val hours = (0 until MAX_HOURS).mapNotNull { k ->
@@ -201,8 +204,8 @@ class WidgetSnapshot(
             return null
         }
 
-        private fun dry(code: Int, pop: Int?): Int =
-            if (isWet(code) && pop != null && pop < DRY_POP) DRY_CODE else code
+        private fun dry(code: Int, pop: Int?, under: Int = DRY_POP): Int =
+            if (isWet(code) && pop != null && pop < under) DRY_CODE else code
 
         fun isWet(code: Int): Boolean = code in 51..67 || code in 71..77 || code in 80..86 || code in 95..99
 
@@ -335,7 +338,7 @@ class WidgetFormat(private val units: NotifyStore.Units) {
         if (units.temp == "C") "${((f - 32) * 5 / 9).roundToInt()}°" else "${f.roundToInt()}°"
 
     fun hiLo(hi: Double?, lo: Double?): String =
-        if (hi == null || lo == null) "" else "H ${temp(hi)}  L ${temp(lo)}"
+        if (hi == null || lo == null) "" else "H ${temp(hi)} · L ${temp(lo)}"
 
     /** Number and unit apart, so the unit can be set smaller. */
     fun wind(mph: Double): Pair<String, String> = when (units.wind) {

@@ -1,0 +1,96 @@
+/* The ring in the space a pull opens under the header (PullToRefresh.jsx sets --ptr-y, the
+   middle of that space, and --ptr-share, how full the ring is). */
+.ptr {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.app .ptr .ptr-disc {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  justify-content: center;
+  pointer-events: none !important;
+  /* On the disc itself: faded by a parent, its glass would lose the sky behind it. */
+  opacity: clamp(0, (var(--ptr-share, 0) - 0.2) * 2, 1);
+  transform: translate(-50%, calc(var(--ptr-y, 0px) - 50%)) scale(calc(0.7 + 0.3 * var(--ptr-share, 0)));
+  /* Over the header buttons' springy one, which would trail the finger. */
+  transition: none !important;
+}
+.app .ptr--ease .ptr-disc {
+  transition: opacity 0.26s ease, transform 0.32s cubic-bezier(0.2, 0, 0, 1) !important;
+}
+.app .ptr--idle:not(.ptr--ease) .ptr-disc { visibility: hidden; }
+
+.ptr-ring circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: calc(100 - 80 * var(--ptr-share, 0));
+}
+/* The arrowhead rides the end of the line, 80% of the way round when full, and grows with it. */
+.ptr-arrow {
+  transform-origin: 12px 12px;
+  transform: rotate(calc(288deg * var(--ptr-share, 0)));
+}
+.ptr-arrow path {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.2px;
+  stroke-linejoin: round;
+  transform-origin: 21px 12px;
+  transform: scale(var(--ptr-share, 0));
+}
+.ptr-ring {
+  overflow: visible;
+  transform: rotate(calc(-90deg + 200deg * var(--ptr-share, 0)));
+}
+.ptr--busy .ptr-ring { animation: ptr-spin 0.9s linear infinite; }
+.ptr--busy .ptr-ring circle {
+  stroke-dashoffset: 30;
+  transition: stroke-dashoffset 0.3s ease;
+}
+.ptr--busy .ptr-arrow {
+  transform: rotate(252deg);
+  transition: transform 0.3s ease;
+}
+/* From where a full pull leaves it. */
+@keyframes ptr-spin {
+  from { transform: rotate(110deg); }
+  to { transform: rotate(470deg); }
+}
+.ptr-check { animation: ptr-check-in 0.24s cubic-bezier(0.2, 0, 0, 1) backwards; }
+@keyframes ptr-check-in { from { opacity: 0; transform: scale(0.6); } }
+
+.ptr--failed .ptr-disc {
+  width: auto !important;
+  padding-inline: 16px !important;
+  border-radius: 999px !important;
+}
+.ptr-text {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ptr-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The full-screen radar is fixed to the screen, which a moved page would take it off. */
+.weather-content:has(.radar-expanded) { transform: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ptr--busy .ptr-ring { animation: ptr-pulse 1.6s ease-in-out infinite; }
+  .ptr-check { animation: none; }
+  @keyframes ptr-pulse { 50% { opacity: 0.4; } }
+}

@@ -1,82 +1,87 @@
-import { CloudHail, CloudRain, Snowflake, Wind, Zap } from 'lucide-react'
+import { useId } from 'react'
 import { stormLevel } from '../../utils/stormRisk'
-import { laneWords, spanStatus, SPAN_NAMES, stormSpan } from '../../utils/stormSpan'
-import { holdUnits, whenWords } from '../../utils/stormBrief'
+import { phaseAt, spanStatus, SPAN_NAMES, stormSpan } from '../../utils/stormSpan'
+import { clock, dayWord, holdUnits, spanWords, whenWords } from '../../utils/stormBrief'
+import { useMeasure } from '../web/chartUtils'
+import { curve } from './plot'
+import { PlotLabels } from './PlotLabels'
 
-const TICKS = 41
-const ICONS = { ice: CloudHail, snow: Snowflake, thunder: Zap, rain: CloudRain, wind: Wind }
+const TOP = 6 // of 100, left clear over the worst of it
 
-/** The storm's score out of 100, on a dial open at the foot. */
-function StormMeter({ score, caption }) {
-  const level = stormLevel(score)
-  const lit = Math.round((score / 100) * TICKS)
-  return (
-    <div className="sc-meter" role="img" aria-label={`${caption}: ${level.label.toLowerCase()}, ${Math.round(score)} out of 100`}>
-      <svg viewBox="-50 -50 100 100" aria-hidden="true">
-        {Array.from({ length: TICKS }, (_, i) => (
-          <line
-            key={i}
-            y1="-46" y2="-38"
-            transform={`rotate(${-135 + (i / (TICKS - 1)) * 270})`}
-            style={i < lit ? { stroke: stormLevel((i / TICKS) * 100).color, strokeOpacity: 1 } : undefined}
-          />
-        ))}
-      </svg>
-      <p aria-hidden="true"><b>{Math.round(score)}</b><span>{level.label}</span></p>
-      <small aria-hidden="true">{caption}</small>
-    </div>
-  )
+const at = (iso) => Date.parse(`${iso}:00Z`)
+
+// The storm's outline, and inside it the part each kind reaches up to: two at once share the height by how much of each there is.
+function layers({ levels, open }, kinds) {
+  const n = levels.length
+  return kinds.map((kind, k) => {
+    const under = new Set(kinds.slice(k)) // the first kind lies on top of the rest
+    const y = levels.map((h) => 100 - (100 - TOP) * h.height * h.kinds.reduce((s, v) => s + (under.has(v) ? h.parts[v] : 0), 0))
+    const line = curve([[0, 100], ...y.map((v, i) => [((i + 0.5) / n) * 100, v]), [100, open ? y[n - 1] : 100]])
+    return { kind, d: `${line}V100H0Z` }
+  })
 }
 
-// The whole storm end to end, colored by what's falling, with what's over grayed out.
-function StormTimeBar({ span, status: { said, past }, nowIso }) {
-  const { from, to, open, parts, lanes } = span
-  // With one thing all the way through, the bar has said it.
-  const listed = lanes.length > 1 || lanes[0]?.spells.length > 1
+// The storm as one swell, drawn as the graph is: what falls, how hard, and how much of it is over.
+function StormSwell({ span, phase, past, nowIso }) {
+  const id = useId()
+  const [ref, width] = useMeasure()
+  const { from, to, open, mixes, levels, phases } = span
+  const share = (iso) => Math.min(1, Math.max(0, (at(iso) - at(from)) / (at(to) - at(from))))
+  const kinds = Object.keys(SPAN_NAMES).filter((k) => mixes.some((m) => m.kinds.includes(k)))
+  const worst = phases.find((p) => p.worst)
+  // Where it is comes first, then the worst of it.
+  const names = [phase, worst, ...phases].filter((p, k, all) => p?.name && all.indexOf(p) === k)
+    .map((p) => ({ key: p.name, text: p.name, x: (share(p.from) + share(p.to)) / 2 }))
+  const edges = [...new Set([from, to, worst?.from, worst?.to, ...mixes.map((m) => m.from)].filter(Boolean))]
+    .map((iso) => ({ key: iso, text: open && iso === to ? 'No end yet' : `${dayWord(iso, 'short')} ${clock(iso)}`, x: share(iso) }))
+  const said = [
+    open ? `From ${whenWords(from, nowIso)}, no end yet` : spanWords(span, nowIso),
+    ...phases.filter((p) => p.name).map((p) => `${p.name} ${clock(p.from)} to ${clock(p.to)}`),
+    ...mixes.filter((m) => m.kinds.length).map((m) => `${m.kinds.map((k) => SPAN_NAMES[k]).join(' and ')} from ${clock(m.from)}`),
+  ].join('. ')
   return (
-    <div className="sc-span">
-      <div className="sc-span-bar" role="progressbar" aria-label="How far through the storm it is" aria-valuenow={Math.round(past * 100)} aria-valuetext={said}>
-        <span>
-          {parts.map((p, k) => <i key={k} data-kind={p.kind ?? undefined} style={{ flexGrow: p.hours }} />)}
-          {past > 0 && <i className="sc-span-past" style={{ width: `${past * 100}%` }} />}
-        </span>
-        {past > 0 && past < 1 && <i className="sc-span-now" style={{ left: `${past * 100}%` }} />}
+    <div className="sc-swell" role="img" aria-label={said}>
+      <div ref={ref}>
+        {names.length > 0 && <PlotLabels className="sc-phases" labels={names} width={width} on={phase?.name} />}
+        <div className="sc-plot sc-plot--still">
+          {levels.length > 0 ? (
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              {layers(span, kinds).map(({ kind, d }) => (
+                <g key={kind} data-kind={kind}>
+                  <linearGradient id={`${id}${kind}`} x1="0" y1="100" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stopColor="var(--foot)" />
+                    <stop offset="0.9" stopColor="var(--kind)" />
+                  </linearGradient>
+                  <path d={d} fill={`url(#${id}${kind})`} />
+                </g>
+              ))}
+            </svg>
+          ) : <i className="sc-swell-flat" />}
+          {phases.slice(1).map((p) => <i key={p.from} className="sc-swell-turn" style={{ left: `${share(p.from) * 100}%` }} />)}
+          {past > 0 && <i className="sc-past" style={{ width: `${past * 100}%` }} />}
+          {past > 0 && past < 1 && <i className="sc-head" style={{ left: `${past * 100}%` }} />}
+        </div>
+        <PlotLabels className="sc-times" labels={edges} width={width} />
       </div>
-      <p className="sc-span-ends"><span>{whenWords(from, nowIso)}</span><span>{open ? 'No end in the forecast yet' : whenWords(to, nowIso)}</span></p>
-      {listed && (
-        <ul className="sc-lanes">
-          {lanes.map((lane) => {
-            const Icon = ICONS[lane.kind]
-            return (
-              <li key={lane.kind} data-kind={lane.kind}>
-                <Icon size={18} aria-hidden="true" />
-                <b>{SPAN_NAMES[lane.kind]}</b>
-                <span>{laneWords(lane, span, nowIso).map((line) => <span key={line}>{line}</span>)}</span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {kinds.length > 1 && <ul>{kinds.map((k) => <li key={k} data-kind={k}>{SPAN_NAMES[k]}</li>)}</ul>}
     </div>
   )
 }
 
-/** The storm at a glance: how bad it gets, how long until it starts or ends, and what comes when. */
+const PHASE_NOW = { Building: 'Still building', Heaviest: 'At its heaviest now', Strongest: 'At its strongest now', Easing: 'Easing now' }
+
+/** The storm at a glance: how long until it starts or ends, how bad it gets, and how far along it is. */
 export function StormGlance({ brief, nowIso, children }) {
   const span = stormSpan(brief)
   const status = span && spanStatus(span, nowIso)
-  const ahead = brief.phase === 'ahead' || (brief.phase === 'alert' && brief.alertFrom > nowIso)
+  const phase = span && phaseAt(span, nowIso)
   return (
     <>
-      <div className="sc-glance">
-        <StormMeter score={brief.severity} caption={ahead ? 'Expected peak' : 'Threat level'} />
-        <div>
-          {/* Under a warning there are two clocks, so it says which one this is. */}
-          {status && <h3>{holdUnits(brief.phase === 'act' ? status.said.replace(/^Ends/, brief.onset ? 'Storm ends' : 'Warning ends') : status.said)}</h3>}
-          {children}
-        </div>
-      </div>
-      {span && <StormTimeBar span={span} status={status} nowIso={nowIso} />}
+      {/* Under a warning there are two clocks, so it says which one this is. */}
+      {status && <h3>{holdUnits(brief.phase === 'act' ? status.said.replace(/^Ends/, brief.onset ? 'Storm ends' : 'Warning ends') : status.said)}</h3>}
+      <p>{phase && `${PHASE_NOW[phase.name]}. `}{stormLevel(brief.severity).label} risk, {Math.round(brief.severity)} out of 100.</p>
+      {children}
+      {span && <StormSwell span={span} phase={phase} past={status.past} nowIso={nowIso} />}
     </>
   )
 }

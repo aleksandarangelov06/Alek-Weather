@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react'
 import { loadWeatherRadar } from '../radarChunk'
+import { ForecastHome } from './ForecastHome'
 import { MapHome } from './MapHome'
 import { StormCenterPage } from './StormCenterPage'
 
@@ -26,7 +27,13 @@ const Panel = memo(function Panel({ id, active, render }) {
 }, (prev, next) => !prev.active && !next.active)
 
 export function WebLayout(props) {
-  const { stormOpen: storm, onStormClose } = props
+  const { tab, webHome, onNavigate, onOpenPlace, stormOpen: storm, onStormClose } = props
+  const forecast = webHome !== 'map'
+  const radar = forecast && tab === 'radar' && !storm
+
+  // The Radar tab loads on its first visit, then keeps its place and zoom.
+  const [radarSeen, setRadarSeen] = useState(radar)
+  if (radar && !radarSeen) setRadarSeen(true)
 
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 1500))
@@ -35,8 +42,8 @@ export function WebLayout(props) {
     return () => cancel(id)
   }, [])
 
-  // The Storm Center sits over Home rather than replacing it, so the map keeps its
-  // place, zoom and open card while you look at the storm.
+  // The Storm Center sits over Home rather than replacing it, so Home keeps its
+  // place and open card while you look at the storm.
   // A link in the Storm Center to a forecast card goes back to Home with that card open.
   const [homeOpen, setHomeOpen] = useState(null) // { id, n }
   const openOnHome = (id) => {
@@ -48,14 +55,33 @@ export function WebLayout(props) {
     <div className="web-shell">
       <Panel
         id="today"
-        active={!storm}
-        render={() => <MapHome {...props} active={!storm} openRequest={homeOpen} />}
+        active={!storm && !radar}
+        render={() => (forecast
+          ? <ForecastHome {...props} active={!storm && !radar} openRequest={homeOpen} />
+          : <MapHome {...props} active={!storm} openRequest={homeOpen} />)}
       />
+      {forecast && radarSeen && (
+        <Panel
+          id="radar"
+          active={radar}
+          // A place picked off the map opens its forecast, which is on Home.
+          render={() => <MapHome {...props} radarOnly active={radar} onOpenPlace={(place) => { onNavigate('today'); onOpenPlace(place) }} />}
+        />
+      )}
       {storm && (
         <Panel
           id="storm"
           active
-          render={() => <StormCenterPage {...props} weather={props.stormWeather ?? props.weather} active onNavigate={openOnHome} />}
+          render={() => (
+            <StormCenterPage
+              {...props}
+              weather={props.stormWeather ?? props.weather}
+              active
+              onNavigate={openOnHome}
+              // Its way to the radar.
+              onStormClose={() => { onStormClose?.(); if (forecast) onNavigate('radar') }}
+            />
+          )}
         />
       )}
     </div>

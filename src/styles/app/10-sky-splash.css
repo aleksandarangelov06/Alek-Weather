@@ -158,34 +158,33 @@
   pointer-events: none;
   background: var(--bg);
 }
-/* The header's cover (data-sky-on) paints itself with the same ground. */
 :is(.sky-clear-day, .sky-clear-night, .sky-partly-day, .sky-partly-night, .sky-overcast-day, .sky-overcast-night, .sky-fog, .sky-rain-day, .sky-rain-night, .sky-snow-day, .sky-snow-night, .sky-storm) { background: var(--sky-ground); }
-:is(.sky-clear-day, [data-sky-on="sky-clear-day"])    { --sky-ground: linear-gradient(180deg, #1565c0 0%, #1e88e5 40%, #81d4fa 100%); }
-:is(.sky-clear-night, [data-sky-on="sky-clear-night"])  { --sky-ground: linear-gradient(180deg, #050d1f 0%, #0d1b42 50%, #1a237e 100%); }
-:is(.sky-partly-day, [data-sky-on="sky-partly-day"])   { --sky-ground: linear-gradient(180deg, #2e6da4 0%, #5b9bd5 45%, #a8cce8 100%); }
-:is(.sky-partly-night, [data-sky-on="sky-partly-night"]) { --sky-ground: linear-gradient(180deg, #0d1520 0%, #1a2a3a 55%, #243040 100%); }
-:is(.sky-overcast-day, [data-sky-on="sky-overcast-day"]) { --sky-ground: linear-gradient(180deg, #455a64 0%, #607d8b 50%, #90a4ae 100%); }
-:is(.sky-overcast-night, [data-sky-on="sky-overcast-night"]) { --sky-ground: linear-gradient(180deg, #121a1d 0%, #1c2a30 55%, #243038 100%); }
-:is(.sky-fog, [data-sky-on="sky-fog"])          { --sky-ground: linear-gradient(180deg, #90a4ae 0%, #b0bec5 55%, #cfd8dc 100%); }
-:is(.sky-rain-day, [data-sky-on="sky-rain-day"])     { --sky-ground: linear-gradient(180deg, #263238 0%, #37474f 50%, #546e7a 100%); }
-:is(.sky-rain-night, [data-sky-on="sky-rain-night"])   { --sky-ground: linear-gradient(180deg, #0d1418 0%, #161f24 55%, #1c272d 100%); }
-:is(.sky-snow-day, [data-sky-on="sky-snow-day"])     { --sky-ground: linear-gradient(180deg, #78909c 0%, #90a4ae 50%, #b0bec5 100%); }
-:is(.sky-snow-night, [data-sky-on="sky-snow-night"])   { --sky-ground: linear-gradient(180deg, #1c2529 0%, #263238 55%, #2e3d44 100%); }
-:is(.sky-storm, [data-sky-on="sky-storm"])        { --sky-ground: linear-gradient(180deg, #0a0c14 0%, #12172a 50%, #1a1f38 100%); }
+.sky-clear-day    { --sky-ground: linear-gradient(180deg, #1565c0 0%, #1e88e5 40%, #81d4fa 100%); }
+.sky-clear-night  { --sky-ground: linear-gradient(180deg, #050d1f 0%, #0d1b42 50%, #1a237e 100%); }
+.sky-partly-day   { --sky-ground: linear-gradient(180deg, #2e6da4 0%, #5b9bd5 45%, #a8cce8 100%); }
+.sky-partly-night { --sky-ground: linear-gradient(180deg, #0d1520 0%, #1a2a3a 55%, #243040 100%); }
+.sky-overcast-day { --sky-ground: linear-gradient(180deg, #455a64 0%, #607d8b 50%, #90a4ae 100%); }
+.sky-overcast-night { --sky-ground: linear-gradient(180deg, #121a1d 0%, #1c2a30 55%, #243038 100%); }
+.sky-fog          { --sky-ground: linear-gradient(180deg, #90a4ae 0%, #b0bec5 55%, #cfd8dc 100%); }
+.sky-rain-day     { --sky-ground: linear-gradient(180deg, #263238 0%, #37474f 50%, #546e7a 100%); }
+.sky-rain-night   { --sky-ground: linear-gradient(180deg, #0d1418 0%, #161f24 55%, #1c272d 100%); }
+.sky-snow-day     { --sky-ground: linear-gradient(180deg, #78909c 0%, #90a4ae 50%, #b0bec5 100%); }
+.sky-snow-night   { --sky-ground: linear-gradient(180deg, #1c2529 0%, #263238 55%, #2e3d44 100%); }
+.sky-storm        { --sky-ground: linear-gradient(180deg, #0a0c14 0%, #12172a 50%, #1a1f38 100%); }
 
-[data-theme="dark"] :is(.sky-clear-day, [data-sky-on="sky-clear-day"])    { --sky-ground: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
-[data-theme="dark"] :is(.sky-partly-day, [data-sky-on="sky-partly-day"])   { --sky-ground: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
-[data-theme="dark"] :is(.sky-overcast-day, [data-sky-on="sky-overcast-day"]) { --sky-ground: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
-[data-theme="dark"] :is(.sky-fog, [data-sky-on="sky-fog"])          { --sky-ground: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
-[data-theme="dark"] :is(.sky-rain-day, [data-sky-on="sky-rain-day"])     { --sky-ground: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
-[data-theme="dark"] :is(.sky-snow-day, [data-sky-on="sky-snow-day"])     { --sky-ground: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
+[data-theme="dark"] .sky-clear-day    { --sky-ground: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
+[data-theme="dark"] .sky-partly-day   { --sky-ground: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
+[data-theme="dark"] .sky-overcast-day { --sky-ground: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
+[data-theme="dark"] .sky-fog          { --sky-ground: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
+[data-theme="dark"] .sky-rain-day     { --sky-ground: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
+[data-theme="dark"] .sky-snow-day     { --sky-ground: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) :is(.sky-clear-day, [data-sky-on="sky-clear-day"])    { --sky-ground: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
-  :root:not([data-theme="light"]) :is(.sky-partly-day, [data-sky-on="sky-partly-day"])   { --sky-ground: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
-  :root:not([data-theme="light"]) :is(.sky-overcast-day, [data-sky-on="sky-overcast-day"]) { --sky-ground: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
-  :root:not([data-theme="light"]) :is(.sky-fog, [data-sky-on="sky-fog"])          { --sky-ground: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
-  :root:not([data-theme="light"]) :is(.sky-rain-day, [data-sky-on="sky-rain-day"])     { --sky-ground: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
-  :root:not([data-theme="light"]) :is(.sky-snow-day, [data-sky-on="sky-snow-day"])     { --sky-ground: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
+  :root:not([data-theme="light"]) .sky-clear-day    { --sky-ground: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
+  :root:not([data-theme="light"]) .sky-partly-day   { --sky-ground: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
+  :root:not([data-theme="light"]) .sky-overcast-day { --sky-ground: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
+  :root:not([data-theme="light"]) .sky-fog          { --sky-ground: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
+  :root:not([data-theme="light"]) .sky-rain-day     { --sky-ground: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
+  :root:not([data-theme="light"]) .sky-snow-day     { --sky-ground: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
 }
 
 .weather-canvas {

@@ -235,6 +235,7 @@ async function germanyAlerts({ latitude: lat, longitude: lon }, get) {
 const SOURCES = { CA: canadaAlerts, NO: norwayAlerts, DE: germanyAlerts }
 
 export const hasWorldAlerts = (loc) => !!SOURCES[countryOf(loc)]
+export const hasNwsAlerts = (loc) => NWS_CODES.has(countryOf(loc))
 
 export async function fetchWorldAlerts(loc, get) {
   const source = SOURCES[countryOf(loc)]

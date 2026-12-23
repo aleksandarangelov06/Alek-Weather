@@ -6,6 +6,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_sky_clear_night"
     android:clipToOutline="true"
+    android:clipToPadding="false"
     android:paddingStart="16dp"
     android:paddingTop="14dp"
     android:paddingEnd="16dp"
@@ -33,11 +34,12 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/temp"
-                style="@style/WidgetTemp"
-                android:textSize="48sp"
-                android:text="41°" />
+            <ImageView
+                android:id="@+id/reading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_reading_sample" />
 
             <FrameLayout
                 android:layout_width="0dp"
@@ -46,8 +48,8 @@
 
             <ImageView
                 android:id="@+id/icon"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/wx_moon" />
         </LinearLayout>
@@ -55,15 +57,26 @@
         <TextView
             android:id="@+id/cond"
             style="@style/WidgetText.Medium"
-            android:textSize="13sp"
+            android:layout_marginTop="8dp"
+            android:textSize="14sp"
             android:text="Clear Sky" />
+
+        <!-- In place of the condition while an alert is in effect. -->
+        <TextView
+            android:id="@+id/alert_name"
+            style="@style/WidgetText.Medium"
+            android:layout_marginTop="6dp"
+            android:maxLines="2"
+            android:singleLine="false"
+            android:textSize="13.5sp"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/hilo"
             style="@style/WidgetText"
-            android:layout_marginTop="1dp"
-            android:textSize="12sp"
-            android:text="H 57°  L 38°" />
+            android:layout_marginTop="3dp"
+            android:textSize="12.5sp"
+            android:text="H 57° · L 38°" />
 
         <!-- The next hours, once the widget is tall enough (WidgetRenderer). -->
         <LinearLayout
@@ -74,4 +87,6 @@
             android:orientation="horizontal"
             android:visibility="gone" />
     </LinearLayout>
+
+    <include layout="@layout/widget_refresh" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="top|end" android:layout_marginTop="-14dp" android:layout_marginEnd="-14dp" />
 </FrameLayout>

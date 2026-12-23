@@ -135,3 +135,53 @@
 @media (prefers-reduced-motion: reduce) {
   .web-board-day { transition: none; }
 }
+
+/* ── The week in an overlay (DailyPage's BoardPage): both parts on one screen ── */
+
+.web-board-page { gap: 10px; }
+.web-board-page > .card { margin: 0; }
+.web-board-page > .web-board-card { padding: 0 8px; }
+.web-board-page .web-board-day { padding-top: 5px; }
+.web-board-page .web-board-icon { margin: 0; font-size: 46px; }
+.web-board-page > .web-dayview.card { padding: 6px 8px 0; }
+.web-board-page .web-dayview-head { padding-bottom: 10px; margin-bottom: 12px; }
+.web-board-page .web-dayview-icon { font-size: 56px; }
+/* The hours, and beside them the day's numbers in two columns with its ratings under them. */
+.web-board-page .web-dayview-grid { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); gap: 32px; }
+.web-board-page .web-dayview .web-dayview-summary .web-day-stats--list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+}
+.web-board-page .web-dayview .web-dayview-summary .web-day-stats--list .web-day-stat { padding: 6px 0; border-top: 1px solid var(--web-line); }
+.web-board-page .web-dayview .web-dayview-summary .web-day-stats--list .web-day-stat:nth-child(-n + 2) { border-top: 0; }
+.web-board-page .web-cond {
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--web-line);
+  border-bottom: 0;
+}
+.web-board-page .web-cond-head { margin-bottom: 4px; }
+.web-board-page .web-cond-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+/* A rating is a line here: what it's for, why, and the score. */
+.web-board-page .web-cond-cell {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 3px 0;
+  border-radius: 0;
+  background: none;
+}
+.web-board-page .web-cond-top { display: contents; }
+.web-board-page .web-cond-icon { grid-area: 1 / 1; }
+.web-board-page .web-cond-name { grid-area: 1 / 1; padding-left: 23px; }
+.web-board-page .web-cond-score { grid-area: 1 / 3; }
+.web-board-page .web-cond-reason { grid-area: 1 / 2; margin: 0; }
+.web-board-page .web-cond-bar { display: none; }
+@media (min-height: 900px) {
+  .web-board-page .web-dayview .web-dayview-summary .web-day-stats--list .web-day-stat { padding: 13px 0; font-size: 15px; }
+  .web-board-page .web-cond { padding-top: 18px; }
+  .web-board-page .web-cond-head { margin-bottom: 10px; }
+  .web-board-page .web-cond-cell { padding: 9px 0; }
+  .web-board-page :is(.web-cond-name, .web-cond-reason) { font-size: 14.5px; }
+}

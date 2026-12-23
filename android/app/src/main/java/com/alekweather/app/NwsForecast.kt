@@ -10,7 +10,10 @@ import org.json.JSONObject
 
 object NwsForecast {
 
-    fun overlay(data: JSONObject, lat: Double, lon: Double, zone: ZoneId, get: (String) -> String): Boolean {
+    /** With [measured], the nearest station's temperature goes over the current one too. */
+    fun overlay(
+        data: JSONObject, lat: Double, lon: Double, zone: ZoneId, measured: Boolean = false, get: (String) -> String,
+    ): Boolean {
         val point = "%.4f,%.4f".format(Locale.US, lat, lon)
         val props = JSONObject(get("$POINTS_URL/$point")).optJSONObject("properties") ?: return false
 
@@ -36,7 +39,31 @@ object NwsForecast {
         }
 
         if (mergedHourly && daily != null && hourly != null) alignDailyCodes(daily, hourly, zone)
+        if (measured) {
+            try {
+                stampStation(data, props.optString("observationStations"), lat, lon, zone, get)
+            } catch (e: Exception) {
+                // Keep the forecast's current temperature.
+            }
+        }
         return mergedHourly
+    }
+
+    private fun stampStation(
+        data: JSONObject, stationsUrl: String, lat: Double, lon: Double, zone: ZoneId, get: (String) -> String,
+    ) {
+        val current = data.optJSONObject("current") ?: return
+        if (stationsUrl.isEmpty()) return
+        val reading = StationReading.near(stationsUrl, lat, lon, data.optDouble("elevation"), get) ?: return
+        current.put("temperature_2m", reading.tempF).put("apparent_temperature", reading.feelsF)
+        reading.humidity?.let { current.put("relative_humidity_2m", it) }
+        // The widgets read the dew point from this hour's slot.
+        val hourly = data.optJSONObject("hourly")
+        val dew = hourly?.optJSONArray("dew_point_2m")
+        val times = hourly?.optJSONArray("time")
+        if (reading.dewF == null || dew == null || times == null) return
+        val now = LocalDateTime.now(zone).toString().take(13)
+        for (i in 0 until times.length()) if (times.optString(i).startsWith(now)) dew.put(i, reading.dewF)
     }
 
     private fun periodsOf(body: String): JSONArray? =
@@ -52,7 +79,7 @@ object NwsForecast {
         for (i in 0 until periods.length()) {
             val p = periods.optJSONObject(i) ?: continue
             val key = hourKey(p.optString("startTime"), zone) ?: continue
-            parseIcon(p.optString("icon"))?.let { codeByHour[key] = ICON_TO_WMO[it] ?: OVERCAST }
+            periodIcon(p)?.let { codeByHour[key] = ICON_TO_WMO[it] ?: OVERCAST }
             p.optJSONObject("probabilityOfPrecipitation")?.let {
                 if (!it.isNull("value")) probByHour[key] = it.optInt("value")
             }
@@ -80,7 +107,7 @@ object NwsForecast {
         for (i in 0 until periods.length()) {
             val p = periods.optJSONObject(i) ?: continue
             val date = dateKey(p.optString("startTime"), zone) ?: continue
-            val icon = parseIcon(p.optString("icon"))
+            val icon = periodIcon(p)
             val temp = if (p.isNull("temperature")) null else p.optInt("temperature")
             if (p.optBoolean("isDaytime")) {
                 if (icon != null) dayIcon[date] = icon
@@ -131,7 +158,25 @@ object NwsForecast {
         }
     }
 
-    private fun parseIcon(iconUrl: String?): String? {
+    /**
+     * The icon code of a forecast period. The NWS draws its blizzard icon for snow that is only
+     * blowing around too, so that one goes by the period's own words. Mirrors nwsPeriodIcon in
+     * useWeather.js.
+     */
+    private fun periodIcon(period: JSONObject): String? {
+        val url = period.optString("icon")
+        val icon = parseIcon(url)
+        if (icon != "blizzard") return icon
+        val text = period.optString("shortForecast").lowercase(Locale.US)
+        if (text.isEmpty() || "blizzard" in text || "heavy snow" in text) return icon
+        val rest = parseIcon(url, skip = "blizzard")
+        // Code 51 is the first of the WMO's precipitation codes.
+        if (rest != null && (ICON_TO_WMO[rest] ?: OVERCAST) >= 51) return rest
+        if ("snow" in text.replace("blowing snow", "").replace("drifting snow", "")) return "snow"
+        return rest ?: "bkn"
+    }
+
+    private fun parseIcon(iconUrl: String?, skip: String? = null): String? {
         if (iconUrl.isNullOrEmpty()) return null
         val path = try {
             URI(iconUrl).path ?: return null
@@ -140,7 +185,7 @@ object NwsForecast {
         }
         val parts = path.split('/').filter { it.isNotEmpty() }
         if (parts.size <= 3) return null
-        val conditions = parts.drop(3).map { it.substringBefore(',') }
+        val conditions = parts.drop(3).map { it.substringBefore(',') }.filter { it != skip }
         return ICON_PRIORITY.firstOrNull { conditions.contains(it) } ?: conditions.firstOrNull()
     }
 

@@ -3,8 +3,6 @@ import {
 } from 'lucide-react'
 import './HelpArt.css'
 
-const BASE = import.meta.env.BASE_URL
-
 // Small animated pictures for the help cards. Decorative: the card's text says it all.
 
 export function RadarArt() {
@@ -55,21 +53,12 @@ export function LayersArt() {
   )
 }
 
-export function LogoArt() {
+export function AlertsArt() {
   return (
-    <div className="wa wa-logo">
-      <div className="wa-brand">
-        <span className="wa-glow" />
-        <span className="wa-brand-pill">
-          <img src={`${BASE}logo-transparent.svg`} alt="" />
-          <span><b>Alek</b> Weather</span>
-        </span>
-      </div>
-      <div className="wa-levels">
-        <span className="wa-level wa-level--warn"><i />Warning</span>
-        <span className="wa-level wa-level--watch"><i />Watch</span>
-        <span className="wa-level wa-level--adv"><i />Advisory</span>
-      </div>
+    <div className="wa wa-alerts">
+      <span className="wa-level wa-level--warn"><TriangleAlert size={17} /><b>Warning</b> Act now</span>
+      <span className="wa-level wa-level--watch"><TriangleAlert size={17} /><b>Watch</b> Be ready</span>
+      <span className="wa-level wa-level--adv"><TriangleAlert size={17} /><b>Advisory</b> Be careful</span>
     </div>
   )
 }

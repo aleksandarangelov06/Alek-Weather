@@ -341,7 +341,7 @@ export function dayHazards(hourly, win, { aqHourly, fmt: fmtIn } = {}) {
   }
 
   // Snow, by how much is forecast to fall.
-  const snowfall = hourly.snowfall ?? []
+  const snowfall = (hourly.snowfall ?? []).slice(1) // stamped at the end of the hour it fell in
   const temp = hourly.temperature_2m ?? []
   // A good chance with no code at all is snow when it's below freezing, rain otherwise.
   const chancy = (i) => (pop[i] ?? 0) >= 40 && !RAIN_CODES.has(code[i]) && !SNOW_CODES.has(code[i])

@@ -89,3 +89,12 @@ export function hourLabel(iso) {
 
 export const METERS_PER_MILE = 1609.34
 export const HPA_PER_INHG = 33.8639
+
+/** Day `i`'s low and high. Today's take in the reading now, so it's never outside them. */
+export function dayRange({ daily, current }, i) {
+  const lo = daily.temperature_2m_min?.[i]
+  const hi = daily.temperature_2m_max?.[i]
+  const now = i === 0 ? current?.temperature_2m : null
+  if (!Number.isFinite(now) || lo == null || hi == null) return { lo, hi }
+  return { lo: Math.min(lo, now), hi: Math.max(hi, now) }
+}

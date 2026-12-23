@@ -122,6 +122,46 @@
   100% { transform: none; opacity: 1; }
 }
 
+/* Web: a laptop. It pops up, the lid opens and the weather lights the screen. */
+.sca-web { width: 128px; height: 128px; margin-bottom: 0; }
+.sca-web * { transform-box: view-box; }
+.sca-laptop {
+  transform-origin: 50px 76px;
+  animation: scaRobotIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.sca-laptop-base { fill: #dbe3ee; }
+.sca-laptop-notch { fill: #a9b6c8; }
+.sca-lid {
+  transform-origin: 50px 68px;
+  animation: scaLidOpen 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) 0.2s both;
+}
+.sca-lid-case { fill: #dbe3ee; }
+.sca-lid-screen { fill: #2f7fd0; }
+.sca-lid-sun {
+  fill: #ffc533;
+  transform-origin: 45px 39px;
+  animation: scaScreenSun 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.55s both;
+}
+.sca-lid-cloud {
+  fill: #fff;
+  animation: scaScreenCloud 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) 0.65s both;
+}
+@keyframes scaLidOpen {
+  from { transform: scaleY(0.06); }
+  to   { transform: none; }
+}
+@keyframes scaScreenSun {
+  from { transform: scale(0); }
+  to   { transform: none; }
+}
+@keyframes scaScreenCloud {
+  from { transform: translateX(10px); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sca-web * { animation: none; }
+}
+
 /* Android robot */
 .sca-android { fill: #3ddc84; }
 .sca-android .sca-eye { fill: #0b261f; }

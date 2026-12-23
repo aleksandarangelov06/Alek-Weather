@@ -50,25 +50,21 @@
 }
 
 .wh-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  margin: -5px -10px;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  color: var(--accent);
+  padding: 6px 13px;
+  margin: -6px 0;
+  border: 1px solid var(--web-line);
+  border-radius: 999px;
+  background: var(--web-sunken);
+  color: var(--text-primary);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s, gap 0.15s;
+  transition: background 0.15s;
 }
 
 .wh-link:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  gap: 8px;
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
 }
 
 .sky-lvl-slight .wh-link,
@@ -390,9 +386,10 @@
   position: absolute;
   top: 12px;
   right: 12px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.62);
+  padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(24, 26, 30, 0.94);
   color: #fff;
   font-size: 12.5px;
   font-weight: 600;
@@ -830,13 +827,7 @@
   flex-direction: column;
 }
 
-.wh-skeleton .wh-now {
-  gap: 14px;
-}
-
 .skeleton-wh-radar { min-height: 400px; }
-.skeleton-wh-graph { height: 236px; margin-top: 16px; border-radius: 10px; }
-.skeleton-wh-day { height: 220px; border-radius: 10px; }
 
 /* ── Narrower windows ── */
 

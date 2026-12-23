@@ -36,12 +36,16 @@ enum class WidgetKind(
     }
 }
 
-enum class WidgetStyle { SKY, MATERIAL, FROST }
+/** The app's own look, or its Android (Material You) one: the names in the app's App Style setting. */
+enum class WidgetLook { DEFAULT, ANDROID }
 
-/** Material You only: follow the system, or stay light or dark. */
+/** What's behind the weather: the sky, the look's own colors (see [WidgetTheme]), or dark glass. */
+enum class WidgetStyle { SKY, COLOR, FROST }
+
+/** [WidgetStyle.COLOR] only: follow the system, or stay light or dark. */
 enum class WidgetTheme { SYSTEM, LIGHT, DARK }
 
-/** Each placed widget's style, chosen on the setup screen. Sky until set. */
+/** Each placed widget's look and style, chosen on the setup screen. Default and Sky until set. */
 object WidgetPrefs {
     private const val PREFS = "alek_widgets"
 
@@ -49,21 +53,30 @@ object WidgetPrefs {
 
     fun has(context: Context, id: Int): Boolean = prefs(context).contains("style_$id")
 
+    fun look(context: Context, id: Int): WidgetLook =
+        prefs(context).getString("look_$id", null)
+            ?.let { runCatching { WidgetLook.valueOf(it) }.getOrNull() }
+            // Saved before looks were a choice, when Material You was a style.
+            ?: if (prefs(context).getString("style_$id", null) == "MATERIAL") WidgetLook.ANDROID else WidgetLook.DEFAULT
+
     fun style(context: Context, id: Int): WidgetStyle =
-        prefs(context).getString("style_$id", null)
-            ?.let { runCatching { WidgetStyle.valueOf(it) }.getOrNull() } ?: WidgetStyle.SKY
+        when (val saved = prefs(context).getString("style_$id", null)) {
+            null -> WidgetStyle.SKY
+            "NAVY", "MATERIAL" -> WidgetStyle.COLOR // their names before looks were a choice
+            else -> runCatching { WidgetStyle.valueOf(saved) }.getOrDefault(WidgetStyle.SKY)
+        }
 
     fun theme(context: Context, id: Int): WidgetTheme =
         prefs(context).getString("theme_$id", null)
             ?.let { runCatching { WidgetTheme.valueOf(it) }.getOrNull() } ?: WidgetTheme.SYSTEM
 
-    fun save(context: Context, id: Int, style: WidgetStyle, theme: WidgetTheme) {
-        prefs(context).edit().putString("style_$id", style.name).putString("theme_$id", theme.name).apply()
+    fun save(context: Context, id: Int, look: WidgetLook, style: WidgetStyle, theme: WidgetTheme) {
+        prefs(context).edit().putString("look_$id", look.name).putString("style_$id", style.name).putString("theme_$id", theme.name).apply()
     }
 
     fun remove(context: Context, ids: IntArray) {
         val edit = prefs(context).edit()
-        for (id in ids) edit.remove("style_$id").remove("theme_$id")
+        for (id in ids) edit.remove("look_$id").remove("style_$id").remove("theme_$id")
         edit.apply()
     }
 }
@@ -109,23 +122,21 @@ abstract class AlekWidgetProvider(private val kind: WidgetKind) : AppWidgetProvi
 object WidgetRefresh {
     private const val PREFS = "alek_widgets"
     private const val KEY = "refresh_requested_at"
-    private const val MIN_AGE_MS = 60 * 1000L
-    /** How long the button stays dimmed at most, should the fetch never report back. */
+    /** How long the button spins at most, should the fetch never report back. */
     private const val PENDING_MS = 90 * 1000L
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun request(context: Context) {
-        val now = System.currentTimeMillis()
-        val age = now - (WidgetData.cache(context)?.optLong("fetchedAt") ?: 0L)
-        if (age >= MIN_AGE_MS) {
-            prefs(context).edit().putLong(KEY, now).apply()
+        // Every tap fetches, except while the last one's fetch is still out.
+        if (!pending(context)) {
+            prefs(context).edit().putLong(KEY, System.currentTimeMillis()).apply()
             WidgetRefreshWorker.refreshFromTap(context)
         }
         WidgetRenderer.updateAll(context)
     }
 
-    /** Whether a tap's fetch is still out, so the button draws dimmed. */
+    /** Whether a tap's fetch is still out, so the button draws its spinner. */
     fun pending(context: Context): Boolean =
         System.currentTimeMillis() - prefs(context).getLong(KEY, 0L) < PENDING_MS
 

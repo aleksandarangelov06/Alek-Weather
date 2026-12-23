@@ -16,11 +16,28 @@ class NotifyLogicTest {
     // ---- Quiet hours ----
 
     @Test fun quietHoursRunFromTenAtNightToSevenInTheMorning() {
-        assertTrue(NotifyLogic.inQuietHours(22))
-        assertTrue(NotifyLogic.inQuietHours(3))
-        assertTrue(NotifyLogic.inQuietHours(6))
-        assertFalse(NotifyLogic.inQuietHours(7))
-        assertFalse(NotifyLogic.inQuietHours(21))
+        assertTrue(NotifyLogic.inQuietHours(22 * 60))
+        assertTrue(NotifyLogic.inQuietHours(3 * 60))
+        assertTrue(NotifyLogic.inQuietHours(6 * 60))
+        assertFalse(NotifyLogic.inQuietHours(7 * 60))
+        assertFalse(NotifyLogic.inQuietHours(21 * 60))
+    }
+
+    @Test fun quietHoursCanBeMovedAndNeedNotSpanMidnight() {
+        assertTrue(NotifyLogic.inQuietHours(23 * 60 + 30, 23 * 60 + 30, 6 * 60))
+        assertFalse(NotifyLogic.inQuietHours(23 * 60 + 29, 23 * 60 + 30, 6 * 60))
+        assertTrue(NotifyLogic.inQuietHours(3 * 60, 60, 9 * 60))
+        assertFalse(NotifyLogic.inQuietHours(23 * 60, 60, 9 * 60))
+        assertFalse(NotifyLogic.inQuietHours(60, 60, 60))
+    }
+
+    @Test fun inPolygonMindsTheHoles() {
+        val square = { a: Double, b: Double -> listOf(a to a, b to a, b to b, a to b, a to a) }
+        val rings = listOf(square(0.0, 10.0), square(4.0, 6.0))
+        assertTrue(NotifyLogic.inPolygon(rings, 2.0, 2.0))
+        assertFalse(NotifyLogic.inPolygon(rings, 5.0, 5.0))
+        assertFalse(NotifyLogic.inPolygon(rings, 12.0, 5.0))
+        assertFalse(NotifyLogic.inPolygon(emptyList(), 5.0, 5.0))
     }
 
     // ---- Alerts ----
@@ -118,26 +135,107 @@ class NotifyLogicTest {
         assertEquals("12 PM", NotifyLogic.clock(12))
     }
 
-    @Test fun titleSaysWhen() {
-        assertEquals("Starting Now", NotifyLogic.whenTitle(0, "3 PM"))
-        assertEquals("Within the Hour", NotifyLogic.whenTitle(1, "4 PM"))
-        assertEquals("in 3 Hours", NotifyLogic.whenTitle(3, "6 PM"))
-        assertEquals("at 8 PM", NotifyLogic.whenTitle(5, "8 PM"))
+    @Test fun rainTitlesUseTheClockSoTheyDontGoStale() {
+        val event = RainEvent(at(7, 15), at(7, 18), 60)
+        assertEquals("Heavy Rain at 3 PM", NotifyLogic.rainTitle("Heavy Rain", false, event, false))
+        assertEquals("Heavy Rain Until 6 PM", NotifyLogic.rainTitle("Heavy Rain", true, event, false))
+        assertEquals("Heavy Rain Past 6 PM", NotifyLogic.rainTitle("Heavy Rain", true, event, true))
     }
 
-    @Test fun bodySaysWhenAndHowLong() {
+    @Test fun rainBodySaysWhenAndHowLikely() {
+        val event = RainEvent(at(7, 15), at(7, 21), 60)
         assertEquals(
-            "Heavy rain starting in about 2 hours, lasting about 3 hours. Chance peaks at 70%.",
-            NotifyLogic.rainBody("Heavy Rain", 13, 2, 3, null, 70),
+            "Starts around 3 PM and ends around 9 PM. Heaviest around 6 PM. Chance peaks at 70%.",
+            NotifyLogic.rainBody(false, event, false, at(7, 18), 70),
         )
+        assertEquals("Expected to last past 9 PM.", NotifyLogic.rainBody(true, event, true, null, 95))
+        assertEquals("Expected to end around 9 PM.", NotifyLogic.rainBody(true, event, false, null, null))
+    }
+
+    @Test fun rainAndSoonKnowTheyAreTheSameRain() {
+        val event = RainEvent(at(7, 15), at(7, 18), 46)
+        assertTrue(NotifyLogic.sameRain(event, at(7, 14).plusMinutes(30)))
+        assertTrue(NotifyLogic.sameRain(event, at(7, 16)))
+        assertFalse(NotifyLogic.sameRain(event, at(7, 18)))
+        assertFalse(NotifyLogic.sameRain(event, at(7, 13)))
+        assertFalse(NotifyLogic.sameRain(event, null))
+    }
+
+    @Test fun rainAmountSetsTheLeastSeverity() {
+        assertEquals(0, NotifyLogic.minSeverity("any"))
+        assertTrue(NotifyLogic.RAIN_SEVERITY >= NotifyLogic.minSeverity("moderate"))
+        assertTrue(NotifyLogic.RAIN_SEVERITY < NotifyLogic.minSeverity("storms"))
+        assertEquals(0, NotifyLogic.minSeverity("something else"))
+    }
+
+    // ---- Alerts: wording ----
+
+    private val nowInstant = java.time.Instant.parse("2026-12-22T15:00:00Z") // a Tuesday, 10 AM Eastern
+
+    @Test fun alertWhenNamesTheDayOnlyWhenItIsNotToday() {
+        assertEquals("Until 7 PM", NotifyLogic.alertWhen("2026-12-22T09:00:00-05:00", "2026-12-22T19:00:00-05:00", nowInstant))
+        assertEquals("Until 1:15 AM Wednesday", NotifyLogic.alertWhen(null, "2026-12-23T01:15:00-05:00", nowInstant))
         assertEquals(
-            "Light snow starting now, continuing past 12 AM.",
-            NotifyLogic.rainBody("Light Snow", 13, 0, 12, 11, 95),
+            "From 6 PM until 1 PM Wednesday",
+            NotifyLogic.alertWhen("2026-12-22T18:00:00-05:00", "2026-12-23T13:00:00-05:00", nowInstant),
         )
-        assertEquals(
-            "Drizzle starting around 6 PM, clearing within the hour.",
-            NotifyLogic.rainBody("Drizzle", 13, 5, 1, null, null),
-        )
+        assertNull(NotifyLogic.alertWhen("2026-12-22T18:00:00-05:00", null, nowInstant))
+    }
+
+    @Test fun alertWhatReadsTheWhatSection() {
+        val text = "* WHAT...Heavy snow expected. Total snow accumulations of 4 to\n6 inches.\n\n* WHERE...Portions of Maryland."
+        assertEquals("Heavy snow expected. Total snow accumulations of 4 to 6 inches.", NotifyLogic.alertWhat(text))
+        val single = "* WHAT...South winds 20 to 30 mph\n* WHERE...The Eastern Shore."
+        assertEquals("South winds 20 to 30 mph.", NotifyLogic.alertWhat(single))
+    }
+
+    @Test fun alertWhatReadsAWarningsHazard() {
+        val text = "At 245 PM EDT, a severe thunderstorm was located near Bowie.\n\nHAZARD...60 mph wind gusts and\nquarter size hail.\n\n" +
+            "SOURCE...Radar indicated.\n\nIMPACT...Expect damage to roofs.\n\n* Locations impacted include"
+        assertEquals("60 mph wind gusts and quarter size hail. Expect damage to roofs.", NotifyLogic.alertWhat(text))
+        assertNull(NotifyLogic.alertWhat("Something without sections"))
+        assertNull(NotifyLogic.alertWhat(null))
+    }
+
+    @Test fun alertBodyFallsBackToTheHeadline() {
+        assertEquals("Until 7 PM. Snow.", NotifyLogic.alertBody("Until 7 PM", "Snow.", "Headline", null))
+        assertEquals("Headline", NotifyLogic.alertBody("Until 7 PM", null, "Headline", "Kent"))
+        assertEquals("Until 7 PM. Kent", NotifyLogic.alertBody("Until 7 PM", null, null, "Kent"))
+        assertEquals("Snow.\n\nStay home.", NotifyLogic.alertExpanded("Snow.", "Stay\nhome.\n\nMore."))
+    }
+
+    @Test fun hazardPicksTheIcon() {
+        assertEquals(NotifyLogic.Hazard.TORNADO, NotifyLogic.hazardOf("Tornado Watch"))
+        assertEquals(NotifyLogic.Hazard.FREEZE, NotifyLogic.hazardOf("Wind Chill Advisory"))
+        assertEquals(NotifyLogic.Hazard.WIND, NotifyLogic.hazardOf("High Wind Warning"))
+        assertEquals(NotifyLogic.Hazard.FLOOD, NotifyLogic.hazardOf("Flash Flood Warning"))
+        assertEquals(NotifyLogic.Hazard.OTHER, NotifyLogic.hazardOf("Public Safety Notice"))
+    }
+
+    // ---- Freeze, heat, wind, air ----
+
+    @Test fun stretchFindsTheFirstRunAndItsWorstHour() {
+        val hours = (0..23).map { at(7, it) to if (it in 13..16) 100.0 + (it % 3) else 90.0 }
+        val run = NotifyLogic.stretch(hours, at(7, 9), 100.0)!!
+        assertEquals(at(7, 13), run.start)
+        assertEquals(at(7, 17), run.end)
+        assertEquals(at(7, 14), run.peakAt)
+        assertEquals(102.0, run.peak, 0.001)
+        assertNull(NotifyLogic.stretch(hours, at(7, 17), 100.0))
+    }
+
+    @Test fun stretchLooksBelowForAFreeze() {
+        val hours = (0..23).map { at(7, it) to if (it in 4..6) 30.0 - it else 40.0 }
+        val run = NotifyLogic.stretch(hours, at(7, 0), 32.0, below = true)!!
+        assertEquals(24.0, run.peak, 0.001)
+        assertEquals(at(7, 6), run.peakAt)
+    }
+
+    @Test fun aContinuingStretchIsNotNews() {
+        val run = NotifyLogic.Stretch(at(8, 1), at(8, 5), at(8, 2), 50.0)
+        assertTrue(NotifyLogic.stretchIsNew(null, run))
+        assertFalse(NotifyLogic.stretchIsNew(at(8, 0), run))
+        assertTrue(NotifyLogic.stretchIsNew(at(7, 18), run))
     }
 
     // ---- What to wear (matches src/utils/briefing.test.js) ----
@@ -194,8 +292,8 @@ class NotifyLogicTest {
     // ---- Rain starting soon ----
 
     /** Slots every 15 minutes ending at 14:00, 14:15, ...; values are mm. */
-    private fun slots(vararg mm: Double?, snow: Boolean = false) = mm.mapIndexed { i, v ->
-        NotifyLogic.Slot(LocalDateTime.of(2026, 12, 18, 14, 0).plusMinutes(15L * i), v, snow)
+    private fun slots(vararg mm: Double?, kind: NotifyLogic.Kind = NotifyLogic.Kind.RAIN) = mm.mapIndexed { i, v ->
+        NotifyLogic.Slot(LocalDateTime.of(2026, 12, 18, 14, 0).plusMinutes(15L * i), v, kind)
     }
 
     private val now = LocalDateTime.of(2026, 12, 18, 14, 5)
@@ -206,7 +304,7 @@ class NotifyLogicTest {
         assertEquals(LocalDateTime.of(2026, 12, 18, 14, 30), soon.start)
         assertEquals(25L, soon.minutesAway)
         assertEquals(0.8, soon.mm, 0.0001)
-        assertFalse(soon.snow)
+        assertEquals(NotifyLogic.Kind.RAIN, soon.kind)
     }
 
     @Test fun soonIgnoresRainAlreadyFalling() {
@@ -232,7 +330,10 @@ class NotifyLogicTest {
     }
 
     @Test fun soonCarriesSnow() {
-        assertTrue(NotifyLogic.soonRain(slots(0.0, 0.0, 0.4, 0.4, snow = true), now)!!.snow)
+        assertEquals(
+            NotifyLogic.Kind.SNOW,
+            NotifyLogic.soonRain(slots(0.0, 0.0, 0.4, 0.4, kind = NotifyLogic.Kind.SNOW), now)!!.kind,
+        )
     }
 
     @Test fun soonIsNewOnlyForADifferentStart() {
@@ -243,12 +344,38 @@ class NotifyLogicTest {
     }
 
     @Test fun soonWording() {
-        val soon = NotifyLogic.SoonRain(LocalDateTime.of(2026, 12, 18, 14, 30), 23, 0.8, false)
-        assertEquals("Rain in 25 Minutes", NotifyLogic.soonTitle(soon))
+        val soon = NotifyLogic.SoonRain(LocalDateTime.of(2026, 12, 18, 14, 30), 23, 0.8, NotifyLogic.Kind.RAIN)
+        assertEquals("Rain Around 2:30 PM", NotifyLogic.soonTitle(soon))
         assertEquals(
-            "Moderate rain should start around 2:30 PM, going by the next hour's forecast.",
-            NotifyLogic.soonBody(soon, NotifyLogic.clockMinute(soon.start)),
+            "Moderate rain in its first hour, by the latest 15-minute forecast.",
+            NotifyLogic.soonBody(soon, stormsLater = false),
         )
-        assertEquals("Snow Starting Now", NotifyLogic.soonTitle(soon.copy(minutesAway = 2, snow = true)))
+        assertEquals("Snow Around 2:30 PM", NotifyLogic.soonTitle(soon.copy(kind = NotifyLogic.Kind.SNOW)))
+    }
+
+    @Test fun soonFizzlesOnlyWhenTheNextHourIsDry() {
+        assertTrue(NotifyLogic.soonFizzled(slots(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5), now))
+        assertFalse(NotifyLogic.soonFizzled(slots(0.0, 0.0, 0.0, 0.5), now))
+        assertFalse(NotifyLogic.soonFizzled(slots(0.0, 0.5, 0.0, 0.0), now))
+        // No data says nothing.
+        assertFalse(NotifyLogic.soonFizzled(emptyList(), now))
+    }
+
+    @Test fun soonFollowsTheAmountSetting() {
+        val soon = NotifyLogic.SoonRain(now, 10, 0.3, NotifyLogic.Kind.RAIN)
+        assertTrue(NotifyLogic.soonMeets(soon, "any"))
+        assertFalse(NotifyLogic.soonMeets(soon, "moderate"))
+        assertTrue(NotifyLogic.soonMeets(soon.copy(kind = NotifyLogic.Kind.SNOW), "moderate"))
+        assertTrue(NotifyLogic.soonMeets(soon.copy(kind = NotifyLogic.Kind.STORM), "storms"))
+        assertTrue(NotifyLogic.soonMeets(soon.copy(mm = 2.5), "storms"))
+    }
+
+    @Test fun soonBarsKeepLightRainVisible() {
+        val bars = NotifyLogic.soonBars(slots(0.0, 0.0, 0.1, 4.0), now)
+        assertEquals(3, bars.size)
+        assertEquals(0f, bars[0].height)
+        assertEquals(0.08f, bars[1].height)
+        assertEquals(1f, bars[2].height)
+        assertEquals(3, bars[2].level)
     }
 }

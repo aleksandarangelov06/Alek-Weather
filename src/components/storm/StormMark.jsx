@@ -1,4 +1,4 @@
-import { Zap } from 'lucide-react'
+import { StormSign } from './StormSign'
 import './StormMark.css'
 
 // Two rings cut in four by a crosshair. Drawn once dim and once lit; the lit pair only
@@ -12,13 +12,13 @@ export function Rings() {
   )
 }
 
-/** The Storm Center's mark: a bolt, or the storm's own sign, on a radar scope. */
-export function StormMark({ Icon = null, color, still = false }) {
+/** The Storm Center's mark: the storm's own sign, or a bolt, on a radar scope. */
+export function StormMark({ sign, color, still = false }) {
   return (
     <span className={`storm-mark${still ? ' is-still' : ''}`} style={color ? { '--mark': color } : undefined} aria-hidden="true">
       <Rings />
       <span className="storm-mark-lit"><Rings /></span>
-      {Icon ? <Icon className="storm-mark-sign" strokeWidth={2.4} /> : <Zap className="storm-mark-sign" fill="currentColor" strokeWidth={1.5} />}
+      <StormSign kind={sign} className="storm-mark-sign" />
     </span>
   )
 }

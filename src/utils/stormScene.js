@@ -1,12 +1,13 @@
 // Turns an hour of the forecast into the Storm Center's sky and field, every part 0 to 1
 // unless it says otherwise. The picture is the forecast, so nothing here is decoration only.
+import { lyingSnow } from './lyingSnow'
 import { rainAt } from './rainRate'
 import { isoMinutes } from './sunTimes'
 import { RAIN_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 
 const TWILIGHT_MIN = 45     // how long the light takes to go, either side of the horizon
 const LOOM_HOURS = 30       // how far off a storm first shows on the horizon
-const SETTLE_HOURS = 24     // how long new snow whitens the field
+const DEEP_IN = 14          // inches on the ground, from where it looks no deeper
 const CLOUD = { 0: 0.12, 1: 0.3, 2: 0.55, 3: 0.88, 45: 0.8, 48: 0.8 }
 
 const amount = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
@@ -64,14 +65,14 @@ export const SEEN = { rain: 0.005, snow: 0.02 }
 
 /**
  * What an hour of a storm brings, with the other kind too when rain and snow meet:
- * "Steady rain mixed with snow". `hour` is one of the brief's (utils/stormBrief.js).
+ * "Steady rain and snow". `hour` is one of the brief's (utils/stormBrief.js).
  */
 export function hourWords(kind, { value, rain, snow }) {
   if (kind === 'wind' || kind === 'ice') return rateWords(kind, value)
   const [main, other, name] = kind === 'snow' ? [snow, rain, 'rain'] : [rain, snow, 'snow']
   if (amount(other) < SEEN[name]) return rateWords(kind, value)
   if (amount(main) < SEEN[kind === 'snow' ? 'snow' : 'rain']) return rateWord(name, other)
-  return `${rateWord(kind, main)} mixed with ${name}`
+  return `${rateWord(kind, main)} and ${name}`
 }
 
 // ── The scene ──
@@ -87,22 +88,21 @@ function daylight(iso, daily, isDay) {
 }
 
 /**
- * The hour at `i`. `onset` is when the storm starts (naive local time, or null) and `kind`
+ * The hour at `i`, with what falls in the one stamped `falls`. `onset` is when the storm starts (naive local time, or null) and `kind`
  * what it is, for the bank of cloud on the horizon beforehand. `live` is the weather code
  * seen outside right now, which the hour's own forecast can miss.
  */
-export function stormScene({ hourly, daily, i, onset = null, kind = null, live = null }) {
+export function stormScene({ hourly, daily, i, falls = i, onset = null, kind = null, live = null }) {
   const at = (key) => hourly[key]?.[i]
   const code = live ?? at('weather_code') ?? 0
-  const snowRate = amount(at('snowfall'))
-  const rainRate = rainAt(hourly, i)
+  const snowRate = amount(hourly.snowfall?.[falls])
+  const rainRate = rainAt(hourly, falls)
   const gust = amount(at('wind_gusts_10m'))
   const snow = snowRate >= SEEN.snow ? 0.2 + 0.8 * intensity('snow', snowRate) : SNOW_CODES.has(live) ? 0.3 : 0
   const rain = rainRate >= SEEN.rain ? 0.2 + 0.8 * intensity('rain', rainRate) : !snow && RAIN_CODES.has(live) ? 0.3 : 0
   const thunder = THUNDER_CODES.has(code) ? 1 : 0
 
-  let settled = 0
-  for (let k = Math.max(0, i - SETTLE_HOURS); k <= i; k++) settled += amount(hourly.snowfall?.[k])
+  const lying = lyingSnow(hourly, i)
   const away = onset ? (Date.parse(`${onset}:00Z`) - Date.parse(`${hourly.time[i]}:00Z`)) / 3600000 : Infinity
   const loom = away > 0 && away < LOOM_HOURS ? 0.25 + 0.75 * (1 - away / LOOM_HOURS) : 0
   const seen = at('visibility')
@@ -118,7 +118,15 @@ export function stormScene({ hourly, daily, i, onset = null, kind = null, live =
     loom,
     farThunder: loom && kind === 'thunder' ? loom : 0,
     fog: clamp(Math.max(Number.isFinite(seen) ? 1 - seen / 6500 : 0, wet * 0.3)) * 0.9,
-    ground: clamp(Math.max(settled / 1.5, amount(at('snow_depth')) / 0.15)),
+    // Lying snow: how white the ground, roofs and trees are, how high it's piled, how drifted, how wet.
+    ground: clamp(lying.ground / 1.5) ** 0.6,
+    roof: clamp(lying.roof / 1.2) ** 0.6,
+    trees: clamp(lying.trees),
+    pile: clamp(lying.ground / DEEP_IN) ** 0.75, // the first few inches show most
+    blown: lying.blown,
+    slush: lying.slush,
+    funnel: 0, // a tornado, and whether it's on the ground: only a warning says so (warningScene.js)
+    touch: 0,
     gust,                                 // mph
     wind: amount(at('wind_speed_10m')),   // mph
   }

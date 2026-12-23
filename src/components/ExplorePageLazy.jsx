@@ -12,12 +12,14 @@ export function ExplorePage(props) {
     <div
       className="chunk-error chunk-error--page"
       role="alert"
-      style={{ position: 'fixed', inset: 0, zIndex: 850, display: 'grid', placeContent: 'center', background: 'var(--bg)' }}
+      style={props.page
+        ? { minHeight: '50vh', display: 'grid', placeContent: 'center' }
+        : { position: 'fixed', inset: 0, zIndex: 850, display: 'grid', placeContent: 'center', background: 'var(--bg)' }}
     >
       <p className="chunk-error-text">Explore couldn&apos;t load.</p>
       <div className="chunk-error-actions">
         <RetryButton retry={retry} attempts={attempts} />
-        <button type="button" className="chunk-error-btn chunk-error-btn--secondary" onClick={props.onClose}>Close</button>
+        {!props.page && <button type="button" className="chunk-error-btn chunk-error-btn--secondary" onClick={props.onClose}>Close</button>}
       </div>
     </div>
   )

@@ -37,7 +37,7 @@
 }
 
 :root[data-shell="mobile"][data-platform] .app.sky-active :is(
-  .app-header .header-icon-btn, .app-header .settings-btn, .app-header .header-now, .app-header .header-now-wrap, .app-header .header-now-tail,
+  .app-header .header-icon-btn, .app-header .settings-btn, .app-header .header-now, .app-header .header-now-wrap,
   .current-card .fav-btn, .current-card .save-btn
 ) {
   color: rgba(255, 255, 255, 0.94);
@@ -151,13 +151,9 @@
 }
 :root[data-shell="mobile"] .header-now-box .header-now-unit {
   display: inline-block;
-  font-size: 0.55em;
   font-weight: 500;
   letter-spacing: 0;
   vertical-align: top;
-  position: relative;
-  top: 0.1em;
-  margin-left: 0.08em;
   transform-origin: 0 0;
 }
 /* The stand-in reading only sizes the pill. */
@@ -241,6 +237,20 @@
 }
 @keyframes appPlaceOut {
   to { opacity: 0; }
+}
+
+/* With two columns: beside the search button, over the left one. It is no wider than that
+   column, so the forecast never scrolls under it. */
+:root[data-shell="mobile"] .app-header--wide .app-title-wrapper {
+  justify-content: flex-start;
+}
+:root[data-shell="mobile"] .app-header--wide .app-place-slot {
+  max-width: 336px;  /* the 380px column, less the button */
+}
+:root[data-shell="mobile"] .app-header--wide .app-place {
+  align-items: flex-start;
+  padding: 2px 0 2px 14px;
+  text-align: left;
 }
 
 .ss-here {
@@ -345,19 +355,8 @@
   font-family: var(--font);
 }
 
-:root[data-shell="mobile"] .app .card:not(.current-card):not(.settings-card):not(.settings-inline):not(.settings-pill) .section-label {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.9px;
-}
-
-:root[data-shell="mobile"][data-platform]:not([data-platform="android"]) .app.sky-active .card:not(.current-card):not(.settings-card):not(.settings-inline):not(.settings-pill):not(.radar-expanded) .section-label {
-  color: rgba(255, 255, 255, 0.7);
-}
-
 :root[data-shell="mobile"]:not([data-platform="android"]) .app:has(.settings-page.settled):not(:has(.settings-page.peeking)) .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline),
-:root[data-shell="mobile"] .app:has(.radar-expanded):not(:has(.radar-iris--on)) .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline):not(.radar-expanded),
-:root[data-shell="mobile"]:not([data-platform="android"]) .app.sky-active .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline):has(> .detail-cover:not(.detail-cover--settled)) {
+:root[data-shell="mobile"] .app:has(.radar-expanded):not(:has(.radar-iris--on)) .card:not(.current-card):not(.settings-card):not(.settings-pill):not(.settings-inline):not(.radar-expanded) {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
@@ -372,17 +371,12 @@
 :root[data-theme="light"][data-shell="mobile"][data-platform="ios"] .app.sky-active.sky-tone-light .radar-play-circle:not(.radar-expanded *) {
   color: #64748b;
 }
-/* The header's and the hero's round buttons: the cards' dark glass, white icons. */
-:root[data-theme="light"][data-shell="mobile"][data-platform="ios"] .app.sky-active.sky-tone-light :is(.app-header, .current-card) {
+/* The header's and the hero's round buttons, and the Details pills: the cards' dark glass,
+   white words and icons. */
+:root[data-theme="light"][data-shell="mobile"][data-platform="ios"] .app.sky-active.sky-tone-light :is(.app-header, .current-card, .details-list) {
   --icon-circle-bg: rgb(8 26 56 / calc(0.34 - 0.14 * var(--card-glass-t, 0)));
   --icon-circle-press: rgb(8 26 56 / calc(0.5 - 0.14 * var(--card-glass-t, 0)));
   --icon-circle-ring: rgba(255, 255, 255, 0.16);
-}
-:root[data-theme="light"][data-shell="mobile"][data-platform="ios"]:not([data-layout="connected"]) .app.sky-active.sky-tone-light .card:not(.current-card):not(.settings-card):not(.settings-inline):not(.settings-pill):not(.radar-expanded) {
-  --card-glass-fill: rgb(8 26 56 / calc(0.3 - 0.16 * var(--card-glass-t, 0)));
-  --glass-tint: 0;
-  --glass-rim: rgba(255, 255, 255, 0.12);
-  --card-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme])[data-shell="mobile"][data-platform="ios"] .app.sky-active.sky-tone-light {
@@ -395,17 +389,12 @@
   :root:not([data-theme])[data-shell="mobile"][data-platform="ios"] .app.sky-active.sky-tone-light .radar-play-circle:not(.radar-expanded *) {
     color: #64748b;
   }
-  /* The header's and the hero's round buttons: the cards' dark glass, white icons. */
-  :root:not([data-theme])[data-shell="mobile"][data-platform="ios"] .app.sky-active.sky-tone-light :is(.app-header, .current-card) {
+  /* The header's and the hero's round buttons, and the Details pills: the cards' dark glass,
+   white words and icons. */
+  :root:not([data-theme])[data-shell="mobile"][data-platform="ios"] .app.sky-active.sky-tone-light :is(.app-header, .current-card, .details-list) {
     --icon-circle-bg: rgb(8 26 56 / calc(0.34 - 0.14 * var(--card-glass-t, 0)));
     --icon-circle-press: rgb(8 26 56 / calc(0.5 - 0.14 * var(--card-glass-t, 0)));
     --icon-circle-ring: rgba(255, 255, 255, 0.16);
-  }
-  :root:not([data-theme])[data-shell="mobile"][data-platform="ios"]:not([data-layout="connected"]) .app.sky-active.sky-tone-light .card:not(.current-card):not(.settings-card):not(.settings-inline):not(.settings-pill):not(.radar-expanded) {
-    --card-glass-fill: rgb(8 26 56 / calc(0.3 - 0.16 * var(--card-glass-t, 0)));
-    --glass-tint: 0;
-    --glass-rim: rgba(255, 255, 255, 0.12);
-    --card-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 }
 
@@ -429,9 +418,6 @@
   --md-on-surface-variant: rgba(255, 255, 255, 0.78);
   --md-outline: rgba(255, 255, 255, 0.3);
 }
-:root[data-shell="mobile"][data-platform="android"] .app.sky-active .card:not(.current-card):not(.settings-card):not(.settings-inline):not(.settings-pill):not(.radar-expanded) .section-label {
-  color: rgba(255, 255, 255, 0.7);
-}
 
 :root[data-shell="mobile"][data-platform="android"]:is([data-theme], :not([data-theme])) .app.sky-active {
   --icon-circle-bg: color-mix(in srgb, var(--sky-card-deep, #2d3f55) var(--md-card-alpha), transparent);
@@ -452,7 +438,7 @@
     background-image: linear-gradient(rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.07));
   }
 }
-:root[data-shell="mobile"][data-platform="android"] .app.sky-active :is(.app-header .header-icon-btn, .app-header .settings-btn, .app-header .header-now, .app-header .header-now-wrap, .app-header .header-now-tail) {
+:root[data-shell="mobile"][data-platform="android"] .app.sky-active :is(.app-header .header-icon-btn, .app-header .settings-btn, .app-header .header-now, .app-header .header-now-wrap) {
   color: rgba(255, 255, 255, 0.94);
   background-image: linear-gradient(rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.07));
   filter: none;
@@ -487,19 +473,21 @@ a.apk-download-btn {
   backdrop-filter: none;
 }
 
-:root[data-shell="mobile"][data-layout="connected"] .weather-content :is(.weather-left > .card, .sortable-block > .card, .sortable-block .radar-card):not(.current-card):not(.radar-expanded):not(.radar-fill) {
+/* The forecast is one sheet: no card has a fill of its own. [data-platform] is always set;
+   it's in these rules to outrank the card styles above. */
+:root[data-shell="mobile"][data-platform] .weather-content :is(.weather-left > .card, .sortable-block > .card, .sortable-block .radar-card):not(.current-card):not(.radar-expanded):not(.radar-fill) {
   background: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   margin-bottom: 0;
 }
-:root[data-shell="mobile"][data-layout="connected"] .weather-content .current-card {
+:root[data-shell="mobile"][data-platform] .weather-content .current-card {
   background: transparent;
   box-shadow: none;
   margin-bottom: 0;
 }
 
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active :is(.weather-content, .detail-page) {
+:root[data-shell="mobile"][data-platform] .app.sky-active :is(.weather-content, .detail-page) {
   --connected-tile: color-mix(in srgb,
     color-mix(in srgb, var(--sky-card-deep, #2d3f55) 93%, #fff)
     calc(100% - 50% * var(--card-glass-t, 0)), transparent);
@@ -508,28 +496,28 @@ a.apk-download-btn {
   --connected-icon-lift: drop-shadow(0 1px 3px rgb(0 0 0 / 0.35));
 }
 
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active .weather-content :is(.detail-card:not(.detail-expand-tile--active), .aqi-pollutant) {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content :is(.detail-card:not(.detail-expand-tile--active), .aqi-pollutant) {
   background: var(--connected-tile);
 }
-:root[data-shell="mobile"][data-layout="connected"][data-platform] .app.sky-active .weather-right > .card:is(.reorder-row, .reorder-removed, .reorder-btn) {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-right > .card:is(.reorder-row, .reorder-removed) {
   background: var(--connected-tile) !important;
 }
 
-:root[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active .weather-content :is(.detail-card:not(.detail-expand-tile--active), .aqi-pollutant, .card--daily .daily-low, .card--daily .daily-high),
-:root[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active .weather-right > .card:is(.reorder-row, .reorder-removed, .reorder-btn) {
+:root[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active .weather-content :is(.detail-card:not(.detail-expand-tile--active), .aqi-pollutant, .card--daily .daily-low, .card--daily .daily-high),
+:root[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active .weather-right > .card:is(.reorder-row, .reorder-removed) {
   background: var(--icon-circle-bg) !important;
   border: 1px solid var(--icon-circle-ring);
   box-shadow: var(--icon-circle-shadow);
   -webkit-backdrop-filter: blur(12px) saturate(1.3) !important;
   backdrop-filter: blur(12px) saturate(1.3) !important;
 }
-:root[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active .weather-content :is(.aqi-pollutant, .card--daily .daily-low, .card--daily .daily-high) {
+:root[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active .weather-content :is(.aqi-pollutant, .card--daily .daily-low, .card--daily .daily-high) {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-:root[data-theme="light"][data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light :is(
+:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light :is(
   .weather-content :is(.alert-row, .detail-card:not(.detail-expand-tile--active), .aqi-pollutant, .card--daily .daily-low, .card--daily .daily-high),
-  .weather-right > .card:is(.reorder-row, .reorder-removed, .reorder-btn),
+  .weather-right > .card:is(.reorder-row, .reorder-removed),
   .detail-page :is(.day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .storm-week-hours, .alert-page-action, .alert-page-panel),
   .detail-page--details :is(:is(.detail-chart, .aqi-scale):not(.detail-section *), .detail-section:not(.hour-section):not(:has(.storm-week)))
 ) {
@@ -559,15 +547,15 @@ a.apk-download-btn {
   -webkit-backdrop-filter: blur(12px) saturate(1.3) !important;
   backdrop-filter: blur(12px) saturate(1.3) !important;
 }
-:root[data-theme="light"][data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content .alert-row {
+:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content .alert-row {
   background:
     linear-gradient(color-mix(in srgb, var(--glance-c) 14%, transparent), color-mix(in srgb, var(--glance-c) 14%, transparent)),
     var(--icon-circle-bg) !important;
 }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme])[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light :is(
+  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light :is(
     .weather-content :is(.alert-row, .detail-card:not(.detail-expand-tile--active), .aqi-pollutant, .card--daily .daily-low, .card--daily .daily-high),
-    .weather-right > .card:is(.reorder-row, .reorder-removed, .reorder-btn),
+    .weather-right > .card:is(.reorder-row, .reorder-removed),
     .detail-page :is(.day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .storm-week-hours, .alert-page-action, .alert-page-panel),
     .detail-page--details :is(:is(.detail-chart, .aqi-scale):not(.detail-section *), .detail-section:not(.hour-section):not(:has(.storm-week)))
   ) {
@@ -597,91 +585,91 @@ a.apk-download-btn {
     -webkit-backdrop-filter: blur(12px) saturate(1.3) !important;
     backdrop-filter: blur(12px) saturate(1.3) !important;
   }
-  :root:not([data-theme])[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content .alert-row {
+  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content .alert-row {
     background:
       linear-gradient(color-mix(in srgb, var(--glance-c) 14%, transparent), color-mix(in srgb, var(--glance-c) 14%, transparent)),
       var(--icon-circle-bg) !important;
   }
 }
 
-:root[data-theme="light"][data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content .card:not(.current-card):not(.radar-expanded) .section-label {
+:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content .card:not(.current-card):not(.radar-expanded) .section-label {
   color: rgb(255 255 255 / 0.95);
 }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme])[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content .card:not(.current-card):not(.radar-expanded) .section-label {
+  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content .card:not(.current-card):not(.radar-expanded) .section-label {
     color: rgb(255 255 255 / 0.95);
   }
 }
 
-:root[data-theme="light"][data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light :is(
+:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light :is(
   .weather-content .card--daily .daily-precip-badge,
   .detail-page .detail-summary-val > span
 ) {
   color: #fff !important;
 }
-:root[data-theme="light"][data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page {
+:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page {
   --text-secondary: rgb(255 255 255 / 0.9);
   --text-tertiary: rgb(255 255 255 / 0.82);
 }
-:root[data-theme="light"][data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page .detail-page-scroll {
+:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page .detail-page-scroll {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.22), 0 1px 12px rgb(0 0 0 / 0.18);
 }
-:root[data-theme="light"][data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page :is(.hour-section, .detail-section:has(.storm-week)) > .detail-section-label {
+:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page :is(.hour-section, .detail-section:has(.storm-week)) > .detail-section-label {
   color: rgb(255 255 255 / 0.95);
 }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme])[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light :is(
+  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light :is(
     .weather-content .card--daily .daily-precip-badge,
     .detail-page .detail-summary-val > span
   ) {
     color: #fff !important;
   }
-  :root:not([data-theme])[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page {
+  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page {
     --text-secondary: rgb(255 255 255 / 0.9);
     --text-tertiary: rgb(255 255 255 / 0.82);
   }
-  :root:not([data-theme])[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page .detail-page-scroll {
+  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page .detail-page-scroll {
     text-shadow: 0 1px 3px rgb(0 0 0 / 0.22), 0 1px 12px rgb(0 0 0 / 0.18);
   }
-  :root:not([data-theme])[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page :is(.hour-section, .detail-section:has(.storm-week)) > .detail-section-label {
+  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .detail-page :is(.hour-section, .detail-section:has(.storm-week)) > .detail-section-label {
     color: rgb(255 255 255 / 0.95);
   }
 }
 
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active .weather-content .card:not(.current-card):not(.radar-expanded) {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content .card:not(.current-card):not(.radar-expanded) {
   text-shadow: var(--connected-text-shadow);
 }
 /* Not on the map: its labels and controls sit on surfaces of their own. */
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active .weather-content .radar-map-wrap {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content .radar-map-wrap {
   text-shadow: none;
 }
 
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active .weather-content .card--daily .daily-precip-badge {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content .card--daily .daily-precip-badge {
   text-shadow: var(--connected-value-shadow);
 }
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active .weather-content .card--daily .daily-precip-badge {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content .card--daily .daily-precip-badge {
   color: color-mix(in srgb, var(--accent) 30%, var(--text-primary));
 }
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active .weather-content .card--daily .daily-icon .weather-icon-line {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content .card--daily .daily-icon .weather-icon-line {
   filter: var(--connected-icon-lift);
 }
 
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active .weather-content .hourly-tl-bar {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content .hourly-tl-bar {
   background-color: var(--connected-tile);
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
 }
-:root[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .app.sky-active .weather-content .hourly-tl-bar {
+:root[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active .weather-content .hourly-tl-bar {
   background-color: var(--icon-circle-bg);
   box-shadow: 0 0 0 1px var(--icon-circle-ring), var(--icon-circle-shadow);
 }
 
 /* Hourly values. */
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active .weather-content :is(.card--daily .daily-low, .card--daily .daily-high) {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content :is(.card--daily .daily-low, .card--daily .daily-high) {
   background: var(--connected-tile);
   box-shadow: none;
   text-shadow: none;
 }
-:root[data-shell="mobile"][data-layout="connected"] .app.sky-active .weather-content .hourly-tl-chip.is-on {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content .hourly-tl-chip.is-on {
   border-color: #fff;
   background: #fff;
   /* The sky's own deep tone, so the label reads as cut out of the white. */
@@ -690,41 +678,37 @@ a.apk-download-btn {
 }
 
 @media (max-width: 767px) {
-  :root[data-shell="mobile"][data-layout="connected"] .app-grid:has(.weather-left) {
+  :root[data-shell="mobile"][data-platform] .app-grid:has(.weather-left) {
     padding-left: max(4px, var(--sa-left));
     padding-right: max(4px, var(--sa-right));
   }
 }
 
-:root[data-shell="mobile"][data-layout="connected"] .sortable-block .radar-card:not(.radar-expanded):not(.radar-fill) .radar-header {
+:root[data-shell="mobile"][data-platform] .sortable-block .radar-card:not(.radar-expanded):not(.radar-fill) .radar-header {
   padding: 20px 20px 10px;
 }
-:root[data-shell="mobile"][data-layout="connected"] .sortable-block .radar-card:not(.radar-expanded):not(.radar-fill) .radar-map-wrap {
+:root[data-shell="mobile"][data-platform] .sortable-block .radar-card:not(.radar-expanded):not(.radar-fill) .radar-map-wrap {
   margin: 0 20px 20px;
 }
 
 @media (min-width: 1100px) {
-  :root[data-shell="mobile"][data-layout="connected"] .app.sky-active .current-card {
+  :root[data-shell="mobile"][data-platform] .app.sky-active .current-card {
     --text-primary: #fff;
     --text-secondary: rgba(255, 255, 255, 0.85);
     --text-tertiary: rgba(255, 255, 255, 0.74);
   }
 }
 
-:root[data-shell="mobile"][data-layout="connected"] .weather-right > .card:is(.reorder-row, .reorder-removed, .reorder-btn) {
+:root[data-shell="mobile"][data-platform] .weather-right > .card:is(.reorder-row, .reorder-removed) {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   margin-left: 20px;
   margin-right: 20px;
 }
-:root[data-shell="mobile"][data-layout="connected"] .weather-right > .card.reorder-btn {
-  width: calc(100% - 40px);
-  margin-top: 4px;
-}
-:root[data-shell="mobile"][data-layout="connected"][data-platform="ios"] .weather-right > .card:is(.reorder-row, .reorder-removed, .reorder-btn) {
+:root[data-shell="mobile"][data-platform][data-platform="ios"] .weather-right > .card:is(.reorder-row, .reorder-removed) {
   background: color-mix(in srgb, var(--ios-tile-tint) var(--ios-tile-alpha), transparent) !important;
 }
-:root[data-shell="mobile"][data-layout="connected"][data-platform="android"] .weather-right > .card:is(.reorder-row, .reorder-removed, .reorder-btn) {
+:root[data-shell="mobile"][data-platform][data-platform="android"] .weather-right > .card:is(.reorder-row, .reorder-removed) {
   background: var(--md-surface-container-high) !important;
 }
 

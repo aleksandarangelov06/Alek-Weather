@@ -12,6 +12,9 @@ import { initialPlatformTheme } from './utils/platformTheme.js'
 import { loadWebShell } from './components/web/webShellChunk.js'
 import { keepBootStage, rememberBootLook } from './utils/bootStage.js'
 import { offerWebUpdate } from './utils/webUpdate.js'
+import { installSampleForecast } from './utils/sampleForecast.js'
+
+if (import.meta.env.DEV) installSampleForecast()
 
 const opensInWeb = initialPlatformTheme() === 'web'
 // Set before the first paint, so Default's type and colors don't flash in after the Android look.

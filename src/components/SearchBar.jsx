@@ -1,15 +1,21 @@
-import { useState, useRef, useEffect } from 'react'
+import { memo, useState, useRef, useEffect } from 'react'
 import { Search, MapPin, X, Clock, Bookmark, House, Compass } from 'lucide-react'
 import { sameCity } from '../utils/location'
 import { PlaceGlance } from './PlaceRows'
 import { useSearchConditions } from '../hooks/useSearchConditions'
 import { placeKey } from '../hooks/placeConditions'
 
-export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocation, onExplore, onClear, onActivate, autoFocus, initialQuery, recents, onRemoveRecent, isSaved, isHome, children }) {
+// The box's rows. Once it closes they stay as they last were while it leaves.
+const HeldRows = memo(({ children }) => children, (prev, next) => !next.open)
+
+// `bounce`: the box under the bar leaves with an animation (search-box-out, in the web
+// styles) instead of at once.
+export function SearchBar({ bounce = false, unit = 'F', onSearch, results, onSelect, onUseLocation, onExplore, onClear, onActivate, autoFocus, initialQuery, recents, onRemoveRecent, isSaved, isHome, children }) {
   const [query, setQuery] = useState(initialQuery ?? '')
   const [open, setOpen] = useState(!!initialQuery)
   const [pendingSearch, setPendingSearch] = useState(false)
   const timerRef = useRef(null)
+  const blurTimerRef = useRef(null)
   const inputRef = useRef(null)
 
   useEffect(() => {
@@ -44,10 +50,15 @@ export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocati
     onSelect(city)
   }
 
-  useEffect(() => () => clearTimeout(timerRef.current), [])
+  useEffect(() => () => {
+    clearTimeout(timerRef.current)
+    clearTimeout(blurTimerRef.current)
+  }, [])
 
   const hasQuery = query.trim().length > 0
-  const showDropdown = open
+  const [boxUp, setBoxUp] = useState(open)
+  if (open && !boxUp) setBoxUp(true)
+  const showDropdown = open || (bounce && boxUp)
 
   const dedupedResults = results.reduce((acc, city) => {
     if (!acc.some(c => sameCity(c, city))) acc.push(city)
@@ -68,8 +79,11 @@ export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocati
           placeholder="Search for a city..."
           value={query}
           onChange={handleChange}
-          onFocus={() => { setOpen(true); onActivate?.() }}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onFocus={() => { clearTimeout(blurTimerRef.current); setOpen(true); onActivate?.() }}
+          onBlur={() => {
+            clearTimeout(blurTimerRef.current)
+            blurTimerRef.current = setTimeout(() => setOpen(false), 150)
+          }}
           autoComplete="off"
         />
         {query && (
@@ -80,7 +94,13 @@ export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocati
       </div>
 
       {showDropdown && (
-        <div className="search-dropdown" onMouseDown={(e) => e.preventDefault()}>
+        <div
+          className={`search-dropdown${open ? '' : ' is-leaving'}`}
+          inert={!open}
+          onMouseDown={(e) => e.preventDefault()}
+          onAnimationEnd={(e) => { if (!open && e.animationName === 'search-box-out') setBoxUp(false) }}
+        >
+          <HeldRows open={open}>
           <button className="dropdown-item location-item" onMouseDown={onUseLocation}>
             <MapPin size={15} />
             <span>Use my location</span>
@@ -131,7 +151,7 @@ export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocati
                 <span className="city-sub">
                   {[city.admin1, city.country].filter(Boolean).join(', ')}
                 </span>
-                <PlaceGlance glance={glances[placeKey(city)]} unit={unit} />
+                <PlaceGlance glance={glances[placeKey(city)]} unit={unit} wait />
                 {home && <House size={14} className="dropdown-saved-icon" aria-label="Home" />}
                 {saved && <Bookmark size={14} className="dropdown-saved-icon" aria-label="Saved" />}
               </button>
@@ -140,6 +160,7 @@ export function SearchBar({ unit = 'F', onSearch, results, onSelect, onUseLocati
           {hasQuery && results.length === 0 && !pendingSearch && (
             <div className="dropdown-empty">No results found</div>
           )}
+          </HeldRows>
         </div>
       )}
     </div>

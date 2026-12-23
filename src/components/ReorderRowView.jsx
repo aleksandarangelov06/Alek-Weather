@@ -2,20 +2,22 @@ import { GripVertical, Minus } from 'lucide-react'
 import { blockMeta } from './blockMeta'
 
 // `meta` names a row and gives its icon: the forecast's cards by default.
-// `variant` 'tile' draws it as a square for a grid of them (Settings > Tiles > Details),
-// with the remove button on its corner.
+// `variant` 'tile' draws it as a cell in a grid of them (Settings > Tiles > Details),
+// by name alone, like the Details card's own rows.
 export function ReorderRowView({ id, onRemove, rowRef, handleRef, handleProps, style, dragging = false, meta = blockMeta, variant = 'row' }) {
-  const { label, Icon } = meta(id)
+  const { label, Icon, note } = meta(id)
   if (variant === 'tile') {
     return (
       <div
         ref={rowRef}
-        className={`card reorder-tile${dragging ? ' reorder-tile--dragging' : ''}`}
+        className={`reorder-tile${dragging ? ' reorder-tile--dragging' : ''}`}
         style={style}
       >
         <div className="reorder-tile-handle" ref={handleRef} {...handleProps}>
-          <Icon size={22} className="reorder-row-icon" aria-hidden="true" />
-          <span className="reorder-tile-label">{label}</span>
+          <span className="reorder-tile-label">
+            {label}
+            {note && <span className="reorder-tile-note">{note}</span>}
+          </span>
         </div>
         {/* Outside the handle, so tapping it can never start a drag. */}
         {onRemove && (

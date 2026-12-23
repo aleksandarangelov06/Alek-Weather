@@ -43,6 +43,8 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
     let lead = DOCK_LEAD_PX
     let tempRatio = 1
     let unitFrom = 1
+    let unitX = 0
+    let unitY = 0
     let raf = 0
     let docked = null
     let lastP = -1
@@ -51,11 +53,9 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
     let pillInk = ''
     let lastInk = null
 
-    const spaceUnit = space?.querySelector('.header-now-unit')
     const heroUnit = heroTemp.querySelector('.current-temp-unit')
-    // The flying reading wears the hero's own look (ink, glow, spacing, where the unit
-    // sits), so the hand-off between the two is invisible. Spacing and offsets go over
-    // in em, so they shrink with it on the way up.
+    // The flying reading wears the hero's own look (ink, glow, spacing), so the hand-off
+    // between the two is invisible. Spacing goes over in em, so it shrinks on the way up.
     const copyLook = () => {
       const cs = getComputedStyle(heroTemp)
       const size = parseFloat(cs.fontSize) || 1
@@ -80,15 +80,6 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
       flyTemp.style.textShadow = cs.textShadow === 'none'
         ? ''
         : cs.textShadow.replace(/(-?[\d.]+)px/g, (_, n) => `${n / k}px`)
-      if (heroUnit) {
-        const us = getComputedStyle(heroUnit)
-        const uSize = parseFloat(us.fontSize) || 1
-        for (const el of [flyUnit, spaceUnit]) {
-          if (!el) continue
-          el.style.top = `${(parseFloat(us.top) || 0) / uSize}em`
-          el.style.marginLeft = `${(parseFloat(us.marginLeft) || 0) / uSize}em`
-        }
-      }
     }
 
     const measure = () => {
@@ -99,9 +90,14 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
       const cs = getComputedStyle(heroTemp)
       tempRatio = parseFloat(cs.fontSize) / (parseFloat(getComputedStyle(flyTemp).fontSize) || 1)
       if (heroUnit && flyUnit) {
-        const heroShare = parseFloat(getComputedStyle(heroUnit).fontSize) / parseFloat(cs.fontSize)
+        const us = getComputedStyle(heroUnit)
+        const heroShare = parseFloat(us.fontSize) / parseFloat(cs.fontSize)
         const pillShare = parseFloat(getComputedStyle(flyUnit).fontSize) / parseFloat(getComputedStyle(flyTemp).fontSize)
         unitFrom = heroShare / (pillShare || 1)
+        // Small and raised beside the hero, full size and level in the pill: it leaves from
+        // the hero's offsets, taken here in the flying copy's own scale.
+        unitX = (parseFloat(us.marginLeft) || 0) / (tempRatio || 1)
+        unitY = (parseFloat(us.top) || 0) / (tempRatio || 1)
       }
     }
 
@@ -126,7 +122,7 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
         const tx = box.left + flyTemp.offsetLeft
         const ty = box.top + flyTemp.offsetTop + flyTemp.offsetHeight / 2
         const ts = tempRatio + (1 - tempRatio) * e
-        unitT = `scale(${unitFrom + (1 - unitFrom) * e})`
+        unitT = `translate(${unitX * (1 - e)}px, ${unitY * (1 - e)}px) scale(${unitFrom + (1 - unitFrom) * e})`
         tempT = `translate(${(ht.left - tx) * (1 - e)}px, ${(ht.top + ht.height / 2 - ty) * (1 - e)}px) scale(${ts})`
 
         // The icon: centre onto centre, the glyph's own size onto the pill's.

@@ -13,11 +13,12 @@ const TIMEOUT_MS = 6000
 
 const cache = new Map() // placeKey → { at, glance }
 
-function known(place) {
+/** What the app already knows of the weather at `place`, if it's recent: { temp, code, isDay }, or null. */
+export function known(place) {
   const own = cache.get(placeKey(place))
   if (own && Date.now() - own.at < TTL) return own.glance
   const full = freshConditions(place)
-  return full ? { temp: full.temp, code: full.code, isDay: full.isDay } : null
+  return full ? { temp: full.temp, code: full.code, isDay: full.isDay, severe: full.severe } : null
 }
 
 /** `places` are the results on screen. Returns placeKey → { temp (°F), code, isDay }. */

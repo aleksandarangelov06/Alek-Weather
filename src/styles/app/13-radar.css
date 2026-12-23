@@ -253,74 +253,9 @@
   pointer-events: none;
 }
 
-.radar-sweep {
-  --sweep: 59, 130, 246;
-  --d: calc(2 * (100cqw + 100cqh));
-  position: absolute;
-  inset: 0;
-  z-index: 460;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  pointer-events: none;
-  container-type: size;
-  /* Held back a beat, so a placeholder that is gone at once never flashes. */
-  animation: radar-sweep-in 0.3s ease 0.2s backwards;
-  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
-}
-@supports (width: hypot(1px, 1px)) {
-  .radar-sweep { --d: calc(2 * hypot(100cqw, 100cqh) + 6px); }
-}
-.radar-sweep--now {
-  animation: none;
-}
-.radar-sweep--done {
-  opacity: 0;
-  visibility: hidden;
-}
-@keyframes radar-sweep-in {
-  from { opacity: 0; }
-}
-
-.radar-sweep-rotor {
-  position: absolute;
-  left: calc(50% - var(--d) / 2);
-  top: calc(50% - var(--d) / 2);
-  width: var(--d);
-  height: var(--d);
-  translate: var(--sweep-dx, 0px) var(--sweep-dy, 0px);
-  border-radius: 50%;
-  will-change: transform;
-}
-/* The trail, drawn once into a small canvas and stretched over the rotor. */
-.radar-sweep-beam {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-/* The leading edge: a bright line from the location, fading out on the way to the
-   rim along with the trail (FADE_STOPS in RadarSweep.jsx; the line is the radius). */
-.radar-sweep-rotor::after {
-  content: '';
-  position: absolute;
-  left: calc(50% - 1px);
-  top: 0;
-  width: 2px;
-  height: 50%;
-  border-radius: 1px;
-  background: linear-gradient(to top,
-    rgba(var(--sweep), 0.95) 0%,
-    rgba(var(--sweep), 0.95) 16%,
-    rgba(var(--sweep), 0.6) 30%,
-    rgba(var(--sweep), 0.22) 42%,
-    rgba(var(--sweep), 0) 54%);
-}
-
-.radar-sweep-dot {
+.radar-backdrop-dot {
   position: relative;
-  /* With the beam's pivot, wherever the map has the location (RadarSweep's anchorRef). */
-  translate: var(--sweep-dx, 0px) var(--sweep-dy, 0px);
+  z-index: 1;
   width: 12px;
   height: 12px;
   box-sizing: border-box;
@@ -332,8 +267,8 @@
 
 /* ── While the radar loads: the redesign's map sketch with a storm crossing it, over
       the map until the base map is in. Tinted from the play button, so it follows the theme
-      (Material's secondary container on Android, the accent elsewhere). Under the beam
-      (460), over the rain (450) and the map's panes. ── */
+      (Material's secondary container on Android, the accent elsewhere). Over the rain
+      (450) and the map's panes. ── */
 .radar-backdrop {
   --rbd-base: var(--md-secondary-container, var(--accent));
   --rbd-ink: var(--md-on-secondary-container, var(--text-primary));
@@ -391,21 +326,7 @@
   height: 100%;
   color: var(--rbd-ink);
 }
-.radar-backdrop .radar-sweep-dot { z-index: 1; }
 @keyframes rbd-ring { to { stroke-dashoffset: -14; } }
 @media (prefers-reduced-motion: reduce) {
   .radar-backdrop-rings circle { animation: none; }
-}
-
-/* The angle of the radar pane's mask while the beam paints the first frame in
-   (startReveal in WeatherRadar). Registered so it animates as an angle. */
-@property --reveal {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-/* No motion: RadarSweep doesn't turn the beam; it holds still at the top. */
-@media (prefers-reduced-motion: reduce) {
-  .radar-sweep { animation: none; }
 }

@@ -18,6 +18,9 @@ export function seeded(seed) {
 // Heights are in view heights from the bottom; x is too, from the middle of the view.
 export const hillAt = (x, horizon) => horizon + 0.034 * Math.sin(x * 1.5 + 0.5) + 0.010 * Math.sin(x * 4.1 + 1)
 
+/** How high the snow lies on it, for a `pile` of 0 to 1. */
+export const pileAt = (x, pile) => pile * (0.030 + 0.0065 * Math.sin(x * 7 + 1) + 0.0030 * Math.sin(x * 17 + 2))
+
 /** The waterline: a dune at `spot`, running down to the left. A cold coast has a headland. */
 export function shoreAt(x, horizon, spot, warm) {
   const t = x - spot
@@ -54,6 +57,8 @@ export function lightOn(now, { w, h, horizon, time, sway }) {
     },
     /** The hill's height on the screen, in px from the top, at `px` across. */
     hill: (px) => h * (1 - hillAt((px - w / 2) / h, horizon)),
+    /** The top of the snow on it, the same way. */
+    snowTop: (px) => h * (1 - hillAt((px - w / 2) / h, horizon) - pileAt((px - w / 2) / h, now.pile)),
   }
 }
 
@@ -69,7 +74,7 @@ export function keptLayer(top, bottom, paint) {
     const { w, h } = env
     const dpr = onto.getTransform().a
     const step = (v) => Math.round(v * 50)
-    const key = [w, h, dpr, step(env.day), step(env.dark), step(env.cloud), step(env.fog), step(env.ground)].join()
+    const key = [w, h, dpr, step(env.day), step(env.dark), step(env.cloud), step(env.fog), step(env.ground), step(env.roof)].join()
     if (key !== drawn) {
       drawn = key
       canvas.width = Math.round(w * dpr)

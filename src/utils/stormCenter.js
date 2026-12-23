@@ -31,6 +31,11 @@ const snowScore = (table, inches, tolerance) => scale(table.map(([x, y]) => [x *
 const POINT_WARNING = /tornado|severe thunderstorm|flash flood|extreme wind|snow squall|dust storm/i
 const ZONE_FLOOR = [30, 22, 20, 0]
 
+// The worst kind, happening or about to. Severity alone can't say so: the NWS rates every
+// tornado watch "Extreme" for what could happen, hours before anything has.
+const isExtremeWarning = (props) => alertTier(props) === 0 && props?.severity === 'Extreme'
+const EXTREME_WATCH_FLOOR = 45 // Moderate: be ready
+
 export function isPointAlert(props) {
   return alertTier(props) === 0 && POINT_WARNING.test(props?.event ?? '')
 }
@@ -38,7 +43,8 @@ export function isPointAlert(props) {
 export function alertFloor(props) {
   let floor = ZONE_FLOOR[alertTier(props)]
   if (isPointAlert(props)) floor = /tornado/i.test(props.event) ? 85 : 70
-  if (props?.severity === 'Extreme') floor = Math.max(floor, 80)
+  if (isExtremeWarning(props)) floor = Math.max(floor, 80)
+  else if (props?.severity === 'Extreme' && alertTier(props) === 1) floor = EXTREME_WATCH_FLOOR
   return floor
 }
 
@@ -55,11 +61,12 @@ const STORM_EVENTS = /tornado|severe thunderstorm|thunderstorm warning|hail warn
 export const isStormAlert = (a) => STORM_EVENTS.test(a?.properties?.event ?? '')
 
 const TROPICAL_WARNING = /hurricane|tropical storm|storm surge|typhoon/i
+/** The storm warning in force that everything else gives way to, or null. Never a watch. */
 export function stormCenterAlert(alerts) {
   return sortAlerts(alerts).find((a) => {
     const p = a.properties
     if (!isStormAlert(a)) return false
-    if (isPointAlert(p) || p?.severity === 'Extreme') return true
+    if (isPointAlert(p) || isExtremeWarning(p)) return true
     return alertTier(p) === 0 && TROPICAL_WARNING.test(p?.event ?? '')
   }) ?? null
 }
@@ -75,11 +82,18 @@ export function stormTint(topAlert, eventKind) {
 
 const SEVERITY_RANK = { Extreme: 0, Severe: 1, Moderate: 2, Minor: 3 }
 
-// Most urgent first: by tier, then by NWS severity.
+const notTornado = (a) => (/tornado/i.test(a.properties?.event ?? '') ? 0 : 1)
+const endOf = (a) => Date.parse(a.properties?.ends ?? a.properties?.expires ?? '') || Infinity
+const sooner = (a, b) => { const x = endOf(a), y = endOf(b); return x === y ? 0 : x < y ? -1 : 1 }
+
+// Most urgent first: by tier, a tornado ahead of the rest of its tier, then by NWS severity
+// and by which ends soonest.
 export function sortAlerts(alerts) {
   return [...(alerts ?? [])].sort((a, b) =>
     alertTier(a.properties) - alertTier(b.properties)
-    || (SEVERITY_RANK[a.properties?.severity] ?? 4) - (SEVERITY_RANK[b.properties?.severity] ?? 4))
+    || notTornado(a) - notTornado(b)
+    || (SEVERITY_RANK[a.properties?.severity] ?? 4) - (SEVERITY_RANK[b.properties?.severity] ?? 4)
+    || sooner(a, b))
 }
 
 export const HAZARD_ALERTS = {
@@ -100,7 +114,8 @@ const CALM = 20
 function scoreHours({ weather, ranked, liveCode, start, count, live = true }) {
   const { hourly, current } = weather
   const tolerance = snowTolerance(weather.latitude, weather.elevation)
-  const snowAt = (i) => (Number.isFinite(hourly.snowfall?.[i]) ? hourly.snowfall[i] : 0)
+  // What falls from hour i to the next, which is stamped at the next.
+  const snowAt = (i) => (Number.isFinite(hourly.snowfall?.[i + 1]) ? hourly.snowfall[i + 1] : 0)
   const severeNow = ranked.some((a) =>
     /(severe thunderstorm|tornado) warning/i.test(a.properties?.event ?? ''))
 
@@ -140,7 +155,7 @@ function scoreHours({ weather, ranked, liveCode, start, count, live = true }) {
       code,
       pop: Number.isFinite(pop) ? pop : null,
       gust: Number.isFinite(gust) ? gust : null,
-      snowfall: hourly.snowfall?.[i] ?? 0,
+      snowfall: hourly.snowfall?.[i + 1] ?? 0,
       freezing,
       // The wet part belongs to the snow tile or the rain tile, never both.
       hazard: {
@@ -321,7 +336,8 @@ function settlingSnow({ weather, hours, start }) {
         const d = depthAt(i)
         if (d != null && d > top) top = d
       }
-      settled = top - base
+      // The depth is always the model's, so it can't add more than the forecast has falling.
+      settled = Math.min(top - base, fallen)
     } else {
       settled = span.reduce((sum, h, k) => {
         const g = groundAt(first + k)
@@ -530,6 +546,18 @@ function alertLook(event) {
   return 'storm'
 }
 
+// The sign on the Storm Center's mark (StormSign.jsx) for an alert.
+export function eventSign(event) {
+  if (/tornado/i.test(event)) return 'tornado'
+  if (/hurricane|tropical|typhoon|storm surge/i.test(event)) return 'hurricane'
+  if (/ice storm|freezing/i.test(event)) return 'ice'
+  if (HAZARD_ALERTS.snow.test(event)) return 'snow'
+  if (/flood/i.test(event)) return 'flood'
+  if (/rain/i.test(event)) return 'rain'
+  if (/wind|dust/i.test(event)) return 'wind'
+  return 'thunder'
+}
+
 // How loudly the header's storm button calls: still when a storm is only ahead, then a
 // glow, a pulse, and a flash for the worst (an extreme level or a warning in force).
 // Snow goes by how hard it is coming down now, not by its warning or the storm's total,
@@ -542,23 +570,33 @@ export function stormUrgency({ mode, kind, level, nowLevel, snowy }) {
   return 'glow'
 }
 
+const SHORT_NAME = { ice: 'Ice', snow: 'Snow', thunder: 'Storms', wind: 'Wind', rain: 'Rain' }
+
+/** Why the Storm Center is lit, short enough for its tab: "Snow tomorrow night". */
+export function stormReason(state) {
+  if (!state) return null
+  const { mode, label, outlook } = state
+  if (mode !== 'ahead' || !outlook || outlook.startIdx === 0) return label
+  return `${SHORT_NAME[outlook.kind] ?? 'Storms'} ${whenText(outlook.startTime, outlook.nowTime)}`
+}
+
 export function stormCenterState({ weather, alerts, liveCode, start }) {
   const ranked = sortAlerts(alerts)
   const storm = analyzeStorm({ weather, alerts: ranked, liveCode, start })
   const outlook = stormOutlook({ weather, alerts: ranked, liveCode, start })
   const now = storm.now
   const nowScore = now?.score ?? 0
-  const make = (mode, kind, label, score, alert = null) => {
+  const make = (mode, kind, sign, label, score, alert = null) => {
     const s = Math.min(100, Math.max(0, score))
     // Snow (not ice): from the alert when one leads, else from what the event is.
     const event = alert?.properties?.event ?? ''
     const icy = /\bice\b|freezing/i.test(event) || !!now?.freezing || FREEZING_CODES.has(liveCode)
     const snowy = !icy && (kind === 'extreme' ? HAZARD_ALERTS.snow.test(event) : kind === 'snow')
-    return { mode, kind, label, score: s, level: stormLevel(s), nowLevel: stormLevel(nowScore), snowy, alert, outlook }
+    return { mode, kind, sign, label, score: s, level: stormLevel(s), nowLevel: stormLevel(nowScore), snowy, alert, outlook }
   }
 
   const lead = stormCenterAlert(ranked)
-  if (lead) return make('live', 'extreme', lead.properties.event, storm.threat.score, lead)
+  if (lead) return make('live', 'extreme', eventSign(lead.properties.event), lead.properties.event, storm.threat.score, lead)
 
   const freezingNow = FREEZING_CODES.has(liveCode) && nowScore >= 20
   const underway = !!outlook && outlook.startIdx === 0
@@ -576,17 +614,25 @@ export function stormCenterState({ weather, alerts, liveCode, start }) {
       : freezingNow || SNOW_CODES.has(liveCode) ? 'snow'
       : underway ? OUTLOOK_LOOK[outlook.kind]
       : 'rain'
-    return make('live', kind, label, Math.max(storm.threat.score, underway ? outlook.severity : 0))
+    // The same storm the label names.
+    const sign = liveCode >= 95 ? 'thunder'
+      : freezingNow ? 'ice'
+      : SNOW_CODES.has(liveCode) && tier >= 3 ? 'snow'
+      : underway ? outlook.kind
+      : now?.kind === 'wind' || now?.kind === 'thunder' ? now.kind
+      : SNOW_CODES.has(liveCode) ? 'snow'
+      : 'rain'
+    return make('live', kind, sign, label, Math.max(storm.threat.score, underway ? outlook.severity : 0))
   }
 
   const watch = ranked.find((a) => isStormAlert(a) && alertTier(a.properties) <= 1) ?? null
   if (outlook) {
     const label = `${outlookName(outlook)} ${whenText(outlook.startTime, outlook.nowTime)}`
-    return make('ahead', OUTLOOK_LOOK[outlook.kind], label, outlook.severity, watch)
+    return make('ahead', OUTLOOK_LOOK[outlook.kind], outlook.kind, label, outlook.severity, watch)
   }
   if (watch) {
     const event = watch.properties.event
-    return make('ahead', alertLook(event), event, Math.max(storm.threat.score, alertFloor(watch.properties)), watch)
+    return make('ahead', alertLook(event), eventSign(event), event, Math.max(storm.threat.score, alertFloor(watch.properties)), watch)
   }
   return null
 }

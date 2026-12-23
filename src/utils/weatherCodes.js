@@ -29,6 +29,9 @@ const codes = {
   99: { label: 'Severe Thunderstorm',    icon: 'stormStrong'                       },
 }
 
+/** Every sky name there is, by weather code. */
+export const WEATHER_LABELS = Object.fromEntries(Object.entries(codes).map(([code, c]) => [code, c.label]))
+
 export function getWeatherInfo(code, isNight = false, severe = false) {
   const entry = codes[code] ?? { label: 'Unknown', icon: 'therm' }
   let icon = isNight && entry.nightIcon ? entry.nightIcon : entry.icon
@@ -49,19 +52,45 @@ const PRECIP_TIER = {
 }
 export function precipTier(code) { return PRECIP_TIER[code] ?? 0 }
 
-export const DRY_POP = 5
+// Under this chance a wet code gives way to cloud: the NWS leaves rain out of a forecast
+// below 15% too. Keep in step with DRY_POP in WidgetModel.kt and Forecast.kt.
+export const DRY_POP = 15
+// The next couple of hours go by the nowcast and radar, so only a plain contradiction counts.
+const DRY_POP_NOW = 5
 const DRY_CODE = 3
 
 export function reconcileDryCodes(data) {
-  const fix = (codes, pops) => {
+  const now = data?.current?.time
+  const soon = now ? shiftHours(now, NOWCAST_HORIZON_HOURS) : ''
+  const fix = (codes, pops, times) => {
     if (!codes || !pops) return
     for (let i = 0; i < codes.length; i++) {
       const pop = pops[i]
-      if (precipTier(codes[i]) > 0 && Number.isFinite(pop) && pop < DRY_POP) codes[i] = DRY_CODE
+      if (precipTier(codes[i]) > 0 && Number.isFinite(pop) && pop < (times?.[i] <= soon ? DRY_POP_NOW : DRY_POP)) codes[i] = DRY_CODE
     }
   }
-  fix(data?.hourly?.weather_code, data?.hourly?.precipitation_probability)
+  fix(data?.hourly?.weather_code, data?.hourly?.precipitation_probability, data?.hourly?.time)
   fix(data?.daily?.weather_code, data?.daily?.precipitation_probability_max)
+  return data
+}
+
+/**
+ * Open-Meteo stamps an hour's rain, and the code and chance that go with it, at the hour's
+ * end; the NWS stamps its hours at their start. This moves the model's codes and chances to
+ * the start, so 5 PM is what falls from 5 to 6 wherever it came from. The sky itself is the
+ * model's at that moment, so it stays. Amounts are left at the end of their hour: read hour
+ * i's from i + 1.
+ */
+export function startOfHourCodes(data) {
+  const h = data?.hourly
+  const codes = h?.weather_code
+  if (codes) {
+    h.weather_code = codes.map((code, i) => {
+      const next = codes[i + 1]
+      return next != null && (precipTier(code) > 0 || precipTier(next) > 0) ? next : code
+    })
+  }
+  if (h?.precipitation_probability) h.precipitation_probability = h.precipitation_probability.map((pop, i, all) => all[i + 1] ?? pop)
   return data
 }
 
@@ -91,13 +120,23 @@ function rateTier(rate) {
 }
 
 // Sky condition when nothing is falling, from cloud cover (%).
-function skyCode(cloudCover) {
+export function skyCode(cloudCover) {
   if (cloudCover == null) return 3
   if (cloudCover >= 85) return 3 // overcast
   if (cloudCover >= 40) return 2 // partly cloudy
   if (cloudCover >= 15) return 1 // mainly clear
   return 0                       // clear
 }
+
+// The sky when nothing falls: a station's or the NWS's word for it (sky_code, set in
+// useWeather), else by cloud cover.
+const drySky = (current) => current?.sky_code ?? skyCode(current?.cloud_cover)
+
+// Snow and ice a station sees reaching the ground can be too shallow for the radar beam,
+// so an empty radar doesn't overrule them.
+const radarCanMiss = (current) =>
+  current.weather_code_source === 'station'
+  && (SNOW_CODES.has(current.weather_code) || FREEZING_CODES.has(current.weather_code))
 
 const SNOW_WET_BULB_C = 0.5
 const SNOW_AIR_F = 33
@@ -195,14 +234,14 @@ export function nowcastHourlyCode(code, minutely, slotTimeStr, current) {
       found = true
     }
   }
-  return found && peak < PRECIP_RATE.TRACE ? skyCode(current.cloud_cover) : code
+  return found && peak < PRECIP_RATE.TRACE ? drySky(current) : code
 }
 
 export function liveWeatherCode(current, minutely, radarClear = null) {
   const code = current?.weather_code
   if (code == null || NO_RATE_OVERRIDE.has(code)) return code
-  if (radarClear === true && current.weather_code_source !== 'warning') {
-    return precipTier(code) > 0 ? skyCode(current.cloud_cover) : code
+  if (radarClear === true && current.weather_code_source !== 'warning' && !radarCanMiss(current)) {
+    return precipTier(code) > 0 ? drySky(current) : code
   }
   if (radarClear === false) {
     const dbz = current.radar_dbz
@@ -220,12 +259,12 @@ export function liveWeatherCode(current, minutely, radarClear = null) {
   const rate = livePrecipRate(current, minutely)
   if (rate == null) return code
   if (code === 95 || code === 96 || code === 99) {
-    return rate < PRECIP_RATE.TRACE ? skyCode(current.cloud_cover) : code
+    return rate < PRECIP_RATE.TRACE ? drySky(current) : code
   }
   const fam = CODE_FAMILY[code]
   if (fam) {
     // Code claims precipitation: if essentially nothing is falling, show the sky.
-    if (rate < PRECIP_RATE.TRACE) return skyCode(current.cloud_cover)
+    if (rate < PRECIP_RATE.TRACE) return drySky(current)
     return FAMILY[fam][rateTier(rate)]
   }
   // Code says clear/cloudy but the nowcast shows real precip → upgrade to rain/snow.
@@ -238,10 +277,11 @@ export function liveWeatherCode(current, minutely, radarClear = null) {
 export function liveWeatherSource(current, minutely, radarClear = null) {
   const code = current?.weather_code
   if (code == null) return null
-  const decided = current.weather_code_confirmed ? (current.weather_code_source ?? 'model') : 'model'
+  const sky = code === current.sky_code ? current.sky_source : null
+  const decided = (current.weather_code_confirmed ? current.weather_code_source : sky) ?? 'model'
   if (radarClear != null && !NO_RATE_OVERRIDE.has(code) && current.weather_code_source !== 'warning') {
     const precip = precipTier(code) > 0
-    if ((radarClear === true && precip) || (radarClear === false && !precip)) return 'radar'
+    if ((radarClear === true && precip && !radarCanMiss(current)) || (radarClear === false && !precip)) return 'radar'
   }
   const live = liveWeatherCode(current, minutely, radarClear)
   if (live === code) return decided
@@ -279,13 +319,23 @@ function cachedTimeFormatter(timezone, withMinutes) {
   return fmt
 }
 
+// The forecast's times ("2026-12-23T08:04") carry no offset: they are the place's own clock
+// already, so they are shown as written. A Date would read them on the device's clock, wrong
+// for a place in another zone. A time with an offset is a real instant, put in `timezone`.
+const HAS_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/i
+function clockText(isoString, timezone, withMinutes) {
+  return HAS_OFFSET.test(isoString)
+    ? cachedTimeFormatter(timezone, withMinutes).format(new Date(isoString))
+    : cachedTimeFormatter('UTC', withMinutes).format(new Date(`${isoString}Z`))
+}
+
 export function formatTime(isoString, timezone) {
-  return cachedTimeFormatter(timezone, true).format(new Date(isoString))
+  return clockText(isoString, timezone, true)
 }
 
 // Hour-only label for strip/timeline items, e.g. "3 PM".
 export function formatHour(isoString, timezone) {
-  return cachedTimeFormatter(timezone, false).format(new Date(isoString))
+  return clockText(isoString, timezone, false)
 }
 
 export function toTemp(fahrenheit, unit) {
@@ -293,11 +343,12 @@ export function toTemp(fahrenheit, unit) {
   return Math.round(fahrenheit)
 }
 
-// Color stops: [°F, [r, g, b]]. Bright, for dark and tinted surfaces.
+// Color stops: [°F, [r, g, b]]. The hues run one way, blue to red, so a color never
+// comes back at a warmer temperature. Bright, for dark and tinted surfaces.
 const TEMP_STOPS = [
   [10,  [94,  184, 255]],  // icy blue
   [32,  [116, 192, 252]],  // freezing blue
-  [45,  [169, 227,  75]],  // cool light green
+  [45,  [ 56, 217, 169]],  // cool teal
   [60,  [ 81, 207, 102]],  // mild green
   [75,  [255, 212,  59]],  // warm yellow
   [85,  [255, 146,  43]],  // hot orange
@@ -308,8 +359,8 @@ const TEMP_STOPS = [
 const TEMP_STOPS_LIGHT = [
   [10,  [ 37,  99, 235]],  // blue
   [32,  [  2, 132, 199]],  // sky
-  [45,  [ 22, 163,  74]],  // green
-  [60,  [  5, 150, 105]],  // emerald
+  [45,  [ 13, 148, 136]],  // teal
+  [60,  [ 22, 163,  74]],  // green
   [75,  [202, 138,   4]],  // gold
   [85,  [234,  88,  12]],  // orange
   [95,  [220,  38,  38]],  // red
@@ -339,14 +390,46 @@ export function tempInk(fahrenheit) {
   return `color-mix(in oklab, ${interpolate(TEMP_STOPS_LIGHT, fahrenheit)} calc(var(--temp-light, 0) * 100%), ${tempColor(fahrenheit)})`
 }
 
+/** A fill running from a low to a high, cut from the one scale, so a color is always the same temperature. */
+export function tempRamp(lowF, highF, angle = '0deg') {
+  const span = highF - lowF
+  if (!(span > 0)) return tempInk(highF)
+  const at = [lowF, ...TEMP_STOPS.map(([t]) => t).filter(t => t > lowF && t < highF), highF]
+  return `linear-gradient(${angle}, ${at.map(t => `${tempInk(t)} ${((t - lowF) / span * 100).toFixed(1)}%`).join(', ')})`
+}
+
+// Dark or white, whichever reads better on a color ("rgb(r,g,b)").
+const ON_DARK = 'rgb(15,23,42)', ON_WHITE = 'rgb(255,255,255)'
+function luminance(rgb) {
+  const [r, g, b] = rgb.match(/\d+/g).map(v => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+function readableOn(rgb) {
+  const l = luminance(rgb)
+  return (l + 0.05) / (luminance(ON_DARK) + 0.05) >= 1.05 / (l + 0.05) ? ON_DARK : ON_WHITE
+}
+
+/** The ink for a number on a ground filled with `tempInk` of the same temperature. */
+export function tempOnInk(fahrenheit) {
+  const light = readableOn(interpolate(TEMP_STOPS_LIGHT, fahrenheit))
+  return `color-mix(in oklab, ${light} calc(var(--temp-light, 0) * 100%), ${readableOn(tempColor(fahrenheit))})`
+}
+
+/** The heat glow starts here, and the frozen one from here down (°F): only for the extremes. */
+export const GLOW_FROM = 90
+export const FROST_FROM = 15
+
 export function tempStyle(fahrenheit, colorCoding, scale = 1, glow = true, frost = true) {
   if (!colorCoding) return undefined
   const style = { color: tempInk(fahrenheit) }
-  if (glow && fahrenheit >= 90) {
-    const t = Math.min((fahrenheit - 90) / 20, 1)
+  if (glow && fahrenheit >= GLOW_FROM) {
+    const t = Math.min((fahrenheit - GLOW_FROM) / 20, 1)
     style.textShadow = `0 0 ${(8 + t * 24) * scale}px currentColor`
-  } else if (frost && fahrenheit <= 32) {
-    const t = Math.min((32 - fahrenheit) / 32, 1)
+  } else if (frost && fahrenheit <= FROST_FROM) {
+    const t = Math.min((FROST_FROM - fahrenheit) / 25, 1)
     const blur = (6 + t * 16) * scale
     style.textShadow =
       `0 0 ${blur * 0.5}px rgba(255,255,255,${0.35 + t * 0.4}), ` +
@@ -373,9 +456,8 @@ export function sunColor(progress) {
 // (in the US) the NWS forecast no longer checks them, so the lists draw them lighter.
 export const FIRM_DAYS = 7
 
-export function formatDay(dateString) {
-  const date = new Date(dateString + 'T12:00:00')
-  const today = new Date()
-  if (date.toDateString() === today.toDateString()) return 'Today'
-  return date.toLocaleDateString('en-US', { weekday: 'short' })
+/** Whether rain (or snow, by `id`) is coming down now, by the live weather code. */
+export function fallsNow(id, liveCode) {
+  const snow = SNOW_CODES.has(liveCode)
+  return id === 'snow' ? snow : precipTier(liveCode) > 0 && !snow
 }

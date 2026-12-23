@@ -1,24 +1,5 @@
 import { useEffect, useState } from 'react'
 
-export function markCoverSettled(e) {
-  if (e.animationName === 'detailFillIn') e.currentTarget.classList.add('detail-cover--settled')
-}
-
-export function coverFrom(el, cardSel) {
-  const card = el?.closest?.(cardSel)
-  if (!card) return { '--from-inset': '50%', '--from-radius': '12px' }
-  const c = card.getBoundingClientRect()
-  const r = el.getBoundingClientRect()
-  const top = c.top + card.clientTop
-  const left = c.left + card.clientLeft
-  const t = Math.max(0, r.top - top)
-  const l = Math.max(0, r.left - left)
-  const rt = Math.max(0, left + card.clientWidth - r.right)
-  const b = Math.max(0, top + card.clientHeight - r.bottom)
-  const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12
-  return { '--from-inset': `${t}px ${rt}px ${b}px ${l}px`, '--from-radius': `${radius}px` }
-}
-
 let coverSeq = 0
 const backPending = new Set()
 
@@ -60,5 +41,16 @@ export function useCoverHistory(open, close) {
   }
 }
 
-export const coverAsPage = () =>
-  document.documentElement.getAttribute('data-layout') === 'connected'
+/** Closes a cover, then runs `then` once its step back is done, so `then` can open something else. */
+export function leaveCover(dismiss, then) {
+  let done = false
+  const go = () => {
+    if (done) return
+    done = true
+    window.removeEventListener('popstate', go)
+    setTimeout(then, 0)
+  }
+  window.addEventListener('popstate', go)
+  setTimeout(go, 400)
+  dismiss()
+}

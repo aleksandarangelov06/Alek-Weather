@@ -208,7 +208,6 @@
 }
 .sun-path-sun--down { opacity: 0.35; }
 
-:root[data-shell="mobile"] .card--details .detail-cover-body.detail-cover-body--sun { gap: 14px; }
 .detail-cover-body.detail-cover-body--sun .detail-section { gap: 8px; }
 .detail-cover-body.detail-cover-body--sun .detail-section + .detail-section { padding-top: 12px; }
 .detail-cover-body.detail-cover-body--sun .detail-summary { gap: 12px; }
@@ -317,80 +316,6 @@
   .sun-main { align-items: center; }
 }
 
-.card--details,
-.card--daily {
-  position: relative;
-}
-
-:root {
-  --cover-in: 0.38s;
-  --cover-out: 0.3s;
-  --cover-content-in: 0.22s;
-  --cover-content-out: 0.1s;
-  /* M3 emphasized decelerate in, standard emphasized out. */
-  --cover-in-ease: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --cover-out-ease: cubic-bezier(0.2, 0, 0, 1);
-  --reveal-dur: var(--cover-in);
-}
-
-.detail-cover {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  overflow: hidden;
-  border-radius: inherit;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.detail-cover-fill {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  animation: detailFillIn var(--cover-in) var(--cover-in-ease) forwards;
-}
-
-.detail-cover-head,
-.detail-cover-body {
-  position: relative;
-  z-index: 1;
-  animation: detailContentIn var(--cover-content-in) cubic-bezier(0.2, 0, 0, 1) var(--cover-in) backwards;
-}
-
-.detail-cover--closing .detail-cover-fill {
-  animation: detailFillOut var(--cover-out) var(--cover-out-ease) var(--cover-content-out) forwards;
-}
-
-.detail-cover--closing .detail-cover-head,
-.detail-cover--closing .detail-cover-body {
-  animation: detailContentOut var(--cover-content-out) cubic-bezier(0.3, 0, 1, 1) forwards;
-}
-
-.detail-cover--arming .detail-cover-fill {
-  animation: none;
-  clip-path: inset(var(--from-inset, 50%) round var(--from-radius, 12px));
-}
-
-.detail-cover--arming .detail-cover-head,
-.detail-cover--arming .detail-cover-body {
-  animation: none;
-  opacity: 0;
-  will-change: opacity;
-}
-
-@keyframes detailFillIn {
-  from { clip-path: inset(var(--from-inset, 50%) round var(--from-radius, 12px)); }
-  to   { clip-path: inset(0px round var(--from-radius, 12px)); }
-}
-@keyframes detailFillOut {
-  from { clip-path: inset(0px round var(--from-radius, 12px)); }
-  to   { clip-path: inset(var(--from-inset, 50%) round var(--from-radius, 12px)); }
-}
-@keyframes detailContentIn  { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: none; } }
-@keyframes detailContentOut { to { opacity: 0; } }
-
 .detail-page {
   position: fixed;
   inset: 0;
@@ -404,13 +329,15 @@
   pointer-events: none;
 }
 
-.app:has(> .detail-page:not(.closing)) > :not(.detail-page) {
+.app:has(> .detail-page--open) > :not(.detail-page) {
   animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
 }
 .app:has(> .detail-page.closing) > :not(.detail-page) {
   animation: detailPageUnderOut 0.2s cubic-bezier(0, 0, 0.2, 1) backwards;
 }
-.app:has(> .detail-page[data-pb]) > :not(.detail-page) {
+/* predictiveBack.js sets this on <html>. Asking :has() for [data-pb] instead would
+   restyle the whole page for every element added to it, map tiles included. */
+html[data-pb-page] .app:has(> .detail-page) > :not(.detail-page) {
   animation: none;
 }
 @keyframes detailPageUnder    { to   { opacity: 0; visibility: hidden; } }
@@ -452,7 +379,6 @@ html:has(.detail-page) {
 .detail-page .detail-cover-body {
   overflow: visible;
   gap: 20px;
-  animation: none;
 }
 
 .detail-page--details .detail-page-title .detail-cover-icon,
@@ -479,7 +405,7 @@ html:has(.detail-page) {
 }
 
 .alert-page-tier {
-  color: color-mix(in oklab, var(--alert-color) 80%, var(--text-primary));
+  color: color-mix(in oklab, var(--alert-color) calc(100% - 46% * var(--temp-light, 0)), var(--alert-ink));
 }
 .alert-page-severity {
   font-weight: 500;
@@ -574,13 +500,11 @@ html:has(.detail-page) {
   color: var(--text-primary);
 }
 
-/* ── A day's page: its name in the bar, the high and low, a sentence, then its hours ── */
+/* ── A day's page: its name, sky, high and low in the bar, then its hours ── */
 .detail-page-bar-title {
   flex: 1;
   min-width: 0;
-  /* As wide as the back button, so the name sits in the middle. */
-  margin: 0 44px 0 0;
-  text-align: center;
+  margin: 0;
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 600;
@@ -607,45 +531,51 @@ html:has(.detail-page) {
 }
 /* A short card scrolls; its parts keep their height. */
 .day-cover-body > * { flex-shrink: 0; }
+/* The day's sky and temperatures, in the top bar across from its name. The bar keeps to the
+   hours' width on a wide screen. */
+.detail-page--daily .detail-page-bar {
+  gap: 10px;
+  padding-inline: max(16px, calc(50% - 280px));
+}
 .day-hero {
+  flex: none;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
+  /* The same with or without a chance of rain under the icon. */
+  min-height: 49px;
   font-family: var(--font-display);
   line-height: 1;
   color: var(--text-primary);
 }
+.day-hero-temps {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
 .day-hero-hi {
-  font-size: clamp(46px, 7dvh, 60px);
-  font-weight: 400;
+  font-size: 32px;
+  font-weight: 500;
   letter-spacing: -0.03em;
 }
 .day-hero-lo {
-  font-size: clamp(26px, 3.8dvh, 32px);
+  font-size: 20px;
   color: var(--text-secondary);
+}
+.day-hero-sky {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
 }
 .day-hero-icon {
   display: inline-flex;
-  align-self: center;
-  margin-left: auto;
-  font-size: 48px;
+  font-size: 34px;
 }
-.day-words p,
-.day-note {
-  margin: 0;
-}
-.day-lead {
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 1.35;
-  text-wrap: pretty;
-  color: var(--text-primary);
-}
-.day-words .day-aside {
-  margin-top: 5px;
-  font-size: 14px;
-  line-height: 1.4;
-  color: var(--text-secondary);
+.day-hero-pop {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 /* The readings as plain words, the one on show filled in. */
 .day-metrics {
@@ -653,8 +583,6 @@ html:has(.detail-page) {
   gap: 0;
   margin-top: 6px;
 }
-/* On a page the first and last word line up with the text, not their pill's edge. */
-.detail-page .day-metrics { margin-inline: -8px; }
 .day-metrics .hourly-tl-chip {
   position: relative;
   flex: 0 1 auto;
@@ -679,14 +607,33 @@ html:has(.detail-page) {
   color: var(--sky-card-deep, #2d3f55);
   text-shadow: none;
 }
+/* Some readings have a line of figures; the hours keep their gap without one. */
+.day-metrics:has(+ :not(.day-note)) { margin-bottom: 14px; }
 .day-note {
   margin: 10px 0 12px;
   font-size: 14px;
   line-height: 1.4;
   color: var(--text-primary);
 }
+/* The hours stretch to fill the screen, and scroll once they're down to their least height.
+   A day with only a few left stops short of it rather than spreading them far apart. */
+.detail-page--daily .detail-page-scroll {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--sa-bottom, 0px) + 16px);
+}
+.detail-page--daily .detail-cover-body { flex: 1 0 auto; }
+.day-hours,
+.day-hours .hourly-tl,
+.day-hours .hourly-tl-rows {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.day-hours .hourly-tl { max-height: calc(var(--rows) * 96px); }
 .day-hours .hourly-tl-row {
-  height: clamp(36px, 4.6dvh, 44px);
+  flex: 1 0 36px;
+  height: auto;
 }
 .day-sun {
   display: flex;
@@ -703,75 +650,17 @@ html:has(.detail-page) {
   gap: 6px;
 }
 
-.day-hours { animation: dailyHoursIn 0.28s ease both; }
-@keyframes dailyHoursIn { from { opacity: 0; } to { opacity: 1; } }
-
-.detail-cover-fill { background: var(--card-bg); }
-.sky-lvl-slight  .detail-cover-fill { background: var(--sky-card, #5a6d85); }
-.sky-lvl-medium  .detail-cover-fill { background: var(--sky-card, #4d6078); }
-.sky-lvl-dark    .detail-cover-fill { background: var(--sky-card, #3e5068); }
-.sky-lvl-darkest .detail-cover-fill { background: var(--sky-card, #324055); }
-[data-theme="dark"] .sky-lvl-slight  .detail-cover-fill,
-[data-theme="dark"] .sky-lvl-medium  .detail-cover-fill,
-[data-theme="dark"] .sky-lvl-dark    .detail-cover-fill,
-[data-theme="dark"] .sky-lvl-darkest .detail-cover-fill { background: var(--card-bg); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .sky-lvl-slight  .detail-cover-fill,
-  :root:not([data-theme="light"]) .sky-lvl-medium  .detail-cover-fill,
-  :root:not([data-theme="light"]) .sky-lvl-dark    .detail-cover-fill,
-  :root:not([data-theme="light"]) .sky-lvl-darkest .detail-cover-fill { background: var(--card-bg); }
-}
-
-.detail-cover-head {
+.day-wet {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: calc(100% + 20px);
-  /* border-box: 34px of row plus the 8px bleed above and below. */
-  min-height: 50px;
-  margin: -8px -10px;
-  padding: 8px 10px;
-  border: none;
-  border-radius: 14px;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s;
-}
-
-.detail-cover-head:active {
-  background: var(--hover-subtle);
-}
-
-@media (hover: hover) {
-  .detail-cover-head:hover {
-    background: var(--hover-subtle);
-  }
-}
-
-.detail-cover-head:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.detail-cover-chevron {
-  flex-shrink: 0;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
-.detail-cover-title {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 19px;
-  color: var(--text-primary);
-}
+.day-hours { animation: dailyHoursIn 0.28s ease both; }
+@keyframes dailyHoursIn { from { opacity: 0; } to { opacity: 1; } }
 
 .detail-cover-icon {
   display: inline-flex;
@@ -780,6 +669,8 @@ html:has(.detail-page) {
 
 
 .detail-cover-body {
+  position: relative;
+  z-index: 1;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -787,10 +678,6 @@ html:has(.detail-page) {
   gap: 16px;
   overflow-y: auto;
   overflow-x: hidden;
-}
-
-:root[data-shell="mobile"] .card--details .detail-cover-body {
-  gap: 20px;
 }
 
 /* Two sections back to back (the Sun & Moon cover) get a hairline between. */
@@ -873,7 +760,6 @@ html:has(.detail-page) {
   color: var(--text-secondary);
 }
 
-:root[data-shell="mobile"] .card--details .detail-cover-body.detail-cover-body--storm { gap: 16px; }
 .detail-cover-body--storm .detail-section { gap: 8px; }
 .detail-cover-body--storm .detail-stats { gap: 6px; }
 .detail-cover-body--storm .detail-stat { padding: 7px 10px; gap: 2px; }
@@ -1180,22 +1066,6 @@ html:has(.detail-page) {
   font-weight: 500;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .detail-cover-fill,
-  .detail-cover--closing .detail-cover-fill,
-  .detail-cover-head,
-  .detail-cover-body,
-  .detail-cover--closing .detail-cover-head,
-  .detail-cover--closing .detail-cover-body {
-    animation: none;
-  }
-  /* No grow/shrink — the fill just sits fully open behind the content. */
-  .detail-cover--closing .detail-cover-fill { clip-path: inset(50%); }
-  .detail-cover--arming .detail-cover-fill { clip-path: none; }
-  .detail-cover--arming .detail-cover-head,
-  .detail-cover--arming .detail-cover-body { opacity: 1; }
-}
-
 .uv-timeline {
   display: flex;
   justify-content: space-between;
@@ -1245,14 +1115,6 @@ html:has(.detail-page) {
   .detail-cover-body .uv-tl-val { font-size: 25px; }
   .detail-cover-body .uv-tl-val.uv-tl-val--sm { font-size: 16px; }
   .detail-cover-body .uv-tl-lbl { font-size: 11.5px; }
-}
-
-:root[data-shell="mobile"] .card--daily .detail-cover {
-  padding: 16px 18px;
-  gap: 10px;
-}
-:root[data-shell="mobile"] .card--daily .detail-cover-body {
-  gap: 10px;
 }
 
 .day-stats {

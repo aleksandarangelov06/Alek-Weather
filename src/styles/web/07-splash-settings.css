@@ -423,8 +423,6 @@
 
 .skeleton-web-place { width: min(240px, 60%); height: 24px; border-radius: 8px; }
 .skeleton-web-meta { width: min(280px, 75%); height: 13px; margin-top: 10px; }
-.skeleton-web-now-icon { width: 76px; height: 76px; }
-.skeleton-web-now-temp { width: 130px; height: 64px; border-radius: 14px; }
 
 .skeleton-web-title { width: 210px; height: 26px; border-radius: 9px; }
 

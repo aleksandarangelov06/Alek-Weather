@@ -4,12 +4,13 @@ import { rainAt } from './rainRate'
 import { spanWords, whenWords } from './stormBrief'
 import { FREEZING_CODES, THUNDER_CODES } from './weatherCodes'
 
-export const TRAVEL_WORDS = ['Fine', 'Take care', 'Difficult', 'Stay put']
+export const TRAVEL_WORDS = ['Fine', 'Take care', 'Difficult', 'Avoid']
+/** The level as a sentence starts with it. */
+export const travelWord = (level) => (level === 3 ? 'Avoid travel' : TRAVEL_WORDS[level])
 
 const MILE = 1609.34
 const FRESH_HOURS = 12 // how long new snow counts against the roads
 const SOAK_HOURS = 6
-const MAX_ROWS = 7
 const MIN_HOURS = 2
 
 const amount = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
@@ -17,7 +18,7 @@ const amount = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
 // The first step reached: [[at least, level], ...], highest first.
 const step = (v, steps) => steps.find(([min]) => v >= min)?.[1] ?? 0
 
-// The hour from times[i] to the next one. Amounts are stamped at the end of their hour.
+// The hour from times[i] to the next one. Amounts are stamped at the end of their hour, codes at the start.
 function rateHour(hourly, i) {
   const at = (key, k) => hourly[key]?.[k]
   const sum = (key, hours) => {
@@ -68,12 +69,13 @@ export function stormTravel({ hourly, start, end }) {
   }
   if (!rows.some((r) => r.level > 0)) return null
 
-  // A short lull, or one row too many, joins its worse neighbour. Never the other way
+  // A short lull joins the lesser of the two either side of it. Never the other way
   // round: a bad hour is not averaged into a good stretch.
   for (;;) {
     const lulls = rows
       .map((r, k) => ({ k, hours: r.to - r.from, up: [k - 1, k + 1].filter((n) => rows[n]?.level > r.level) }))
-      .filter((r) => r.up.length && (r.hours < MIN_HOURS || rows.length > MAX_ROWS))
+      // An hour on the way up or down between two others is no lull.
+      .filter((r) => r.up.length > 1 && r.hours < MIN_HOURS)
       .sort((a, b) => a.hours - b.hours)
     if (!lulls.length) break
     const { k, up } = lulls[0]
@@ -92,13 +94,13 @@ export function stormTravel({ hourly, start, end }) {
   return rows.map(({ level, from, to }) => ({ level, from: times[from], to: times[to], hours: to - from }))
 }
 
-/** The worst of it in a sentence: "Stay put from 12 AM to 4 PM Thursday." */
+/** The worst of it in a sentence: "Avoid travel from 12 AM to 4 PM Thursday." */
 export function travelLead(rows, nowIso) {
   const level = Math.max(...rows.map((r) => r.level))
-  if (rows.length === 1) return `${TRAVEL_WORDS[level]} all the way through.`
+  if (rows.length === 1) return `${travelWord(level)} all the way through.`
   const when = rows.flatMap((r, k) => (r.level !== level ? []
     : k === 0 && r.from <= nowIso ? `until ${whenWords(r.to, nowIso)}`
     : k === rows.length - 1 ? `from ${whenWords(r.from, nowIso)} on`
     : `from ${spanWords(r, nowIso)}`))
-  return `${TRAVEL_WORDS[level]} ${when.slice(0, 2).join(', and again ')}${when.length > 2 ? ', and later' : ''}.`
+  return `${travelWord(level)} ${when.slice(0, 2).join(', and again ')}${when.length > 2 ? ', and later' : ''}.`
 }

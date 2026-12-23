@@ -147,6 +147,13 @@ describe('radarVerdict', () => {
       expect(radarVerdict(obs(wisp, wisp), { forecastPrecip })).toMatchObject({ clear: true, reason: 'faint' })
     })
 
+    it('keeps forecast snow under any echo, unless a station reports it dry', () => {
+      const wisp = obs(all(6), all(6))
+      expect(radarVerdict(wisp, { forecastPrecip, snowy: true })).toMatchObject({ clear: false, dbz: 6 })
+      expect(radarVerdict(wisp, { forecastPrecip, snowy: true, stationDry: true }).clear).toBe(true)
+      expect(radarVerdict(obs(all(NONE), all(NONE)), { forecastPrecip, snowy: true }).clear).toBe(true)
+    })
+
     it('leaves the forecast alone on Light, and for a new echo', () => {
       const nearby = obs([NONE, 30, NONE, NONE, NONE], [NONE, 30, NONE, NONE, NONE])
       expect(radarVerdict(nearby, { forecastPrecip, sensitivity: 'light' }).clear).toBeNull()

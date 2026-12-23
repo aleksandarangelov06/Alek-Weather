@@ -5,6 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_sky_storm"
     android:clipToOutline="true"
+    android:clipToPadding="false"
     android:padding="16dp">
 
     <include layout="@layout/widget_empty" />
@@ -15,11 +16,15 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <include layout="@layout/widget_place" android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+        <!-- Under the place line, clear of the refresh button in the corner. -->
         <LinearLayout
             android:id="@+id/alert"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/alert_bright"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -57,51 +62,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/temp"
-                style="@style/WidgetTemp"
-                android:textSize="46sp"
-                android:text="68°" />
-
-            <ImageView
-                android:id="@+id/icon"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:layout_marginStart="12dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/wx_storm" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:gravity="end"
-                android:orientation="vertical">
-
-                <include layout="@layout/widget_place" />
-
-                <TextView
-                    android:id="@+id/cond"
-                    style="@style/WidgetText.Medium"
-                    android:layout_marginTop="2dp"
-                    android:textSize="14sp"
-                    android:text="Thunderstorm" />
-
-                <TextView
-                    android:id="@+id/hilo"
-                    style="@style/WidgetText"
-                    android:layout_marginTop="2dp"
-                    android:textSize="12sp"
-                    android:text="Feels 71° · H 74° L 59°" />
-            </LinearLayout>
-        </LinearLayout>
+        <include layout="@layout/widget_hero" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -129,4 +90,6 @@
             android:layout_height="wrap_content"
             android:orientation="vertical" />
     </LinearLayout>
+
+    <include layout="@layout/widget_refresh" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="top|end" android:layout_marginTop="-14dp" android:layout_marginEnd="-14dp" />
 </FrameLayout>

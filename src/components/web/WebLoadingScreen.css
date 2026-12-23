@@ -1,0 +1,76 @@
+/* Home while the forecast loads (WebLoadingScreen.jsx): its cards with quiet shapes in them, and
+   one light that crosses the page on one clock. Only opacity and transforms move, so it stays
+   smooth while the app is busy starting up. */
+
+.wh-skeleton { --wl-period: 2.6s; }
+
+.wl-shape {
+  display: block;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-primary) 17%, transparent);
+  animation: wl-glow var(--wl-period) ease-in-out var(--at) infinite both;
+}
+@keyframes wl-glow {
+  0%, 60%, 100% { opacity: 0.5; }
+  22%           { opacity: 1; }
+}
+
+/* ── The reading ── */
+
+.wl-now.wh-now { display: flex; flex-direction: row; align-items: center; gap: 22px; }
+.wl-icon { flex: none; width: 76px; height: 76px; }
+.wl-temp { flex: none; width: 130px; height: 60px; border-radius: 18px; }
+.wl-words { flex: 1; min-width: 0; margin-left: clamp(0px, 3vw, 48px); }
+.wl-title { width: min(320px, 80%); height: 22px; }
+.wl-text { width: min(460px, 100%); height: 13px; margin-top: 14px; }
+.wl-label { width: 118px; height: 13px; }
+
+/* ── The day's curve, and the light along it ── */
+
+.wl-graph { position: relative; height: 252px; margin-top: 24px; overflow: hidden; }
+.wl-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wl-graph path { stroke: none; fill: none; }
+.wl-graph .wl-line { stroke: color-mix(in srgb, var(--text-primary) 17%, transparent); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.wl-lit .wl-line { stroke: var(--accent); }
+.wl-lit .wl-area { fill: color-mix(in srgb, var(--accent) 20%, transparent); }
+
+/* A soft-edged window slides across while the lit curve inside slides back as fast, so the
+   curve holds still and only the light moves. */
+.wl-beam {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 75%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 75%, transparent);
+  animation: wl-pass var(--wl-period) linear infinite both;
+}
+.wl-graph .wl-lit { animation: wl-pass var(--wl-period) linear infinite reverse both; }
+@keyframes wl-pass {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
+}
+
+/* ── The week ── */
+
+.wl-day { display: grid; grid-template-columns: 44px 26px minmax(0, 1fr); align-items: center; gap: 18px; height: 26px; margin-top: 20px; }
+.wl-name { height: 13px; }
+.wl-dot { width: 26px; height: 26px; }
+.wl-track { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+/* Each day's bar grows into place, one after another, then waits for the light. */
+.wl-bar {
+  width: var(--width);
+  height: 100%;
+  margin-left: var(--left);
+  background: var(--accent);
+  transform-origin: left;
+  animation:
+    wl-grow 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) calc(0.12s + var(--k) * 0.06s) both,
+    wl-glow var(--wl-period) ease-in-out var(--at) infinite both;
+}
+@keyframes wl-grow { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-shape, .wl-beam, .wl-graph .wl-lit { animation: none; }
+  .wl-shape { opacity: 0.75; }
+  .wl-beam { display: none; }
+}

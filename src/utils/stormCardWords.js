@@ -1,0 +1,58 @@
+// What the phone's storm card says: when the storm is at its worst and when it lets up, the
+// two things the alerts above it don't. Times are the Storm Center's own (stormSpan.js).
+import { briefHead, holdUnits, isWindKind, stormName } from './stormBrief'
+import { soonWords } from './stormSentence'
+
+const HOUR_MS = 3600000
+const ms = (iso) => Date.parse(`${iso}:00Z`)
+
+const LONG_HOURS = 6 // a worst stretch longer than this says little, so its hardest hour is named
+
+const plusHours = (iso, n) => new Date(ms(iso) + n * HOUR_MS).toISOString().slice(0, 16)
+const hoursIn = ({ from, to }) => Math.round((ms(to) - ms(from)) / HOUR_MS)
+const worstName = (kind) => (isWindKind(kind) ? 'Strongest' : kind === 'thunder' ? 'Worst' : 'Heaviest')
+
+// The hardest hour. Amounts are stamped at the end of the hour they fell in, gusts at their own.
+function peakHour(b) {
+  const from = isWindKind(b.kind) ? b.peak.time : plusHours(b.peak.time, -1)
+  return { from, to: plusHours(from, 1) }
+}
+
+// One time for a short peak, both ends for a longer one.
+function worstWords(b, span, nowIso) {
+  const hours = hoursIn(span)
+  const name = worstName(b.kind)
+  if (hours > 2) return `${name} ${soonWords(span.from, nowIso)} to ${soonWords(span.to, nowIso)}`
+  return `${name} around ${soonWords(plusHours(span.from, Math.floor(hours / 2)), nowIso)}`
+}
+
+/** { say, more } for a brief and its span (which can be null). `more` can be empty. */
+export function stormCardWords(b, span, nowIso) {
+  const words = (say, more = '') => ({ say: holdUnits(say), more: holdUnits(more) })
+  const act = b.phase === 'act'
+
+  if (!b.onset) {
+    // An alert is out, but the forecast has no storm in it to time.
+    if (act) return words('Dangerous storm now')
+    const likely = /watch/i.test(b.event) ? 'possible' : 'expected'
+    const when = b.alertFrom > nowIso ? `from ${soonWords(b.alertFrom, nowIso)}` : `until ${soonWords(b.alertTo, nowIso)}`
+    return words(`${stormName(b)[0]} ${likely} ${when}`)
+  }
+
+  const stretch = span?.phases.find((p) => p.worst)
+  const long = !!stretch && hoursIn(stretch) > LONG_HOURS
+  const worst = long ? peakHour(b) : stretch
+  const over = !span ? '' : span.open ? 'No clear end yet' : span.to > nowIso ? `Over by ${soonWords(span.to, nowIso)}` : ''
+  if (b.phase === 'ahead') return words(briefHead(b, nowIso).join(' '), worst ? worstWords(b, worst, nowIso) : over)
+
+  if (worst && nowIso < worst.to) {
+    // After the one hardest hour of many there can be more to come, so that isn't its easing.
+    const eases = !long && worst.to < span.to ? `Easing by ${soonWords(worst.to, nowIso)}` : over
+    return words(nowIso < worst.from ? worstWords(b, worst, nowIso) : `At its ${worstName(b.kind).toLowerCase()} now`, eases)
+  }
+  // Never "easing" under a warning for right here.
+  if (act) return words('Dangerous storm now', over)
+  if (long && nowIso < stretch.to) return words(briefHead(b, nowIso).join(' '), over)
+  if (worst) return over ? words('Easing now', over) : words('Winding down')
+  return words(briefHead(b, nowIso).join(' '))
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { wetBulbC, precipIsSnow, codeForDbz, liveWeatherCode, liveWeatherSource } from './weatherCodes'
+import { wetBulbC, precipIsSnow, codeForDbz, liveWeatherCode, liveWeatherSource, reconcileDryCodes, startOfHourCodes, tempInk, tempOnInk, tempRamp } from './weatherCodes'
 
 describe('wet-bulb rain or snow', () => {
   it('matches a saturated wet-bulb to the air temperature', () => {
@@ -20,6 +20,35 @@ describe('wet-bulb rain or snow', () => {
   it('falls back to the air temperature without either', () => {
     expect(precipIsSnow({ temperature_2m: 33 })).toBe(true)
     expect(precipIsSnow({ temperature_2m: 34 })).toBe(false)
+  })
+})
+
+describe('tempRamp', () => {
+  it('passes through every color of the scale between the low and the high', () => {
+    const ramp = tempRamp(30, 66)
+    for (const t of [30, 32, 45, 60, 66]) expect(ramp).toContain(tempInk(t))
+    expect(ramp).toContain(`${tempInk(30)} 0.0%`)
+    expect(ramp).toContain(`${tempInk(66)} 100.0%`)
+  })
+
+  it('is one color for a day with no range', () => {
+    expect(tempRamp(50, 50)).toBe(tempInk(50))
+  })
+})
+
+describe('the temperature colors', () => {
+  const hue = (rgb) => {
+    const [r, g, b] = rgb.match(/\d+/g).map(Number)
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b)
+    const h = max === r ? (g - b) / d : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+    return h * 60
+  }
+  it('run one way from blue to red, in light and dark', () => {
+    for (let f = 11; f <= 95; f++) {
+      const cooler = tempInk(f - 1).match(/rgb\([\d,]+\)/g), warmer = tempInk(f).match(/rgb\([\d,]+\)/g)
+      // A degree of slack, for rounding.
+      warmer.forEach((c, i) => expect(hue(c)).toBeLessThan(hue(cooler[i]) + 1))
+    }
   })
 })
 
@@ -88,5 +117,61 @@ describe('radar intensity over a confirmed code', () => {
   it("keeps a station's or a warning's own intensity", () => {
     expect(liveWeatherCode(heavy('station'), null, false)).toBe(65)
     expect(liveWeatherCode(heavy('warning'), null, false)).toBe(65)
+  })
+})
+
+describe('an empty radar', () => {
+  const station = (weather_code) => ({ weather_code, weather_code_confirmed: true, weather_code_source: 'station', cloud_cover: 100, temperature_2m: 25 })
+
+  it("doesn't overrule snow a station sees, though it does rain", () => {
+    expect(liveWeatherCode(station(71), null, true)).toBe(71)
+    expect(liveWeatherSource(station(71), null, true)).toBe('station')
+    expect(liveWeatherCode(station(61), null, true)).toBe(3)
+  })
+  it('shows the reported sky where it clears rain, and credits a dry sky', () => {
+    const current = { weather_code: 61, sky_code: 45, sky_source: 'station', cloud_cover: 20 }
+    expect(liveWeatherCode(current, null, true)).toBe(45)
+    expect(liveWeatherSource({ ...current, weather_code: 2, sky_code: 2 }, null, true)).toBe('station')
+  })
+})
+
+describe('reconcileDryCodes', () => {
+  it('drops rain nobody would plan around, but leaves the next hours to the nowcast', () => {
+    const data = reconcileDryCodes({
+      current: { time: '2026-07-16T18:15' },
+      hourly: {
+        time: ['2026-07-16T18:00', '2026-07-16T19:00', '2026-07-16T23:00', '2026-07-17T00:00'],
+        weather_code: [61, 61, 61, 61],
+        precipitation_probability: [8, 3, 8, 15],
+      },
+      daily: { weather_code: [63, 63], precipitation_probability_max: [8, 20] },
+    })
+    expect(data.hourly.weather_code).toEqual([61, 3, 3, 61])
+    expect(data.daily.weather_code).toEqual([3, 63])
+  })
+})
+
+describe('startOfHourCodes', () => {
+  it('puts rain, and its chance, at the hour it starts in, and leaves the sky alone', () => {
+    const { hourly } = startOfHourCodes({ hourly: { weather_code: [0, 2, 61, 63, 3, 1], precipitation_probability: [0, 5, 60, 80, 10, 0] } })
+    expect(hourly.weather_code).toEqual([0, 61, 63, 3, 3, 1])
+    expect(hourly.precipitation_probability).toEqual([5, 60, 80, 10, 0, 0])
+  })
+})
+
+describe('numbers on a temperature color', () => {
+  const rgbs = (css) => css.match(/rgb\([\d,]+\)/g)
+  const lum = (rgb) => {
+    const [r, g, b] = rgb.match(/\d+/g).map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  it('stay readable in light and dark at every temperature', () => {
+    for (let f = -20; f <= 120; f++) {
+      const ground = rgbs(tempInk(f)), ink = rgbs(tempOnInk(f))
+      ground.forEach((g, i) => {
+        const [hi, lo] = [lum(g), lum(ink[i])].sort((a, b) => b - a)
+        expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(4)
+      })
+    }
   })
 })

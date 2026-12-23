@@ -24,6 +24,9 @@ function usePlaceKind(lat, lon, scenery) {
   return useMemo(() => scenery ?? DEV_PLACES[SHOW] ?? (places && placeKind(places, lat, lon)), [scenery, places, lat, lon])
 }
 
+// How far into the page in front the ground still shows: the fade in StormCenter.css (.sc-under).
+const FADE_PX = 420
+
 /**
  * The live backdrop: the country around the place, under the hour's own weather. `animate`
  * off (the reader's choice, or the system's) draws the same picture standing still.
@@ -43,7 +46,7 @@ export function StormSky({ scene, animate, wide, lat, lon, scenery = null, under
     const el = root.current
     // New canvases each time: one whose drawing context was let go can't be drawn on again.
     const [sky, front] = [0, 1].map(() => el.appendChild(document.createElement('canvas')))
-    const p = createStormSky({ sky, front, horizon: wide ? 0.43 : 0.42, wide, place, coveredFrom: () => under?.current?.getBoundingClientRect().top, onSky: (drawn) => setPlain(!drawn), onShown: () => shown() })
+    const p = createStormSky({ sky, front, horizon: wide ? 0.43 : 0.42, wide, place, coveredFrom: () => { const el = under?.current; return el ? el.getBoundingClientRect().top + FADE_PX : undefined }, onSky: (drawn) => setPlain(!drawn), onShown: () => shown() })
     painter.current = p
     p.set(latest.current.scene, true)
     const run = () => {

@@ -360,72 +360,72 @@
   fill: color-mix(in srgb, currentColor 18%, transparent);
 }
 
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line {
   overflow: visible;
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line > * {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line > * {
   transform-box: fill-box;
   transform-origin: center;
 }
 
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sun, .weather-icon-line--sunSmall) {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sun, .weather-icon-line--sunSmall) {
   animation: li-spin 24s linear infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s) * 4);
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--snowflake {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--snowflake {
   animation: li-spin 18s linear infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s) * 4);
 }
 
 /* Rays of the part-sun icons: a soft shimmer, staggered ray by ray. */
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sunCloud, .weather-icon-line--sunRain) > path:nth-of-type(-n+4) {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sunCloud, .weather-icon-line--sunRain) > path:nth-of-type(-n+4) {
   animation: li-shimmer 3.2s ease-in-out infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s));
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sunCloud, .weather-icon-line--sunRain) > path:nth-of-type(2) { animation-delay: calc(-0.8s - var(--wi-row-delay, 0s)); }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sunCloud, .weather-icon-line--sunRain) > path:nth-of-type(3) { animation-delay: calc(-1.6s - var(--wi-row-delay, 0s)); }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sunCloud, .weather-icon-line--sunRain) > path:nth-of-type(4) { animation-delay: calc(-2.4s - var(--wi-row-delay, 0s)); }
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sunCloud, .weather-icon-line--sunRain) > path:nth-of-type(2) { animation-delay: calc(-0.8s - var(--wi-row-delay, 0s)); }
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sunCloud, .weather-icon-line--sunRain) > path:nth-of-type(3) { animation-delay: calc(-1.6s - var(--wi-row-delay, 0s)); }
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--sunCloud, .weather-icon-line--sunRain) > path:nth-of-type(4) { animation-delay: calc(-2.4s - var(--wi-row-delay, 0s)); }
 
 /* Fog: the two bands slide against each other. */
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--fog > path:nth-of-type(2) {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--fog > path:nth-of-type(2) {
   animation: li-slide 4.5s ease-in-out infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s));
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--fog > path:nth-of-type(3) {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--fog > path:nth-of-type(3) {
   animation: li-slide 4.5s ease-in-out infinite reverse;
   animation-delay: calc(-1.2s - var(--wi-row-delay, 0s));
 }
 
 /* Rain: each streak falls and fades, out of step with the others. */
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
   .weather-icon-line--rain > path:nth-of-type(n+2),
   .weather-icon-line--sunRain > path:nth-of-type(n+7)
 ) {
   animation: li-fall 1.3s linear infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s));
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--rain > path:nth-of-type(3), .weather-icon-line--sunRain > path:nth-of-type(8)) {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--rain > path:nth-of-type(3), .weather-icon-line--sunRain > path:nth-of-type(8)) {
   animation-duration: 1.45s;
   animation-delay: calc(-0.55s - var(--wi-row-delay, 0s));
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--rain > path:nth-of-type(4) {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--rain > path:nth-of-type(4) {
   animation-duration: 1.2s;
   animation-delay: calc(-0.9s - var(--wi-row-delay, 0s));
 }
 
 /* Snow: the three flakes bob gently, each on its own timing, and never fade out. */
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--snow > path:nth-of-type(n+2) {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--snow > path:nth-of-type(n+2) {
   animation: li-snow 2.6s ease-in-out infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s));
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--snow > path:nth-of-type(3) { animation-duration: 2.9s; animation-delay: calc(-1.1s - var(--wi-row-delay, 0s)); }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--snow > path:nth-of-type(4) { animation-duration: 2.4s; animation-delay: calc(-0.5s - var(--wi-row-delay, 0s)); }
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--snow > path:nth-of-type(3) { animation-duration: 2.9s; animation-delay: calc(-1.1s - var(--wi-row-delay, 0s)); }
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--snow > path:nth-of-type(4) { animation-duration: 2.4s; animation-delay: calc(-0.5s - var(--wi-row-delay, 0s)); }
 
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--storm, .weather-icon-line--stormStrong) > path:nth-of-type(2) {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon-line--storm, .weather-icon-line--stormStrong) > path:nth-of-type(2) {
   animation: li-flash 3.2s linear infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s));
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--stormStrong > path:nth-of-type(2) {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line--stormStrong > path:nth-of-type(2) {
   animation-duration: 1.9s;
 }
 
@@ -509,7 +509,7 @@
 .wi-mote:nth-child(15) { --wi-mote-lag: 0.33; --wi-mote-dur: 1.23; }
 .wi-mote:nth-child(16) { --wi-mote-lag: 0.57; --wi-mote-dur: 0.92; }
 
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
   .weather-icon--rain, .weather-icon--sunRain,
   .weather-icon--storm, .weather-icon--stormStrong
 ) .wi-mote {
@@ -517,17 +517,17 @@
   animation: wi-drop calc(var(--wi-fall) * var(--wi-mote-dur, 1)) linear infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s) - var(--wi-fall) * var(--wi-mote-lag, 0));
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon {
   overflow: visible;
 }
 
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--storm .wi-mote {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--storm .wi-mote {
   --wi-fall: 0.78s;
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--stormStrong .wi-mote {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--stormStrong .wi-mote {
   --wi-fall: 0.5s;
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--snow .wi-mote {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--snow .wi-mote {
   --wi-fall: 3.2s;
   animation: wi-flake calc(var(--wi-fall) * var(--wi-mote-dur, 1)) linear infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s) - var(--wi-fall) * var(--wi-mote-lag, 0));
@@ -554,13 +554,13 @@
   100% { transform: translate(-1px, 2.5px); opacity: 0; }
 }
 
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--snow .wi-fallflake {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--snow .wi-fallflake {
   transform-box: fill-box;
   transform-origin: center;
   animation: wi-snowfall 3.6s linear infinite;
   animation-delay: calc(0s - var(--wi-row-delay, 0s));
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--snow .wi-fallflake:last-child {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--snow .wi-fallflake:last-child {
   animation-duration: 3s;
   animation-delay: calc(-1.6s - var(--wi-row-delay, 0s));
 }
@@ -580,10 +580,10 @@
   100% { transform: translate(-0.8px, 2px) rotate(90deg); opacity: 0; }
 }
 
-.daily-row:nth-child(2n),   .web-day:nth-child(2n),   .web-week-day:nth-child(2n),   .web-mini-hour:nth-child(2n),   .hourly-item:nth-child(2n),   .wh-next-hour:nth-child(2n),   .wm-days > li:nth-child(2n),   .wh-day-cols > li:nth-child(2n)   { --wi-row-delay: 0.62s; }
-.daily-row:nth-child(3n+1), .web-day:nth-child(3n+1), .web-week-day:nth-child(3n+1), .web-mini-hour:nth-child(3n+1), .hourly-item:nth-child(3n+1), .wh-next-hour:nth-child(3n+1), .wm-days > li:nth-child(3n+1), .wh-day-cols > li:nth-child(3n+1) { --wi-row-delay: 1.18s; }
+.daily-col:nth-child(2n),   .web-day:nth-child(2n),   .web-week-day:nth-child(2n),   .web-mini-hour:nth-child(2n),   .hourly-item:nth-child(2n),   .wh-next-hour:nth-child(2n),   .wm-days > li:nth-child(2n),   .wh-day-cols > li:nth-child(2n)   { --wi-row-delay: 0.62s; }
+.daily-col:nth-child(3n+1), .web-day:nth-child(3n+1), .web-week-day:nth-child(3n+1), .web-mini-hour:nth-child(3n+1), .hourly-item:nth-child(3n+1), .wh-next-hour:nth-child(3n+1), .wm-days > li:nth-child(3n+1), .wh-day-cols > li:nth-child(3n+1) { --wi-row-delay: 1.18s; }
 
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
   .weather-icon--cloud, .weather-icon--rain, .weather-icon--snow,
   .weather-icon--storm, .weather-icon--stormStrong,
   .weather-icon--sunCloud, .weather-icon--sunSmall, .weather-icon--sunRain
@@ -592,7 +592,7 @@
   animation-delay: var(--wi-row-delay, 0s);
 }
 
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
   .weather-icon--sun .wi-part--rays,
   .weather-icon--sunCloud .wi-part--rays,
   .weather-icon--sunSmall .wi-part--rays,
@@ -602,26 +602,26 @@
 ) {
   transform-box: view-box;
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sun .wi-part--rays {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sun .wi-part--rays {
   transform-origin: 15.53px 16.19px;
   animation: wi-spin 42s linear infinite;
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
   .weather-icon--sunCloud, .weather-icon--sunSmall, .weather-icon--sunRain
 ) .wi-part--rays {
   animation: wi-spin 42s linear infinite;
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sunCloud .wi-part--rays {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sunCloud .wi-part--rays {
   transform-origin: 12.14px 14.26px;
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sunSmall .wi-part--rays {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sunSmall .wi-part--rays {
   transform-origin: 14.38px 16.84px;
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sunRain .wi-part--rays {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sunRain .wi-part--rays {
   transform-origin: 9.47px 9.76px;
 }
 /* The flake's own centre, not the viewBox centre — it sits slightly high. */
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(
   .weather-icon--snowflake .wi-part--body,
   .weather-icon--snowflake .wi-part--ring
 ) {
@@ -629,11 +629,11 @@
   animation: wi-spin 26s linear infinite;
 }
 
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .wi-part--bolt {
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .wi-part--bolt {
   animation: wi-flash 3.4s ease-in-out infinite;
   animation-delay: var(--wi-row-delay, 0s);
 }
-:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .card--daily .detail-cover-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now)
+:is(.current-icon, .daily-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now)
   .weather-icon--stormStrong .wi-part--bolt:last-of-type {
   animation-delay: calc(var(--wi-row-delay, 0s) + 0.12s);
 }

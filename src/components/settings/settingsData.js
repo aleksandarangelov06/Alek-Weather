@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { IS_ANDROID_APP } from '../../utils/version'
+import { DEV_DEVICE } from '../../utils/device'
+import { SHOW_APP_SETTINGS } from '../../utils/devShell'
 
 // Options, descriptions and helpers shared by the settings pages.
 
-export const isMobileDevice = () =>
-  /iPad|iPhone|iPod|Android|Mobi/i.test(navigator.userAgent)
+export const isMobileDevice = () => (DEV_DEVICE
+  ? DEV_DEVICE !== 'desktop'
+  : /iPad|iPhone|iPod|Android|Mobi/i.test(navigator.userAgent))
 
 export function useClearStorage() {
   const [cleared, setCleared] = useState(false)
@@ -82,16 +84,28 @@ export const OPEN_TO_OPTIONS = [{ value: 'home', label: 'Home' }, { value: 'near
 export function openToDesc(openTo) {
   if (openTo !== 'nearest') return "Always opens to Home. Choose Nearest to open to whichever saved place you're at."
   return "Opens to the saved place you're near (within about 15 miles), and to Home anywhere else. " +
-    (IS_ANDROID_APP
+    (SHOW_APP_SETTINGS
       ? 'Notifications and widgets follow the place it last opened to.'
       : "Uses this browser's location, which Alek Weather only compares with your saved places.")
 }
 
-export const COLOR_CODING_TILES = [
-  { key: 'hourly',   label: 'Hourly Forecast'  },
-  { key: 'daily',    label: 'Daily Forecast'   },
-  { key: 'details',  label: 'Weather Details'  },
-  { key: 'glance',   label: 'Briefing'         },
+// Color Coding. `needsTemps` rows only do something to a colored temperature.
+export const COLOR_TEMP_DESC = 'Represent the temperature from cold blue to hot red or glow in extreme conditions.'
+export const COLOR_TEMP_ROWS = [
+  { key: 'hourly', label: 'Hourly Forecast' },
+  { key: 'daily',  label: 'Daily Forecast' },
+  { key: 'glow',   label: 'Glow', needsTemps: true },
+]
+export const COLOR_CONDITIONS_DESC = 'Color by severity level.'
+export const DETAIL_COLOR_OPTIONS = [
+  { value: 'off',    label: 'Off' },
+  { value: 'alerts', label: 'Alerts' },
+  { value: 'all',    label: 'All' },
+]
+export const COLOR_KEY = [
+  { label: 'Mild',     color: 'var(--cond-yellow)' },
+  { label: 'Moderate', color: 'var(--cond-orange)' },
+  { label: 'Severe',   color: 'var(--cond-red)' },
 ]
 
 export const ICON_SET_OPTIONS = [
@@ -111,8 +125,6 @@ export function themeViewProps(bodyProps) {
     cardTransparency: bodyProps.cardTransparency,
     onCardTransparencyChange: bodyProps.onCardTransparencyChange,
     weatherAnimations: bodyProps.weatherAnimations,
-    cardLayout: bodyProps.cardLayout,
-    onCardLayoutChange: bodyProps.onCardLayoutChange,
     iconSet: bodyProps.iconSet,
     onIconSetChange: bodyProps.onIconSetChange,
     iconMotion: bodyProps.iconMotion,
@@ -131,7 +143,7 @@ export function unitsViewProps(bodyProps) {
 
 // A line under the radar source picker saying what the selected one does.
 export const RADAR_SOURCE_DESC = {
-  auto: 'NOAA radar throughout: the national mosaic zoomed out, the nearest radar station zoomed in, and the HRRR model for the forecast.',
+  auto: 'NOAA radar throughout: the national mosaic zoomed out, the radar station nearest the middle of the map zoomed in, and the HRRR model for the forecast. It changes radars as you move the map.',
   rainviewer: 'RainViewer\'s global radar, with NOAA\'s HRRR model for the forecast. Coarser and updated less often than NOAA\'s own radar.',
   mrms: 'NOAA\'s national radar mosaic, updated about every 5 minutes. Smooth coverage at any zoom.',
   nexrad: 'The nearest single radar station. The sharpest detail, but it only reaches about 230 km out.',
@@ -139,8 +151,6 @@ export const RADAR_SOURCE_DESC = {
 
 export function radarViewProps(bodyProps) {
   return {
-    radarMode: bodyProps.radarMode,
-    onRadarModeChange: bodyProps.onRadarModeChange,
     radarSource: bodyProps.radarSource,
     onRadarSourceChange: bodyProps.onRadarSourceChange,
     radarOutsideUs: bodyProps.radarOutsideUs,

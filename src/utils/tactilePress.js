@@ -7,9 +7,11 @@ const DOWN = { duration: 60, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forw
 const UP = { duration: 350, easing: 'cubic-bezier(0.34, 1.5, 0.64, 1)' }
 
 const SURFACES = [
-  '.daily-row--expand',
+  '.daily-col',
   '.detail-expand-tile',
+  '.detail-row',
   '.alert-row',
+  '.storm-card',
   'button.settings-row',
   '.settings-pill-bar',
   '.saved-city-btn',

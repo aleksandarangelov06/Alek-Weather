@@ -2,7 +2,6 @@
 <resources>
     <!-- Material You widgets set to "System" follow dark mode. -->
     <color name="ws_surface">@color/wd_surface</color>
-    <color name="ws_tile">@color/wd_tile</color>
     <color name="ws_text">@color/wd_text</color>
     <color name="ws_sub">@color/wd_sub</color>
     <color name="ws_line">@color/wd_line</color>
@@ -13,13 +12,25 @@
     <color name="ws_alert_bg">@color/wd_alert_bg</color>
     <color name="ws_alert_text">@color/wd_alert_text</color>
 
-    <color name="cfg_bg">#141218</color>
-    <color name="cfg_card">#211f26</color>
-    <color name="cfg_card_selected">#4a4458</color>
-    <color name="cfg_text">#e6e0e9</color>
-    <color name="cfg_sub">#cac4d0</color>
-    <color name="cfg_primary">#d0bcff</color>
-    <color name="cfg_on_primary">#381e72</color>
-    <color name="cfg_outline">#938f99</color>
-    <color name="cfg_swatch_line">#24e6e0e9</color>
+    <color name="cfg_bg">#0a1028</color>
+    <color name="cfg_card">#141c3c</color>
+    <color name="cfg_card_selected">#26305c</color>
+    <color name="cfg_text">#eef1fa</color>
+    <color name="cfg_sub">#b9c0da</color>
+    <color name="cfg_primary">#afc4ff</color>
+    <color name="cfg_on_primary">#0e1533</color>
+    <color name="cfg_outline">#7e88ac</color>
+    <color name="cfg_swatch_line">#24eef1fa</color>
+
+    <color name="ns_top">@color/nd_top</color>
+    <color name="ns_bottom">@color/nd_bottom</color>
+    <color name="ns_text">@color/nd_text</color>
+    <color name="ns_sub">@color/nd_sub</color>
+    <color name="ns_line">@color/nd_line</color>
+    <color name="ns_rain">@color/nd_rain</color>
+    <color name="ns_good">@color/nd_good</color>
+    <color name="ns_warn">@color/nd_warn</color>
+    <color name="ns_bad">@color/nd_bad</color>
+    <color name="ns_alert_bg">@color/nd_alert_bg</color>
+    <color name="ns_alert_text">@color/nd_alert_text</color>
 </resources>

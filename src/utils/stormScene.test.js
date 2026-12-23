@@ -46,6 +46,15 @@ describe('stormScene', () => {
     expect(loom(38)).toBeGreaterThan(loom(20))
     expect(loom(40)).toBe(0)
   })
+  it('piles the snow higher the more there is', () => {
+    const snowfall = Array.from({ length: 48 }, (_, i) => (i >= 10 && i < 20 ? 0.8 : 0))
+    const pile = (i, over) => stormScene({ hourly: hours(48, { snowfall, ...over }), daily, i }).pile
+    expect(pile(9)).toBe(0)
+    expect(pile(12)).toBeGreaterThan(0.2)
+    expect(pile(19)).toBeGreaterThan(pile(14))
+    expect(pile(19)).toBeLessThan(1)
+    expect(pile(9, { snow_depth: Array(48).fill(2) })).toBe(1)
+  })
   it('whitens the field as snow settles', () => {
     const snowfall = Array.from({ length: 48 }, (_, i) => (i >= 20 && i < 24 ? 0.5 : 0))
     const hourly = hours(48, { snowfall })

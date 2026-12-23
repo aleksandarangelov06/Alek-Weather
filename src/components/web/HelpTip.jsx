@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EyeOff, X } from 'lucide-react'
 import { HELP_TOPICS, hideHelpGuide, takeHelpTip, useHelpGuide } from '../../utils/helpTips'
-import { LayersArt, LogoArt, PlaceArt, RadarArt } from './HelpArt'
+import { AlertsArt, LayersArt, PlaceArt, RadarArt } from './HelpArt'
 import './HelpTip.css'
 
 // What the ? explains, a topic at a time.
@@ -13,14 +13,14 @@ const TOPICS = {
     Art: RadarArt,
   },
   layers: {
-    body: 'Each label on the map, like KLWX, is a National Weather Service radar site. On Automatic, the map uses the radar nearest your place, outlined on the map and named in Layers. Click any site to lock the map onto that radar instead. Click the X in Layers to go back to automatic. Layers also shows alert areas on the map and the Storm Prediction Center’s severe storm outlook for the next three days.',
+    body: 'Turn on Radar sites in Layers to label each National Weather Service radar on the map, like KLWX. On Automatic, the map changes to the nearest radar as you move it, named in Layers. Click any site to lock the map onto that radar instead. Click the X in Layers to go back to automatic. Layers also shows alert areas on the map and the Storm Prediction Center’s severe storm outlook for the next three days.',
     keys: [],
     Art: LayersArt,
   },
-  logo: {
-    body: 'Click the logo to go back to the Home page. The logo changes to match the weather in the place you’re looking at. If there is a weather alert, the logo glows red for a warning, orange for a watch, or yellow for an advisory.',
+  alerts: {
+    body: 'When a weather alert is in effect for the place you’re looking at, its name appears beside the logo at the top left of every page. Click it to read what the National Weather Service says and what to do. If there is more than one, click to pick from the list. If the alerts can’t be checked, it says so there, and a click tries again.',
     keys: [],
-    Art: LogoArt,
+    Art: AlertsArt,
   },
   place: {
     body: 'The place you are looking at, when its forecast was last updated, and the temperature there now. Click it to make this place Home, save it, refresh the forecast, or switch to one of your saved and recent places.',
@@ -175,7 +175,7 @@ export function HelpTip({ className = '' }) {
               <EyeOff size={14} aria-hidden="true" />
               Hide the ? button
             </button>
-            <span className="ht-foot-note">Bring it back in Settings, under About.</span>
+            <span className="ht-foot-note">Bring it back in Settings, under App &amp; About.</span>
           </div>
           <button type="button" className="ht-close" onClick={() => { setOpen(false); btnRef.current?.focus() }} aria-label="Close">
             <X size={16} />

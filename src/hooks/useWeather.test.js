@@ -3,11 +3,40 @@ import {
   parseNWSIcon, pickMoreSevere, parseWindMph, nwsLocalKey,
   dedupeAlerts, collapseAlerts, distanceKm,
   obsToWmoCode, obsIsDry, preferForecastHour, confirmCurrentCode,
-  nwsFieldHorizons,
+  nwsFieldHorizons, nwsPeriodIcon, stampStationReading, stampSky, visibilityToMeters, markFog, dailyRangeFromHours,
 } from './useWeather'
 
 const NOW = new Date('2026-07-16T18:00:00Z')
 const minutesAgo = (m) => new Date(NOW.getTime() - m * 60000).toISOString()
+
+describe('dailyRangeFromHours', () => {
+  const day = (date, temps) => ({ time: temps.map((_, h) => `${date}T${String(h).padStart(2, '0')}:00`), temps })
+  const make = (temps, now) => {
+    const a = day('2026-12-22', temps), b = day('2026-12-23', [40, 41])
+    return {
+      current: { time: '2026-12-22T23:15', temperature_2m: now },
+      hourly: { time: [...a.time, ...b.time], temperature_2m: [...a.temps, ...b.temps] },
+      daily: { time: ['2026-12-22', '2026-12-23'], temperature_2m_max: [68, 50], temperature_2m_min: [66, 35] },
+    }
+  }
+  const temps = Array.from({ length: 24 }, (_, h) => 50 + h)
+  it("takes a date's high and low from its own hours", () => {
+    const data = make(temps, 60)
+    dailyRangeFromHours(data)
+    expect(data.daily.temperature_2m_min).toEqual([50, 35])
+    expect(data.daily.temperature_2m_max).toEqual([73, 50])
+  })
+  it('never leaves the temperature now outside today', () => {
+    const cold = make(temps, 45), short = make([66, 67], 61)
+    dailyRangeFromHours(cold)
+    dailyRangeFromHours(short)
+    expect(cold.daily.temperature_2m_min[0]).toBe(45)
+    expect(short.daily.temperature_2m_min[0]).toBe(61)
+  })
+  it('leaves a load with no daily section alone', () => {
+    expect(() => dailyRangeFromHours({ hourly: { time: [], temperature_2m: [] } })).not.toThrow()
+  })
+})
 
 describe('parseNWSIcon', () => {
   it('reads the condition out of an icon URL', () => {
@@ -142,6 +171,9 @@ describe('station observations', () => {
   it('drops precipitation reports older than 45 minutes', () => {
     expect(obsToWmoCode({ timestamp: minutesAgo(50), textDescription: 'Light Rain' })).toBeNull()
   })
+  it('lets snow stand longer than rain', () => {
+    expect(obsToWmoCode({ timestamp: minutesAgo(60), textDescription: 'Light Snow' })).toBe(71)
+  })
   it('lets fog stand for 75 minutes', () => {
     expect(obsToWmoCode({ timestamp: minutesAgo(60), textDescription: 'Fog/Mist' })).toBe(45)
   })
@@ -200,5 +232,103 @@ describe('confirmCurrentCode', () => {
       warning('Severe Thunderstorm Warning', { expires: minutesAgo(5) }),
     ])
     expect(data.current.weather_code).toBe(1)
+  })
+})
+
+describe('nwsPeriodIcon', () => {
+  const period = (icons, shortForecast) => ({ icon: `https://api.weather.gov/icons/land/day/${icons}?size=medium`, shortForecast })
+
+  it('shows the sky when snow is only blowing around', () => {
+    expect(nwsPeriodIcon(period('bkn/blizzard', 'Partly Sunny then Patchy Blowing Snow'))).toBe('bkn')
+    expect(nwsPeriodIcon(period('blizzard', 'Areas Of Blowing Snow'))).toBe('bkn')
+  })
+  it('keeps what is falling along with the blowing snow', () => {
+    expect(nwsPeriodIcon(period('blizzard', 'Light Snow and Patchy Blowing Snow'))).toBe('snow')
+    expect(nwsPeriodIcon(period('fzra,60/blizzard', 'Freezing Rain then Blowing Snow'))).toBe('fzra')
+  })
+  it('keeps a real blizzard, and any other icon', () => {
+    expect(nwsPeriodIcon(period('blizzard', 'Blizzard'))).toBe('blizzard')
+    expect(nwsPeriodIcon(period('blizzard', 'Heavy Snow and Blowing Snow'))).toBe('blizzard')
+    expect(nwsPeriodIcon(period('rain,40', 'Rain'))).toBe('rain')
+    expect(nwsPeriodIcon(undefined)).toBeNull()
+  })
+})
+
+describe('visibility', () => {
+  it('turns feet into meters, once', () => {
+    const data = {
+      current_units: { visibility: 'ft' }, current: { visibility: 1640.42 },
+      hourly_units: { visibility: 'ft' }, hourly: { visibility: [3280.84, null] },
+    }
+    visibilityToMeters(visibilityToMeters(data))
+    expect(data.current.visibility).toBeCloseTo(500, 1)
+    expect(data.hourly.visibility[0]).toBeCloseTo(1000, 1)
+    expect(data.hourly.visibility[1]).toBeNull()
+  })
+  it('calls fog from it under a dry code, but not smoke or rain', () => {
+    const data = markFog({
+      current: { weather_code: 3, visibility: 500, relative_humidity_2m: 99 },
+      hourly: { weather_code: [3, 3, 61, 2], visibility: [400, 400, 400, 9000], relative_humidity_2m: [98, 30, 98, 98] },
+    })
+    expect(data.current.weather_code).toBe(45)
+    expect(data.hourly.weather_code).toEqual([45, 3, 61, 2])
+  })
+})
+
+describe('station reading over the forecast hour', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
+  afterEach(() => { vi.useRealTimers() })
+
+  const q = (value, qualityControl = 'V') => ({ value, qualityControl })
+  const report = (over = {}) => ({
+    stationId: 'KDEN', stationName: 'Denver', timestamp: minutesAgo(40), elevation: { value: 1656 },
+    temperature: q(-3), dewpoint: q(-12), relativeHumidity: q(50), windChill: q(-7.5), heatIndex: q(null),
+    visibility: q(16093.44, 'C'), cloudLayers: [{ amount: 'FEW' }, { amount: 'OVC' }], ...over,
+  })
+  const place = () => ({
+    timezone: 'UTC', elevation: 1615,
+    current: { nws_hourly: true, weather_code: 0, forecast_hour_code: 2, cloud_cover: 47, temperature_2m: 31, apparent_temperature: 22, visibility: 40000 },
+    hourly: { time: ['2026-07-16T18:00', '2026-07-16T19:00'], temperature_2m: [31, 30] },
+  })
+
+  it('puts the measured temperature and feels-like on now, and only now', () => {
+    const data = place()
+    stampStationReading(data, [report()])
+    expect(data.current.temperature_2m).toBeCloseTo(26.6)
+    expect(data.current.apparent_temperature).toBeCloseTo(18.5)
+    expect(data.current.visibility).toBe(40000) // 10 miles only means "at least"
+    expect(data.hourly.temperature_2m[0]).toBeCloseTo(26.6)
+    expect(data.hourly.temperature_2m[1]).toBe(30)
+  })
+  it('passes over a station that is stale, far above, or rejected', () => {
+    const data = place()
+    stampStationReading(data, [
+      report({ timestamp: minutesAgo(90) }), report({ elevation: { value: 2400 } }), report({ temperature: q(-40, 'X') }),
+    ])
+    expect(data.current.temperature_2m).toBe(31)
+  })
+  it('takes the short visibility a station measures', () => {
+    const data = place()
+    stampStationReading(data, [report({ visibility: q(800, 'C') })])
+    expect(data.current.visibility).toBe(800)
+  })
+  it('rounds the humidity a station works out to a whole percent', () => {
+    const data = place()
+    stampStationReading(data, [report({ relativeHumidity: q(83.767625846462) })])
+    expect(data.current.relative_humidity_2m).toBe(84)
+  })
+  it("shows the station's sky over the model's", () => {
+    const data = place()
+    stampSky(data, [report()])
+    expect(data.current).toMatchObject({ weather_code: 3, sky_source: 'station', station_id: 'KDEN', cloud_cover: 95 })
+  })
+  it("falls back to the NWS hour's sky, and leaves falling rain alone", () => {
+    const data = place()
+    stampSky(data, [])
+    expect(data.current).toMatchObject({ weather_code: 2, sky_source: 'forecast' })
+    const wet = place()
+    wet.current.weather_code = 61
+    stampSky(wet, [report()])
+    expect(wet.current).toMatchObject({ weather_code: 61, sky_code: 3 })
   })
 })

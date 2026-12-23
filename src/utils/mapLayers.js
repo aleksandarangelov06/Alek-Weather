@@ -1,10 +1,13 @@
 // The extra layers on the Home map: national alerts, SPC outlooks and the
 // NEXRAD sites. Each is free and needs no key.
 import L from 'leaflet'
+import { AlertShapes } from './alertShapes'
 import { askAgain, countAlertTypes } from './alertTypes'
 import { fetchWithin } from './fetchTimeout'
 
 const LIST_TIMEOUT_MS = 10000
+// A view of half the country is a lot of shapes, and the service can be slow.
+const SHAPES_TIMEOUT_MS = 45000
 
 // Memoised for a while; a failure isn't kept, so the next call tries again.
 function cached(ms) {
@@ -35,80 +38,6 @@ export function fetchAlertsAt(lat, lon) {
     fetchWithin(`${NWS_ALERTS}?status=actual&point=${at}`, LIST_TIMEOUT_MS, { headers: { Accept: 'application/geo+json' } })
       .then((r) => { if (!r.ok) throw new Error(`alerts ${r.status}`); return r.json() })
       .then((d) => d.features ?? []))
-}
-
-// An ArcGIS MapServer drawn as one picture of the view, fetched again after
-// each pan or zoom, and every `refreshMs` for fresh data. The new picture
-// replaces the old only once it has loaded, so the layer never blinks out.
-export class ExportImageLayer {
-  constructor(url, { pane = 'overlayPane', opacity = 1, refreshMs = 0, params = {} } = {}) {
-    this.url = url
-    this.opts = { pane, opacity, refreshMs, params }
-    this._map = null
-    this._overlay = null
-    this._token = 0
-    this._timer = 0
-    this._redraw = this._redraw.bind(this)
-  }
-
-  addTo(map) {
-    this._map = map
-    map.on('moveend', this._redraw)
-    this._redraw()
-    if (this.opts.refreshMs) this._timer = setInterval(this._redraw, this.opts.refreshMs)
-    return this
-  }
-
-  remove() {
-    this._map?.off('moveend', this._redraw)
-    clearInterval(this._timer)
-    this._token++
-    this._overlay?.remove()
-    this._overlay = null
-    this._map = null
-  }
-
-  setOpacity(v) {
-    this.opts.opacity = v
-    this._overlay?.setOpacity(v)
-  }
-
-  _redraw() {
-    const map = this._map
-    if (!map) return
-    const bounds = map.getBounds()
-    const size = map.getSize()
-    if (!size.x || !size.y) return
-    // Sharp on high-density screens, within the server's 4096px limit.
-    const scale = Math.max(1, Math.min(window.devicePixelRatio || 1, 4096 / size.x, 4096 / size.y))
-    const sw = L.CRS.EPSG3857.project(bounds.getSouthWest())
-    const ne = L.CRS.EPSG3857.project(bounds.getNorthEast())
-    const { refreshMs, params } = this.opts
-    const q = new URLSearchParams({
-      bbox: `${sw.x},${sw.y},${ne.x},${ne.y}`,
-      bboxSR: '3857',
-      imageSR: '3857',
-      size: `${Math.round(size.x * scale)},${Math.round(size.y * scale)}`,
-      dpi: String(Math.round(96 * scale)),
-      format: 'png32',
-      transparent: 'true',
-      f: 'image',
-      ...params,
-    })
-    // Changes only when fresh data is due, so the browser's cache serves the rest.
-    if (refreshMs) q.set('_', String(Math.floor(Date.now() / refreshMs)))
-    const src = `${this.url}/export?${q}`
-    const token = ++this._token
-    const img = new Image()
-    img.onload = () => {
-      if (token !== this._token || this._map !== map) return
-      const next = L.imageOverlay(src, bounds, { pane: this.opts.pane, opacity: this.opts.opacity, interactive: false })
-      next.addTo(map)
-      this._overlay?.remove()
-      this._overlay = next
-    }
-    img.src = src
-  }
 }
 
 // The map's alert areas, one feature per area, with the alert's name in prod_type.
@@ -161,8 +90,34 @@ export function fetchAlertTypesIn(bounds) {
   })
 }
 
+// The alert areas in the bounds, no finer than the zoom can show.
+function fetchAlertShapes(bounds, zoom) {
+  const lon = (v) => Math.max(-180, Math.min(180, v)).toFixed(2)
+  const lat = (v) => Math.max(-85, Math.min(85, v)).toFixed(2)
+  const pixel = 360 / 256 / 2 ** zoom // degrees
+  const q = new URLSearchParams({
+    where: '1=1',
+    geometry: [lon(bounds.getWest()), lat(bounds.getSouth()), lon(bounds.getEast()), lat(bounds.getNorth())].join(','),
+    geometryType: 'esriGeometryEnvelope',
+    inSR: '4326',
+    spatialRel: 'esriSpatialRelIntersects',
+    outFields: 'prod_type',
+    outSR: '4326',
+    maxAllowableOffset: String(+(pixel / 2).toPrecision(2)),
+    geometryPrecision: String(Math.max(2, Math.min(6, Math.ceil(-Math.log10(pixel)) + 1))),
+    f: 'geojson',
+  })
+  return Promise.all([
+    askAgain(() => fetchWithin(`${ALERT_AREAS}/query?${q}`, SHAPES_TIMEOUT_MS)
+      .then((r) => { if (!r.ok) throw new Error(`alert areas ${r.status}`); return r.json() })
+      .then((d) => { if (d.error) throw new Error('alert areas query'); return d.features ?? [] }), { tries: 2 }),
+    // The key's gray stands in for any color that didn't load.
+    fetchAlertColors().catch(() => new Map()),
+  ]).then(([features, colors]) => ({ features, colors }))
+}
+
 export function alertsMapLayer(pane) {
-  return new ExportImageLayer(ALERTS_MAP_URL, { pane, opacity: 0.55, refreshMs: ALERT_REFRESH_MS })
+  return new AlertShapes({ pane, load: fetchAlertShapes, refreshMs: ALERT_REFRESH_MS })
 }
 
 // ---- SPC convective outlooks ---------------------------------------------

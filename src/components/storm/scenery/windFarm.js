@@ -10,7 +10,7 @@ const TURBINES = {
 function turbine(ctx, env, [across, hub, blade], angle, near) {
   const { w, h, day, dark, fog, time } = env
   const x = across * w
-  const y = env.hill(x) - hub * h
+  const y = lerp(env.hill(x), env.snowTop(x), 0.65) - hub * h // up with the snow, so the blades clear it
   const len = blade * h
   const lit = lerp(0.66, 1, day) * lerp(1, 0.8, dark)
   const haze = fog * lerp(0.75, 0.25, near)
@@ -23,8 +23,10 @@ function turbine(ctx, env, [across, hub, blade], angle, near) {
   const foot = Math.max(1.1, len * 0.062)
   const neck = Math.max(0.7, len * 0.03)
 
-  // The tower, round: bright on the side toward the light. Its foot is cut to the slope,
-  // so it stands behind the ridge rather than over the grass.
+  // The tower, round: bright on the side toward the light. Its foot is cut to the slope, a
+  // little up it, so it stands behind the grass on the ridge. Snow buries that grass, so
+  // then it goes on down into the snow.
+  const cut = h * lerp(-0.003, 0.004, Math.min(1, env.ground))
   const g = ctx.createLinearGradient(x - foot, 0, x + foot, 0)
   g.addColorStop(0, tone(150, 2))
   g.addColorStop(0.65, tone(255))
@@ -33,8 +35,8 @@ function turbine(ctx, env, [across, hub, blade], angle, near) {
   ctx.beginPath()
   ctx.moveTo(x - neck, y)
   ctx.lineTo(x + neck, y)
-  ctx.lineTo(x + foot, env.hill(x + foot) - h * 0.003)
-  ctx.lineTo(x - foot, env.hill(x - foot) - h * 0.003)
+  ctx.lineTo(x + foot, env.hill(x + foot) + cut)
+  ctx.lineTo(x - foot, env.hill(x - foot) + cut)
   ctx.fill()
 
   // The housing behind the hub.
@@ -80,8 +82,9 @@ export function windFarm({ wide }) {
   const angles = set.map((t) => t[3])
   return {
     step(dt, now) {
-      // Turning from a light breeze, and never so fast that the blades blur.
-      const turn = now.wind < 2 ? 0.08 : Math.min(3, 0.3 + now.wind * 0.075)
+      // Turning from a light breeze, and flat out in a storm. Real ones brake at about 55 mph,
+      // but one standing still would say there's no wind.
+      const turn = now.wind < 2 ? 0.08 : Math.min(5.5, 0.3 + now.wind * 0.1)
       set.forEach(([, , blade], k) => { angles[k] += dt * turn * lerp(1.35, 0.85, blade / 0.18) })
     },
     draw(ctx, env) {

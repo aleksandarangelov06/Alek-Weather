@@ -4,19 +4,23 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import java.time.LocalDateTime
 import org.json.JSONObject
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 object WidgetRenderer {
@@ -28,7 +32,6 @@ object WidgetRenderer {
 
     class Palette(
         val bg: Int?,
-        val tile: Int,
         val alert: Int,
         val text: Ink,
         val sub: Ink,
@@ -42,9 +45,8 @@ object WidgetRenderer {
         val lightSurface: Boolean,
     )
 
-    private fun bright(bg: Int?, tile: Int, line: Int) = Palette(
+    private fun bright(bg: Int?, line: Int) = Palette(
         bg = bg,
-        tile = tile,
         alert = R.drawable.alert_bright,
         text = Ink(fixed = 0xffffffff.toInt()),
         sub = Ink(fixed = 0xdbffffff.toInt()),
@@ -57,32 +59,56 @@ object WidgetRenderer {
         lightSurface = false,
     )
 
-    fun palette(context: Context, style: WidgetStyle, theme: WidgetTheme): Palette = when (style) {
-        // The Sky background depends on the weather, so it's picked per render.
-        WidgetStyle.SKY -> bright(null, R.drawable.tile_bright, 0x38ffffff)
-        WidgetStyle.FROST -> bright(R.drawable.bg_frost, R.drawable.tile_frost, 0x29ffffff)
-        WidgetStyle.MATERIAL -> when (theme) {
-            WidgetTheme.LIGHT -> Palette(
-                R.drawable.bg_m3_light, R.drawable.tile_m3_light, R.drawable.alert_m3_light,
-                Ink(R.color.wl_text), Ink(R.color.wl_sub), Ink(R.color.wl_rain), Ink(R.color.wl_good),
-                Ink(R.color.wl_warn), Ink(R.color.wl_bad), Ink(R.color.wl_alert_text), Ink(R.color.wl_line),
-                lightSurface = true,
-            )
-            WidgetTheme.DARK -> Palette(
-                R.drawable.bg_m3_dark, R.drawable.tile_m3_dark, R.drawable.alert_m3_dark,
-                Ink(R.color.wd_text), Ink(R.color.wd_sub), Ink(R.color.wd_rain), Ink(R.color.wd_good),
-                Ink(R.color.wd_warn), Ink(R.color.wd_bad), Ink(R.color.wd_alert_text), Ink(R.color.wd_line),
-                lightSurface = false,
-            )
-            WidgetTheme.SYSTEM -> Palette(
-                R.drawable.bg_m3_sys, R.drawable.tile_m3_sys, R.drawable.alert_m3_sys,
-                Ink(R.color.ws_text), Ink(R.color.ws_sub), Ink(R.color.ws_rain), Ink(R.color.ws_good),
-                Ink(R.color.ws_warn), Ink(R.color.ws_bad), Ink(R.color.ws_alert_text), Ink(R.color.ws_line),
-                lightSurface = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) !=
-                    Configuration.UI_MODE_NIGHT_YES,
-            )
-        }
+    fun palette(context: Context, look: WidgetLook, style: WidgetStyle, theme: WidgetTheme): Palette = when (style) {
+        WidgetStyle.SKY -> bright(null, 0x38ffffff)
+        WidgetStyle.FROST -> bright(R.drawable.bg_frost, 0x29ffffff)
+        WidgetStyle.COLOR -> if (look == WidgetLook.ANDROID) material(context, theme) else navy(context, theme)
     }
+
+    private fun navy(context: Context, theme: WidgetTheme): Palette = when (theme) {
+        WidgetTheme.LIGHT -> Palette(
+            R.drawable.bg_navy_light, R.drawable.alert_navy_light,
+            Ink(R.color.nl_text), Ink(R.color.nl_sub), Ink(R.color.nl_rain), Ink(R.color.nl_good),
+            Ink(R.color.nl_warn), Ink(R.color.nl_bad), Ink(R.color.nl_alert_text), Ink(R.color.nl_line),
+            lightSurface = true,
+        )
+        WidgetTheme.DARK -> Palette(
+            R.drawable.bg_navy_dark, R.drawable.alert_navy_dark,
+            Ink(R.color.nd_text), Ink(R.color.nd_sub), Ink(R.color.nd_rain), Ink(R.color.nd_good),
+            Ink(R.color.nd_warn), Ink(R.color.nd_bad), Ink(R.color.nd_alert_text), Ink(R.color.nd_line),
+            lightSurface = false,
+        )
+        WidgetTheme.SYSTEM -> Palette(
+            R.drawable.bg_navy_sys, R.drawable.alert_navy_sys,
+            Ink(R.color.ns_text), Ink(R.color.ns_sub), Ink(R.color.ns_rain), Ink(R.color.ns_good),
+            Ink(R.color.ns_warn), Ink(R.color.ns_bad), Ink(R.color.ns_alert_text), Ink(R.color.ns_line),
+            lightSurface = !isNight(context),
+        )
+    }
+
+    private fun material(context: Context, theme: WidgetTheme): Palette = when (theme) {
+        WidgetTheme.LIGHT -> Palette(
+            R.drawable.bg_m3_light, R.drawable.alert_m3_light,
+            Ink(R.color.wl_text), Ink(R.color.wl_sub), Ink(R.color.wl_rain), Ink(R.color.wl_good),
+            Ink(R.color.wl_warn), Ink(R.color.wl_bad), Ink(R.color.wl_alert_text), Ink(R.color.wl_line),
+            lightSurface = true,
+        )
+        WidgetTheme.DARK -> Palette(
+            R.drawable.bg_m3_dark, R.drawable.alert_m3_dark,
+            Ink(R.color.wd_text), Ink(R.color.wd_sub), Ink(R.color.wd_rain), Ink(R.color.wd_good),
+            Ink(R.color.wd_warn), Ink(R.color.wd_bad), Ink(R.color.wd_alert_text), Ink(R.color.wd_line),
+            lightSurface = false,
+        )
+        WidgetTheme.SYSTEM -> Palette(
+            R.drawable.bg_m3_sys, R.drawable.alert_m3_sys,
+            Ink(R.color.ws_text), Ink(R.color.ws_sub), Ink(R.color.ws_rain), Ink(R.color.ws_good),
+            Ink(R.color.ws_warn), Ink(R.color.ws_bad), Ink(R.color.ws_alert_text), Ink(R.color.ws_line),
+            lightSurface = !isNight(context),
+        )
+    }
+
+    private fun isNight(context: Context): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
     /** A widget's size on the home screen, in dp. */
     class Size(val width: Int, val height: Int)
@@ -117,7 +143,7 @@ object WidgetRenderer {
 
     private fun build(context: Context, manager: AppWidgetManager, kind: WidgetKind, id: Int, snap: WidgetSnapshot?): RemoteViews =
         build(
-            context, kind, WidgetPrefs.style(context, id), WidgetPrefs.theme(context, id), snap,
+            context, kind, WidgetPrefs.look(context, id), WidgetPrefs.style(context, id), WidgetPrefs.theme(context, id), snap,
             clickable = true, size = sizeOf(context, manager, kind, id),
         )
 
@@ -125,6 +151,7 @@ object WidgetRenderer {
     fun build(
         context: Context,
         kind: WidgetKind,
+        look: WidgetLook,
         style: WidgetStyle,
         theme: WidgetTheme,
         snap: WidgetSnapshot?,
@@ -132,12 +159,14 @@ object WidgetRenderer {
         size: Size = kind.designSize(),
     ): RemoteViews {
         if (kind == WidgetKind.ICON) return buildIcon(context, snap, clickable)
-        val pal = palette(context, style, theme)
+        val pal = palette(context, look, style, theme)
         val v = RemoteViews(context.packageName, kind.layout)
         val root = android.R.id.background
         val bg = pal.bg ?: snap?.let { WeatherCodes.skyBackground(it.code, it.isDay) } ?: R.drawable.bg_sky_partly_day
         v.setInt(root, "setBackgroundResource", bg)
         if (clickable) v.setOnClickPendingIntent(root, openApp(context))
+
+        refreshButton(context, v, pal, kind, clickable)
 
         if (snap == null) {
             v.setViewVisibility(R.id.content, View.GONE)
@@ -162,12 +191,9 @@ object WidgetRenderer {
         // What every kind shares: the place line and the current reading.
         v.setTextViewText(R.id.place, snap.place)
         v.ink(context, R.id.place, pal.text)
-        v.setInt(R.id.pin, "setColorFilter", pal.text.resolve(context))
-        v.setInt(R.id.refresh, "setColorFilter", pal.text.resolve(context))
-        v.setInt(R.id.refresh, "setImageAlpha", if (WidgetRefresh.pending(context)) 90 else 230)
-        if (clickable) v.setOnClickPendingIntent(R.id.refresh, refreshIntent(context, kind))
-        v.setTextViewText(R.id.temp, fmt.temp(snap.tempF))
-        v.ink(context, R.id.temp, pal.text)
+        v.tint(context, R.id.pin, pal.sub)
+        val temp = fmt.temp(snap.tempF)
+        v.tint(context, R.id.reading, pal.text)
         v.setImageViewResource(R.id.icon, WeatherCodes.icon(snap.code, snap.isDay, pal.lightSurface))
 
         // Room past the design size, in dp, which goes to more forecast rather than blank space.
@@ -182,27 +208,32 @@ object WidgetRenderer {
         when (kind) {
             WidgetKind.COMPACT -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
-                alertLine(context, v, pal, snap, R.id.cond, clickable)
+                alertLine(context, v, pal, snap, clickable)
                 // Tall enough: the next hours along the bottom. What's left grows the reading.
                 val fit = (size.width - COMPACT_PADDING_DP) / COMPACT_HOUR_DP
                 val hours = if (extraH >= strip && fit >= MIN_HOURS) fit else 0
                 hourStrip(context, v, pal, fmt, snap, hours)
                 val room = size.height - (if (hours > 0) strip else 0)
                 val scale = minOf(size.width.toFloat() / kind.designWidth, room / (kind.designHeight * fontScale))
-                hero(v, scale, tempSp = 48f, iconDp = 48f)
+                hero(context, v, look, temp, scale, tempSp = 60f, iconDp = 44f, room = size.width - COMPACT_PADDING_DP - GAP_DP)
             }
             WidgetKind.NOW3 -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
-                alertLine(context, v, pal, snap, R.id.cond, clickable)
+                alertLine(context, v, pal, snap, clickable)
                 v.setInt(R.id.divider, "setBackgroundColor", pal.line.resolve(context))
-                dayColumns(context, v, pal, fmt, snap.days.take((DESIGN_DAYS + extraW / DAY_COL_DP).coerceAtLeast(1)))
-                hero(v, size.height / (kind.designHeight * fontScale), tempSp = 50f, iconDp = 40f)
+                val days = snap.days.take((DESIGN_DAYS + extraW / DAY_COL_DP).coerceAtLeast(1))
+                dayColumns(context, v, pal, fmt, days)
+                hero(
+                    context, v, look, temp, size.height / (kind.designHeight * fontScale), tempSp = 60f, iconDp = 40f,
+                    room = size.width - NOW3_CHROME_DP - days.size * DAY_COL_DP - GAP_DP,
+                )
             }
             WidgetKind.HOURLY -> {
-                val detail = snap.precipNote?.full ?: fmt.hiLo(snap.hiF, snap.loF)
-                v.setTextViewText(R.id.summary, if (detail.isEmpty()) label else "$label · $detail")
-                v.ink(context, R.id.summary, pal.sub)
-                alertLine(context, v, pal, snap, R.id.summary, clickable)
+                condition(context, v, pal, label, snap.precipNote?.full ?: fmt.hiLo(snap.hiF, snap.loF))
+                alertLine(context, v, pal, snap, clickable)
+                hero(context, v, look, temp, 1f, tempSp = 40f, iconDp = 34f, room = HERO_ROOM_DP)
+                // This one is too short for a two-line alert name and the note under it.
+                v.setViewVisibility(R.id.hilo, if (snap.alert != null) View.GONE else View.VISIBLE)
                 hourCells(context, v, pal, fmt, snap.hours.take(wideHours))
                 // Tall enough for two or more rows: the coming days below the hours.
                 val rows = (extraH - DIVIDER_DP) / DAY_ROW_DP
@@ -215,17 +246,28 @@ object WidgetRenderer {
             }
             WidgetKind.DETAILS -> {
                 condition(context, v, pal, label, fmt.hiLo(snap.hiF, snap.loF))
-                alertLine(context, v, pal, snap, R.id.cond, clickable)
+                alertLine(context, v, pal, snap, clickable)
                 v.setTextViewText(R.id.updated, " · ${WidgetFormat.clockText(snap.fetchedAt)}")
                 v.setViewVisibility(R.id.updated, View.VISIBLE)
                 v.ink(context, R.id.updated, pal.sub)
-                tiles(context, v, pal, fmt, snap)
-                // Tall enough: the next hours between the reading and the tiles.
-                hourStrip(context, v, pal, fmt, snap, if (extraH >= strip) wideHours else 0)
+                hero(context, v, look, temp, 1f, tempSp = 62f, iconDp = 40f, room = HERO_ROOM_DP)
+                // Tall enough: the next hours between the hero and the list.
+                val hours = if (extraH >= strip) wideHours else 0
+                hourStrip(context, v, pal, fmt, snap, hours)
+                // Large text or a short grid: leave the last rows out rather than cut one in half.
+                val room = size.height - (if (hours > 0) strip else 0) - DETAILS_CHROME_DP -
+                    (DETAILS_HEAD_DP + if (snap.alert != null) ALERT_NAME_DP else 0) * fontScale
+                val rows = (room / (DETAIL_CHROME_DP + DETAIL_TEXT_DP * fontScale)).toInt().coerceIn(1, 4)
+                readings(context, v, pal, fmt, snap, rows)
             }
             WidgetKind.COMBO -> {
-                val feels = snap.feelsF?.let { "Feels ${fmt.temp(it)} · " } ?: ""
-                condition(context, v, pal, label, feels + fmt.hiLo(snap.hiF, snap.loF))
+                // Only when it differs enough to matter, as in the app (FEELS_GAP_F in CurrentWeather.jsx).
+                val feels = snap.feelsF?.takeIf { abs(it - snap.tempF) >= FEELS_GAP_F }?.let { "Feels ${fmt.temp(it)} · " } ?: ""
+                val reading = hero(context, v, look, temp, 1f, tempSp = 62f, iconDp = 40f, room = HERO_ROOM_DP)
+                val range = fmt.hiLo(snap.hiF, snap.loF)
+                // On a narrow widget or a three-digit day, the range matters more.
+                val fits = textWidth(context, feels + range, HILO_SP) <= size.width - COMBO_CHROME_DP - reading
+                condition(context, v, pal, label, if (fits) feels + range else range)
                 alert(context, v, pal, snap, clickable)
                 hourCells(context, v, pal, fmt, snap.hours.take(wideHours))
                 v.setInt(R.id.divider, "setBackgroundColor", pal.line.resolve(context))
@@ -274,16 +316,63 @@ object WidgetRenderer {
     private fun pop(p: Int?): String = if (p != null && p >= 20) "$p%" else ""
 
     /**
-     * The big temperature and icon at [scale] times their layout size, between 1 and [MAX_HERO].
+     * The big temperature and icon at [scale] times their design size, between 1 and [MAX_HERO].
+     * [room] is the width in dp they share; a longer reading ("104°") shrinks to fit it.
      * Set on every render, small or not: launchers reuse the views from the last one.
+     * Returns the reading's width in dp.
      */
-    private fun hero(v: RemoteViews, scale: Float, tempSp: Float, iconDp: Float) {
+    private fun hero(
+        context: Context, v: RemoteViews, look: WidgetLook, temp: String, scale: Float, tempSp: Float, iconDp: Float, room: Int,
+    ): Float {
         val s = scale.coerceIn(1f, MAX_HERO)
-        v.setTextViewTextSize(R.id.temp, TypedValue.COMPLEX_UNIT_SP, tempSp * s)
+        val icon = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) iconDp * s else iconDp
+        val bmp = reading(context, look, temp, tempSp * s, (room - icon).coerceAtLeast(MIN_READING_DP))
+        v.setImageViewBitmap(R.id.reading, bmp)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            v.setViewLayoutWidth(R.id.icon, iconDp * s, TypedValue.COMPLEX_UNIT_DIP)
-            v.setViewLayoutHeight(R.id.icon, iconDp * s, TypedValue.COMPLEX_UNIT_DIP)
+            v.setViewLayoutWidth(R.id.icon, icon, TypedValue.COMPLEX_UNIT_DIP)
+            v.setViewLayoutHeight(R.id.icon, icon, TypedValue.COMPLEX_UNIT_DIP)
         }
+        return bmp.width / context.resources.displayMetrics.density
+    }
+
+    /** How wide [text] sets in the widgets' regular face, in dp. */
+    private fun textWidth(context: Context, text: String, sp: Float): Float {
+        val metrics = context.resources.displayMetrics
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
+        }
+        return paint.measureText(text) / metrics.density
+    }
+
+    /**
+     * [text] in the look's hero face (Space Grotesk, or the system's for Android), white for the view to tint and trimmed to its ink. A picture
+     * because launchers don't load an app's fonts. The font file holds digits, "°" and "-" only.
+     */
+    private fun reading(context: Context, look: WidgetLook, text: String, sp: Float, maxDp: Float): Bitmap {
+        val metrics = context.resources.displayMetrics
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xffffffff.toInt()
+            if (look == WidgetLook.ANDROID) {
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                letterSpacing = -0.015f
+            } else {
+                typeface = context.resources.getFont(R.font.space_grotesk_digits)
+                letterSpacing = -0.04f
+            }
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
+        }
+        val ink = Rect()
+        paint.getTextBounds(text, 0, text.length, ink)
+        val max = maxDp * metrics.density
+        if (ink.width() > max) {
+            paint.textSize *= max / ink.width()
+            paint.getTextBounds(text, 0, text.length, ink)
+        }
+        // A pixel all round for the soft edges.
+        val bmp = Bitmap.createBitmap(metrics, ink.width() + 2, ink.height() + 2, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).drawText(text, 1f - ink.left, 1f - ink.top, paint)
+        return bmp
     }
 
     /** An hour strip that only some sizes show: [count] hours, or hidden at 0. */
@@ -314,10 +403,10 @@ object WidgetRenderer {
         v.removeAllViews(R.id.hours)
         hours.forEachIndexed { i, h ->
             val c = RemoteViews(context.packageName, R.layout.cell_hour)
-            if (i == 0) c.setInt(R.id.cell, "setBackgroundResource", pal.tile)
             c.setTextViewText(R.id.time, h.label)
-            c.ink(context, R.id.time, pal.sub)
+            c.ink(context, R.id.time, if (i == 0) pal.text else pal.sub)
             c.setImageViewResource(R.id.icon, WeatherCodes.icon(h.code, h.isDay, pal.lightSurface))
+            c.setInt(R.id.pill, "setColorFilter", tempColor(h.tempF, pal.lightSurface))
             c.setTextViewText(R.id.temp, fmt.temp(h.tempF))
             c.ink(context, R.id.temp, pal.text)
             c.setTextViewText(R.id.pop, pop(h.pop))
@@ -326,19 +415,20 @@ object WidgetRenderer {
         }
     }
 
-    private class Tile(val label: String, val value: String, val unit: String, val caption: String, val tone: Ink)
+    /** [tone] colors the value, as the app's Details list does; null leaves it plain. */
+    private class Reading(val label: String, val value: String, val unit: String, val note: String, val tone: Ink? = null)
 
-    private fun tiles(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, snap: WidgetSnapshot) {
+    private fun readings(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, snap: WidgetSnapshot, rows: Int) {
         val dash = "-"
         val wind = snap.windMph?.let { fmt.wind(it) }
         val windCaption = snap.windDeg?.let { deg ->
             val dir = WidgetFormat.direction(deg)
             val gust = snap.gustMph
-            if (gust != null && snap.windMph != null && gust - snap.windMph >= 5) "$dir, gusts ${fmt.wind(gust).first}" else "From $dir"
+            if (gust != null && snap.windMph != null && gust - snap.windMph >= 5) "$dir, gusts ${fmt.wind(gust).first}" else dir
         } ?: ""
         val humidity = snap.humidity
         val (humidityCaption, humidityTone) = when {
-            humidity == null -> "" to pal.sub
+            humidity == null -> "" to null
             humidity < 30 -> "Dry" to pal.warn
             humidity <= 60 -> "Normal" to pal.good
             humidity <= 75 -> "Humid" to pal.warn
@@ -347,17 +437,17 @@ object WidgetRenderer {
         // getUVLabel's bands; High and up share the one alarm color here.
         val uv = snap.uv?.roundToInt()
         val (uvCaption, uvTone) = when {
-            uv == null -> "" to pal.sub
+            uv == null -> "" to null
             uv <= 2 -> "Low" to pal.good
             uv <= 5 -> "Moderate" to pal.warn
             uv <= 7 -> "High" to pal.bad
             uv <= 10 -> "Very high" to pal.bad
             else -> "Extreme" to pal.bad
         }
-        // AirQuality.jsx's bands, with "Unhealthy for Sensitive Groups" cut to fit a tile.
+        // AirQuality.jsx's bands, with "Unhealthy for Sensitive Groups" cut to fit a row.
         val aqi = snap.aqi
         val (aqiCaption, aqiTone) = when {
-            aqi == null -> "" to pal.sub
+            aqi == null -> "" to null
             aqi <= 50 -> "Good" to pal.good
             aqi <= 100 -> "Moderate" to pal.warn
             aqi <= 150 -> "Sensitive" to pal.bad
@@ -371,48 +461,49 @@ object WidgetRenderer {
         val sunCaption = sun?.other?.let { (if (sun.isSunset) "Rise " else "Set ") + WidgetFormat.clock(it).first } ?: ""
 
         val list = listOf(
-            Tile("Feels like", fmt.temp(snap.feelsF ?: snap.tempF), "", snap.dewF?.let { "Dew pt ${fmt.temp(it)}" } ?: "", pal.sub),
-            Tile("Wind", wind?.first ?: dash, wind?.second ?: "", windCaption, pal.sub),
-            Tile("Humidity", snap.humidity?.toString() ?: dash, if (snap.humidity != null) "%" else "", humidityCaption, humidityTone),
-            Tile("UV", uv?.toString() ?: dash, "", uvCaption, uvTone),
-            Tile("AQI", snap.aqi?.toString() ?: dash, "", aqiCaption, aqiTone),
-            Tile("Rain", snap.rainChanceToday?.toString() ?: dash, if (snap.rainChanceToday != null) "%" else "",
-                snap.precipNote?.short ?: "Dry ahead", if (snap.precipNote != null) pal.rain else pal.sub),
-            Tile("Pressure", pressure?.first ?: dash, "",
-                when (snap.pressureTrend) { 1 -> "Rising"; -1 -> "Falling"; else -> "Steady" }, pal.sub),
-            Tile(if (sun?.isSunset == false) "Sunrise" else "Sunset", sunClock?.first ?: dash, sunClock?.second ?: "", sunCaption, pal.sub),
+            Reading("Feels like", fmt.temp(snap.feelsF ?: snap.tempF), "", snap.dewF?.let { "Dew pt ${fmt.temp(it)}" } ?: ""),
+            Reading("Wind", wind?.first ?: dash, wind?.second ?: "", windCaption),
+            Reading("Humidity", snap.humidity?.toString() ?: dash, if (snap.humidity != null) "%" else "", humidityCaption, humidityTone),
+            Reading("UV index", uv?.toString() ?: dash, "", uvCaption, uvTone),
+            Reading("Air quality", snap.aqi?.toString() ?: dash, "", aqiCaption, aqiTone),
+            Reading("Rain", snap.rainChanceToday?.toString() ?: dash, if (snap.rainChanceToday != null) "%" else "",
+                snap.precipNote?.short ?: "Dry ahead", if (snap.precipNote != null) pal.rain else null),
+            Reading("Pressure", pressure?.first ?: dash, "",
+                when (snap.pressureTrend) { 1 -> "Rising"; -1 -> "Falling"; else -> "Steady" }),
+            Reading(if (sun?.isSunset == false) "Sunrise" else "Sunset", sunClock?.first ?: dash, sunClock?.second ?: "", sunCaption),
         )
 
-        v.removeAllViews(R.id.tiles_top)
-        v.removeAllViews(R.id.tiles_bottom)
-        list.forEachIndexed { i, t ->
-            val c = RemoteViews(context.packageName, R.layout.cell_tile)
-            c.setInt(R.id.cell, "setBackgroundResource", pal.tile)
-            c.setTextViewText(R.id.label, t.label)
+        v.removeAllViews(R.id.rows_left)
+        v.removeAllViews(R.id.rows_right)
+        list.take(rows * 2).forEachIndexed { i, r ->
+            val c = RemoteViews(context.packageName, R.layout.cell_detail)
+            // A hairline between rows, so none over the first of each column.
+            if (i >= 2) c.setInt(R.id.line, "setBackgroundColor", pal.line.resolve(context))
+            c.setTextViewText(R.id.label, r.label)
             c.ink(context, R.id.label, pal.sub)
-            c.setTextViewText(R.id.value, t.value)
-            c.ink(context, R.id.value, pal.text)
-            c.setTextViewText(R.id.unit, t.unit)
-            c.ink(context, R.id.unit, pal.sub)
-            c.setTextViewText(R.id.caption, t.caption)
-            c.ink(context, R.id.caption, t.tone)
-            v.addView(if (i < 4) R.id.tiles_top else R.id.tiles_bottom, c)
+            c.setTextViewText(R.id.value, r.value)
+            c.ink(context, R.id.value, r.tone ?: pal.text)
+            c.setTextViewText(R.id.unit, r.unit)
+            c.ink(context, R.id.unit, r.tone ?: pal.text)
+            c.setTextViewText(R.id.caption, r.note)
+            c.ink(context, R.id.caption, pal.sub)
+            v.addView(if (i % 2 == 0) R.id.rows_left else R.id.rows_right, c)
         }
     }
 
     /**
-     * The smaller widgets' alert: [viewId] (the condition line, or Hourly's summary) shows the
-     * alert's name in the alarm color, and a tap on it opens the alert. Without one the line
-     * keeps what [condition] put there, and taps open the app as anywhere else.
+     * The smaller widgets' alert: its name, on up to two lines in the alarm color, in place of the
+     * condition. A tap on it opens the alert.
      */
-    private fun alertLine(context: Context, v: RemoteViews, pal: Palette, snap: WidgetSnapshot, viewId: Int, clickable: Boolean) {
+    private fun alertLine(context: Context, v: RemoteViews, pal: Palette, snap: WidgetSnapshot, clickable: Boolean) {
         val alert = snap.alert
-        if (alert != null) {
-            v.setTextViewText(viewId, alert.event)
-            v.ink(context, viewId, pal.bad)
-        }
-        // Set either way: launchers reuse the views, click handlers included, from the last render.
-        if (clickable) v.setOnClickPendingIntent(viewId, if (alert != null) alertIntent(context, alert) else openApp(context))
+        // Set either way: launchers reuse the views from the last render.
+        v.setViewVisibility(R.id.cond, if (alert != null) View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.alert_name, if (alert != null) View.VISIBLE else View.GONE)
+        if (alert == null) return
+        v.setTextViewText(R.id.alert_name, alert.event)
+        v.ink(context, R.id.alert_name, pal.bad)
+        if (clickable) v.setOnClickPendingIntent(R.id.alert_name, alertIntent(context, alert))
     }
 
     private fun alert(context: Context, v: RemoteViews, pal: Palette, snap: WidgetSnapshot, clickable: Boolean) {
@@ -436,7 +527,7 @@ object WidgetRenderer {
         } ?: ""
         v.setTextViewText(R.id.alert_until, "${until}Tap to read it")
         v.ink(context, R.id.alert_until, pal.alertText)
-        v.setInt(R.id.alert_icon, "setColorFilter", pal.alertText.resolve(context))
+        v.tint(context, R.id.alert_icon, pal.alertText)
     }
 
     private fun dayRows(context: Context, v: RemoteViews, pal: Palette, fmt: WidgetFormat, days: List<WidgetSnapshot.Day>) {
@@ -481,11 +572,11 @@ object WidgetRenderer {
 
     // TEMP_STOPS and TEMP_STOPS_LIGHT from weatherCodes.js.
     private val STOPS = arrayOf(
-        10 to 0x5eb8ff, 32 to 0x74c0fc, 45 to 0xa9e34b, 60 to 0x51cf66,
+        10 to 0x5eb8ff, 32 to 0x74c0fc, 45 to 0x38d9a9, 60 to 0x51cf66,
         75 to 0xffd43b, 85 to 0xff922b, 95 to 0xfa5252, 110 to 0xcc5de8,
     )
     private val STOPS_LIGHT = arrayOf(
-        10 to 0x2563eb, 32 to 0x0284c7, 45 to 0x16a34a, 60 to 0x059669,
+        10 to 0x2563eb, 32 to 0x0284c7, 45 to 0x0d9488, 60 to 0x16a34a,
         75 to 0xca8a04, 85 to 0xea580c, 95 to 0xdc2626, 110 to 0x9333ea,
     )
 
@@ -517,6 +608,36 @@ object WidgetRenderer {
         }
     }
 
+    /** Colors a white picture. The launcher resolves the color where it can, so it follows dark mode. */
+    private fun RemoteViews.tint(context: Context, id: Int, ink: Ink) {
+        if (ink.res != 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setColor(id, "setColorFilter", ink.res)
+        } else {
+            setInt(id, "setColorFilter", ink.resolve(context))
+        }
+    }
+
+    /** The refresh button, a spinner while a tap's fetch is out. Hidden until there is a place to fetch. */
+    private fun refreshButton(context: Context, v: RemoteViews, pal: Palette, kind: WidgetKind, clickable: Boolean) {
+        val hasPlace = NotifyStore(context).latitude != null
+        v.setViewVisibility(R.id.refresh_button, if (hasPlace || !clickable) View.VISIBLE else View.GONE)
+        v.tint(context, R.id.refresh, pal.text)
+        val busy = clickable && WidgetRefresh.pending(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (pal.text.res != 0) {
+                v.setColorStateList(R.id.refresh_spinner, "setIndeterminateTintList", pal.text.res)
+            } else {
+                v.setColorStateList(R.id.refresh_spinner, "setIndeterminateTintList", ColorStateList.valueOf(pal.text.fixed))
+            }
+            v.setViewVisibility(R.id.refresh, if (busy) View.GONE else View.VISIBLE)
+            v.setViewVisibility(R.id.refresh_spinner, if (busy) View.VISIBLE else View.GONE)
+        } else {
+            // The spinner can't take the palette's color before Android 12, so the arrow dims.
+            v.setInt(R.id.refresh, "setImageAlpha", if (busy) 90 else 255)
+        }
+        if (clickable) v.setOnClickPendingIntent(R.id.refresh_button, refreshIntent(context, kind))
+    }
+
     private fun refreshIntent(context: Context, kind: WidgetKind): PendingIntent {
         val intent = Intent(context, kind.provider).setAction(AlekWidgetProvider.ACTION_REFRESH)
         return PendingIntent.getBroadcast(
@@ -543,9 +664,29 @@ object WidgetRenderer {
     /** The divider above the day rows, with its margins. */
     private const val DIVIDER_DP = 15
     /** An hour strip (cell_hour) with the gap above it. */
-    private const val STRIP_DP = 108
-    /** The Big combo's alert banner with its margin. */
-    private const val ALERT_DP = 60
+    private const val STRIP_DP = 100
+    /** The Big combo's alert banner with its margins. */
+    private const val ALERT_DP = 62
+    /** Between the big temperature and what's beside it. */
+    private const val GAP_DP = 8
+    /** The big temperature and icon's share of a wide widget; the condition takes the rest. */
+    private const val HERO_ROOM_DP = 160
+    /** The Now + 3-day widget's padding and divider, the width its two halves don't get. */
+    private const val NOW3_CHROME_DP = 59
+    // Details: the widget's padding and gaps, its place line and hero, then the same for one
+    // cell_detail row. The second of each pair is text, which grows with the system font size.
+    private const val DETAILS_CHROME_DP = 44
+    private const val DETAILS_HEAD_DP = 58
+    /** What a two-line alert name adds to the hero. */
+    private const val ALERT_NAME_DP = 8
+    private const val DETAIL_CHROME_DP = 6
+    private const val DETAIL_TEXT_DP = 32
+    /** Combo's padding, icon and the gaps around the condition: the hero row less the reading and text. */
+    private const val COMBO_CHROME_DP = 96
+    /** widget_hero's hilo line. */
+    private const val HILO_SP = 12.5f
+    private const val MIN_READING_DP = 40f
+    private const val FEELS_GAP_F = 3
     /** How far the big temperature and icon grow, at most. */
     private const val MAX_HERO = 1.5f
 

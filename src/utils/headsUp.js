@@ -35,6 +35,8 @@ export function dayHeadsUp({ daily, dayIdx = 0, yesterday = null, normals = null
   const hi = hiArr[dayIdx], lo = loArr[dayIdx]
   if (!finite(hi)) return []
   const out = []
+  // Degrees between two temperatures as shown, in the reader's unit.
+  const apart = (a, b) => Math.abs(parseInt(fmt.temp(a), 10) - parseInt(fmt.temp(b), 10))
   const than = dayIdx === 0 ? 'yesterday' : 'today'
 
   // Against the normals for the date: near the record first, then well outside the
@@ -45,14 +47,14 @@ export function dayHeadsUp({ daily, dayIdx = 0, yesterday = null, normals = null
     if (rh && finite(rh.value) && hi >= rh.value - 1) {
       out.push({
         id: 'record-high', tone: 'hot',
-        title: hi > rh.value ? 'Record warmth possible' : 'Near record high',
+        title: hi > rh.value ? `Could break the ${fmt.temp(rh.value)} record` : `Close to the ${fmt.temp(rh.value)} record`,
         detail: `High ${fmt.temp(hi)}, record ${fmt.temp(rh.value)} in ${rh.year}`,
       })
       farFromNormal = 'warm'
     } else if (rl && finite(rl.value) && finite(lo) && lo <= rl.value + 1) {
       out.push({
         id: 'record-low', tone: 'cold',
-        title: lo < rl.value ? 'Record cold possible' : 'Near record low',
+        title: lo < rl.value ? `Could break the ${fmt.temp(rl.value)} record low` : `Close to the ${fmt.temp(rl.value)} record low`,
         detail: `Low ${fmt.temp(lo)}, record ${fmt.temp(rl.value)} in ${rl.year}`,
       })
       farFromNormal = 'cold'
@@ -60,13 +62,13 @@ export function dayHeadsUp({ daily, dayIdx = 0, yesterday = null, normals = null
       const off = hi - normals.avgHigh
       if (finite(normals.highHigh) && hi > normals.highHigh && off >= 8) {
         out.push({
-          id: 'warm-normal', tone: 'hot', title: 'Unusually warm',
+          id: 'warm-normal', tone: 'hot', title: `${apart(hi, normals.avgHigh)}° above normal`,
           detail: `High ${fmt.temp(hi)}, normally around ${fmt.temp(normals.avgHigh)}`,
         })
         farFromNormal = 'warm'
       } else if (finite(normals.highLow) && hi < normals.highLow && off <= -8) {
         out.push({
-          id: 'cold-normal', tone: 'cold', title: 'Unusually cold',
+          id: 'cold-normal', tone: 'cold', title: `${apart(hi, normals.avgHigh)}° below normal`,
           detail: `High ${fmt.temp(hi)}, normally around ${fmt.temp(normals.avgHigh)}`,
         })
         farFromNormal = 'cold'
@@ -81,7 +83,7 @@ export function dayHeadsUp({ daily, dayIdx = 0, yesterday = null, normals = null
     if (Math.abs(d) >= 12) {
       out.push({
         id: 'swing-day', tone: d > 0 ? 'hot' : 'cold',
-        title: d > 0 ? `Much warmer than ${than}` : `Much colder than ${than}`,
+        title: `${apart(hi, prevHi)}° ${d > 0 ? 'warmer' : 'colder'} than ${than}`,
         detail: `High ${fmt.temp(hi)}, ${than} ${fmt.temp(prevHi)}`,
       })
     }
@@ -93,12 +95,12 @@ export function dayHeadsUp({ daily, dayIdx = 0, yesterday = null, normals = null
   const snow = snowArr[dayIdx], rain = rainArr[dayIdx]
   if (finite(snow) && snow >= 1 && snow >= Math.max(...weekOf(snowArr))) {
     out.push({
-      id: 'snow-week', tone: 'snow', title: 'Snowiest day of the week',
+      id: 'snow-week', tone: 'snow', title: 'Snowiest day this week',
       detail: `About ${fmt.snow(snow)} of snow`,
     })
   } else if (finite(rain) && rain >= 0.25 && rain >= Math.max(...weekOf(rainArr))) {
     out.push({
-      id: 'wet-week', tone: 'wet', title: 'Wettest day of the week',
+      id: 'wet-week', tone: 'wet', title: 'Wettest day this week',
       detail: `About ${fmt.rain(rain)} of rain`,
     })
   }
@@ -109,7 +111,7 @@ export function dayHeadsUp({ daily, dayIdx = 0, yesterday = null, normals = null
   const winds = weekOf(windArr)
   if (finite(wind) && winds.length >= 5 && wind >= 15 && wind >= Math.max(...winds) && wind - median(winds) >= 6) {
     out.push({
-      id: 'wind-week', tone: 'wind', title: 'Windiest day of the week',
+      id: 'wind-week', tone: 'wind', title: 'Windiest day this week',
       detail: `Winds up to ${fmt.wind(wind)}`,
     })
   }
@@ -119,17 +121,17 @@ export function dayHeadsUp({ daily, dayIdx = 0, yesterday = null, normals = null
   if (highs.length >= 5) {
     const mean = highs.reduce((a, b) => a + b, 0) / highs.length
     if (farFromNormal !== 'cold' && hi <= Math.min(...highs) && mean - hi >= 6) {
-      out.push({ id: 'cold-week', tone: 'cold', title: 'Coldest day of the week', detail: `High only ${fmt.temp(hi)}` })
+      out.push({ id: 'cold-week', tone: 'cold', title: 'Coldest day this week', detail: `High only ${fmt.temp(hi)}` })
     } else if (farFromNormal !== 'warm' && hi >= Math.max(...highs) && hi - mean >= 6) {
-      out.push({ id: 'warm-week', tone: 'hot', title: 'Warmest day of the week', detail: `High of ${fmt.temp(hi)}` })
+      out.push({ id: 'warm-week', tone: 'hot', title: 'Warmest day this week', detail: `High of ${fmt.temp(hi)}` })
     }
   }
 
   // A wide swing between the low and the high.
   if (finite(lo) && hi - lo >= 25) {
     out.push({
-      id: 'swing-range', tone: hi >= 60 ? 'hot' : 'cold', title: 'Big swing through the day',
-      detail: `${fmt.temp(lo)} to ${fmt.temp(hi)}, dress in layers`,
+      id: 'swing-range', tone: hi >= 60 ? 'hot' : 'cold', title: `Swings from ${fmt.temp(lo)} to ${fmt.temp(hi)}`,
+      detail: 'Dress in layers',
     })
   }
 

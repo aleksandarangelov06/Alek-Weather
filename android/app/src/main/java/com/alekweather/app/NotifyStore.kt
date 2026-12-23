@@ -24,6 +24,16 @@ class NotifyStore(context: Context) {
         private const val KEY_ALERT_THREADS = "alert_threads"
         private const val KEY_RAIN_EVENT = "rain_event"
         private const val KEY_SOON_START = "soon_start"
+        private const val KEY_RAIN_LEVEL = "rain_level"
+        private const val KEY_QUIET_ON = "quiet_on"
+        private const val KEY_QUIET_START = "quiet_start"
+        private const val KEY_QUIET_END = "quiet_end"
+        private const val KEY_NOTIFY_LAT = "notify_lat"
+        private const val KEY_NOTIFY_LON = "notify_lon"
+        private const val KEY_NOTIFY_PLACE = "notify_place"
+        private const val KEY_WITHDRAWN = "withdrawn"
+        private const val KEY_MUTED_ALERTS = "muted_alerts"
+        private const val KEY_STRETCH_ENDS = "stretch_ends"
 
         /** Matches the web side's cap on remembered alert ids. */
         private const val SEEN_ALERTS_CAP = 200
@@ -31,13 +41,54 @@ class NotifyStore(context: Context) {
 
     val enabled: Boolean get() = prefs.getBoolean(KEY_ENABLED, false)
 
-    /** "rain", "soon", "alerts", "tomorrow": the per-type toggles from Settings. */
+    /** "rain", "soon", "alerts", "tomorrow", "freeze", "heat", "wind", "air": the toggles from Settings. */
     val types: Set<String>
         get() = prefs.getStringSet(KEY_TYPES, emptySet()) ?: emptySet()
 
     /** Null until the page has synced a location at least once. */
     val latitude: Double? get() = prefs.getString(KEY_LAT, null)?.toDoubleOrNull()
     val longitude: Double? get() = prefs.getString(KEY_LON, null)?.toDoubleOrNull()
+
+    /**
+     * What notifications are about: the phone's own location when Settings says so (as of
+     * the last time the app was open), otherwise the place above, which the widgets use.
+     */
+    val notifyLatitude: Double? get() = if (hasOwnPlace) prefs.getString(KEY_NOTIFY_LAT, null)?.toDoubleOrNull() else latitude
+    val notifyLongitude: Double? get() = if (hasOwnPlace) prefs.getString(KEY_NOTIFY_LON, null)?.toDoubleOrNull() else longitude
+    val notifyPlaceName: String? get() = if (hasOwnPlace) prefs.getString(KEY_NOTIFY_PLACE, null) else placeName
+    private val hasOwnPlace: Boolean get() = prefs.contains(KEY_NOTIFY_LAT) && prefs.contains(KEY_NOTIFY_LON)
+
+    /** Null values go back to following the widgets' place. */
+    fun saveNotifyPlace(latitude: Double?, longitude: Double?, name: String?) {
+        val both = latitude != null && longitude != null
+        prefs.edit()
+            .putString(KEY_NOTIFY_LAT, if (both) latitude.toString() else null)
+            .putString(KEY_NOTIFY_LON, if (both) longitude.toString() else null)
+            .putString(KEY_NOTIFY_PLACE, if (both) name else null)
+            .apply()
+    }
+
+    /** On the phone's own clock, not the place's. */
+    fun isQuietNow(): Boolean {
+        if (!prefs.getBoolean(KEY_QUIET_ON, true)) return false
+        val now = java.time.LocalTime.now()
+        return NotifyLogic.inQuietHours(
+            now.hour * 60 + now.minute,
+            prefs.getInt(KEY_QUIET_START, NotifyLogic.DEFAULT_QUIET_START),
+            prefs.getInt(KEY_QUIET_END, NotifyLogic.DEFAULT_QUIET_END),
+        )
+    }
+
+    fun saveQuietHours(on: Boolean, start: Int, end: Int) {
+        prefs.edit().putBoolean(KEY_QUIET_ON, on).putInt(KEY_QUIET_START, start).putInt(KEY_QUIET_END, end).apply()
+    }
+
+    /** "any", "moderate" or "storms" (see [NotifyLogic.minSeverity]). */
+    var rainLevel: String
+        get() = prefs.getString(KEY_RAIN_LEVEL, null) ?: NotifyLogic.LEVEL_ANY
+        set(value) {
+            prefs.edit().putString(KEY_RAIN_LEVEL, value).apply()
+        }
 
     /** When tomorrow's summary goes out, in minutes after midnight on the phone's clock. */
     val summaryAt: Int
@@ -106,7 +157,7 @@ class NotifyStore(context: Context) {
      * The notification an alert was posted under. Updates and cancellations reference the
      * alert they replace, and take over its [tag] so the tray holds one notification per thread.
      */
-    class AlertThread(val id: String, val tag: String, val event: String, val rank: Int)
+    class AlertThread(val id: String, val tag: String, val event: String, val rank: Int, val endsAt: Long = 0)
 
     fun alertThread(id: String): AlertThread? = alertThreads().firstOrNull { it.id == id }
 
@@ -116,19 +167,19 @@ class NotifyStore(context: Context) {
         val merged = (alertThreads().filter { it.id !in ids } + threads).takeLast(SEEN_ALERTS_CAP)
         val arr = JSONArray()
         for (t in merged) {
-            arr.put(JSONObject().put("id", t.id).put("tag", t.tag).put("event", t.event).put("rank", t.rank))
+            arr.put(JSONObject().put("id", t.id).put("tag", t.tag).put("event", t.event).put("rank", t.rank).put("ends", t.endsAt))
         }
         prefs.edit().putString(KEY_ALERT_THREADS, arr.toString()).apply()
     }
 
-    private fun alertThreads(): List<AlertThread> {
+    fun alertThreads(): List<AlertThread> {
         val raw = prefs.getString(KEY_ALERT_THREADS, null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 val id = o.optString("id").ifEmpty { return@mapNotNull null }
-                AlertThread(id, o.optString("tag").ifEmpty { id }, o.optString("event"), o.optInt("rank"))
+                AlertThread(id, o.optString("tag").ifEmpty { id }, o.optString("event"), o.optInt("rank"), o.optLong("ends"))
             }
         } catch (e: org.json.JSONException) {
             emptyList()
@@ -154,6 +205,57 @@ class NotifyStore(context: Context) {
         set(value) {
             prefs.edit().putString(KEY_SOON_START, value?.toString()).apply()
         }
+
+    /**
+     * Notices taken down because the forecast changed its mind, by tag. If the same rain
+     * comes back, so does the notice, without a sound.
+     */
+    fun isWithdrawn(tag: String): Boolean = tag in withdrawn()
+
+    fun setWithdrawn(tag: String, value: Boolean) {
+        val next = if (value) withdrawn() + tag else withdrawn() - tag
+        prefs.edit().putStringSet(KEY_WITHDRAWN, next).apply()
+    }
+
+    private fun withdrawn(): Set<String> = prefs.getStringSet(KEY_WITHDRAWN, null)?.toSet() ?: emptySet()
+
+    /** Alerts muted from their notification, by the thread's tag. */
+    fun isMuted(tag: String): Boolean = tag in mutedAlerts()
+
+    fun muteAlert(tag: String) {
+        val next = (mutedAlerts() - tag + tag).takeLast(SEEN_ALERTS_CAP)
+        prefs.edit().putString(KEY_MUTED_ALERTS, JSONArray(next).toString()).apply()
+    }
+
+    fun unmuteAlert(tag: String) {
+        if (!isMuted(tag)) return
+        prefs.edit().putString(KEY_MUTED_ALERTS, JSONArray(mutedAlerts() - tag).toString()).apply()
+    }
+
+    private fun mutedAlerts(): List<String> = try {
+        val arr = JSONArray(prefs.getString(KEY_MUTED_ALERTS, null) ?: "[]")
+        (0 until arr.length()).map { arr.optString(it) }
+    } catch (e: org.json.JSONException) {
+        emptyList()
+    }
+
+    /** When the freeze, heat, wind or bad air last notified about ends, in the place's local time. */
+    fun stretchEnd(type: String): java.time.LocalDateTime? = try {
+        prefs.getString("$KEY_STRETCH_ENDS.$type", null)?.let { java.time.LocalDateTime.parse(it) }
+    } catch (e: java.time.format.DateTimeParseException) {
+        null
+    }
+
+    fun setStretchEnd(type: String, end: java.time.LocalDateTime) {
+        prefs.edit().putString("$KEY_STRETCH_ENDS.$type", end.toString()).apply()
+    }
+
+    /** Notifications are about somewhere else now: what was said about the old place doesn't count. */
+    fun forgetForecasts(types: Collection<String>) {
+        val edit = prefs.edit().remove(KEY_RAIN_EVENT).remove(KEY_SOON_START).remove(KEY_WITHDRAWN)
+        for (type in types) edit.remove("$KEY_STRETCH_ENDS.$type")
+        edit.apply()
+    }
 
     /** The local date ("YYYY-MM-DD") this type last fired on, or null. */
     fun notifiedDate(type: String): String? = notifiedDates().optString(type).ifEmpty { null }

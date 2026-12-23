@@ -5,10 +5,16 @@ import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.annotation.RawRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -16,18 +22,33 @@ import org.json.JSONObject
 
 object WeatherNotifier {
     /** Severe and extreme alerts: heads-up, at any hour. */
-    const val CHANNEL_SEVERE = "weather_severe"
+    const val CHANNEL_SEVERE = "weather_severe_2"
     /** Advisories, watches and other lesser alerts. */
-    const val CHANNEL_ALERTS = "weather_alerts"
+    const val CHANNEL_ALERTS = "weather_alerts_2"
     /** Precipitation on the way. */
-    const val CHANNEL_RAIN = "weather_rain"
+    const val CHANNEL_RAIN = "weather_rain_2"
     /** Rain or snow starting where you are within the hour, from the 15-minute nowcast. */
-    const val CHANNEL_SOON = "weather_soon"
+    const val CHANNEL_SOON = "weather_soon_2"
     /** The evening summary of tomorrow: no sound by default. */
     const val CHANNEL_DAILY = "weather_daily"
 
+    /** First freeze, extreme heat, high wind and poor air quality. */
+    const val CHANNEL_CONDITIONS = "weather_conditions_2"
+
     /** The one channel every weather notification shared before they were split. */
     private const val LEGACY_CHANNEL = "weather"
+
+    /**
+     * The channels from before the app had its own sounds. A channel's sound is fixed once it
+     * exists, so each was replaced: old ID to new.
+     */
+    private val SOUNDLESS = mapOf(
+        CHANNEL_SEVERE to "weather_severe",
+        CHANNEL_ALERTS to "weather_alerts",
+        CHANNEL_RAIN to "weather_rain",
+        CHANNEL_SOON to "weather_soon",
+        CHANNEL_CONDITIONS to "weather_conditions",
+    )
 
     /** JSON describing what a tap should open; MainActivity hands it to the page. */
     const val EXTRA_OPEN = "com.alekweather.app.OPEN"
@@ -37,36 +58,91 @@ object WeatherNotifier {
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        // Importance can't change once a channel exists, so each kind gets its own.
-        nm.createNotificationChannels(
-            listOf(
-                channel(
-                    CHANNEL_SEVERE, "Severe weather alerts", NotificationManager.IMPORTANCE_HIGH,
-                    "Warnings for severe or extreme weather, at any hour",
-                ),
-                channel(
-                    CHANNEL_ALERTS, "Weather alerts", NotificationManager.IMPORTANCE_DEFAULT,
-                    "Advisories, watches and other alerts for your area",
-                ),
-                channel(
-                    CHANNEL_RAIN, "Rain, snow & storms", NotificationManager.IMPORTANCE_DEFAULT,
-                    "When precipitation is on the way",
-                ),
-                channel(
-                    CHANNEL_SOON, "Rain starting soon", NotificationManager.IMPORTANCE_DEFAULT,
-                    "When rain or snow is about to start where you are",
-                ),
-                channel(
-                    CHANNEL_DAILY, "Weather tomorrow", NotificationManager.IMPORTANCE_LOW,
-                    "An evening summary of tomorrow's forecast",
-                ),
+        // Importance and sound can't change once a channel exists, so each kind gets its own.
+        val channels = listOf(
+            channel(
+                CHANNEL_SEVERE, "Severe weather alerts", NotificationManager.IMPORTANCE_HIGH,
+                "Warnings for severe or extreme weather, at any hour",
+                soundUri(context, R.raw.notify_severe),
+            ),
+            channel(
+                CHANNEL_ALERTS, "Weather alerts", NotificationManager.IMPORTANCE_DEFAULT,
+                "Advisories, watches and other alerts for your area",
+                soundUri(context, R.raw.notify_soon),
+            ),
+            channel(
+                CHANNEL_RAIN, "Rain, snow & storms", NotificationManager.IMPORTANCE_DEFAULT,
+                "When precipitation is on the way",
+                soundUri(context, R.raw.notify_soon),
+            ),
+            channel(
+                CHANNEL_SOON, "Rain starting soon", NotificationManager.IMPORTANCE_DEFAULT,
+                "When rain or snow is about to start where you are",
+                soundUri(context, R.raw.notify_soon),
+            ),
+            channel(
+                CHANNEL_CONDITIONS, "Freeze, heat, wind & air", NotificationManager.IMPORTANCE_DEFAULT,
+                "The first freeze, extreme heat, high wind and poor air quality",
+                soundUri(context, R.raw.notify_small),
+            ),
+            channel(
+                CHANNEL_DAILY, "Weather tomorrow", NotificationManager.IMPORTANCE_LOW,
+                "An evening summary of tomorrow's forecast",
             ),
         )
+        nm.createNotificationChannels(channels.map { carryOver(nm, it) })
+        SOUNDLESS.values.forEach(nm::deleteNotificationChannel)
         nm.deleteNotificationChannel(LEGACY_CHANNEL)
     }
 
-    private fun channel(id: String, name: String, importance: Int, description: String) =
-        NotificationChannel(id, name, importance).apply { this.description = description }
+    /** @param sound null for the phone's own notification sound (silent at low importance). */
+    private fun channel(id: String, name: String, importance: Int, description: String, sound: Uri? = null) =
+        NotificationChannel(id, name, importance).apply {
+            this.description = description
+            if (sound != null) setSound(sound, SOUND_ATTRIBUTES)
+        }
+
+    /**
+     * Keeps what the person chose for the channel [fresh] replaces: off or quieter, vibration,
+     * and a sound of their own (or none). Only the phone's default sound gives way to the app's.
+     */
+    private fun carryOver(nm: NotificationManager, fresh: NotificationChannel): NotificationChannel {
+        val old = SOUNDLESS[fresh.id]?.let(nm::getNotificationChannel) ?: return fresh
+        return NotificationChannel(fresh.id, fresh.name, old.importance).apply {
+            description = fresh.description
+            val ownSound = old.sound != Settings.System.DEFAULT_NOTIFICATION_URI
+            if (ownSound) setSound(old.sound, old.audioAttributes) else setSound(fresh.sound, fresh.audioAttributes)
+            vibrationPattern = old.vibrationPattern
+            enableVibration(old.shouldVibrate())
+            enableLights(old.shouldShowLights())
+            setShowBadge(old.canShowBadge())
+            lockscreenVisibility = old.lockscreenVisibility
+        }
+    }
+
+    private val SOUND_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    /** By name, not number: the numbers change from build to build, and the channel keeps this. */
+    private fun soundUri(context: Context, @RawRes id: Int): Uri = Uri.Builder()
+        .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
+        .authority(context.packageName)
+        .appendPath("raw")
+        .appendPath(context.resources.getResourceEntryName(id))
+        .build()
+
+    /** The channel behind a row of Settings > Notifications > Sounds, or null. */
+    fun channelFor(kind: String): String? = when (kind) {
+        "severe" -> CHANNEL_SEVERE
+        "alerts" -> CHANNEL_ALERTS
+        "rain" -> CHANNEL_RAIN
+        "soon" -> CHANNEL_SOON
+        "conditions" -> CHANNEL_CONDITIONS
+        "tomorrow" -> CHANNEL_DAILY
+        else -> null
+    }
 
     fun canPost(context: Context): Boolean {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
@@ -80,6 +156,9 @@ object WeatherNotifier {
      * @param open what a tap opens in the page (see useNotificationOpen); null opens the app as is.
      * @param endsAt epoch millis after which the notification is stale and leaves the tray.
      * @param silent replace an earlier notification without a sound or a heads-up.
+     * @param place the place it is about, named beside the app's name.
+     * @param expanded the text when expanded, if there is more to say than [body].
+     * @param picture shown when expanded, above [body]; replaces [expanded].
      */
     @SuppressLint("MissingPermission")
     fun post(
@@ -92,29 +171,31 @@ object WeatherNotifier {
         open: JSONObject? = null,
         endsAt: Long? = null,
         silent: Boolean = false,
+        place: String? = null,
+        expanded: String? = null,
+        picture: Bitmap? = null,
+        actions: List<NotificationCompat.Action> = emptyList(),
     ) {
         if (!canPost(context)) return
         ensureChannels(context)
 
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            if (open != null) putExtra(EXTRA_OPEN, open.toString())
-        }
-        val pending = PendingIntent.getActivity(
-            context,
-            tag.hashCode(),
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(icon)
             .setColor(ContextCompat.getColor(context, R.color.icon_bg))
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setContentIntent(pending)
+            .setSubText(place)
+            .setStyle(
+                if (picture != null) {
+                    NotificationCompat.BigPictureStyle().bigPicture(picture).setSummaryText(body)
+                } else {
+                    NotificationCompat.BigTextStyle().bigText(expanded ?: body)
+                },
+            )
+            .setContentIntent(openIntent(context, tag, open))
             .setAutoCancel(true)
             .setSilent(silent)
+        actions.forEach { builder.addAction(it) }
         if (endsAt != null) {
             val left = endsAt - System.currentTimeMillis()
             if (left <= 0) {
@@ -125,6 +206,52 @@ object WeatherNotifier {
         }
         NotificationManagerCompat.from(context).notify(tag, tag.hashCode(), builder.build())
     }
+
+    /** Opens the app at [open]. Intents differ only by [key], since extras don't count. */
+    private fun openIntent(context: Context, key: String, open: JSONObject?): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (open != null) putExtra(EXTRA_OPEN, open.toString())
+        }
+        return PendingIntent.getActivity(
+            context,
+            key.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    /** @param open a target of kind "radar". */
+    fun radarAction(context: Context, tag: String, open: JSONObject): NotificationCompat.Action =
+        NotificationCompat.Action.Builder(0, "Open radar", openIntent(context, "radar:$tag", open)).build()
+
+    /** Drops this alert and its later updates, unless one turns it into something worse. */
+    fun muteAction(context: Context, tag: String): NotificationCompat.Action {
+        val intent = Intent(context, NotifyActionReceiver::class.java)
+            .setAction(NotifyActionReceiver.ACTION_MUTE)
+            .putExtra(NotifyActionReceiver.EXTRA_TAG, tag)
+        val pending = PendingIntent.getBroadcast(
+            context,
+            "mute:$tag".hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Action.Builder(0, "Mute this alert", pending).build()
+    }
+
+    /** Still in the tray: not dismissed, timed out or cancelled. */
+    fun isShowing(context: Context, tag: String): Boolean = shown(context, tag) != null
+
+    /** Whether the one in the tray already says this. */
+    fun shows(context: Context, tag: String, title: String, body: String): Boolean {
+        val extras = shown(context, tag)?.extras ?: return false
+        return extras.getCharSequence(NotificationCompat.EXTRA_TITLE)?.toString() == title &&
+            extras.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString() == body
+    }
+
+    private fun shown(context: Context, tag: String) =
+        context.getSystemService(NotificationManager::class.java)?.activeNotifications
+            ?.firstOrNull { it.tag == tag && it.id == tag.hashCode() }?.notification
 
     fun cancel(context: Context, tag: String) {
         NotificationManagerCompat.from(context).cancel(tag, tag.hashCode())
@@ -139,7 +266,7 @@ object WeatherNotifier {
             CHANNEL_RAIN,
             "Test notification",
             "Rain, snow and storm notices from Alek Weather will look and sound like this.",
-            R.drawable.ic_notify_rain,
+            R.drawable.ic_note_rain,
         )
         return true
     }

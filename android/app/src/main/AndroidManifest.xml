@@ -95,6 +95,9 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_combo" />
         </receiver>
 
+        <!-- "Mute this alert" on a weather alert. -->
+        <receiver android:name=".NotifyActionReceiver" android:exported="false" />
+
         <!-- Automatic updates (AppUpdater.kt): the installer's result, then the new version's first run. -->
         <receiver android:name=".UpdateInstallReceiver" android:exported="false" />
         <receiver android:name=".PackageReplacedReceiver" android:exported="false">

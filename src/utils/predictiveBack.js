@@ -48,8 +48,15 @@ function apply(els, progress, edge) {
   }
 }
 
+// Tells the CSS that a detail page is being swiped, so the forecast behind it
+// skips its fade. It lives on <html> because React rewrites the page's own classes.
+function markSwipedPage() {
+  document.documentElement.toggleAttribute('data-pb-page', !!document.querySelector('.detail-page[data-pb]'))
+}
+
 function clear(el, keep) {
   delete el.dataset.pb
+  markSwipedPage()
   if (keep) el.dataset.pbDone = ''
   el.style.transform = ''
   el.style.borderRadius = ''
@@ -76,6 +83,7 @@ function onBack(e) {
       if (!active) return
       active.edge = d.edge
       for (const el of active.els) el.dataset.pb = 'active'
+      markSwipedPage()
       apply(active.els, 0, d.edge)
       break
     }
@@ -103,7 +111,10 @@ function onBack(e) {
           el.style.transform = transform
           el.style.opacity = '0'
         }
-        setTimeout(() => els.forEach((el) => { if (el.isConnected) clear(el, true) }), EXIT_MS + 500)
+        setTimeout(() => {
+          els.forEach((el) => { if (el.isConnected) clear(el, true) })
+          markSwipedPage()
+        }, EXIT_MS + 500)
       } else {
         settleBack(els, cfg.keep !== false)
       }

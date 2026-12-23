@@ -7,10 +7,11 @@ import { ReorderRowView } from './ReorderRowView'
 // rows, laid out by the caller) moves every way.
 const lockToVertical = ({ transform }) => ({ ...transform, x: 0 })
 
-function SortableRow({ id, onRemove, meta, variant }) {
+function SortableRow({ id, onRemove, meta, variant, View = ReorderRowView, viewProps }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id })
   return (
-    <ReorderRowView
+    <View
+      {...viewProps?.(id)}
       id={id}
       onRemove={onRemove}
       meta={meta}
@@ -24,7 +25,8 @@ function SortableRow({ id, onRemove, meta, variant }) {
   )
 }
 
-export function ReorderList({ blocks, removable = [], onRemove, onMove, meta, variant = 'row' }) {
+/** `View` draws a row in place of ReorderRowView, with `viewProps(id)` besides its usual props. */
+export function ReorderList({ blocks, removable = [], onRemove, onMove, meta, variant = 'row', View, viewProps }) {
   const grid = variant === 'tile'
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
@@ -38,7 +40,7 @@ export function ReorderList({ blocks, removable = [], onRemove, onMove, meta, va
     <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={grid ? [] : [lockToVertical]} onDragEnd={handleDragEnd}>
       <SortableContext items={blocks} strategy={grid ? rectSortingStrategy : verticalListSortingStrategy}>
         {blocks.map(id => (
-          <SortableRow key={id} id={id} meta={meta} variant={variant} onRemove={removable.includes(id) ? onRemove : null} />
+          <SortableRow key={id} id={id} meta={meta} variant={variant} View={View} viewProps={viewProps} onRemove={removable.includes(id) ? onRemove : null} />
         ))}
       </SortableContext>
     </DndContext>

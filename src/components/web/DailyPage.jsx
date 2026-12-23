@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowDown, ArrowUp, Car, ChevronDown, ChevronLeft, ChevronRight, Droplets, Equal, Footprints, Sunrise, Sunset, Sun,
   TreePine, Umbrella, Wind,
 } from 'lucide-react'
+import { detailColor } from '../../utils/colorCoding'
 import { dayWindow, direction, rateActivities, scoreColor, scoreLabel } from '../../utils/todayOutlook'
 import { WeatherIcon } from '../WeatherIcon'
 import {
@@ -14,6 +16,7 @@ import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import { formatPrecip, formatWind } from '../../utils/units'
 import { averageAt, daylightLength, hourIndexesForDate, shortDate, weekdayLabel } from './webData'
 import { useMediaQuery } from './useMediaQuery'
+import { useSpareHeight } from './useSpareHeight'
 
 export const BOARD_MQ = '(min-width: 1100px)'
 
@@ -21,7 +24,7 @@ const CHART_H = 190
 const PAD_TOP = 30
 const PAD_BOTTOM = 42
 
-const BOARD_PLOT_H = 170
+const BOARD_PLOT_LEAST = 124
 const BOARD_PAD_TOP = 26
 const BOARD_PAD_BOTTOM = 26
 
@@ -205,7 +208,8 @@ function WeekChart({ daily, timezone, unit, colorCoding }) {
   )
 }
 
-function WeekBoard({ daily, timezone, unit, colorCoding, selected, onSelect }) {
+function WeekBoard({ daily, timezone, unit, colorCoding, selected, onSelect, grow }) {
+  const BOARD_PLOT_H = BOARD_PLOT_LEAST + grow
   const [ref, width] = useMeasure()
   const tabs = useRef([])
   const n = daily.time.length
@@ -316,7 +320,7 @@ function DayStats({ weather, i, units, colorCoding, withChance, list }) {
         icon={Sun}
         label="Max UV"
         value={daily.uv_index_max?.[i] != null ? `${Math.round(daily.uv_index_max[i])} · ${uv.label}` : '-'}
-        color={colorCoding.details ? uv.color : undefined}
+        color={detailColor(colorCoding.details, uv.color)}
       />
       <DayStat icon={Droplets} label="Avg humidity" value={humidity != null ? `${Math.round(humidity)}%` : '-'} />
       <DayStat icon={Sunrise} label="Sunrise" value={formatTime(daily.sunrise[i], timezone)} />
@@ -353,12 +357,12 @@ function DayHours({ weather, date, unit, colorCoding }) {
 }
 
 const HC_TEMP_TOP = 24
-const HC_TEMP_SPAN = 118
+const HC_TEMP_SPAN = 104
 const HC_BAR_GAP = 14
 const HC_BAR_H = 40
 const HC_LABEL_GAP = 22
 
-function HourChart({ weather, date, unit, colorCoding }) {
+function HourChart({ weather, date, unit, colorCoding, grow }) {
   const [ref, width] = useMeasure()
   const [hover, setHover] = useState(null)
   const { hourly, current, timezone } = weather
@@ -379,8 +383,9 @@ function HourChart({ weather, date, unit, colorCoding }) {
   const max = mid + half
 
   const hasRain = idxs.some((j) => (hourly.precipitation_probability?.[j] ?? 0) >= 5)
-  const HC_TEMP_BOTTOM = HC_TEMP_TOP + HC_TEMP_SPAN
-  const HC_BAR_BOTTOM = hasRain ? HC_TEMP_BOTTOM + HC_BAR_GAP + HC_BAR_H : HC_TEMP_BOTTOM + 8
+  // As tall on a dry day, so the page holds still from one day to the next.
+  const HC_BAR_BOTTOM = HC_TEMP_TOP + HC_TEMP_SPAN + HC_BAR_GAP + HC_BAR_H + grow
+  const HC_TEMP_BOTTOM = HC_BAR_BOTTOM - (hasRain ? HC_BAR_GAP + HC_BAR_H : 8)
   const HC_BAR_TOP = HC_BAR_BOTTOM - HC_BAR_H
   const HC_LABEL_Y = HC_BAR_BOTTOM + HC_LABEL_GAP
   const HC_H = HC_LABEL_Y + 6
@@ -407,7 +412,7 @@ function HourChart({ weather, date, unit, colorCoding }) {
   return (
     <div className="web-hc-wrap">
       <div className="web-hc-head">
-        <div className="section-label">HOUR BY HOUR</div>
+        <div className="section-label">Hour by hour</div>
         <div className="web-hc-readout" aria-live="polite">
           {h ? (
             <>
@@ -496,7 +501,7 @@ function HourChart({ weather, date, unit, colorCoding }) {
   )
 }
 
-function DayView({ weather, i, onSelect, unit, units, colorCoding, airQuality }) {
+function DayView({ weather, i, onSelect, unit, units, colorCoding, airQuality, grow }) {
   const { daily, timezone } = weather
   const date = daily.time[i]
   const n = daily.time.length
@@ -558,15 +563,14 @@ function DayView({ weather, i, onSelect, unit, units, colorCoding, airQuality })
         </div>
       </div>
 
-      <DayConditions weather={weather} i={i} airQuality={airQuality} />
-
       <div className="web-dayview-grid">
         <div className="web-dayview-hours">
-          <HourChart key={date} weather={weather} date={date} unit={unit} colorCoding={colorCoding} />
+          <HourChart key={date} weather={weather} date={date} unit={unit} colorCoding={colorCoding} grow={grow} />
         </div>
 
         <aside className="web-dayview-summary">
           <DayStats weather={weather} i={i} units={units} colorCoding={colorCoding} withChance list />
+          <DayConditions weather={weather} i={i} airQuality={airQuality} />
         </aside>
       </div>
     </section>
@@ -575,7 +579,7 @@ function DayView({ weather, i, onSelect, unit, units, colorCoding, airQuality })
 
 function ChartKey() {
   return (
-    <div className="web-chart-key web-board-key" aria-hidden="true">
+    <div className="web-chart-key web-board-key wm-head-key" aria-hidden="true">
       <span className="web-chart-key-item"><span className="web-chart-key-line" />High</span>
       <span className="web-chart-key-item"><span className="web-chart-key-line web-chart-key-line--dashed" />Low</span>
       <span className="web-chart-key-item"><Droplets size={12} className="web-board-key-drop" />Chance of rain</span>
@@ -583,7 +587,14 @@ function ChartKey() {
   )
 }
 
-export function DailyPage({ weather, unit, units, colorCoding, airQuality = null, initialDay = 0 }) {
+function BoardPage({ children }) {
+  const [ref, spare] = useSpareHeight()
+  return <div className="web-page web-board-page" ref={ref}>{children(spare)}</div>
+}
+
+// With width for it, the days across the top and the picked one under them, both charts as tall
+// as the overlay allows. `headSlot` is the overlay's header, where the key goes.
+export function DailyPage({ weather, unit, units, colorCoding, airQuality = null, initialDay = 0, headSlot = null }) {
   const board = useMediaQuery(BOARD_MQ)
   const [open, setOpen] = useState(initialDay)
   const [selected, setSelected] = useState(initialDay)
@@ -594,13 +605,12 @@ export function DailyPage({ weather, unit, units, colorCoding, airQuality = null
 
   if (board) {
     return (
-      <div className="web-page">
+      <BoardPage>
+        {(spare) => (<>
+        {headSlot && createPortal(<ChartKey />, headSlot)}
         <div className="card web-chart-card web-board-card">
-          <div className="web-page-head">
-            <h2 className="web-page-title">Outlook</h2>
-            <ChartKey />
-          </div>
           <WeekBoard
+            grow={Math.round(spare * 0.4)}
             daily={daily}
             timezone={timezone}
             unit={unit}
@@ -610,8 +620,9 @@ export function DailyPage({ weather, unit, units, colorCoding, airQuality = null
           />
         </div>
 
-        <DayView weather={weather} i={sel} onSelect={select} unit={unit} units={units} colorCoding={colorCoding} airQuality={airQuality} />
-      </div>
+        <DayView weather={weather} i={sel} onSelect={select} unit={unit} units={units} colorCoding={colorCoding} airQuality={airQuality} grow={spare - Math.round(spare * 0.4)} />
+        </>)}
+      </BoardPage>
     )
   }
 
