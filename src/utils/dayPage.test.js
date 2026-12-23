@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { dayNote, wetAmount, wetWhen } from './dayPage'
-import { hourText, skyRuns } from './hourTimeline'
+import { dayEvent, dayNote, wetAmount, wetWhen } from './dayPage'
+import { hourText, rowHeights, rowRuns, skyRuns } from './hourTimeline'
+import { WEATHER_LABELS } from './weatherCodes'
 
 const DAY = '2026-12-22', NEXT = '2026-12-23'
 const hourOf = (t) => Number(t.slice(11, 13))
@@ -19,6 +20,14 @@ function makeHourly(at = () => ({})) {
     is_day: rows.map(r => r.day),
   }
 }
+
+describe('dayEvent', () => {
+  it('names the main weather, short enough for a column', () => {
+    expect(dayEvent(95)).toBe('Thunderstorm')
+    expect(dayEvent(63)).toBe('Rain')
+    for (const code of Object.keys(WEATHER_LABELS)) expect(dayEvent(Number(code)).length).toBeLessThanOrEqual(16)
+  })
+})
 
 describe('wetWhen', () => {
   const wet = { pop: 60, code: 61 }
@@ -109,6 +118,36 @@ describe('skyRuns', () => {
     expect(skyRuns(infos, [1, 1, 0, 0, 0]).map(r => [r.label, r.start, r.end])).toEqual([
       ['Sunny', 0, 2], ['Clear', 2, 5],
     ])
+  })
+})
+
+describe('rowRuns', () => {
+  const rows = (codes, step, live) => rowRuns(
+    skyRuns(codes.map(code => ({ code, label: '' })), codes.map(() => 1)), codes.length, step, live,
+  ).map(r => [r.tone, r.start, r.end])
+
+  it('gives the sky now a whole row, then the rain that follows', () => {
+    expect(rows([3, 80, 80, 80, 95, 95], 2, true)).toEqual([['overcast', 0, 1], ['rain-light', 1, 2], ['storm', 2, 3]])
+  })
+  it('never drops a one-hour shower', () => {
+    expect(rows([3, 80, 3, 3, 3, 3], 2, true)).toEqual([['overcast', 0, 1], ['rain-light', 1, 2], ['overcast', 2, 3]])
+    expect(rows([3, 3, 3, 80, 3, 3], 2, false)).toEqual([['overcast', 0, 1], ['rain-light', 1, 2], ['overcast', 2, 3]])
+  })
+  it('takes the heavier of two in one row, and joins equal neighbours', () => {
+    expect(rows([61, 95, 95, 61, 61], 2, false)).toEqual([['storm', 0, 2], ['rain-light', 2, 3]])
+  })
+  it('leaves hourly rows as they are', () => {
+    expect(rows([3, 80, 3, 3], 1, true)).toEqual([['overcast', 0, 1], ['rain-light', 1, 2], ['overcast', 2, 4]])
+  })
+})
+
+describe('rowHeights', () => {
+  it('gives a short band room for its icon and name, and spreads it over a longer one', () => {
+    expect(rowHeights([
+      { start: 0, end: 1, label: 'Overcast' },
+      { start: 1, end: 2, label: 'Light Showers' },
+      { start: 2, end: 6, label: 'Stormy' },
+    ])).toEqual([63, 79, 16, 16, 16, 16])
   })
 })
 

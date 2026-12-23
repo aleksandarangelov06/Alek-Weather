@@ -1,6 +1,6 @@
 // How the loading icon becomes the forecast's own, in the current card: it flies there, or
 // that one pops in where it sits, from half size with a small overshoot. Used by the launch
-// screen (useBootScreen.js) and by LoadingScreen.
+// screen (useBootScreen.js) and by LoadingScreen, which share one layout.
 
 const POP_MS = 450
 const POP_DELAY_MS = 60     // a beat into the launch screen's fade, so the pop is seen
@@ -37,12 +37,29 @@ const FLY_MS = 600 // a little longer than the page takes to come in, so it land
 const SWAP_MS = 160
 const FLY_EASE = 'cubic-bezier(0.3, 0, 0.15, 1)'
 
+const LAUNCH_HOLD_MS = 140 // the launch screen is mostly gone before its icon sets off
+const LAUNCH_ICON = 136, LAUNCH_BLOCK = 242 // the icon, and the icon with the text under it (.loading-cycle)
+
 // The falling drops and turning rays inside an icon, so a copy can carry on mid-motion.
 const motions = (el) => el.getAnimations?.({ subtree: true }).filter((a) => a.animationName) ?? []
 const motionTimes = (el) => motions(el).map((a) => a.currentTime)
 function resumeMotion(el, times) {
   const list = motions(el)
   if (list.length === times.length) list.forEach((a, i) => { a.currentTime = times[i] })
+}
+
+// A copy of the icon `el`, fixed where `rect` is. Same classes as the loading screen, so the
+// line glyphs keep its colours over the sky.
+function makeGhost(el, rect) {
+  const ghost = document.createElement('div')
+  ghost.className = 'loading-cycle loading-ghost'
+  ghost.setAttribute('aria-hidden', 'true')
+  Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` })
+  const live = document.createElement('div')
+  live.className = 'loading-cycle-ghost-icon'
+  live.appendChild(el.cloneNode(true))
+  ghost.appendChild(live)
+  return { ghost, live }
 }
 
 /**
@@ -58,16 +75,8 @@ export function handOffLoadingIcon(el, { fly = false } = {}) {
   const rect = el.getBoundingClientRect()
   if (!rect.width) return
 
-  // Same classes as the loading screen, so the line glyphs keep its colours over the sky.
-  const ghost = document.createElement('div')
-  ghost.className = 'loading-cycle loading-ghost'
-  ghost.setAttribute('aria-hidden', 'true')
-  Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` })
   const times = motionTimes(el)
-  const live = document.createElement('div')
-  live.className = 'loading-cycle-ghost-icon'
-  live.appendChild(el.cloneNode(true))
-  ghost.appendChild(live)
+  const { ghost, live } = makeGhost(el, rect)
 
   // After the commit, once the forecast is in the page.
   queueMicrotask(() => {
@@ -85,6 +94,31 @@ export function handOffLoadingIcon(el, { fly = false } = {}) {
   })
 }
 
+/**
+ * The launch screen `boot` is lifting. The forecast's icon starts where the launch screen's
+ * was, under it, then travels to its place in the current card. Returns how long that takes
+ * in ms: 0 with no forecast on screen, when the page just comes in.
+ */
+export function flyLaunchIcon(boot) {
+  const icon = document.querySelector(HERO_ICON)
+  const parent = icon?.closest('.main-content')
+  if (!parent || typeof icon.animate !== 'function' || reducedMotion()) return 0
+  const page = boot.getBoundingClientRect()
+  const from = {
+    left: page.left + (page.width - LAUNCH_ICON) / 2,
+    top: page.top + (page.height - LAUNCH_BLOCK) / 2,
+    width: LAUNCH_ICON,
+    height: LAUNCH_ICON,
+  }
+  const { ghost, live } = makeGhost(icon, from)
+  parent.appendChild(ghost)
+  resumeMotion(live, motionTimes(icon))
+  if (flyToHero(ghost, from, LAUNCH_HOLD_MS)) return LAUNCH_HOLD_MS + FLY_MS
+  ghost.remove()
+  popHeroIcon()
+  return 0
+}
+
 function fadeOut(ghost) {
   popHeroIcon()
   return ghost.animate(
@@ -97,7 +131,7 @@ function fadeOut(ghost) {
 }
 
 // False when the forecast's icon isn't on screen to fly to.
-function flyToHero(ghost, from) {
+function flyToHero(ghost, from, delay = 0) {
   const icon = document.querySelector(HERO_ICON)
   const to = icon?.getBoundingClientRect()
   if (!to?.width || to.bottom <= 0 || to.top >= window.innerHeight) return false
@@ -107,10 +141,10 @@ function flyToHero(ghost, from) {
   const x = to.left - slide.m41 + to.width / 2 - (from.left + from.width / 2)
   const y = to.top - slide.m42 + to.height / 2 - (from.top + from.height / 2)
 
-  const hidden = icon.animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLY_MS, fill: 'forwards' })
+  const hidden = icon.animate([{ opacity: 0 }, { opacity: 0 }], { duration: delay + FLY_MS, fill: 'forwards' })
   const flight = ghost.animate(
     [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) scale(${to.width / from.width})` }],
-    { duration: FLY_MS, easing: FLY_EASE, fill: 'forwards' },
+    { duration: FLY_MS, delay, easing: FLY_EASE, fill: 'both' },
   )
   flight.finished.then(() => land(ghost, icon), () => {}).finally(() => { hidden.cancel(); ghost.remove() })
   return true

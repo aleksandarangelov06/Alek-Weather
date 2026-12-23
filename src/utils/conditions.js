@@ -115,9 +115,9 @@ export function getAQINote(aqi) {
 
 export function getPrecipInfo(pct) {
   if (pct < 20) return { color: 'var(--cond-green)',  label: 'Unlikely'    }
-  if (pct < 50) return { color: 'var(--cond-yellow)', label: 'Possible'    }
-  if (pct < 80) return { color: 'var(--cond-orange)', label: 'Likely'      }
-  return              { color: 'var(--cond-blue)',    label: 'Very Likely' }
+  if (pct < 50) return { color: 'var(--cond-info)',   label: 'Possible'    }
+  if (pct < 80) return { color: 'var(--cond-blue)',   label: 'Likely'      }
+  return              { color: 'var(--cond-purple)',  label: 'Very Likely' }
 }
 
 export function getStormInfo(cape) {
@@ -147,4 +147,26 @@ export function getPressureTrend(hourly, hStart) {
   if (delta > 1)  return { label: 'Rising',  delta, note: 'Pressure is rising; conditions are improving.' }
   if (delta < -1) return { label: 'Falling', delta, note: 'Pressure is falling; conditions may deteriorate.' }
   return { label: 'Steady', delta, note: 'Pressure is steady; little change expected.' }
+}
+
+export const SEVERITY = ['fine', 'mild', 'moderate', 'severe']
+// How many of the cutoffs a value has reached.
+const reached = (v, cutoffs) => (Number.isFinite(v) ? cutoffs.filter(c => v >= c).length : 0)
+
+/**
+ * How bad a Details reading is, 0 fine to 3 severe (SEVERITY), on one scale: a 2 for wind is as
+ * much trouble as a 2 for air quality. Sticky air and low pressure are never severe by
+ * themselves. The chance of rain, the sun and the normals aren't good or bad, so they have none.
+ */
+export function detailSeverity(id, { stormIndex, dewF, windMph, gustMph, hpa, miles, uv, aqi } = {}) {
+  switch (id) {
+    case 'storm':      return Math.max(0, (stormIndex ?? 0) - 1)
+    case 'humidity':   return reached(dewF, [60, 70])
+    case 'wind':       return Math.max(reached(windMph, [20, 30, 40]), reached(gustMph, [30, 45, 58]))
+    case 'pressure':   return Number.isFinite(hpa) ? (hpa < 980 ? 2 : hpa < 1000 ? 1 : 0) : 0
+    case 'visibility': return Number.isFinite(miles) ? (miles < 0.5 ? 3 : miles < 2 ? 2 : miles < 5 ? 1 : 0) : 0
+    case 'uv':         return reached(uv == null ? uv : Math.round(uv), [3, 6, 8])
+    case 'aqi':        return reached(aqi, [51, 101, 151])
+    default:           return 0
+  }
 }

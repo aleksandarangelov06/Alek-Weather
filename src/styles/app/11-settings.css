@@ -302,11 +302,10 @@
   flex-shrink: 0;
 }
 
-/* A kind of notification, with the icon its notifications carry. */
+/* A name with a line under it. */
 .notify-type-label {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
 }
 
 /* Takes the room the switch leaves, so a long description wraps instead of pushing it down. */
@@ -323,11 +322,26 @@
   color: var(--text-secondary);
 }
 
-/* An open category's settings, set apart from the category rows around them. */
-.notify-category {
-  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
-  animation: dropIn 0.18s ease;
+/* The last card has no label over it, so it needs the room one would leave. */
+.settings-card.notify-system { margin-top: 20px; }
+
+.notify-sound-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* The whole height of the row is the target. */
+  margin: -14px 0;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+.notify-sound-name .settings-row-label { flex-shrink: 1; }
 
 .notify-times {
   display: flex;
@@ -344,11 +358,6 @@
   background: var(--bg);
   color: var(--text-primary);
   font: inherit;
-}
-
-.notify-type-label svg {
-  flex-shrink: 0;
-  color: var(--text-secondary);
 }
 
 /* Label paired with an inline (i) info button. */
@@ -435,25 +444,6 @@
   color: var(--text-tertiary);
   line-height: 1.45;
   animation: dropIn 0.18s ease;
-}
-
-.settings-row--nested {
-  position: relative;
-  padding-top: 10px;
-  padding-bottom: 12px;
-  padding-left: 40px;
-  border-top: none !important;
-}
-
-.settings-row--nested .settings-row-label {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--text-secondary);
-}
-
-.settings-row--nested-off {
-  opacity: 0.4;
-  pointer-events: none;
 }
 
 .settings-options {

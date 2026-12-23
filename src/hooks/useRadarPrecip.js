@@ -1,7 +1,9 @@
-import { MRMS_BASE, inMrmsDomain } from '../utils/mrms'
+import { MRMS_BASE, fetchLiveTimes, inLiveMrms, inMrmsDomain, liveMrmsImageUrl } from '../utils/mrms'
 import { fetchWithin } from '../utils/fetchTimeout'
 
 const RADAR_TIMEOUT_MS = 6000
+// Shorter for the live server: MRMS_BASE is still there to ask.
+const LIVE_TIMEOUT_MS = 3000
 
 const FRAMES_URL = 'https://api.rainviewer.com/public/weather-maps.json'
 const SAMPLE_Z   = 7   // RainViewer's radar native max zoom — the finest detail served
@@ -99,6 +101,43 @@ export function mrmsSweeps(samples, pointCount, now = Date.now()) {
     sweeps.push({ time: times[1], points: byTime.get(times[1]) })
   }
   return sweeps
+}
+
+function loadImage(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    // An <img> has no abort signal, so the limit is a timer here.
+    const timer = setTimeout(() => { img.src = ''; reject(new Error('Radar tile timed out')) }, timeoutMs)
+    img.onload = () => { clearTimeout(timer); resolve(img) }
+    img.onerror = (e) => { clearTimeout(timer); reject(e) }
+    img.src = url
+  })
+}
+
+// Where samplePoints' five points sit in a 3 by 3 image centred on the place, whose pixels
+// are NEIGHBOUR_KM apart: the middle, then north, south, east, west.
+const LIVE_PIXELS = [4, 1, 7, 5, 3]
+
+async function sampleLiveMrms(lat, lon) {
+  const times = (await fetchLiveTimes(LIVE_TIMEOUT_MS)).slice(-2)
+  const pts = samplePoints(lat, lon)
+  const dLat = pts[1][1] - lat, dLon = pts[3][0] - lon
+  const bbox = [lon - 1.5 * dLon, lat - 1.5 * dLat, lon + 1.5 * dLon, lat + 1.5 * dLat]
+  const samples = await Promise.all(times.map(async (time) => {
+    const img = await loadImage(liveMrmsImageUrl({ bbox, size: 3, time, srs: 'EPSG:4326' }), LIVE_TIMEOUT_MS)
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 3
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(img, 0, 0)
+    const px = ctx.getImageData(0, 0, 3, 3).data
+    return LIVE_PIXELS.map((p, locationId) => ({
+      locationId,
+      attributes: { idp_validtime: time },
+      value: px.slice(p * 4, p * 4 + 4).join(' '),
+    }))
+  }))
+  return mrmsSweeps(samples.flat(), pts.length)
 }
 
 async function sampleMrms(lat, lon) {
@@ -238,15 +277,7 @@ async function sampleRainViewer(lat, lon, isCancelled) {
 
   // color 2 + smooth flag: same tile flavor the radar map draws.
   const url = `${data.host}${frame.path}/${TILE_SIZE}/${SAMPLE_Z}/${tileX}/${tileY}/2/1_0.png`
-  const img = new Image()
-  img.crossOrigin = 'anonymous'
-  await new Promise((resolve, reject) => {
-    // An <img> has no abort signal, so the same limit is a timer here.
-    const timer = setTimeout(() => { img.src = ''; reject(new Error('Radar tile timed out')) }, RADAR_TIMEOUT_MS)
-    img.onload = () => { clearTimeout(timer); resolve() }
-    img.onerror = (e) => { clearTimeout(timer); reject(e) }
-    img.src = url
-  })
+  const img = await loadImage(url, RADAR_TIMEOUT_MS)
   if (isCancelled()) return null
 
   const canvas = document.createElement('canvas')
@@ -285,8 +316,14 @@ export async function sampleRadar(lat, lon, isCancelled = () => false) {
   const sampledAt = Date.now()
   if (inMrmsDomain(lat, lon)) {
     let sweeps = null
+    if (inLiveMrms(lat, lon)) {
+      try {
+        sweeps = await sampleLiveMrms(lat, lon)
+      } catch { /* service down or malformed: the slower one next */ }
+      if (isCancelled()) return null
+    }
     try {
-      sweeps = await sampleMrms(lat, lon)
+      sweeps ??= await sampleMrms(lat, lon)
     } catch { /* service down or malformed: RainViewer below */ }
     if (isCancelled()) return null
     if (sweeps) return { source: 'mrms', sampledAt, sweeps }

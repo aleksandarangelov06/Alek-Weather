@@ -572,12 +572,12 @@ object WidgetRenderer {
 
     // TEMP_STOPS and TEMP_STOPS_LIGHT from weatherCodes.js.
     private val STOPS = arrayOf(
-        10 to 0x5eb8ff, 32 to 0x74c0fc, 45 to 0x38d9a9, 60 to 0x51cf66,
-        75 to 0xffd43b, 85 to 0xff922b, 95 to 0xfa5252, 110 to 0xcc5de8,
+        10 to 0x5ab4ff, 32 to 0x4cc6ff, 45 to 0x36d3b4, 60 to 0x46d583,
+        75 to 0xf7bd50, 85 to 0xff8560, 95 to 0xf9608c, 110 to 0xcc5de8,
     )
     private val STOPS_LIGHT = arrayOf(
-        10 to 0x2563eb, 32 to 0x0284c7, 45 to 0x0d9488, 60 to 0x16a34a,
-        75 to 0xca8a04, 85 to 0xea580c, 95 to 0xdc2626, 110 to 0x9333ea,
+        10 to 0x2563eb, 32 to 0x0083b8, 45 to 0x0b8f86, 60 to 0x0d9048,
+        75 to 0xb57614, 85 to 0xc94f32, 95 to 0xc0265a, 110 to 0x9333ea,
     )
 
     private fun tempColor(f: Double, light: Boolean): Int {

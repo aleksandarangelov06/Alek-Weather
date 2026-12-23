@@ -20,7 +20,7 @@ if (DEV_SHELL) {
     requestPermission: () => {},
     openSettings: () => log('would open system notification settings'),
     openSound: (kind) => log(`would open the system sound setting for ${kind}`),
-    sendTest: () => { log('would send a test notification'); return true },
+    testSound: (kind) => { log(`would send a test notification for ${kind}`); return kind === 'tomorrow' ? 'silent' : 'ok' },
     syncSettings: () => {},
     takeOpen: () => '',
   }

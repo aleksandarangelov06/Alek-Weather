@@ -26,8 +26,12 @@
   align-items: center;
   justify-content: center;
   gap: 22px;
-  min-height: 60vh;
-  min-height: 60dvh;
+}
+/* Centred on the whole screen, exactly as the launch screen is (#boot in index.html, and
+   BootOverlay.kt), so one hands over to the other without a jump. Keep the three in step. */
+.loading-screen.loading-cycle {
+  position: fixed;
+  inset: 0;
 }
 
 .loading-cycle-host,
@@ -48,13 +52,27 @@
 @keyframes loadingIconIn { from { opacity: 0; transform: scale(0.6); } }
 
 .loading-cycle-host { animation: loadingFadeIn 0.35s ease backwards; }
+.loading-cycle--launch .loading-cycle-host,
+.loading-cycle--launch .loading-cycle-place span { animation: none; }
+
+/* The next launch screen's icons and skies, in the page just long enough to be saved. */
+.loading-cycle.boot-probe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 136px;
+  height: 136px;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+.boot-probe * { animation: none !important; transition: none !important; }
 
 /* The icon, kept a moment after the loading screen goes (iconHandoff.js). */
 .loading-cycle.loading-ghost {
   position: fixed;
   z-index: 5;
   display: block;
-  min-height: 0;
   pointer-events: none;
 }
 

@@ -12,25 +12,26 @@
 .clim-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3px;
+  gap: 0;
   padding: 3px;
-  border-radius: 10px;
-  background: var(--hover-subtle, rgba(127, 127, 127, 0.12));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 .clim-tab {
-  padding: 7px 10px;
+  min-height: 38px;
+  padding: 6px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 .clim-tab.is-on {
-  background: var(--card-bg, rgba(255, 255, 255, 0.9));
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
   color: var(--text-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }

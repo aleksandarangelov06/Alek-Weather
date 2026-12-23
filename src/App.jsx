@@ -51,6 +51,8 @@ import { EXPLORE_TAB, RADAR_TAB, STORM_TAB, TABS as WEB_TABS, useWebTab } from '
 import { tabFromUrl, writeUrl } from './utils/pageUrl'
 import { SplashCities } from './components/SplashCities'
 import { LoadingScreen } from './components/LoadingScreen'
+import { BootWeatherMemory } from './components/BootWeatherMemory'
+import { heroIcon, launchIcon } from './utils/bootWeather'
 import { liveWeatherCode, getWeatherInfo, toTemp } from './utils/weatherCodes'
 import { isSnowing } from './utils/conditions'
 import { WeatherIcon } from './components/WeatherIcon'
@@ -91,7 +93,8 @@ import { useHeaderDock } from './hooks/useHeaderDock'
 import { useSideColumn } from './hooks/useSideColumn'
 import { usePressDip } from './hooks/usePressDip'
 import { useBootScreen } from './hooks/useBootScreen'
-import { useBarColors, useBootSkyMemory } from './hooks/useSkyChrome'
+import { useBelowFold } from './hooks/useBelowFold'
+import { useBarColors } from './hooks/useSkyChrome'
 import './App.css'
 import './PhoneShell.css'
 
@@ -105,6 +108,7 @@ function nextIsDesktop(current) {
 }
 
 
+const FIRST_BLOCKS = 5 // enough cards under the current weather to fill a phone's first screen, even if some are empty
 const SETTINGS_CLOSE_MS = 260
 const STYLE_COVER_IN_MS = 240
 // Long enough for the cover's art to play: the robot's wave, the apple's bite.
@@ -319,6 +323,8 @@ function App() {
   // Notifications (and the widgets) follow the place the app last opened to by nearest
   // place; otherwise Home, as before.
   const notifyPlace = followedPlace({ openTo, autoPlace, home, cities }) ?? notificationPlace({ home, cities, location })
+  // Where the next launch opens, for its launch screen.
+  const openPlace = followedPlace({ openTo, autoPlace, home, cities }) ?? home ?? cities[0] ?? null
   const notifyLat = notifyPlace?.latitude ?? null
   const notifyLon = notifyPlace?.longitude ?? null
   // The widgets show this place too, under its name and in these units.
@@ -387,7 +393,12 @@ function App() {
   /* eslint-enable react-hooks/set-state-in-effect */
 
 
-  const bootGone = useBootScreen({ hasSavedCity: HAS_SAVED_CITY, weather, error })
+  // The launch screen shows the forecast for this hour. A saved reading from hours ago can say
+  // otherwise: then the screen waits a moment for the new one, so the icon lands on its match.
+  const [launchedWith] = useState(() => ({ icon: launchIcon(), updated: lastUpdated }))
+  const bootSettled = !launchedWith.icon || !weather || lastUpdated !== launchedWith.updated
+    || heroIcon(liveWeatherCode(weather.current, weather.minutely_15, radarClear), weather.current) === launchedWith.icon
+  const bootGone = useBootScreen({ hasSavedCity: HAS_SAVED_CITY, weather, error, settled: bootSettled })
 
   const firstPickRef = useRef(true)
   useEffect(() => { if (weather) firstPickRef.current = false }, [weather])
@@ -878,6 +889,7 @@ function App() {
     refreshIfStale(city, updated)
   }
 
+  const belowFold = useBelowFold(!webLayout && !!weather && !loading)
   // The phone's loading screen has the page to itself: the header is still the last place's.
   const phoneLoading = !webLayout && loading && splashPhase !== 'visible' && !showSettings && !searchOpen
   const placeInHeader = !webLayout && splashPhase !== 'visible' && !!weather && !!location
@@ -1065,10 +1077,6 @@ function App() {
   useBarColors({ barSkyC, darkMode })
 
   const skyBgRef = useRef(null)
-  useBootSkyMemory({
-    skyBgRef, hasWeather: !!weather && !testing, splashOwnsSky, darkMode, skyC, weatherAnimations,
-    skyLat: location?.latitude, skyLon: location?.longitude,
-  })
 
   // The phone's rain tile: shown by the Precipitation setting (Auto: only while rain is
   // falling or due within two hours), and moved up over the briefing while it is.
@@ -1274,6 +1282,9 @@ function App() {
   // With two columns the alerts are a button at the top right, so they take none of the left
   // one's room. The briefing always stays on the left; the rain moves over if it doesn't fit.
   const twoColumns = placeInHeader && !docksHero
+  // One column: only the cards the first screen has room for, until the icon has landed.
+  const wholePage = belowFold || twoColumns
+  const builtBlocks = wholePage ? shownBlocks : shownBlocks.slice(0, FIRST_BLOCKS)
   const sideBriefing = twoColumns && !!blockComponents && isBlockShown('today')
   const sideBlocks = twoColumns && blockComponents && rainTile && isBlockShown('nowcast') ? ['nowcast'] : []
   const { columnRef, spilled } = useSideColumn({
@@ -1416,9 +1427,9 @@ function App() {
               </div>
             )}
           </>
-        ) : [...sideBlocks.filter(id => spilled.includes(id)), ...shownBlocks].map(sideBlock)}
+        ) : [...sideBlocks.filter(id => spilled.includes(id)), ...builtBlocks].map(sideBlock)}
         {/* Where this forecast came from, at the foot of the page. */}
-        {!reordering && <SourceNote current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />}
+        {!reordering && wholePage && <SourceNote current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />}
       </div>
     </>
   ))
@@ -1613,6 +1624,12 @@ function App() {
         )}
       </header>
 
+      {!webLayout && !testing && (
+        <BootWeatherMemory
+          ready={bootGone} openPlace={openPlace} location={location} weather={weather} liveCode={liveCode}
+          updated={lastUpdated?.getTime() ?? null} effects={weatherAnimations} darkMode={darkMode}
+        />
+      )}
       <div className="app-grid">
         <main className="main-content">
           {navPageUp && webPage === 'settings' && (

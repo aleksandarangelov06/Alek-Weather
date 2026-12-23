@@ -118,9 +118,22 @@ export function openSoundSettings(kind) {
   } catch { /* older shell without the method */ }
 }
 
-/** Posts a sample notification; false when the shell couldn't (or can't) send one. */
-export function sendTestNotification() {
-  try { return Boolean(bridge()?.sendTest()) } catch { return false }
+/** What a test notification's result means for the person (WeatherNotifier.testSound). */
+const TEST_RESULTS = {
+  ok: 'Sent. If you hear nothing, turn up the notification volume.',
+  blocked: "Couldn't send. Check that notifications are allowed in system settings.",
+  channel: 'Turned off in system settings. Tap the name to turn it on.',
+  silent: 'Set to silent. Tap the name to give it a sound.',
+  ringer: 'Sent, but your phone is on silent or vibrate.',
+  volume: 'Sent, but your notification volume is all the way down.',
+  dnd: 'Sent, but Do Not Disturb may keep it quiet.',
+}
+
+/** Posts a sample notification of one kind; returns a line saying whether it can be heard. */
+export function testNotificationSound(kind) {
+  let result = 'blocked'
+  try { result = bridge()?.testSound(kind) } catch { /* couldn't be sent */ }
+  return TEST_RESULTS[result] ?? TEST_RESULTS.blocked
 }
 
 export function syncNotificationSettings({ enabled, types, location, unit, units, summaryAt, rainLevel, notifyPlace, quiet }) {

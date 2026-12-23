@@ -36,6 +36,11 @@ const TOTAL = Object.values(SNOW).reduce((a, b) => a + b, 0)
 const WARNING = alert('Winter Storm Warning', 48, 78, '* WHAT...Total snow accumulations between 3 and 7 inches with localized totals up to around 10 inches.')
 
 describe('stormBrief', () => {
+  it('has nothing to say about a storm outside that no hour or alert can time', () => {
+    const w = place({})
+    expect(stormBrief({ weather: { ...w, current: { ...w.current, weather_code: 95 } }, alerts: [], liveCode: 95, start: 20, now: DAY0 + 20 * H, toMs })).toBeNull()
+  })
+
   it('counts snow that falls before the warning starts', () => {
     const b = read(place({ snow: SNOW }), [WARNING], 21)
     expect(b.phase).toBe('ahead')

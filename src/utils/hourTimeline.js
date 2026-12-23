@@ -115,3 +115,41 @@ export function skyRuns(infos, isDay) {
   }
   return runs
 }
+
+// Lightest to heaviest: which of two bands sharing a row gets it. Dry skies all count as 0.
+const WET_RANK = ['rain-light', 'snow-light', 'rain', 'snow', 'ice', 'rain-heavy', 'snow-heavy', 'storm']
+const wetRank = (run) => WET_RANK.indexOf(run.tone) + 1
+
+/**
+ * The bands fitted to rows of `step` hours, so none is a sliver: { ..., start, end } in rows.
+ * A row takes the heaviest weather in its hours, else the sky at its own hour. With `live` the
+ * first row is the sky now, and what the rest of its hours bring counts toward the second.
+ */
+export function rowRuns(runs, count, step, live = false) {
+  const out = []
+  timelineRows(count, step).forEach((hour, row) => {
+    const from = live && row === 1 ? 1 : hour
+    const to = live && row === 0 ? 1 : Math.min(count, hour + step)
+    let pick = runs.find(r => r.start <= hour && hour < r.end)
+    for (const r of runs) {
+      if (r.start < to && r.end > from && wetRank(r) > wetRank(pick)) pick = r
+    }
+    const last = out[out.length - 1]
+    if (last?.tone === pick.tone) last.end = row + 1
+    else out.push({ ...pick, start: row, end: row + 1 })
+  })
+  return out
+}
+
+// A band's height: its padding, icon and gaps, then its name at a line a word (px, as in
+// 22-redesign.css).
+const BAND_BASE = 47, BAND_LINE = 16
+
+/** The least height of each row (px), so every band has room for its icon and its whole name. */
+export function rowHeights(runs) {
+  return runs.flatMap(({ start, end, label, tall }) => {
+    const name = (end - start >= 2 && tall) || label
+    const need = BAND_BASE + BAND_LINE * Math.min(3, name.split(' ').length)
+    return Array(end - start).fill(Math.ceil(need / (end - start)))
+  })
+}

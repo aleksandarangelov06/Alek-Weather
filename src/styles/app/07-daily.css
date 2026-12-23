@@ -50,6 +50,8 @@
 .daily-col:focus-visible { outline: 2px solid var(--accent); outline-offset: -5px; border-radius: 16px; }
 
 .daily-day {
+  /* Fixed, as the smaller date would make its line a touch taller than "Today". */
+  height: 18px;
   font-family: var(--font-display);
   font-size: 14px;
   font-weight: 600;
@@ -87,6 +89,20 @@
 .daily-icon .weather-icon--rain { translate: 0.03em 0.02em; }
 .daily-icon .weather-icon--snow { translate: 0.015em -0.03em; }
 
+/* The day's main weather, named under its icon. It and the rain are quiet, so the day and its
+   temperatures lead. */
+.daily-event {
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--text-primary) 85%, transparent);
+}
+
 /* How much falls. Its line is kept on a dry day, so the bars line up. */
 .daily-precip-badge {
   display: flex;
@@ -95,7 +111,7 @@
   height: 16px;
   margin-top: 2px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 16px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -112,8 +128,8 @@
   white-space: nowrap;
 }
 .daily-hi {
-  margin-top: 6px;
-  font-weight: 700;
+  margin-top: 12px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 .daily-lo {
@@ -174,12 +190,14 @@
   clip-path: none;
 }
 .daily-days--phone .daily-col:focus-visible { outline-offset: -2px; }
-.daily-days--phone .daily-day { font-size: 16px; line-height: 20px; }
+.daily-days--phone .daily-day { height: 20px; font-size: 16px; line-height: 20px; }
 .daily-days--phone .daily-date { font-size: 14px; }
 .daily-days--phone .daily-icon { font-size: min(80px, 20vw); }
-.daily-days--phone .daily-precip-badge { margin-top: 6px; font-size: 13px; }
+.daily-days--phone .daily-event { margin-top: 6px; font-size: 13px; }
+.daily-days--phone .daily-precip-badge { margin-top: 3px; font-size: 13px; }
 .daily-days--phone .daily-track { --pill: 18px; height: 160px; }
-.daily-days--phone :is(.daily-hi, .daily-lo) { font-size: 19px; }
+.daily-days--phone .daily-hi { margin-top: 16px; font-size: 22px; line-height: 26px; }
+.daily-days--phone .daily-lo { font-size: 18px; line-height: 24px; }
 
 .daily-dots {
   display: flex;

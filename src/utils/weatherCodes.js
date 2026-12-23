@@ -346,24 +346,24 @@ export function toTemp(fahrenheit, unit) {
 // Color stops: [°F, [r, g, b]]. The hues run one way, blue to red, so a color never
 // comes back at a warmer temperature. Bright, for dark and tinted surfaces.
 const TEMP_STOPS = [
-  [10,  [94,  184, 255]],  // icy blue
-  [32,  [116, 192, 252]],  // freezing blue
-  [45,  [ 56, 217, 169]],  // cool teal
-  [60,  [ 81, 207, 102]],  // mild green
-  [75,  [255, 212,  59]],  // warm yellow
-  [85,  [255, 146,  43]],  // hot orange
-  [95,  [250,  82,  82]],  // very hot red
+  [10,  [ 90, 180, 255]],  // deep ice blue
+  [32,  [ 76, 198, 255]],  // freezing, the app's sky blue
+  [45,  [ 54, 211, 180]],  // cool teal
+  [60,  [ 70, 213, 131]],  // mild green
+  [75,  [247, 189,  80]],  // warm honey
+  [85,  [255, 133,  96]],  // hot coral
+  [95,  [249,  96, 140]],  // very hot raspberry
   [110, [204,  93, 232]],  // extreme purple
 ]
 
 const TEMP_STOPS_LIGHT = [
   [10,  [ 37,  99, 235]],  // blue
-  [32,  [  2, 132, 199]],  // sky
-  [45,  [ 13, 148, 136]],  // teal
-  [60,  [ 22, 163,  74]],  // green
-  [75,  [202, 138,   4]],  // gold
-  [85,  [234,  88,  12]],  // orange
-  [95,  [220,  38,  38]],  // red
+  [32,  [  0, 131, 184]],  // sky
+  [45,  [ 11, 143, 134]],  // teal
+  [60,  [ 13, 144,  72]],  // green
+  [75,  [181, 118,  20]],  // honey
+  [85,  [201,  79,  50]],  // coral
+  [95,  [192,  38,  90]],  // raspberry
   [110, [147,  51, 234]],  // purple
 ]
 

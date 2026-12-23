@@ -44,7 +44,7 @@ function Storm({ done, roadsRef }) {
     if (!ctx) return
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let w = 0, h = 0, step = 1, cols = 0, rows = 0, scale = 1, grid = null
-    let raf = 0, last = -Infinity
+    let raf = 0, last = -Infinity, seen = true
 
     const draw = (now) => {
       if (!grid) return
@@ -86,8 +86,11 @@ function Storm({ done, roadsRef }) {
     measure()
     const sizes = new ResizeObserver(measure)
     sizes.observe(canvas)
+    const sight = new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting })
+    sight.observe(canvas)
     const tick = (now) => {
       raf = requestAnimationFrame(tick)
+      if (!seen) return // below the screen: nobody to draw for
       if (now - last < FRAME_MS - 4) return
       last = now
       draw(now)
@@ -95,7 +98,7 @@ function Storm({ done, roadsRef }) {
       for (let i = 0; i < roads.length; i++) roads[i].setAttribute('d', swayed(ROADS[i], i, now / 1000))
     }
     if (!still) raf = requestAnimationFrame(tick)
-    const stop = () => { cancelAnimationFrame(raf); sizes.disconnect() }
+    const stop = () => { cancelAnimationFrame(raf); sizes.disconnect(); sight.disconnect() }
     // Once faded out there is nothing left to draw for.
     const fade = done ? setTimeout(stop, FADE_MS + 50) : 0
     return () => { clearTimeout(fade); stop() }

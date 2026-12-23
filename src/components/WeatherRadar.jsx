@@ -37,6 +37,10 @@ const FOLLOW_FIRST_MS = 500
 const RELOAD_SHOW_MS = 400
 const RELOAD_HIDE_MS = 600
 
+// How often the frames on screen are brought up to date, and how often that is looked at.
+const FEED_REFRESH_MS = 3 * 60 * 1000
+const FEED_CHECK_MS = 30 * 1000
+
 function useSteady(on) {
   const [shown, setShown] = useState(on)
   useEffect(() => {
@@ -163,18 +167,25 @@ export function WeatherRadar({
   useEffect(() => {
     if (loadingMore && !reloading) setRing(0)
   }, [loadingMore, reloading, setRing])
+  // Whether new frames can go in unnoticed: not on a hidden page, nor under a finger or playback.
+  const canRefresh = useRef(false)
+  useEffect(() => { canRefresh.current = active && !playing && !dragging && !windowMoving && !zooming })
   useEffect(() => {
     let cancelled = false
     let timer = 0
+    let shown = -1
+    let loadedAt = 0
     // `had` is the rank of the radar already showing, when this is another go at a better one.
-    const load = async (had = -1, tries = 0) => {
+    // `refresh` takes newer frames of a radar as good as that one.
+    const load = async (had = -1, tries = 0, refresh = false) => {
+      loadedAt = Date.now()
       const wantMrms = inMrmsDomain(atLat, atLon)
       const wantHrrr = inHrrrDomain(atLat, atLon)
       const wantNexrad = !!site || (wantMrms && (source === 'auto' || source === 'nexrad'))
 
       const [rvRes, mrmsRes, hrrrRes, nexradRes] = await Promise.allSettled([
         fetchWithin(FRAMES_URL, RADAR_LIST_TIMEOUT_MS).then(r => r.json()),
-        wantMrms ? fetchMrmsFrames() : Promise.resolve([]),
+        wantMrms ? fetchMrmsFrames(atLat, atLon) : Promise.resolve([]),
         wantHrrr ? fetchWithin(HRRR_META_URL, RADAR_LIST_TIMEOUT_MS).then(r => r.json()) : Promise.resolve(null),
         wantNexrad ? fetchNexradFrames(atLat, atLon, site) : Promise.resolve([]),
       ])
@@ -235,17 +246,23 @@ export function WeatherRadar({
       const wanted = wantNexrad ? RADAR_RANK.nexrad : wantMrms && source !== 'rainviewer' ? RADAR_RANK.mrms : 0
       const best = Math.max(rank, had)
       if (best >= 0 && best < wanted) {
+        clearTimeout(timer)
         timer = setTimeout(() => load(best, tries + 1), Math.min(30_000 * 2 ** tries, 5 * 60_000))
       }
-      if (had >= 0 && rank <= had) return
+      if (had >= 0 && (refresh ? rank < had || !canRefresh.current : rank <= had)) return
       // Nothing from any source: the card goes away rather than loading forever.
       if (past.length === 0 && rvCast.length === 0 && futFrames.length === 0) { setEmptyFeed(feedKey(lat, lon, source, feedSite)); return }
       const next = { past, cast: rvCast, fut: futFrames, key: feedKey(lat, lon, source, feedSite) }
       feedCache.set(feedKey(lat, lon, source, feedSite), { feed: next, at: Date.now() })
+      shown = rank
       setFeed(next)
     }
     load()
-    return () => { cancelled = true; clearTimeout(timer) }
+    const check = setInterval(() => {
+      if (shown < 0 || document.hidden || !canRefresh.current || Date.now() - loadedAt < FEED_REFRESH_MS) return
+      load(shown, 0, true)
+    }, FEED_CHECK_MS)
+    return () => { cancelled = true; clearTimeout(timer); clearInterval(check) }
   }, [lat, lon, atLat, atLon, source, site, feedSite])
 
   // Back to the radar the card is meant to show, at once if its frames are still at hand.

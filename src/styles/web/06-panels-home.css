@@ -1,7 +1,7 @@
 /* Panels, air quality and the splash Home. Part of WebApp.css; the parts load in order. */
 
 /* Icons hold still while their page fades in (see WebLayout). */
-.web-panel--entering .weather-icon :is(.wi-mote, .wi-part) {
+.web-panel--entering .weather-icon :is(.wi-mote, .wi-part, .wi-sway) {
   animation-play-state: paused;
 }
 
@@ -335,7 +335,7 @@
   animation: web-splash-out 0.42s ease 0.12s both;
 }
 
-.app--web-splash-exit .weather-icon :is(.wi-mote, .wi-part) {
+.app--web-splash-exit .weather-icon :is(.wi-mote, .wi-part, .wi-sway) {
   animation-play-state: paused;
 }
 

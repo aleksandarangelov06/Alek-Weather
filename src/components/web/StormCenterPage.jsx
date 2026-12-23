@@ -14,12 +14,13 @@ import { StormTowns } from '../storm/StormTowns'
 import { activeAlerts, eventSign, sortAlerts } from '../../utils/stormCenter'
 import { resolveStyle } from '../../utils/alertStyle'
 import { briefCountdown, briefHead, clock, dayWord, holdUnits, isWindKind, leadWords, stormBrief, whenWords } from '../../utils/stormBrief'
+import { stormNow } from '../../utils/stormNow'
 import { rateWords, stormScene } from '../../utils/stormScene'
 import { rangeText, stormSentence } from '../../utils/stormSentence'
 import { stormSteps } from '../../utils/stormSteps'
 import { stormTravel, travelLead } from '../../utils/stormTravel'
 import { alertAgency } from '../../utils/worldAlerts'
-import { warningScene } from '../../utils/warningScene'
+import { tornadoSeen, warningScene } from '../../utils/warningScene'
 import { getWeatherInfo, liveWeatherCode, THUNDER_CODES } from '../../utils/weatherCodes'
 import { formatPrecip, formatWind, snowText } from '../../utils/units'
 import { useMediaQuery } from './useMediaQuery'
@@ -193,6 +194,11 @@ function Alerts({ alerts, timezone, now, animate, onRead }) {
   )
 }
 
+const TORNADO_NOTE = {
+  ground: 'A tornado is on the ground.',
+  radar: 'Radar shows rotation. No tornado has been confirmed yet.',
+}
+
 function Hero({ mark, head: [what, when], stats, note, long }) {
   return (
     <section className="sc-hero" aria-label="The storm here">
@@ -325,6 +331,7 @@ export function StormCenterPage({
   const present = act || brief?.phase === 'now' ? brief.hours[brief.nowAt] : null
   const pick = (time) => setPicked(present && time === present.time ? null : time)
   const pickedHour = picked ? brief?.hours.find((h) => h.time === picked) : null
+  const outside = stormNow({ weather, liveCode, radarClear, start, time: nowIso })
   const forecast = stormScene({
     hourly,
     daily,
@@ -332,7 +339,7 @@ export function StormCenterPage({
     falls: (pickedHour ?? present)?.i,
     onset: brief?.onset ?? (brief?.alertFrom > nowIso ? brief.alertFrom : null),
     kind: brief?.kind,
-    live: pickedHour ? null : liveCode,
+    live: pickedHour ? null : outside,
   })
   const seen = act && !pickedHour ? warningScene(forecast, brief.alert) : forecast
   if (testScene?.day != null) seen.day = testScene.day
@@ -385,7 +392,7 @@ export function StormCenterPage({
         main,
         brief?.gustMax >= 25 && !isWindKind(brief.kind) && { big: formatWind(brief.gustMax, units), sub: 'top gusts' },
       ]}
-      note={calm?.note}
+      note={calm?.note ?? (act ? TORNADO_NOTE[tornadoSeen(brief.alert)] : null)}
     />
   )
   // The phone's; the desktop has its own beside the tabs.
@@ -397,7 +404,7 @@ export function StormCenterPage({
   // A warning can come with nothing in the forecast to draw: then there is no graph or map.
   const graph = shaped && (
     <Card id="graph" label="Hour by hour">
-      <StormGraph brief={brief} units={units} picked={picked} onPick={pick} onNow={mobile ? null : () => setPicked(null)} sky={skyNow} wind={windNow}>
+      <StormGraph brief={brief} units={units} picked={picked} onPick={pick} onNow={mobile ? null : () => setPicked(null)} sky={skyNow} wind={windNow} gust={outside.gust}>
         {mobile && main?.note && <p className="sc-fine">{main.note}</p>}
         {!steps && radar}
       </StormGraph>

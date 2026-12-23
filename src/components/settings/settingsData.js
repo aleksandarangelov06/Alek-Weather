@@ -103,9 +103,9 @@ export const DETAIL_COLOR_OPTIONS = [
   { value: 'all',    label: 'All' },
 ]
 export const COLOR_KEY = [
-  { label: 'Mild',     color: 'var(--cond-yellow)' },
-  { label: 'Moderate', color: 'var(--cond-orange)' },
-  { label: 'Severe',   color: 'var(--cond-red)' },
+  { label: 'Mild',     color: 'var(--level-mild)' },
+  { label: 'Moderate', color: 'var(--level-moderate)' },
+  { label: 'Severe',   color: 'var(--level-severe)' },
 ]
 
 export const ICON_SET_OPTIONS = [
@@ -145,7 +145,7 @@ export function unitsViewProps(bodyProps) {
 export const RADAR_SOURCE_DESC = {
   auto: 'NOAA radar throughout: the national mosaic zoomed out, the radar station nearest the middle of the map zoomed in, and the HRRR model for the forecast. It changes radars as you move the map.',
   rainviewer: 'RainViewer\'s global radar, with NOAA\'s HRRR model for the forecast. Coarser and updated less often than NOAA\'s own radar.',
-  mrms: 'NOAA\'s national radar mosaic, updated about every 5 minutes. Smooth coverage at any zoom.',
+  mrms: 'NOAA\'s national radar mosaic, updated every few minutes. Smooth coverage at any zoom.',
   nexrad: 'The nearest single radar station. The sharpest detail, but it only reaches about 230 km out.',
 }
 

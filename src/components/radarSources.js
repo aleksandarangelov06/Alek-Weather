@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import L from 'leaflet'
-import { MRMS_BASE } from '../utils/mrms'
+import { MRMS_BASE, MRMS_FRAMES, fetchLiveTimes, inLiveMrms, liveMrmsFrames, mrmsImageUrl } from '../utils/mrms'
 import { HrrrLayer, RETRY_MS, setLayerOpacity, tileFade } from '../utils/hrrrLayer'
 import { tileWait, noteTileFailure } from '../utils/tileTrip'
 import { fetchWithin } from '../utils/fetchTimeout'
@@ -16,8 +16,6 @@ export const FRAMES_URL = 'https://api.rainviewer.com/public/weather-maps.json'
 
 const MRMS_QUERY = `${MRMS_BASE}/query?where=1%3D1&outFields=idp_validtime&returnGeometry=false&orderByFields=idp_validtime%20DESC&resultRecordCount=200&f=json`
 
-const MRMS_FRAMES = 15
-
 const MRMS_CLUSTER_MS = 150000
 
 export const MRMS_SRC_MAX_ZOOM = 8
@@ -30,21 +28,17 @@ export const MrmsLayer = HrrrLayer.extend({
     const span = (2 * MERC_R) / 2 ** z
     const minX = -MERC_R + x * span
     const maxY = MERC_R - y * span
-    const q = new URLSearchParams({
-      bbox: `${minX},${maxY - span},${minX + span},${maxY}`,
-      bboxSR: '3857',
-      imageSR: '3857',
-      size: '256,256',
-      format: 'png32',
-      transparent: 'true',
-      time: this.options.timeRange,
-      f: 'image',
-    })
-    return `${MRMS_BASE}/exportImage?${q}`
+    return mrmsImageUrl({ bbox: [minX, maxY - span, minX + span, maxY], size: 256, range: this.options.timeRange })
   },
 })
 
-export async function fetchMrmsFrames() {
+export async function fetchMrmsFrames(lat, lon) {
+  if (inLiveMrms(lat, lon)) {
+    try {
+      const live = liveMrmsFrames(await fetchLiveTimes(RADAR_LIST_TIMEOUT_MS))
+      if (live.length) return live
+    } catch { /* the slower service below */ }
+  }
   const data = await fetchWithin(MRMS_QUERY, RADAR_LIST_TIMEOUT_MS).then(r => r.json())
   const times = (data.features ?? [])
     .map(f => f.attributes?.idp_validtime)
@@ -130,8 +124,12 @@ export async function fetchNexradFrames(lat, lon, pinned = null) {
 
 export { pairAutoFrames, drawnSrc, drawnTime }
 
-export const layerKey = (frame, hd) =>
-  frame.src === 'auto' ? `${frame.key}|${drawnSrc(frame, hd)}` : frame.key
+// With its mosaic's sweep: a refreshed list can pair a scan with a newer one.
+export const layerKey = (frame, hd) => {
+  if (frame.src !== 'auto') return frame.key
+  const src = drawnSrc(frame, hd)
+  return src === 'mrms' ? `${frame.key}|mrms|${frame.range}` : `${frame.key}|${src}`
+}
 
 export const HRRR_META_URL = 'https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refd_0000.json'
 

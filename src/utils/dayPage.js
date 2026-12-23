@@ -2,7 +2,7 @@
 // and the line of figures behind each reading. Pure, with tests.
 import { hourWet } from './briefing'
 import { hourText } from './hourTimeline'
-import { getUVLabel } from './weatherCodes'
+import { getUVLabel, getWeatherInfo } from './weatherCodes'
 import { formatPrecip, formatWind, snowText } from './units'
 
 // The parts of a day its rain can be named by. "Early" is before dawn: "Overnight" could be
@@ -61,6 +61,17 @@ export function wetWhen(hourly, date, nowHour = null, falling = null) {
   const early = hourOf(first) < WAKING[0], late = hourOf(last) >= WAKING[1]
   if (scattered || (early && late)) return 'On and off'
   return early ? `Until ${hourText(times[last + 1])}` : `From ${hourText(times[first])}`
+}
+
+// Shorter names, so each fits a narrow column on one line.
+const DAY_NAME = {
+  0: 'Sunny', 1: 'Mostly Sunny', 53: 'Drizzle', 56: 'Freezing Drizzle', 63: 'Rain', 66: 'Freezing Rain',
+  73: 'Snow', 81: 'Showers', 85: 'Snow Showers', 86: 'Heavy Snow', 96: 'Heavy Storms', 99: 'Severe Storms',
+}
+
+/** The day's main weather in a word or two, "Thunderstorm", to go with its icon. */
+export function dayEvent(code) {
+  return DAY_NAME[code] ?? getWeatherInfo(code).label
 }
 
 /** How much falls, "24 mm" or "3.0 cm" of snow; null when it's next to nothing. */

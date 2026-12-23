@@ -54,6 +54,9 @@ class MainActivity : AppCompatActivity() {
 
     @Volatile private var boot: BootOverlay? = null
 
+    /** Whether the page's status and navigation bar colors are light, as it last reported. */
+    private var pageBars: Pair<Boolean?, Boolean?>? = null
+
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackStarted(backEvent: BackEventCompat) {
             val edge = if (backEvent.swipeEdge == BackEventCompat.EDGE_LEFT) "left" else "right"
@@ -108,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         const val WIDGET_FRESH_MS = 10 * 60 * 1000L
 
         const val BOOT_FALLBACK_MS = 10_000L
+        const val SPLASH_FADE_MS = 220L
 
         /** Below this relative luminance a background needs light (white) icons. */
         const val LIGHT_ICON_THRESHOLD = 0.5
@@ -122,8 +126,10 @@ class MainActivity : AppCompatActivity() {
         LaunchPrefetch.start(this)
         applyEdgeToEdge()
         val bootLook = BootLook.load(this)
-        val bootDark = bootLook.dark(this)
-        val bootArt = BootArt.renderAsync(this, resources.displayMetrics.density, bootDark)
+        val bootIcon = bootLook.icon(this)
+        // Only the logo has to be drawn; the weather was saved ready to show.
+        val bootArt = if (bootIcon == null) BootArt.renderAsync(this, resources.displayMetrics.density) else null
+        fadeSystemSplash()
         WeatherNotifier.ensureChannels(this)
         AppUpdater.ensureChannel(this)
         if (AppUpdater.autoEnabled(this)) UpdateWorker.schedule(this) else UpdateWorker.cancel(this)
@@ -140,12 +146,14 @@ class MainActivity : AppCompatActivity() {
         val root = FrameLayout(this)
         root.addView(web, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         boot = try {
-            bootArt.get()?.let { BootOverlay(this, bootLook, bootDark, it) }
+            val art = bootArt?.get()
+            if (bootIcon == null && art == null) null else BootOverlay(this, bootLook, bootIcon, art)
         } catch (e: Exception) {
             null
         }
         boot?.let { root.addView(it, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
         setContentView(root)
+        boot?.let { setBarIcons(it.topIsLight, it.bottomIsLight) }
 
         web.isVerticalScrollBarEnabled = false
         web.isHorizontalScrollBarEnabled = false
@@ -269,6 +277,8 @@ class MainActivity : AppCompatActivity() {
     private fun liftBoot() {
         val overlay = boot ?: return
         boot = null
+        // The page's own bar colors, held back while the launch screen was over it.
+        pageBars?.let { (status, nav) -> setBarIcons(status, nav) }
         overlay.lift { (overlay.parent as? ViewGroup)?.removeView(overlay) }
     }
 
@@ -277,6 +287,13 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun tap() {
             runOnUiThread { web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+        }
+
+        /** The finger lifting off a press it held: the key coming back up, fainter than [tap]. */
+        @JavascriptInterface
+        fun release() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return
+            runOnUiThread { web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_RELEASE) }
         }
 
         /** A hold that completed: the long-press buzz. */
@@ -291,17 +308,42 @@ class MainActivity : AppCompatActivity() {
         fun active(): Boolean = boot != null
 
         @JavascriptInterface
-        fun look(theme: String, sky: String) {
-            val look = BootLook(theme, sky)
+        fun look(theme: String, plan: String) {
+            val look = BootLook(theme, plan)
             look.save(this@MainActivity)
             runOnUiThread { boot?.setLook(look) }
         }
 
-        /** The page is ready (App.jsx lifting #boot): fade the screen out. */
+        /** A weather icon for later launches (src/utils/bootWeather.js), as base64 WebP. */
+        @JavascriptInterface
+        fun icon(id: String, image: String) = BootLook.saveIcon(this@MainActivity, id, image)
+
+        /** The page is ready (useBootScreen.js lifting #boot): fade the screen out. */
         @JavascriptInterface
         fun lift() {
             runOnUiThread { liftBoot() }
         }
+    }
+
+    /**
+     * Android's own splash (the app icon) fades into the launch screen instead of being cut
+     * off. Android 12 and up; earlier versions only show the window background.
+     */
+    private fun fadeSystemSplash() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        splashScreen.setOnExitAnimationListener { splash ->
+            splash.iconView?.animate()?.scaleX(0.8f)?.scaleY(0.8f)?.setDuration(SPLASH_FADE_MS)?.start()
+            splash.animate().alpha(0f).setDuration(SPLASH_FADE_MS).withEndAction { splash.remove() }.start()
+        }
+    }
+
+    private fun isLight(color: Int) = ColorUtils.calculateLuminance(color) > LIGHT_ICON_THRESHOLD
+
+    /** Dark icons over a light bar and the other way round; null leaves that bar as it is. */
+    private fun setBarIcons(statusLight: Boolean?, navLight: Boolean?) {
+        val controller = WindowCompat.getInsetsController(window, web)
+        statusLight?.let { controller.isAppearanceLightStatusBars = it }
+        navLight?.let { controller.isAppearanceLightNavigationBars = it }
     }
 
     private fun applyEdgeToEdge() {
@@ -431,15 +473,9 @@ class MainActivity : AppCompatActivity() {
             val status = parseCssColor(statusColor)
             val nav = parseCssColor(navColor)
             runOnUiThread {
-                val controller = WindowCompat.getInsetsController(window, web)
-                status?.let {
-                    controller.isAppearanceLightStatusBars =
-                        ColorUtils.calculateLuminance(it) > LIGHT_ICON_THRESHOLD
-                }
-                nav?.let {
-                    controller.isAppearanceLightNavigationBars =
-                        ColorUtils.calculateLuminance(it) > LIGHT_ICON_THRESHOLD
-                }
+                val light = Pair(status?.let(::isLight), nav?.let(::isLight))
+                pageBars = Pair(light.first ?: pageBars?.first, light.second ?: pageBars?.second)
+                if (boot == null) setBarIcons(light.first, light.second)
             }
         }
     }
@@ -597,9 +633,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        /** Posts a sample notification; false when notifications are off. */
+        /** Posts a sample of one kind, and says whether it can be heard (see [WeatherNotifier.testSound]). */
         @JavascriptInterface
-        fun sendTest(): Boolean = WeatherNotifier.postTest(applicationContext)
+        fun testSound(kind: String): String = WeatherNotifier.testSound(applicationContext, kind)
 
         /** The target of the notification that opened the app, once; "" when there is none. */
         @JavascriptInterface

@@ -31,6 +31,21 @@ export function useMeasure() {
   return [ref, width]
 }
 
+/** The size of whatever `ref` is on, for a chart that fills it. It may come and go. */
+export function useBox() {
+  const [el, ref] = useState(null)
+  const [box, setBox] = useState({ width: 0, height: 0 })
+  useEffect(() => {
+    if (!el) return
+    const read = ({ width, height }) => setBox({ width, height: Math.floor(height) })
+    read(el.getBoundingClientRect())
+    const ro = new ResizeObserver(([entry]) => read(entry.contentRect))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [el])
+  return [ref, box]
+}
+
 export function niceBounds(values, step = 5, pad = 1) {
   const clean = values.filter((v) => v != null && Number.isFinite(v))
   if (!clean.length) return { min: 0, max: 1 }

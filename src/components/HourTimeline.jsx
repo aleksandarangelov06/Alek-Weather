@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getWeatherInfo, liveWeatherCode, nowcastHourlyCode, tempOnInk, tempStyle } from '../utils/weatherCodes'
 import { unitSuffix } from '../utils/units'
 import { LINE_ICON_FOR_ID } from '../utils/iconSet'
-import { BAND_WORDS, METRIC_CHIP, hourText, metricName, metricText, skyRuns, timelineRows } from '../utils/hourTimeline'
+import { BAND_WORDS, METRIC_CHIP, hourText, metricName, metricText, rowHeights, rowRuns, skyRuns, timelineRows } from '../utils/hourTimeline'
 
 const SMALL_MQ = '(max-width: 767px)'
 function subscribeSmall(onChange) {
@@ -15,8 +15,7 @@ const isSmall = () => window.matchMedia(SMALL_MQ).matches
 // The pill tint for the readings that aren't temperatures (none for wind: it stays plain).
 const METRIC_INK = { precip: '#4f9cf7', humidity: '#38b6c9', uv: '#e3a008' }
 
-// A band's weather in one line glyph, in the ink of its name: the color icons would be lost
-// on the band's own color.
+// A band's weather in one line glyph: the color icons would be lost on the band's own color.
 function BandIcon({ id }) {
   const Icon = LINE_ICON_FOR_ID[id]
   return Icon ? <span className="hourly-tl-run-icon"><Icon strokeWidth={2.2} /></span> : null
@@ -61,11 +60,13 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
       : nowcastHourlyCode(codes[i], minutely, time, current)
     return { code, ...getWeatherInfo(code, isDay[i] === 0) }
   })
-  const runs = skyRuns(infos, isDay)
-  // A band is named once it's at least a row tall.
-  const named = (r) => r.end - r.start >= step
-  // From two rows it has room for a three-line name.
-  const tallName = (r) => (r.end - r.start >= step * 2 ? r.tall : null)
+  const runs = rowRuns(skyRuns(infos, isDay), n, step, live)
+  // The bands and the hours are two grids on the same rows, so a row made taller for a short
+  // band's icon and name moves both.
+  const heights = rowHeights(runs).map(h => `max(var(--row-lo), ${h}px)`)
+  const gridTemplateRows = heights.map(h => `minmax(${h}, var(--row-hi))`).join(' ')
+  // From two rows a band has room for a three-line name.
+  const tallName = (r) => (r.end - r.start >= 2 ? r.tall : null)
 
   // The bands are always one width: the longest word any of them can show, measured as
   // drawn. Longer names wrap between words.
@@ -91,13 +92,8 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
 
   return (
     <div className="hourly-tl" style={{ '--rows': rowIdx.length, ...(runsW && { '--hrl-runs-w': `${runsW}px` }) }}>
-      {/* The sky hour by hour, one band per stretch of the same weather, named once. The icon
-          comes after the name, though drawn above it, so it is the one to go for want of room. */}
-      <span
-        className="hourly-tl-runs"
-        style={{ height: `${(n / (rowIdx.length * step)) * 100}%` }}
-        aria-hidden="true"
-      >
+      {/* The sky hour by hour, one band per stretch of the same weather, named once. */}
+      <span className="hourly-tl-runs" style={{ gridTemplateRows }} aria-hidden="true">
         <span className="hourly-tl-run-label hourly-tl-run-sizer" ref={sizerRef}>
           {BAND_WORDS.map(w => <span key={w}>{w}</span>)}
         </span>
@@ -105,16 +101,14 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
           <span
             key={r.start}
             className={`hourly-tl-run hourly-tl-run--${r.tone}`}
-            style={{ top: `${(r.start / n) * 100}%`, height: `${((r.end - r.start) / n) * 100}%` }}
+            style={{ gridRow: `${r.start + 1} / ${r.end + 1}` }}
           >
-            {named(r) && (
-              <span className={`hourly-tl-run-label${tallName(r) ? ' hourly-tl-run-label--tall' : ''}`}>{tallName(r) ?? r.label}</span>
-            )}
             <BandIcon id={r.icon} />
+            <span className={`hourly-tl-run-label${tallName(r) ? ' hourly-tl-run-label--tall' : ''}`}>{tallName(r) ?? r.label}</span>
           </span>
         ))}
       </span>
-      <ol className="hourly-tl-rows">
+      <ol className="hourly-tl-rows" style={{ gridTemplateRows, '--least': `calc(${heights.join(' + ')})` }}>
         {rowIdx.map((i, r) => {
           const label = live && i === 0 ? 'Now' : hourText(hours[i])
           const { label: cond } = infos[i]

@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import {
   SunGlyph, MoonGlyph, SunSmallGlyph, SunCloudGlyph, CloudGlyph,
-  SunRainGlyph, RainGlyph, RainLightGlyph, RainHeavyGlyph, SnowGlyph, SnowflakeGlyph, StormGlyph, ThermGlyph,
+  SunRainGlyph, RainGlyph, RainLightGlyph, RainHeavyGlyph, SnowGlyph, SnowflakeGlyph, StormGlyph, ThermGlyph, FogGlyph,
 } from './weatherGlyphs'
 import { LINE_ICON_FOR_ID, useIconSet } from '../utils/iconSet'
 
@@ -19,43 +19,26 @@ const GLYPHS = {
   snowflake: SnowflakeGlyph,
   storm: StormGlyph,
   therm: ThermGlyph,
-}
-
-function FogIcon({ alt }) {
-  return (
-    <svg
-      className="weather-icon-fog" viewBox="0 0 32 32"
-      role="img" aria-label={alt || undefined} aria-hidden={alt ? undefined : true}
-      fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"
-      style={{ width: '1em', height: '1em', verticalAlign: 'middle' }}
-    >
-      <line x1="11" y1="7"  x2="26" y2="7"  opacity="0.85" />
-      <circle cx="6"  cy="7"  r="1.4" fill="currentColor" stroke="none" opacity="0.85" />
-      <line x1="6"  y1="13" x2="21" y2="13" />
-      <circle cx="26" cy="13" r="1.4" fill="currentColor" stroke="none" />
-      <line x1="11" y1="19" x2="26" y2="19" opacity="0.9" />
-      <circle cx="6"  cy="19" r="1.4" fill="currentColor" stroke="none" opacity="0.9" />
-      <line x1="6"  y1="25" x2="21" y2="25" opacity="0.95" />
-      <circle cx="26" cy="25" r="1.4" fill="currentColor" stroke="none" opacity="0.95" />
-    </svg>
-  )
+  fog: FogGlyph,
 }
 
 const STORM_BOLT = 'M19.5424 19.6248L14.6898 26.9037C14.4703 27.233 13.957 27.0776 13.957 26.6818L13.9569 21.4029C13.9569 21.182 13.7778 21.0029 13.5569 21.0029H12.6787C12.3645 21.0029 12.173 20.6573 12.3395 20.3909L16.2178 14.1856C16.4308 13.8448 16.957 13.9957 16.957 14.3976V18.6029C16.957 18.8238 17.1361 19.0029 17.357 19.0029H19.2096C19.5291 19.0029 19.7196 19.3589 19.5424 19.6248Z'
 
 function SecondBolt({ u }) {
   return (
-    <g className="wi-part wi-part--bolt" transform="translate(-6.4 1.5)">
+    <g transform="translate(-6.4 1.5)">
       <defs>
         <linearGradient id={`${u}-bolt2`} x1="16.0347" y1="12.6133" x2="16.0347" y2="25.8114" gradientUnits="userSpaceOnUse">
           <stop offset="0.3542" stopColor="#FF9B49" />
           <stop offset="1" stopColor="#FF4E4B" />
         </linearGradient>
       </defs>
-      <path
-        d={STORM_BOLT} fill={`url(#${u}-bolt2)`}
-        stroke="#FFE0B0" strokeWidth="0.5" strokeLinejoin="round"
-      />
+      <g className="wi-part wi-part--bolt">
+        <path
+          d={STORM_BOLT} fill={`url(#${u}-bolt2)`}
+          stroke="#FFE0B0" strokeWidth="0.5" strokeLinejoin="round"
+        />
+      </g>
     </g>
   )
 }
@@ -80,8 +63,6 @@ export function WeatherIcon({ id, alt = '' }) {
       />
     )
   }
-
-  if (id === 'fog') return <FogIcon alt={alt} />
 
   const strong = id === 'stormStrong'
   const Glyph = GLYPHS[strong ? 'storm' : id]

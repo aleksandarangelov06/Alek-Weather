@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from 'react'
 import { LOW_END } from '../utils/device'
 import { sceneFor } from '../utils/weatherScene'
 import { precipTier } from '../utils/weatherCodes'
+import { newTilt, recentre, stepTilt } from '../utils/tilt'
 
 const REF_FRAME_MS = 1000 / 74
 // Capped so the first frame after a pause doesn't teleport every particle.
@@ -11,9 +12,9 @@ const TARGET_FPS = LOW_END ? 30 : 60
 const isCloudScene = (scene) => scene === 'overcast' || scene === 'partly'
 
 const CFG = {
-  rain:     { count: 140, color: [90, 130, 190],  alpha: 0.55, speed: [5, 10],  angle: 0,  len: [12, 22] },
-  downpour: { count: 340, color: [80, 120, 185],  alpha: 0.65, speed: [14, 22], angle: 6,  len: [16, 30] },
-  storm:    { count: 325, color: [70, 110, 175],  alpha: 0.70, speed: [15, 24], angle: 12, len: [16, 32] },
+  rain:     { count: 140, color: [90, 130, 190],  alpha: 0.55, speed: [5, 10],  len: [12, 22] },
+  downpour: { count: 340, color: [80, 120, 185],  alpha: 0.65, speed: [14, 22], len: [16, 30] },
+  storm:    { count: 325, color: [70, 110, 175],  alpha: 0.70, speed: [15, 24], len: [16, 32] },
   // Soft and faint, as if out of focus: the forecast is read over it. `counts` are for
   // light, moderate and heavy snow.
   snow:  { counts: [24, 40, 64], color: [180, 210, 240], alpha: 0.45, speed: [0.5, 1.6] },
@@ -170,10 +171,14 @@ function screenRoll(e) {
   return roll * fade
 }
 
-const TILT_DEAD  = 4    // degrees of roll ignored, so a steady hand keeps the rain still
-const TILT_CLAMP = 30   // degrees of roll past the dead zone that still count
-const TILT_GAIN  = 0.4  // rain lean per degree of roll
+// How fast a drop or flake takes up a new lean, [far, near], per reference frame. Each has its
+// own, so the rain bends into a tilt instead of turning as one sheet.
+const RAIN_FOLLOW = [0.07, 0.24]
+const SNOW_FOLLOW = [0.02, 0.07]
+const PAUSED_MS = 1000  // a gap in the drawing this long starts over from how the phone is held
 const FLAT_FADE_FROM = 0.25, FLAT_FADE_TO = 0.6 // in-plane share of gravity
+
+const RAIN_EDGE = 32    // px past either side where a drop is out of sight, streak and all
 
 const CALM = 0.67     // how much of the rain is taken away behind the daily forecast
 const CALM_EDGE = 24  // px either side of its edge over which that fades in
@@ -187,24 +192,27 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
   const ref = useRef(null)
   const holdRef = useRef(hold)
   useEffect(() => { holdRef.current = hold }, [hold])
-  const tilt = useRef({ target: 0, cur: 0 })
+  const tilt = useRef(newTilt())
 
   useEffect(() => {
     const t = tilt.current
-    t.target = 0
+    t.roll = null
     if (!scene || !gyro || typeof window.DeviceOrientationEvent === 'undefined') return
 
+    let turned = null
     const onOrient = (e) => {
       const roll = screenRoll(e)
-      if (roll == null || Number.isNaN(roll)) { t.target = 0; return }
-      const past = Math.max(0, Math.abs(roll) - TILT_DEAD)
-      const deg = Math.sign(roll) * Math.min(TILT_CLAMP, past)
-      t.target = deg * Math.PI / 180 * TILT_GAIN
+      if (roll == null || Number.isNaN(roll)) { t.roll = null; return }
+      t.roll = roll
+      // Portrait to landscape: the angle it's held at means something else now.
+      const angle = window.screen?.orientation?.angle ?? window.orientation ?? 0
+      if (turned !== null && turned !== angle) t.neutral = null
+      turned = angle
     }
     window.addEventListener('deviceorientation', onOrient)
     return () => {
       window.removeEventListener('deviceorientation', onOrient)
-      t.target = 0
+      t.roll = null
     }
   }, [scene, gyro])
 
@@ -227,7 +235,8 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
     const W = () => canvas.width
     const H = () => canvas.height
 
-    const angleRad = (cfg.angle ?? 0) * Math.PI / 180
+    // Where `v` falls in a [from, to] range, as a value in another.
+    const across = (v, [a, b], [from, to]) => from + (to - from) * (v - a) / (b - a)
 
     // Reduced motion: the clouds are still drawn, they just hold still.
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -252,20 +261,29 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
       // Far clouds first, so nearer ones pass over them.
       particles.sort((a, b) => a.sprite.width - b.sprite.width)
     } else if (scene === 'rain' || scene === 'downpour' || scene === 'storm') {
-      particles = Array.from({ length: cfg.count }, () => ({
-        x: rand(0, W()), y: rand(0, H()),
-        len: rand(cfg.len[0], cfg.len[1]),
-        spd: rand(cfg.speed[0], cfg.speed[1]),
-        alpha: quantFactor(rand(0.4, 1)) * cfg.alpha,
-      }))
+      particles = Array.from({ length: cfg.count }, () => {
+        const spd = rand(cfg.speed[0], cfg.speed[1])
+        return {
+          x: rand(-RAIN_EDGE, W() + RAIN_EDGE), y: rand(0, H()),
+          len: rand(cfg.len[0], cfg.len[1]),
+          spd,
+          // Faster drops read as nearer, and answer a tilt sooner.
+          lean: 0, follow: across(spd, cfg.speed, RAIN_FOLLOW),
+          alpha: quantFactor(rand(0.4, 1)) * cfg.alpha,
+        }
+      })
     } else if (scene === 'snow') {
-      particles = Array.from({ length: flakes }, () => ({
-        x: rand(0, W()), y: rand(0, H()),
-        // The radius is out to the end of the blur.
-        r: rand(3.5, 8), vy: rand(cfg.speed[0], cfg.speed[1]),
-        drift: rand(0, Math.PI * 2), ds: rand(0.004, 0.012),
-        alpha: quantFactor(rand(0.4, 1)) * cfg.alpha,
-      }))
+      particles = Array.from({ length: flakes }, () => {
+        const vy = rand(cfg.speed[0], cfg.speed[1])
+        return {
+          x: rand(0, W()), y: rand(0, H()),
+          // The radius is out to the end of the blur.
+          r: rand(3.5, 8), vy,
+          drift: rand(0, Math.PI * 2), ds: rand(0.004, 0.012),
+          push: 0, follow: across(vy, cfg.speed, SNOW_FOLLOW),
+          alpha: quantFactor(rand(0.4, 1)) * cfg.alpha,
+        }
+      })
     } else {
       particles = []
       cfg.layers.forEach((layer) => {
@@ -387,42 +405,38 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
         covered = !!document.querySelector(COVER_SEL)
       }
       if (covered || holdRef.current || document.documentElement.dataset.boot) { lastDraw = 0; return }
+      if (!lastDraw || now - lastDraw > PAUSED_MS) recentre(tilt.current)
       const k = lastDraw ? Math.min(MAX_STEP, (now - lastDraw) / REF_FRAME_MS) : 1
       lastDraw = now
       ctx.clearRect(0, 0, W(), H())
 
-      // Ease the tilt toward its target once per frame; every scene reads this.
+      // Once per frame; every scene reads this.
       const t = tilt.current
-      t.cur += (t.target - t.cur) * (1 - Math.pow(1 - 0.08, k))
+      stepTilt(t, k * REF_FRAME_MS / 1000)
       const windX = Math.sin(t.cur) // sideways push from the current lean
 
       if (isCloudScene(scene)) {
         for (const p of particles) {
-          p.x += (p.spd + (still ? 0 : windX * 0.4)) * k
+          p.x += (p.spd + (still ? 0 : windX * 0.2)) * k
           const w = p.sprite.width
           if (p.x > W() + 20) { p.x = -w - rand(0, 120); p.y = rand(-0.12, 0.6) * H() }
           else if (p.x < -w - 140) p.x = W()
           ctx.drawImage(p.sprite, Math.round(p.x), Math.round(p.y))
         }
       } else if (scene === 'rain' || scene === 'downpour' || scene === 'storm') {
-        const a = angleRad + t.cur
-        const vx = Math.sin(a), vy = Math.cos(a)
-        const topFlux = W() * vy
-        const sideFlux = H() * Math.abs(vx)
-        const respawn = (p) => {
-          if (Math.random() * (topFlux + sideFlux) < topFlux) {
-            p.y = -20; p.x = rand(0, W())          // enter from the top
-          } else {
-            p.y = rand(-20, H()); p.x = vx >= 0 ? -20 : W() + 20  // from the upwind side
-          }
-        }
+        const span = W() + RAIN_EDGE * 2
         ctx.lineWidth = 1.5
         for (const { style, ps } of buckets) {
           ctx.beginPath()
           for (const p of ps) {
+            p.lean += (t.cur - p.lean) * (1 - Math.pow(1 - p.follow, k))
+            const vx = Math.sin(p.lean), vy = Math.cos(p.lean)
             p.x += vx * p.spd * k; p.y += vy * p.spd * k
-            // Refill once a drop leaves the bottom or slides off the downwind side.
-            if (p.y > H() + 20 || p.x < -40 || p.x > W() + 40) respawn(p)
+            // Rain always comes in at the top. One that slides off a side carries on from the
+            // other, out of sight, so it stays as thick everywhere however far it leans.
+            if (p.y > H() + p.len) { p.y = rand(-20, 0); p.x = rand(-RAIN_EDGE, W() + RAIN_EDGE) }
+            else if (p.x < -RAIN_EDGE) p.x += span
+            else if (p.x > W() + RAIN_EDGE) p.x -= span
             ctx.moveTo(p.x, p.y)
             ctx.lineTo(p.x - vx * p.len, p.y - vy * p.len)
           }
@@ -447,8 +461,9 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
           ctx.globalAlpha = alpha
           for (const p of ps) {
             p.drift += p.ds * k
-            // Faster-falling flakes get carried further by the tilt, like real wind.
-            p.x += (Math.sin(p.drift) * 0.4 + windX * (p.vy + 1) * 1.5) * k
+            // Faster-falling flakes get carried further by the tilt, like real wind, and sooner.
+            p.push += (windX - p.push) * (1 - Math.pow(1 - p.follow, k))
+            p.x += (Math.sin(p.drift) * 0.4 + p.push * (p.vy + 1) * 1.5) * k
             p.y += p.vy * k
             if (p.y > H() + p.r) { p.y = -p.r; p.x = rand(0, W()) }
             if (p.x < -p.r) p.x = W() + p.r
@@ -462,7 +477,7 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
       } else {
         fogClock += k * REF_FRAME_MS
         for (const p of particles) {
-          p.x += (p.spd + (still ? 0 : windX * 0.3)) * k
+          p.x += (p.spd + (still ? 0 : windX * 0.15)) * k
           if (p.x > W() + 20) {
             p.x = -p.dw - rand(0, 160)
             p.cy = rand(p.layer.y[0], p.layer.y[1])

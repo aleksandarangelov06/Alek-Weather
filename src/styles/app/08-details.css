@@ -69,7 +69,6 @@
   .details-grid > .detail-card:last-child:nth-child(4n + 3) { grid-column: span 2; }
 }
 
-
 .sun-body {
   display: flex;
   flex-direction: column;
@@ -220,15 +219,6 @@
 .detail-cover-body.detail-cover-body--sun .detail-stat-value { font-size: 14px; }
 .detail-cover-body.detail-cover-body--sun .sun-cover-times { margin-top: -2px; font-size: 12.5px; }
 .detail-cover-body.detail-cover-body--sun .sun-cover-daylight { font-size: 11.5px; }
-.detail-cover-body.detail-cover-body--sun .detail-chart-axis { margin-top: 2px; font-size: 10.5px; }
-.detail-cover-body.detail-cover-body--sun .uv-timeline {
-  display: flex;
-  gap: 4px;
-}
-.detail-cover-body.detail-cover-body--sun .uv-timeline-item { gap: 3px; }
-.detail-cover-body.detail-cover-body--sun .uv-tl-time { font-size: 11px; }
-.detail-cover-body.detail-cover-body--sun .uv-tl-val { font-size: 18px; }
-.detail-cover-body.detail-cover-body--sun .uv-tl-lbl { font-size: 9.5px; }
 
 /* Sunrise · daylight · sunset, under the arc in the Sun & Moon cover. */
 .sun-cover-times {
@@ -277,7 +267,6 @@
 .sun-dial-sun--down {
   opacity: 0.3;
 }
-
 
 .detail-expand-tile:hover {
   background: var(--hover-medium);
@@ -624,16 +613,21 @@ html:has(.detail-page) {
 }
 .detail-page--daily .detail-cover-body { flex: 1 0 auto; }
 .day-hours,
-.day-hours .hourly-tl,
-.day-hours .hourly-tl-rows {
+.day-hours .hourly-tl {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
-.day-hours .hourly-tl { max-height: calc(var(--rows) * 96px); }
-.day-hours .hourly-tl-row {
-  flex: 1 0 36px;
-  height: auto;
+.day-hours .hourly-tl {
+  --row-lo: 36px;
+  --row-hi: 1fr;
+  max-height: calc(var(--rows) * 96px);
+}
+/* From its least height, not its content's: with 1fr rows that would make every row as tall
+   as the tallest. */
+.day-hours .hourly-tl-rows {
+  flex: 1 0 var(--least);
+  min-height: 0;
 }
 .day-sun {
   display: flex;
@@ -666,8 +660,6 @@ html:has(.detail-page) {
   display: inline-flex;
 }
 
-
-
 .detail-cover-body {
   position: relative;
   z-index: 1;
@@ -685,55 +677,6 @@ html:has(.detail-page) {
   padding-top: 18px;
   border-top: 1px solid var(--bar-track-bg);
 }
-
-.detail-cover-body > .hour-section {
-  flex: 1 0 auto;
-}
-.detail-cover-body .uv-timeline.hour-grid {
-  flex: 1 0 auto;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 6px;
-  max-height: 240px; /* 2 rows */
-}
-.hour-grid .uv-timeline-item {
-  container-type: inline-size;
-  justify-content: center;
-  gap: 5px;
-  min-width: 0;
-  padding: 12px 4px;
-  border-radius: 12px;
-  background: var(--hover-subtle);
-}
-.hour-grid .uv-timeline-item:first-child {
-  background: var(--accent-light);
-}
-.detail-cover-body .hour-grid .uv-tl-time {
-  font-size: clamp(11px, 22cqi, 15px);
-}
-.detail-cover-body .hour-grid .uv-tl-val,
-.detail-cover-body .hour-grid .uv-tl-val.uv-tl-val--sm {
-  font-size: clamp(14px, 32cqi, 28px);
-  white-space: nowrap;
-}
-/* Colour on the number only; the label is plain text under it. */
-.detail-cover-body .hour-grid .uv-tl-lbl {
-  font-size: clamp(9px, 17cqi, 12.5px);
-  font-weight: 500;
-  color: var(--text-secondary) !important;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* The wind arrow's size carries its strength; just keep it inside the tile. */
-.hour-grid .uv-timeline-item svg {
-  max-width: 40cqi;
-  max-height: 40cqi;
-}
-.sky-active .hour-grid .uv-timeline-item { background: rgba(255, 255, 255, 0.07); }
-.sky-active .hour-grid .uv-timeline-item:first-child { background: rgba(255, 255, 255, 0.16); }
 
 /* A titled group inside a cover ("Next hours", "This week"). */
 .detail-section {
@@ -759,216 +702,6 @@ html:has(.detail-page) {
   text-transform: none;
   color: var(--text-secondary);
 }
-
-.detail-cover-body--storm .detail-section { gap: 8px; }
-.detail-cover-body--storm .detail-stats { gap: 6px; }
-.detail-cover-body--storm .detail-stat { padding: 7px 10px; gap: 2px; }
-.detail-cover-body--storm .detail-stat-label { font-size: 10.5px; letter-spacing: 0.4px; }
-.detail-cover-body--storm .detail-stat-value { font-size: 16px; }
-
-.detail-stat-unit {
-  font-size: 0.72em;
-  font-weight: 500;
-}
-
-.storm-badge {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: color-mix(in srgb, currentColor 16%, transparent);
-}
-
-.storm-chart {
-  width: 100%;
-}
-.storm-chart-bars {
-  --storm-grid: var(--bar-track-bg);
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 76px;
-  padding-top: 14px; /* room for a bolt over a full-height bar */
-  border-bottom: 1px solid var(--bar-track-bg);
-  background:
-    linear-gradient(var(--storm-grid), var(--storm-grid)) 0 20% / 100% 1px no-repeat,
-    linear-gradient(var(--storm-grid), var(--storm-grid)) 0 40% / 100% 1px no-repeat,
-    linear-gradient(var(--storm-grid), var(--storm-grid)) 0 60% / 100% 1px no-repeat,
-    linear-gradient(var(--storm-grid), var(--storm-grid)) 0 80% / 100% 1px no-repeat;
-  background-origin: content-box;
-  background-clip: content-box;
-}
-.storm-chart-col {
-  position: relative;
-  flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-}
-.storm-chart-bar {
-  display: block;
-  width: 100%;
-  min-height: 3px;
-  border-radius: 3px 3px 0 0;
-}
-.storm-chart-bolt {
-  position: absolute;
-  left: 50%;
-  top: -13px;
-  transform: translateX(-50%);
-}
-.storm-chart-axis {
-  display: flex;
-  gap: 2px;
-  margin-top: 5px;
-}
-.storm-chart-axis span {
-  flex: 1;
-  min-width: 0;
-  overflow: visible;
-  white-space: nowrap;
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
-/* The last hour's label ends flush with the chart, spilling left over the empty columns. */
-.storm-chart-axis span.storm-chart-axis-end {
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* The next 24 hours when every one is Minimal: one strip, not a chart of identical stubs. */
-.storm-quiet {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.storm-quiet-strip {
-  display: block;
-  height: 4px;
-  border-radius: 2px;
-  opacity: 0.7;
-}
-.storm-quiet-axis {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
-
-/* What it takes to lift the level, under Rain / Gusts / Energy. */
-.storm-stats-note {
-  margin: -6px 0 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--text-tertiary);
-}
-.sky-active .storm-chart-bars {
-  --storm-grid: rgba(255, 255, 255, 0.1);
-  border-bottom-color: rgba(255, 255, 255, 0.15);
-}
-
-.storm-week {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.storm-week-row {
-  display: grid;
-  grid-template-columns: 46px 16px minmax(0, 1fr) 84px;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  height: 30px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 10px;
-  background: var(--hover-subtle);
-  font: inherit;
-  font-size: 13.5px;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.storm-week-row:disabled { cursor: default; }
-/* No day has an icon: drop the empty column so the bars start right after the day. */
-.storm-week--plain .storm-week-row {
-  grid-template-columns: 46px minmax(0, 1fr) 84px;
-}
-.storm-week-item:first-child .storm-week-row {
-  background: var(--accent-light);
-}
-.storm-week-row:not(:disabled):hover { background: var(--hover-medium); }
-.sky-active .storm-week-row { background: rgba(255, 255, 255, 0.07); }
-.sky-active .storm-week-item:first-child .storm-week-row { background: rgba(255, 255, 255, 0.16); }
-.sky-active .storm-week-row:not(:disabled):hover { background: rgba(255, 255, 255, 0.12); }
-.storm-week-chevron {
-  flex-shrink: 0;
-  opacity: 0.6;
-  transition: transform 0.2s ease;
-}
-.storm-week-row--open .storm-week-chevron { transform: rotate(180deg); }
-/* A day's hours, opened from its row. */
-.storm-week-hours {
-  margin-top: 5px;
-  padding: 10px 12px 8px;
-  border-radius: 10px;
-  background: var(--hover-subtle);
-}
-.sky-active .storm-week-hours { background: rgba(255, 255, 255, 0.07); }
-.storm-week-day {
-  color: var(--text-primary);
-  font-weight: 500;
-}
-.storm-week-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.storm-week-track {
-  height: 6px;
-  border-radius: 3px;
-  overflow: hidden;
-  background: var(--bar-track-bg);
-}
-.storm-week-fill {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-}
-.storm-week-lbl {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.detail-cover-body .uv-timeline {
-  width: 100%;
-}
-
-.detail-chart {
-  width: 100%;
-}
-.detail-chart-axis {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
-.detail-chart-range {
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-}
-
 
 /* ── Expanded detail: current-reading summary ── */
 .detail-summary {
@@ -1061,62 +794,6 @@ html:has(.detail-page) {
   color: var(--text-primary);
 }
 
-.uv-tl-val.uv-tl-val--sm {
-  font-size: clamp(11.5px, 3.6vw, 16px);
-  font-weight: 500;
-}
-
-.uv-timeline {
-  display: flex;
-  justify-content: space-between;
-  /* Guarantees daylight between columns even when a value is at its widest. */
-  gap: 6px;
-}
-
-.uv-timeline-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  flex: 1;
-  min-width: 0;
-}
-
-.uv-tl-time {
-  font-size: clamp(11px, 3.2vw, 13.5px);
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.uv-tl-val {
-  font-size: clamp(17px, 5.4vw, 25px);
-  font-weight: 300;
-  line-height: 1;
-  color: var(--text-primary);
-}
-
-.uv-tl-lbl {
-  font-size: clamp(9px, 2.8vw, 11.5px);
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  color: var(--text-secondary);
-  text-align: center;
-  width: 100%;
-  overflow-wrap: break-word;
-}
-
-@media (max-width: 479px) {
-  .detail-cover-body .uv-timeline {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px 8px;
-  }
-  .detail-cover-body .uv-tl-time { font-size: 13px; }
-  .detail-cover-body .uv-tl-val { font-size: 25px; }
-  .detail-cover-body .uv-tl-val.uv-tl-val--sm { font-size: 16px; }
-  .detail-cover-body .uv-tl-lbl { font-size: 11.5px; }
-}
-
 .day-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1159,11 +836,4 @@ html:has(.detail-page) {
   font-size: 11px;
   line-height: 1.25;
   color: var(--text-tertiary);
-}
-
-.uv-no-exposure {
-  font-size: 15px;
-  color: var(--text-secondary);
-  text-align: center;
-  padding: 4px 0;
 }

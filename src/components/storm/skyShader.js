@@ -92,7 +92,7 @@ vec3 twister(vec3 col, float x, float up) {
   float wall = smoothstep(-.03, .10, up - (BASE - .07 + away * away * 3.2 + rag * .10)) * smoothstep(1.02, .55, up);
   col = mix(col, mix(dark * 1.25, edge, clamp(.12 + rag * .5, 0., 1.)), wall * uFunnel * .80 * exp(-away * away * 5.));
 
-  float tip = mix(BASE, mix(.15, -.05, uTouch), uFunnel);
+  float tip = mix(BASE, mix(.25, -.05, uTouch), uFunnel);
   if (up < BASE + .10) {
     float t = clamp((up - tip) / (BASE - tip), 0., 1.2);
     // It leans, and its foot trails and wanders.

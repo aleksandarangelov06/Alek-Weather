@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dewPointF, getHumidityInfo, getHumidityNote, getPressureInfo, getPressureTrend, pressureHours, pressureNow } from './conditions'
+import { detailSeverity, dewPointF, getHumidityInfo, getHumidityNote, getPressureInfo, getPressureTrend, pressureHours, pressureNow } from './conditions'
 
 describe('humidity', () => {
   it('works out the dew point from temperature and humidity', () => {
@@ -38,5 +38,27 @@ describe('pressure', () => {
 
   it('takes its trend from the same series', () => {
     expect(getPressureTrend({ pressure_msl: [1010, 1009, 1008, 1006] }, 3).label).toBe('Falling')
+  })
+})
+
+describe('detailSeverity', () => {
+  it('puts every reading on the same four steps', () => {
+    expect([1, 2, 3, 4].map(stormIndex => detailSeverity('storm', { stormIndex }))).toEqual([0, 1, 2, 3])
+    expect([2, 3, 6.6, 8].map(uv => detailSeverity('uv', { uv }))).toEqual([0, 1, 2, 3])
+    expect([50, 80, 120, 180].map(aqi => detailSeverity('aqi', { aqi }))).toEqual([0, 1, 2, 3])
+    expect([9, 4, 1, 0.2].map(miles => detailSeverity('visibility', { miles }))).toEqual([0, 1, 2, 3])
+    expect([13, 20, 30, 40].map(windMph => detailSeverity('wind', { windMph }))).toEqual([0, 1, 2, 3])
+  })
+  it('goes by the gusts when they are the worse part of the wind', () => {
+    expect(detailSeverity('wind', { windMph: 13, gustMph: 46 })).toBe(2)
+  })
+  it('never calls sticky air or low pressure severe', () => {
+    expect([55, 62, 78].map(dewF => detailSeverity('humidity', { dewF }))).toEqual([0, 1, 2])
+    expect([1019, 990, 950].map(hpa => detailSeverity('pressure', { hpa }))).toEqual([0, 1, 2])
+  })
+  it('leaves rain, the sun and missing readings alone', () => {
+    expect(detailSeverity('precip', {})).toBe(0)
+    expect(detailSeverity('sun')).toBe(0)
+    expect(detailSeverity('aqi', { aqi: null })).toBe(0)
   })
 })

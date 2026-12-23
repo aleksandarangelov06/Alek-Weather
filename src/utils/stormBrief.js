@@ -141,6 +141,8 @@ export function stormBrief({ weather, alerts, liveCode, start, now, toMs }) {
     over = lastActive
   }
   const timed = onset >= 0
+  // Storm weather outside, with no hour in the forecast and no alert to time it by.
+  if (!timed && !span) return null
   // Light rain or snow that leads straight into it is its start, as the day's summary has it.
   // An amount at an hour fell in the one before, so that's where it starts.
   const hard = timed && fellBy(hourly, onset, kind) ? Math.max(0, onset - 1) : onset

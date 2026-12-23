@@ -191,7 +191,7 @@
 /* The phone says it all in one sentence, so it needs no weight to stand out. */
 .sc--mobile .sc-hero h2 { font-size: clamp(34px, 10vw, 44px); font-weight: 400; line-height: 1.08; letter-spacing: -0.03em; }
 .sc--mobile .sc-hero h2.is-long { font-size: clamp(27px, 7.9vw, 34px); line-height: 1.16; }
-.sc-hero-when { margin-top: 8px !important; font-size: 19px; }
+.sc-hero-when { margin-top: 8px !important; font-size: 19px; text-wrap: balance; }
 .sc-hero-more { margin-top: 6px !important; font-size: 16px; color: rgba(255, 255, 255, 0.86); text-wrap: pretty; }
 /* At the foot of the scene, as the graph's reading is. */
 .sc-hero-scene { margin-top: auto !important; padding-top: 24px !important; }

@@ -19,6 +19,7 @@ export function haptic(kind = 'tap') {
   if (!bridge) return
   try {
     if (kind === 'heavy') bridge.heavy()
+    else if (kind === 'release') bridge.release?.() // not in older APKs
     else bridge.tap()
   } catch { /* bridge gone mid-reload */ }
 }

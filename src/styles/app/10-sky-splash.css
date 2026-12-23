@@ -87,35 +87,18 @@
 
 [data-theme="light"] .app.no-effects {
   --text-primary: var(--calm-ink);
-  --wi-FCFBFE: #F3F0FF;
-  --wi-E8E8E9: #D3CAF8;
-  --wi-DED7FA: #AFA2E6;
-  --wi-EAE0FF: #CABEF4;
-  --wi-D5D4DA: #BEB0EF;
-  --wi-D2D2D2: #B2A5EA;
-  --wi-F2F0FF: #E9E4FF;
   --wi-E9E2FF: #D3CAF8;
-  --wi-E0D3FF: #BEB0EF;
   --wi-D1C8FF: #B2A5EA;
-  --wi-CECDFF: #B5B2F2;
-  --wi-B7B6FA: #9C99EC;
 }
+/* White clouds need a touch more color on the pale page. */
+[data-theme="light"] .app.no-effects .wi-cloud { filter: brightness(0.94) saturate(1.6); }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .app.no-effects {
     --text-primary: var(--calm-ink);
-    --wi-FCFBFE: #F3F0FF;
-    --wi-E8E8E9: #D3CAF8;
-    --wi-DED7FA: #AFA2E6;
-    --wi-EAE0FF: #CABEF4;
-    --wi-D5D4DA: #BEB0EF;
-    --wi-D2D2D2: #B2A5EA;
-    --wi-F2F0FF: #E9E4FF;
     --wi-E9E2FF: #D3CAF8;
-    --wi-E0D3FF: #BEB0EF;
     --wi-D1C8FF: #B2A5EA;
-    --wi-CECDFF: #B5B2F2;
-    --wi-B7B6FA: #9C99EC;
   }
+  :root:not([data-theme]) .app.no-effects .wi-cloud { filter: brightness(0.94) saturate(1.6); }
 }
 
 /* Laid over the sky so words read on it. */

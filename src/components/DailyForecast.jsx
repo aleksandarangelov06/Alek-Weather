@@ -9,7 +9,7 @@ import { useCoverHistory } from '../utils/detailCover'
 import { DetailCover } from './DetailCover'
 import { HourMetricChips, HourTimeline } from './HourTimeline'
 import { hourMetrics } from '../utils/hourTimeline'
-import { dayNote, wetAmount, wetWhen } from '../utils/dayPage'
+import { dayEvent, dayNote, wetAmount, wetWhen } from '../utils/dayPage'
 import { placeNow } from '../utils/briefing'
 import { dayWindow } from '../utils/todayOutlook'
 
@@ -28,13 +28,18 @@ function clockText(iso) {
   return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`
 }
 
+// Kept, not made per day: building one is slow, and the page draws these as the loading icon lands.
+const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'long' })
+const MONTH_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+const TODAY_DATE = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+
 // "Tuesday" and "Dec 22", or "Today" and "Tue, Dec 22".
 function dayTitle(date, todayStr) {
   const d = new Date(`${date}T12:00:00`)
   const today = date === todayStr
   return {
-    name: today ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'long' }),
-    sub: d.toLocaleDateString('en-US', { ...(today && { weekday: 'short' }), month: 'short', day: 'numeric' }),
+    name: today ? 'Today' : WEEKDAY.format(d),
+    sub: (today ? TODAY_DATE : MONTH_DAY).format(d),
   }
 }
 
@@ -181,6 +186,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
           {today ? name : <>{name.slice(0, 3)}<span className="daily-date">{Number(date.slice(8))}</span></>}
         </span>
         <span className="daily-icon"><WeatherIcon id={info.icon} /></span>
+        <span className="daily-event">{dayEvent(daily.weather_code[i])}</span>
         {anyWet && (
           <span className="daily-precip-badge">
             {brief && <><Icon size="1em" strokeWidth={2.4} aria-hidden="true" />{brief}</>}
@@ -222,6 +228,13 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
   const di = expanded ? daily.time.indexOf(expanded) : -1
   const openRain = di !== -1 ? rains[di] : null
   const openInfo = di !== -1 ? getWeatherInfo(daily.weather_code[di]) : null
+  // "Thunderstorm, all day, 53.8 mm". A shower now on a day that's otherwise dry goes without the name.
+  const openWet = di !== -1 && precipTier(daily.weather_code[di]) > 0
+  const openLine = di === -1 ? '' : [
+    (openWet || !openRain.when) && dayEvent(daily.weather_code[di]),
+    openWet && openRain.when ? openRain.when[0].toLowerCase() + openRain.when.slice(1) : openRain.when,
+    openRain.when && openRain.amount,
+  ].filter(Boolean).join(', ')
   const openIdx = di !== -1 ? dayIndices(expanded) : []
   const isToday = di !== -1 && expanded === todayStr
 
@@ -312,12 +325,10 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
         >
           {hoursReady && metric && (
             <div className="day-hours">
-              {openRain?.when && (
-                <p className="day-wet">
-                  <openRain.Icon size={16} aria-hidden="true" />
-                  {[openRain.when, openRain.amount].filter(Boolean).join(', ')}
-                </p>
-              )}
+              <p className="day-wet">
+                {(openWet || openRain.when) && <openRain.Icon size={16} aria-hidden="true" />}
+                {openLine}
+              </p>
               {metrics.length > 1 && (
                 <HourMetricChips className="day-metrics" metrics={metrics} metric={metric} onPick={setPicked} unit={unit} units={units} />
               )}

@@ -22,6 +22,29 @@
   color: var(--text-secondary);
 }
 
+/* A page whose chart takes whatever height the rest leaves, down to its own least. */
+.detail-page-scroll:has(.chart-fill) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--sa-bottom, 0px) + 20px);
+}
+.detail-page-scroll:has(.chart-fill) > .detail-cover-body { flex: 1 0 auto; }
+.chart-fill,
+.chart-fill > :is(.wear-chart-wrap, .chip-hours) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.chart-fill .wear-chart {
+  flex: 1 0 158px;
+  max-height: 480px;
+}
+.chart-fill .chip-hours > .wear-chart { flex-basis: 172px; }
+.chart-fill .wear-chart > svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
 .wear-chart-wrap {
   min-height: 202px; /* the chart's, so nothing moves when it's measured */
   margin-top: 20px;
@@ -41,7 +64,8 @@
   display: block;
   border-radius: 0 0 12px 12px;
 }
-.wear-block-fill { fill: color-mix(in srgb, var(--wear-c) 36%, transparent); }
+.wear-block-fill { fill: var(--wear-c); fill-opacity: 0.85; }
+.wear-block-fill--plain { fill-opacity: 0.36; }
 .wear-part-line {
   stroke: var(--text-primary);
   stroke-opacity: 0.18;
@@ -115,65 +139,183 @@
 }
 .wear-key svg { flex: none; color: var(--text-primary); }
 
-/* One row per hour or day: when, a mark, the reading. */
-.chip-rows {
+/* ── A hazard or a heads-up: the clothing page's chart, over the hours or the week ── */
+/* Stronger than the readings' own colors, which are pastel on a dark sky. */
+.chip-colors {
+  --cond-green: #1fc46a;
+  --cond-lime: #9bdc28;
+  --cond-yellow: #f7b845;
+  --cond-orange: #ee6a4a;
+  --cond-red: #e23a6c;
+  --cond-purple: #b04dff;
+  --cond-violet: #7f3bf5;
+  --cond-blue: #2f8bff;
+  --cond-info: #27b4ff;
+}
+.chip-head {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
-.chip-row {
-  display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) 64px;
-  align-items: center;
-  gap: 10px;
-  min-height: 28px;
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-}
-.chip-rows--sub .chip-row { grid-template-columns: 46px minmax(0, 1fr) 46px 62px; }
-.chip-row--on { color: var(--text-primary); }
-.chip-row-value {
-  text-align: right;
+.chip-head > span {
   font-weight: 500;
-  white-space: nowrap;
-}
-.chip-row--on :is(.chip-row-when, .chip-row-value) { font-weight: 700; }
-.chip-row-sub {
-  text-align: right;
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--text-secondary);
 }
-.chip-row-track {
-  position: relative;
-  height: 8px;
+.chip-hours {
+  min-height: 218px; /* the chart's, so nothing moves when it's measured */
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.chip-row-bar {
+.chip-block-fill { fill: color-mix(in srgb, var(--text-primary) 18%, transparent); }
+.chip-block-fill--on { fill: var(--chip-c); }
+.chip-block-fill--on.chip-block-fill--plain { fill-opacity: 0.36; }
+.chip-cursor {
+  stroke: var(--text-primary);
+  stroke-opacity: 0.55;
+}
+.chip-head--amounts { margin: 22px 0 0; }
+.chip-amount { fill: color-mix(in srgb, var(--text-primary) 26%, transparent); }
+.chip-amount--on { fill: color-mix(in srgb, var(--chip-c) 92%, transparent); }
+.chip-amount--picked { fill: var(--text-primary); }
+.chip-base {
+  stroke: var(--text-primary);
+  stroke-opacity: 0.18;
+}
+.chip-amount-text {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-primary);
+}
+
+.chip-blocks,
+.chip-marks { height: 48px; } /* the band under the curve's zero */
+.chip-marks > span {
   position: absolute;
   inset: 0 auto 0 0;
-  min-width: 2px;
-  border-radius: 0 4px 4px 0;
-  background: color-mix(in srgb, var(--chip-c, var(--accent)) 35%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  transform: translateX(-50%);
 }
-/* A temperature has no zero to grow from, so it's a dot on a line. */
-.chip-row-track--dot::before {
-  content: '';
-  position: absolute;
-  inset: 3.5px 0 auto;
-  height: 1px;
-  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+
+/* The figures under a Details page's chart. */
+.detail-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
-.chip-row-dot {
-  position: absolute;
-  top: -1px;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--chip-c, var(--accent)) 45%, var(--text-tertiary));
+.detail-facts dt {
+  font-size: 13px;
+  color: var(--text-secondary);
 }
-.chip-row--on :is(.chip-row-bar, .chip-row-dot) { background: var(--chip-c, var(--accent)); }
+.detail-facts dd {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.detail-facts .detail-facts-sub {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.detail-facts-note {
+  margin: -8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.chip-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.chip-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.chip-day:disabled { cursor: default; }
+.chip-day[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.chip-day:focus-visible { outline: 2px solid var(--accent); }
+.chip-day-plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 96px;
+  color: var(--text-primary);
+}
+.chip-day-plot > svg { flex: none; }
+.chip-day-bar {
+  width: min(34px, 80%);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--chip-c) 92%, transparent);
+}
+.chip-day-name { text-align: center; }
+.chip-level-key { margin-top: 14px; }
+.chip-level-key i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--chip-c) 92%, transparent);
+}
+
+.chip-week { min-height: 146px; }
+.chip-week > svg { display: block; }
+.chip-week-value,
+.chip-week-day {
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-secondary);
+}
+.chip-week-day { font-size: 12.5px; }
+.chip-week-value--on {
+  font-size: 16px;
+  font-weight: 600;
+  fill: var(--text-primary);
+}
+.chip-week-day--on {
+  font-weight: 700;
+  fill: var(--text-primary);
+}
+.chip-week-dot { fill: color-mix(in srgb, var(--text-primary) 60%, transparent); }
+.chip-week-dot--on { fill: var(--chip-c); stroke: var(--text-primary); stroke-width: 2; }

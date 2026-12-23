@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -55,6 +56,9 @@ object WeatherNotifier {
 
     /** Tag of the test notification from Settings. */
     private const val TEST_TAG = "notify-test"
+
+    /** The test clears itself from the tray. */
+    private const val TEST_SHOWN_MS = 30_000L
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -257,17 +261,45 @@ object WeatherNotifier {
         NotificationManagerCompat.from(context).cancel(tag, tag.hashCode())
     }
 
-    /** From Settings: shows what a weather notification looks and sounds like. */
-    fun postTest(context: Context): Boolean {
-        if (!canPost(context)) return false
+    /**
+     * From Settings: posts a sample on the channel behind [kind] (see [channelFor]), so it
+     * sounds exactly as a real one would. Returns "ok", or what will keep it from being heard:
+     * "blocked" (nothing was posted), "channel" (that kind is off), "silent" (that kind makes no
+     * sound), "ringer" (the phone is on silent or vibrate), "volume" (turned all the way down),
+     * "dnd" (Do Not Disturb).
+     */
+    fun testSound(context: Context, kind: String): String {
+        val id = channelFor(kind) ?: return "blocked"
+        if (!canPost(context)) return "blocked"
+        ensureChannels(context)
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return "blocked"
+        val channel = nm.getNotificationChannel(id) ?: return "blocked"
+        // A fresh one each time: updating one still in the tray may not sound again.
+        cancel(context, TEST_TAG)
         post(
             context,
             TEST_TAG,
-            CHANNEL_RAIN,
-            "Test notification",
-            "Rain, snow and storm notices from Alek Weather will look and sound like this.",
-            R.drawable.ic_note_rain,
+            id,
+            "Test: ${channel.name}",
+            "This is how these notifications look and sound.",
+            when (kind) {
+                "severe" -> R.drawable.ic_note_storm
+                "alerts" -> R.drawable.ic_note_alert
+                "soon" -> R.drawable.ic_note_soon
+                "conditions" -> R.drawable.ic_note_wind
+                "tomorrow" -> R.drawable.ic_note_tomorrow
+                else -> R.drawable.ic_note_rain
+            },
+            endsAt = System.currentTimeMillis() + TEST_SHOWN_MS,
         )
-        return true
+        val audio = context.getSystemService(AudioManager::class.java)
+        return when {
+            channel.importance == NotificationManager.IMPORTANCE_NONE -> "channel"
+            channel.importance < NotificationManager.IMPORTANCE_DEFAULT || channel.sound == null -> "silent"
+            audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL -> "ringer"
+            audio != null && audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) == 0 -> "volume"
+            nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL && !channel.canBypassDnd() -> "dnd"
+            else -> "ok"
+        }
     }
 }

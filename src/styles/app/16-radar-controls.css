@@ -568,6 +568,12 @@
   height: 6px;
   border-radius: 3px;
 }
+/* On the phone's Home it keeps quiet beside the timeline. The colors stay the map's own. */
+:root[data-shell="mobile"] .app .radar-card:not(.radar-expanded) .radar-legend-blocks {
+  gap: 2px;
+  opacity: 0.7;
+}
+:root[data-shell="mobile"] .app .radar-card:not(.radar-expanded) .radar-legend-block { height: 4px; }
 /* On the desktop Home's card: between the time and the play button. */
 .radar-legend--home {
   flex: 0 1 220px;

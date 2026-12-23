@@ -66,7 +66,16 @@ describe('stormSentence', () => {
   it('leads with what to do under a warning', () => {
     const s = read({}, [alert('Tornado Warning', 10, 11, '', 'Extreme')], 10)
     expect(s.say).toBe('Take shelter now')
-    expect(s.when).toMatch(/^Tornado Warning, .+ left$/)
+    expect(s.when).toMatch(/^Tornado Warning, \S+ \S+ left$/)
+  })
+  it('says whether a tornado is only on radar or on the ground', () => {
+    const under = (how) => {
+      const a = alert('Tornado Warning', 10, 11, '', 'Extreme')
+      a.properties.parameters = { tornadoDetection: [how] }
+      return read({}, [a], 10).when
+    }
+    expect(under('RADAR INDICATED')).toMatch(/^Tornado Warning, seen on radar, .+ left$/)
+    expect(under('OBSERVED')).toMatch(/^Tornado Warning, on the ground, .+ left$/)
   })
   it('names the alert when the forecast has no storm to time', () => {
     expect(read({}, [alert('High Wind Warning', 30, 40)], 10)).toMatchObject({ say: 'High Wind Warning', when: 'Starts at 6 AM Tuesday' })

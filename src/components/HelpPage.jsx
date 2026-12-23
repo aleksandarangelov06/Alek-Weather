@@ -138,7 +138,7 @@ function WeatherEngine() {
 
       <h3>What it checks</h3>
       <p>
-        When a forecast loads, and every 5 minutes while the app is open, the
+        When a forecast loads, and every 3 minutes while the app is open, the
         engine looks at the radar over your location and at four points about a
         mile around it. The extra points help it tell a storm that&apos;s on top
         of you from one that&apos;s just clipping the area.

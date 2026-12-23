@@ -11,6 +11,8 @@ import { IS_ANDROID_APP } from './utils/version.js'
 import { initialPlatformTheme } from './utils/platformTheme.js'
 import { loadWebShell } from './components/web/webShellChunk.js'
 import { keepBootStage, rememberBootLook } from './utils/bootStage.js'
+import { INITIAL_CITY } from './app/launch.js'
+import { settleBootPlace } from './utils/bootWeather.js'
 import { offerWebUpdate } from './utils/webUpdate.js'
 import { installSampleForecast } from './utils/sampleForecast.js'
 
@@ -30,6 +32,7 @@ try {
 } catch { /* storage unavailable: OS scheme it is */ }
 
 keepBootStage()
+settleBootPlace(INITIAL_CITY)
 const boot = document.getElementById('boot')
 if (boot) {
   if (opensInWeb || window.matchMedia('(hover: hover) and (pointer: fine)').matches) boot.remove()

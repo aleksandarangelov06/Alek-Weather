@@ -60,7 +60,7 @@ const RADAR_WAIT_MS = 3500
 // NWS and radar, which merge in when they land (nwsLate, radarLate).
 const NWS_GRACE_QUICK_MS = 1000
 const RADAR_WAIT_QUICK_MS = 1500
-export const RADAR_REFRESH_MS = 5 * 60 * 1000
+export const RADAR_REFRESH_MS = 3 * 60 * 1000
 const GEOCODE_TIMEOUT_MS = 8000
 
 const NWS_ICON_TO_WMO = {
@@ -147,15 +147,11 @@ export function parseWindMph(str) {
 
 // Convert a NWS startTime ISO string to a local "YYYY-MM-DDTHH:00" key.
 export function nwsLocalKey(isoString, timezone) {
-  return new Date(isoString)
-    .toLocaleString('sv', { timeZone: timezone })
-    .replace(' ', 'T')
-    .slice(0, 13) + ':00'
+  return localHourKey(new Date(isoString), timezone)
 }
 
 function currentHourKey(timezone) {
-  const local = new Date().toLocaleString('sv', { timeZone: timezone })
-  return `${local.slice(0, 10)}T${local.slice(11, 13)}:00`
+  return localHourKey(new Date(), timezone)
 }
 
 // Far out, the NWS forecasts in 6-hour blocks. It also merges equal neighboring hours, so

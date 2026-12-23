@@ -4,6 +4,7 @@ import { NEW_TEST, shownSky, TEST_SKIES, TEST_STORMS, testForecast, testScene } 
 import { briefHead, stormBrief } from './stormBrief'
 import { rainSoon } from './rainSoon'
 import { stormCenterState } from './stormCenter'
+import { stormNow } from './stormNow'
 import { stormScene } from './stormScene'
 import { liveWeatherCode } from './weatherCodes'
 
@@ -96,7 +97,7 @@ describe('testForecast', () => {
   it('draws the storm it names', () => {
     const scene = (id) => {
       const { stormWeather: w } = run({ storm: id })
-      return stormScene({ hourly: w.hourly, daily: w.daily, i: start, live: code(w) })
+      return stormScene({ hourly: w.hourly, daily: w.daily, i: start, live: stormNow({ weather: w, liveCode: code(w), start, time: at(start) }) })
     }
     expect(scene('blizzard')).toMatchObject({ rain: 0, thunder: 0 })
     expect(scene('blizzard').snow).toBeGreaterThan(0.8)

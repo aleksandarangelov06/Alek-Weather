@@ -29,6 +29,8 @@ export function LoadingScreen({ place = '', now = null }) {
   const hostRef = useRef(null)
   const stageRef = useRef(null)
   const line = useLoadingLine()
+  // Under the launch screen, which looks just like this one: already in place when it lifts.
+  const [launching] = useState(() => document.documentElement.dataset.boot === 'cover')
 
   const icon = now?.code != null ? getWeatherInfo(now.code, !now.isDay, now.severe).icon : null
 
@@ -45,22 +47,19 @@ export function LoadingScreen({ place = '', now = null }) {
     const root = document.documentElement
     let raf = 0
     let watch = null
-    const place = () => {
-      raf = requestAnimationFrame(() => {
-        raf = requestAnimationFrame(() => {
-          const stage = cloneBootStage()
-          if (!stage) return
-          host.appendChild(stage)
-          stageRef.current = stage
-        })
-      })
+    const add = () => {
+      const stage = cloneBootStage()
+      if (!stage) return
+      host.appendChild(stage)
+      stageRef.current = stage
     }
+    const place = () => { raf = requestAnimationFrame(() => { raf = requestAnimationFrame(add) }) }
     if (root.dataset.boot === 'cover') {
       watch = new MutationObserver(() => {
         if (root.dataset.boot === 'cover') return
         watch.disconnect()
         watch = null
-        place()
+        add()
       })
       watch.observe(root, { attributes: true, attributeFilter: ['data-boot'] })
     } else {
@@ -75,7 +74,7 @@ export function LoadingScreen({ place = '', now = null }) {
   }, [])
 
   return (
-    <div className="loading-screen loading-cycle" role="status">
+    <div className={`loading-screen loading-cycle${launching ? ' loading-cycle--launch' : ''}`} role="status">
       <div className={`loading-cycle-host${icon ? ' is-known' : ''}`} aria-hidden="true">
         <div ref={hostRef} className="loading-cycle-logo" />
         {icon && <div ref={iconRef} key={icon} className="loading-cycle-live"><WeatherIcon id={icon} /></div>}

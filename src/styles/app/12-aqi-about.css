@@ -278,6 +278,9 @@
   font-family: var(--font);
   justify-content: space-between;
 }
+/* A soft press in place of the browser's blue flash. */
+:is(.about-row, .settings-row--link, .notify-sound-name, .install-btn) { -webkit-tap-highlight-color: transparent; }
+.about-row:active:not(:disabled) { background: var(--hover-subtle); }
 .about-row:disabled { cursor: default; opacity: 0.45; }
 
 /* Settings > Tiles > Details: in the Details card's two columns (.details-list in

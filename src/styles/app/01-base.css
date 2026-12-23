@@ -198,87 +198,39 @@
   --cond-info:   #60a5fa;
 }
 
-:root {
-  --wi-D5D4DA: #E0D3FF;
-  --wi-E8E8E9: #E9E2FF;
-  --wi-D2D2D2: #D1C8FF;
-}
-
 [data-theme="dark"] {
-  --wi-FCFBFE: #c9c9d3;
-  --wi-E8E8E9: #b5b6bf;
-  --wi-DED7FA: #aea7cc;
-  --wi-EAE0FF: #b1aace;
-  --wi-D5D4DA: #a3a4ae;
-  --wi-D2D2D2: #9a9ba4;
-  --wi-F2F0FF: #bfbccc;
   --wi-E9E2FF: #b8b3ca;
-  --wi-E0D3FF: #b1a7ca;
   --wi-D1C8FF: #a59eca;
-  --wi-CECDFF: #a3a2ca;
-  --wi-B7B6FA: #9190c6;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --wi-FCFBFE: #c9c9d3;
-    --wi-E8E8E9: #b5b6bf;
-    --wi-DED7FA: #aea7cc;
-    --wi-EAE0FF: #b1aace;
-    --wi-D5D4DA: #a3a4ae;
-    --wi-D2D2D2: #9a9ba4;
-    --wi-F2F0FF: #bfbccc;
     --wi-E9E2FF: #b8b3ca;
-    --wi-E0D3FF: #b1a7ca;
     --wi-D1C8FF: #a59eca;
-    --wi-CECDFF: #a3a2ca;
-    --wi-B7B6FA: #9190c6;
   }
 }
 
-/* Dark mode dims the clouds for a black page, but over a dark sky they sink
-   into it: bring back the light set's clouds there, and lift the indigo storm
-   cloud and the deep blue raindrops, which all but vanish on navy. */
-[data-theme="dark"] .app.sky-active {
-  --wi-FCFBFE: #FCFBFE;
-  --wi-E8E8E9: #E9E2FF;
-  --wi-DED7FA: #DED7FA;
-  --wi-EAE0FF: #EAE0FF;
-  --wi-D5D4DA: #E0D3FF;
-  --wi-D2D2D2: #D1C8FF;
-  --wi-F2F0FF: #F2F0FF;
-  --wi-E9E2FF: #E9E2FF;
-  --wi-E0D3FF: #E0D3FF;
-  --wi-D1C8FF: #D1C8FF;
-  --wi-CECDFF: #CECDFF;
-  --wi-B7B6FA: #B7B6FA;
-  --wi-3124C5: #8E84E6;
-  --wi-381B90: #6C5EC8;
-  --wi-4C42D7: #9A90EE;
-  --wi-35209B: #7466D2;
-  --wi-6051FF: #B9B0FF;
+/* The clouds are bright renders: dimmed a little on dark mode's black page (not over a sky). */
+[data-theme="dark"] .app:not(.sky-active) .wi-cloud { filter: brightness(0.82); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .app:not(.sky-active) .wi-cloud { filter: brightness(0.82); }
 }
-[data-theme="dark"] .app.sky-active .wi-part--drops .wi-mote { fill: #7f97ff; }
+
+/* Over a dark sky the deep blue raindrops all but vanish: lift them. */
+[data-theme="dark"] .app.sky-active {
+  --wi-E9E2FF: #E9E2FF;
+  --wi-D1C8FF: #D1C8FF;
+  --wi-8DBEFF: #B4D6FF;
+  --wi-5590F8: #7FAEFF;
+  --wi-3565DC: #5A86F0;
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .app.sky-active {
-    --wi-FCFBFE: #FCFBFE;
-    --wi-E8E8E9: #E9E2FF;
-    --wi-DED7FA: #DED7FA;
-    --wi-EAE0FF: #EAE0FF;
-    --wi-D5D4DA: #E0D3FF;
-    --wi-D2D2D2: #D1C8FF;
-    --wi-F2F0FF: #F2F0FF;
     --wi-E9E2FF: #E9E2FF;
-    --wi-E0D3FF: #E0D3FF;
     --wi-D1C8FF: #D1C8FF;
-    --wi-CECDFF: #CECDFF;
-    --wi-B7B6FA: #B7B6FA;
-    --wi-3124C5: #8E84E6;
-    --wi-381B90: #6C5EC8;
-    --wi-4C42D7: #9A90EE;
-    --wi-35209B: #7466D2;
-    --wi-6051FF: #B9B0FF;
+    --wi-8DBEFF: #B4D6FF;
+    --wi-5590F8: #7FAEFF;
+    --wi-3565DC: #5A86F0;
   }
-  :root:not([data-theme="light"]) .app.sky-active .wi-part--drops .wi-mote { fill: #7f97ff; }
 }
 
 /* ── Base ── */

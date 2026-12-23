@@ -1,4 +1,4 @@
-import { MRMS_BASE } from './mrms'
+import { mrmsImageUrl } from './mrms'
 import { mrmsDbz } from '../hooks/useRadarPrecip'
 
 // The nearest precipitation around a place, read off the same radar frame the radar card
@@ -69,16 +69,12 @@ function loadImage(url) {
 async function frameCanvas(lat, lon, frame) {
   const kmCos = Math.cos((lat * Math.PI) / 180)
   if (frame.src === 'mrms') {
-    // One exportImage of the square around the place, in Web Mercator.
+    // One image of the square around the place, in Web Mercator.
     const cx = (lon * Math.PI / 180) * 6378137
     const cy = Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 6378137
     const half = (NEARBY_RADIUS_KM * 1000) / kmCos * 1.02
-    const q = new URLSearchParams({
-      bbox: `${cx - half},${cy - half},${cx + half},${cy + half}`,
-      bboxSR: '3857', imageSR: '3857', size: `${MRMS_PX},${MRMS_PX}`,
-      format: 'png32', transparent: 'true', time: frame.range, f: 'image',
-    })
-    const img = await loadImage(`${MRMS_BASE}/exportImage?${q}`)
+    const bbox = [cx - half, cy - half, cx + half, cy + half]
+    const img = await loadImage(mrmsImageUrl({ bbox, size: MRMS_PX, range: frame.range }))
     const canvas = document.createElement('canvas')
     canvas.width = MRMS_PX
     canvas.height = MRMS_PX
@@ -124,7 +120,7 @@ const POINTS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest',
  */
 export async function nearbyRain(lat, lon, frame, { minDbz = 20, isCancelled = () => false } = {}) {
   if (!frame || (frame.src === 'mrms' ? !frame.range : !frame.url)) return null
-  const key = `${frame.key}|${frame.src}|${minDbz}|${lat.toFixed(2)},${lon.toFixed(2)}`
+  const key = `${frame.key}|${frame.src}|${frame.range ?? ''}|${minDbz}|${lat.toFixed(2)},${lon.toFixed(2)}`
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value
 

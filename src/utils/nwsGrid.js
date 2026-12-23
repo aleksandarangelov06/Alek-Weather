@@ -16,10 +16,39 @@ function durationHours(iso) {
   return Number(days ?? 0) * 24 + Number(hours ?? 0) + Number(minutes ?? 0) / 60
 }
 
+// One forecast asks for the same few hundred hours thousands of times, and toLocaleString
+// builds a formatter for each: enough to freeze the loading screen on a phone. So there's one
+// formatter per time zone, and each answer is kept. UTC offsets and clock changes all fall on
+// quarter hours, so every moment within one shares its answer.
+const QUARTER_MS = 15 * 60000
+const MAX_KEPT_KEYS = 4000
+const zones = new Map() // timezone → { format, keys: quarter → key }
+
+function zoneOf(timezone) {
+  let zone = zones.get(timezone)
+  if (!zone) {
+    const format = new Intl.DateTimeFormat('sv', {
+      timeZone: timezone, year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: 'numeric', second: 'numeric',
+    })
+    zones.set(timezone, zone = { format, keys: new Map() })
+  }
+  return zone
+}
+
+/** The local hour a moment falls in, as "YYYY-MM-DDTHH:00". */
 export function localHourKey(date, timezone) {
-  return date.toLocaleString('sv', { timeZone: timezone })
-    .replace(' ', 'T')
-    .slice(0, 13) + ':00'
+  const ms = date.getTime()
+  if (Number.isNaN(ms)) return 'Invalid Date'
+  const { format, keys } = zoneOf(timezone)
+  const quarter = Math.floor(ms / QUARTER_MS)
+  let key = keys.get(quarter)
+  if (!key) {
+    key = `${format.format(date).replace(' ', 'T').slice(0, 13)}:00`
+    if (keys.size >= MAX_KEPT_KEYS) keys.clear()
+    keys.set(quarter, key)
+  }
+  return key
 }
 
 /** A series as its blocks, converted: { from (ms), hours, value } each. */

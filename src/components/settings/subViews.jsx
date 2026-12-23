@@ -1,8 +1,5 @@
-import { useState, useEffect, useRef } from 'react'
-import {
-  ArrowLeft, ChevronRight, AlertTriangle, Plus,
-  Umbrella, CalendarDays, Moon, Volume2, ThermometerSnowflake, ThermometerSun, Wind, Haze,
-} from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { AlertTriangle, ArrowLeft, ChevronRight, Plus } from 'lucide-react'
 import { IS_PHONE } from '../../utils/device'
 import { UNIT_GROUPS, UNIT_GROUP_KEYS } from '../../utils/units'
 import { MAX_CARD_TRANSPARENCY } from '../../utils/appearance'
@@ -15,7 +12,7 @@ import { DEFAULT_TILE_ORDER, isDefaultTileOrder, moveTile } from '../../utils/de
 import { colorsTemperatures } from '../../utils/colorCoding'
 import { haptic } from '../../utils/haptics'
 import {
-  SUMMARY_TIMES, summaryTimeLabel, RAIN_LEVELS, minutesToTime, timeToMinutes, openNotificationSettings, openSoundSettings, sendTestNotification,
+  SUMMARY_TIMES, summaryTimeLabel, RAIN_LEVELS, minutesToTime, timeToMinutes, openNotificationSettings, openSoundSettings, testNotificationSound,
 } from '../../utils/notifications'
 import { SettingRow, SegmentedControl, Toggle } from './controls'
 import {
@@ -42,30 +39,17 @@ export function RadarReadout({ reading, place }) {
   )
 }
 
-// A drop and a clock, drawn like the Lucide icons around it (ic_note_soon.xml).
-function RainSoonIcon({ size = 24, ...rest }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...rest}>
-      <path d="M9 2.5C8.3 5.2 3.5 7.6 3.5 12a5.5 5.5 0 0 0 5 5.5M9 2.5c.6 2.3 2.6 3.9 4 5.7M17.5 14v2.5l1.7 1" />
-      <circle cx="17.5" cy="16.5" r="5" />
-    </svg>
-  )
-}
-
-// The icons match the ones on the notifications themselves (ic_note_*.xml), and `short`
-// names the type in its category's one-line summary.
 const NOTIFY_RAIN = [
-  { type: 'rain', label: 'Rain, Snow & Storms', short: 'On the way',    Icon: Umbrella },
-  { type: 'soon', label: 'Rain Starting Soon',  short: 'Starting soon', Icon: RainSoonIcon },
+  { type: 'rain', label: 'Rain, Snow & Storms' },
+  { type: 'soon', label: 'Rain Starting Soon' },
 ]
 const NOTIFY_ALERTS = [
-  { type: 'alerts', label: 'Weather Alerts',   short: 'Alerts', Icon: AlertTriangle, desc: 'US, Canada, Germany and Norway' },
-  { type: 'freeze', label: 'First Freeze',     short: 'Freeze', Icon: ThermometerSnowflake, desc: 'First in two months' },
-  { type: 'heat',   label: 'Extreme Heat',     short: 'Heat',   Icon: ThermometerSun, desc: 'Feels like 100°F (38°C) or more' },
-  { type: 'wind',   label: 'High Wind',        short: 'Wind',   Icon: Wind, desc: 'Gusts of 45 mph (72 km/h) or more' },
-  { type: 'air',    label: 'Poor Air Quality', short: 'Air',    Icon: Haze, desc: 'Air quality index over 100' },
+  { type: 'alerts', label: 'Weather Alerts',   desc: 'US, Canada, Germany and Norway' },
+  { type: 'freeze', label: 'First Freeze',     desc: 'First in two months' },
+  { type: 'heat',   label: 'Extreme Heat',     desc: 'Feels like 100°F (38°C) or more' },
+  { type: 'wind',   label: 'High Wind',        desc: 'Gusts of 45 mph (72 km/h) or more' },
+  { type: 'air',    label: 'Poor Air Quality', desc: 'Air quality index over 100' },
 ]
-const NOTIFY_DAILY = [{ type: 'tomorrow', label: 'Weather Tomorrow', Icon: CalendarDays }]
 
 // One row for each kind Android keeps a sound for (WeatherNotifier.channelFor).
 const NOTIFY_SOUNDS = [
@@ -77,36 +61,15 @@ const NOTIFY_SOUNDS = [
   { kind: 'tomorrow',   label: 'Weather Tomorrow' },
 ]
 
-// "Alerts, heat, wind", or "Off".
-function onSummary(types, chosen) {
-  const text = types.filter(({ type }) => chosen.includes(type)).map(({ short }) => short.toLowerCase()).join(', ')
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'Off'
-}
-
-// An icon, a name and a line under it.
-export function NotifyLabel({ Icon, desc, children }) {
+// A name and a line under it.
+export function NotifyLabel({ desc, children }) {
   return (
     <span className="notify-type-label">
-      {Icon && <Icon size={18} aria-hidden="true" />}
       <span>
         {children}
         {desc && <span className="notify-type-desc">{desc}</span>}
       </span>
     </span>
-  )
-}
-
-// A category: one row that says what's on, and opens to its settings.
-function NotifyCategory({ label, summary, Icon, children }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button className="settings-row about-row" onClick={() => setOpen(v => !v)} aria-expanded={open}>
-        <div className="settings-row-label"><NotifyLabel Icon={Icon} desc={summary}>{label}</NotifyLabel></div>
-        <ChevronRight size={16} className={`about-chevron ${open ? 'open' : ''}`} />
-      </button>
-      {open && <div className="notify-category">{children}</div>}
-    </>
   )
 }
 
@@ -116,23 +79,15 @@ export function NotificationsView({ notifyEnabled, notifyTypes, permission, summ
   const unsupported = permission === 'unsupported'
   const denied = permission === 'denied'
   const active = notifyEnabled && permission === 'granted'
-  const [testSent, setTestSent] = useState(false)
-  const testTimer = useRef(null)
-  useEffect(() => () => clearTimeout(testTimer.current), [])
-  const sendTest = () => {
-    if (!sendTestNotification()) return
-    setTestSent(true)
-    clearTimeout(testTimer.current)
-    testTimer.current = setTimeout(() => setTestSent(false), 2500)
-  }
+  const [tested, setTested] = useState(null) // { kind, result } of the last sound tried
 
   const rainOn = notifyTypes.includes('rain') || notifyTypes.includes('soon')
-  const typeRow = ({ type, label, Icon, desc }) => (
-    <SettingRow key={type} label={<NotifyLabel Icon={Icon} desc={desc}>{label}</NotifyLabel>}>
+  const summaryOn = notifyTypes.includes('tomorrow')
+  const typeRow = ({ type, label, desc }) => (
+    <SettingRow key={type} label={desc ? <NotifyLabel desc={desc}>{label}</NotifyLabel> : label}>
       <Toggle id={`toggle-notify-${type}`} checked={notifyTypes.includes(type)} onChange={() => onTypeToggle(type)} />
     </SettingRow>
   )
-  const quietText = quiet.on ? `quiet ${summaryTimeLabel(quiet.start)} to ${summaryTimeLabel(quiet.end)}` : null
   const quietTime = (key, label) => (
     <input
       type="time"
@@ -166,79 +121,86 @@ export function NotificationsView({ notifyEnabled, notifyTypes, permission, summ
           <p className="notify-hint">Notifications are blocked for Alek Weather. Turn them on in system settings, then come back here.</p>
         )}
       </div>
-      <div className={`card settings-card${active ? '' : ' settings-card--disabled'}`}>
-        <NotifyCategory label="Rain & Snow" Icon={Umbrella} summary={onSummary(NOTIFY_RAIN, notifyTypes)}>
-          {NOTIFY_RAIN.map(typeRow)}
-          <div className={`settings-row settings-row--nested${rainOn ? '' : ' settings-row--nested-off'}`}>
-            <div className="settings-row-label">Amount</div>
-            <SegmentedControl value={rainLevel} onChange={onRainLevelChange} options={RAIN_LEVELS} />
+      {active && (
+        <>
+          <div className="settings-group-label">Rain & Snow</div>
+          <div className="card settings-card">
+            {NOTIFY_RAIN.map(typeRow)}
+            <SettingRow label="Amount" disabled={!rainOn}>
+              <SegmentedControl value={rainLevel} onChange={onRainLevelChange} options={RAIN_LEVELS} />
+            </SettingRow>
           </div>
-        </NotifyCategory>
-        <NotifyCategory label="Alerts & Extremes" Icon={AlertTriangle} summary={onSummary(NOTIFY_ALERTS, notifyTypes)}>
-          {NOTIFY_ALERTS.map(typeRow)}
-        </NotifyCategory>
-        <NotifyCategory
-          label="Daily Summary"
-          Icon={CalendarDays}
-          summary={notifyTypes.includes('tomorrow') ? `Tomorrow's weather at ${summaryTimeLabel(summaryAt)}` : 'Off'}
-        >
-          {NOTIFY_DAILY.map(typeRow)}
-          <div className={`settings-row settings-row--nested${notifyTypes.includes('tomorrow') ? '' : ' settings-row--nested-off'}`}>
-            <div className="settings-row-label">Time</div>
-            <SegmentedControl value={summaryAt} onChange={onSummaryAtChange} options={SUMMARY_TIME_OPTIONS} />
+          <div className="settings-group-label">Alerts & Extremes</div>
+          <p className="color-coding-desc">Alerts can arrive late, so keep your phone's emergency alerts on.</p>
+          <div className="card settings-card">
+            {NOTIFY_ALERTS.map(typeRow)}
           </div>
-        </NotifyCategory>
-        <NotifyCategory label="Sounds" Icon={Volume2} summary="Change them in system settings">
-          {NOTIFY_SOUNDS.map(({ kind, label }) => (
-            <button key={kind} className="settings-row about-row" onClick={() => openSoundSettings(kind)}>
-              <div className="settings-row-label">{label}</div>
-              <ChevronRight size={16} className="about-chevron" />
-            </button>
-          ))}
-        </NotifyCategory>
-        <NotifyCategory
-          label="Location & Quiet Hours"
-          Icon={Moon}
-          summary={[placeName ?? 'No place set yet', quietText].filter(Boolean).join(', ')}
-        >
-          <SettingRow label={<NotifyLabel desc={placeName ?? 'No place set yet'}>Location</NotifyLabel>}>
-            <SegmentedControl
-              value={notifyAt}
-              onChange={onNotifyAtChange}
-              options={[
-                { value: 'home', label: openTo === 'nearest' ? 'Saved place' : 'Home' },
-                { value: 'here', label: 'Current' },
-              ]}
-            />
-          </SettingRow>
-          <SettingRow label={<NotifyLabel desc="Only severe weather comes through">Quiet Hours</NotifyLabel>}>
-            <Toggle id="toggle-notify-quiet" checked={quiet.on} onChange={(on) => onQuietChange({ ...quiet, on })} />
-          </SettingRow>
-          <div className={`settings-row settings-row--nested${quiet.on ? '' : ' settings-row--nested-off'}`}>
-            <div className="settings-row-label">Hours</div>
-            <div className="notify-times">
-              {quietTime('start', 'Quiet hours start')}
-              <span>to</span>
-              {quietTime('end', 'Quiet hours end')}
-            </div>
+          <div className="settings-group-label">Daily Summary</div>
+          <div className="card settings-card">
+            {typeRow({ type: 'tomorrow', label: 'Weather Tomorrow' })}
+            <SettingRow label="Time" disabled={!summaryOn}>
+              <SegmentedControl value={summaryAt} onChange={onSummaryAtChange} options={SUMMARY_TIME_OPTIONS} />
+            </SettingRow>
           </div>
-        </NotifyCategory>
-      </div>
+          <div className="settings-group-label">Location</div>
+          <div className="card settings-card">
+            <SettingRow label={<NotifyLabel desc={placeName ?? 'No place set yet'}>Location</NotifyLabel>}>
+              <SegmentedControl
+                value={notifyAt}
+                onChange={onNotifyAtChange}
+                options={[
+                  { value: 'home', label: openTo === 'nearest' ? 'Saved place' : 'Home' },
+                  { value: 'here', label: 'Current' },
+                ]}
+              />
+            </SettingRow>
+          </div>
+          <div className="settings-group-label">Quiet Hours</div>
+          <p className="color-coding-desc">Only severe weather comes through.</p>
+          <div className="card settings-card">
+            <SettingRow label="Quiet Hours">
+              <Toggle id="toggle-notify-quiet" checked={quiet.on} onChange={(on) => onQuietChange({ ...quiet, on })} />
+            </SettingRow>
+            <SettingRow label="Hours" disabled={!quiet.on}>
+              <div className="notify-times">
+                {quietTime('start', 'Quiet hours start')}
+                <span>to</span>
+                {quietTime('end', 'Quiet hours end')}
+              </div>
+            </SettingRow>
+          </div>
+          <div className="settings-group-label">Sounds</div>
+          <p className="color-coding-desc">Tap a name to change its sound in system settings.</p>
+          <div className="card settings-card">
+            {NOTIFY_SOUNDS.map(({ kind, label }) => (
+              <Fragment key={kind}>
+                <div className="settings-row">
+                  <button className="notify-sound-name" onClick={() => openSoundSettings(kind)}>
+                    <span className="settings-row-label">{label}</span>
+                    <ChevronRight size={16} className="about-chevron" aria-hidden="true" />
+                  </button>
+                  <button
+                    className="install-btn"
+                    onClick={() => setTested({ kind, result: testNotificationSound(kind) })}
+                    aria-label={`Test the sound for ${label}`}
+                  >
+                    Test
+                  </button>
+                </div>
+                {tested?.kind === kind && <p className="settings-row-info" role="status">{tested.result}</p>}
+              </Fragment>
+            ))}
+          </div>
+        </>
+      )}
       {!unsupported && (
-        <div className="card settings-card">
-          {active && (
-            <button className="settings-row about-row" onClick={sendTest}>
-              <div className="settings-row-label">Send a test notification</div>
-              {testSent && <span className="notify-status-label">Sent</span>}
-            </button>
-          )}
+        <div className="card settings-card notify-system">
           <button className="settings-row about-row" onClick={openNotificationSettings}>
             <div className="settings-row-label">System notification settings</div>
             <ChevronRight size={16} className="about-chevron" />
           </button>
         </div>
       )}
-      <p className="color-coding-desc">Alerts can arrive late, so keep your phone's emergency alerts on.</p>
     </>
   )
 }

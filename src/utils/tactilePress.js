@@ -1,20 +1,29 @@
 import { haptic, HAS_HAPTICS } from './haptics'
+import { SNAP } from './spring'
 
 const PRESS_MIN_MS = 110
 const SURFACE_DELAY_MS = 60
+const TICK_DELAY_MS = 100 // a finger still down by now is pressing, not starting a scroll
 const MOVE_SLOP_PX = 10
-const DOWN = { duration: 60, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }
-const UP = { duration: 350, easing: 'cubic-bezier(0.34, 1.5, 0.64, 1)' }
+const DOWN = { duration: 90, easing: 'cubic-bezier(0.2, 0, 0.2, 1)', fill: 'forwards' }
+const UP = { duration: SNAP.ms, easing: SNAP.easing }
 
-const SURFACES = [
+// Things that stand on their own: these also lean towards the finger.
+const TILES = [
   '.daily-col',
   '.detail-expand-tile',
   '.detail-row',
-  '.alert-row',
   '.storm-card',
+  '.brief-chip--open',
+  '.brief-chip--day',
+  '.alert-pill',
+  '.saved-city-btn',
+].join(',')
+
+const SURFACES = [
+  '.alert-row',
   'button.settings-row',
   '.settings-pill-bar',
-  '.saved-city-btn',
   '.recent-item-btn',
   '.ss-row-main',
   '.dropdown-item',
@@ -44,9 +53,34 @@ const PROXIES = [
   { tap: '.radar-map-tap', target: '.radar-map-wrap', pressed: { scale: '0.97' } },
 ]
 
-const SURFACE_PRESS = { scale: '0.985' }
-const CONTROL_PRESS = { scale: '0.94', translate: '0 1px' }
+const SURFACE_PRESS = { scale: '0.975' }
 const REST = { scale: '1', translate: '0 0' }
+const PERSPECTIVE_PX = 600
+const LEAN_PX = 10   // how far the edge under the finger goes in
+const LEAN_MAX = 9   // degrees
+const FLAT = `perspective(${PERSPECTIVE_PX}px) rotateX(0deg) rotateY(0deg)`
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+// Shrinks by about `px` whatever the size, so a chip gives clearly and a card doesn't lurch.
+const give = (el, px, least, most) => (1 - clamp(px / (Math.max(el.offsetWidth, el.offsetHeight) || 1), least, most)).toFixed(4)
+
+const controlPress = (el) => ({ scale: give(el, 7, 0.06, 0.12), translate: '0 1px' })
+
+// The part under the finger sinks furthest: in the middle it goes straight in, at an edge it tips.
+function tilePress(el, e) {
+  const box = el.getBoundingClientRect()
+  const lean = (at, half) => clamp(at / (half || 1), -1, 1)
+    * Math.min(LEAN_MAX, (Math.asin(Math.min(1, LEAN_PX / (half || 1))) * 180) / Math.PI)
+  const y = lean(e.clientX - box.left - box.width / 2, box.width / 2)
+  const x = -lean(e.clientY - box.top - box.height / 2, box.height / 2)
+  return {
+    scale: give(el, 10, 0.03, 0.08),
+    transform: `perspective(${PERSPECTIVE_PX}px) rotateX(${x.toFixed(2)}deg) rotateY(${y.toFixed(2)}deg)`,
+  }
+}
+
+// Where each part of a press goes back to.
+const restOf = (pressed) => ({ ...REST, ...(pressed.transform && { transform: FLAT }) })
 
 const live = new Map()
 
@@ -93,7 +127,7 @@ export function installTactilePress() {
     // A new press on something still springing back from the last one.
     live.get(p.el)?.anims.forEach(a => a.cancel())
     live.set(p.el, p)
-    p.anim = p.el.animate([REST, p.pressed], DOWN)
+    p.anim = p.el.animate([restOf(p.pressed), p.pressed], DOWN)
     p.anims.push(p.anim)
   }
 
@@ -105,7 +139,8 @@ export function installTactilePress() {
     const cs = getComputedStyle(p.el)
     from.scale = cs.scale === 'none' ? '1' : cs.scale
     from.translate = cs.translate === 'none' ? '0 0' : cs.translate
-    const up = p.el.animate([from, REST], UP)
+    if (p.pressed.transform) from.transform = down.playState === 'finished' ? p.pressed.transform : cs.transform
+    const up = p.el.animate([from, restOf(p.pressed)], UP)
     down.cancel()
     p.anims = [up]
     up.onfinish = () => {
@@ -114,23 +149,35 @@ export function installTactilePress() {
     }
   }
 
+  const tick = (p) => {
+    p.ticked = true
+    haptic('tap')
+  }
+
   const end = (p, { hold }) => {
     clearTimeout(p.delay)
+    clearTimeout(p.tickDelay)
     if (cur === p) cur = null
     if (!hold) { springBack(p); return }
-    // A tap: the finger lifted without scrolling. Now it ticks.
-    if (!p.released) haptic('tap')
+    // Like a key: a tick going down and a fainter one coming up. A quick tap is just the one.
+    if (!p.released) {
+      if (p.ticked) haptic('release')
+      else tick(p)
+    }
     // A tap released before a surface's wait ran out dips now, from the release.
     dip(p)
     const wait = Math.max(0, PRESS_MIN_MS - (performance.now() - p.downAt))
     setTimeout(() => springBack(p), wait)
   }
 
-  const resolve = (target) => {
+  const resolve = (e) => {
+    const target = e.target
     const visual = root.dataset.shell === 'mobile' && !reduce.matches
     if (visual) {
       const control = target.closest(CONTROLS)
-      if (control) return { el: control, pressed: CONTROL_PRESS, immediate: true }
+      if (control) return { el: control, pressed: controlPress(control), immediate: true }
+      const tile = target.closest(TILES)
+      if (tile) return { el: tile, pressed: tilePress(tile, e), immediate: false }
       const surface = target.closest(SURFACES)
       if (surface) return { el: surface, pressed: SURFACE_PRESS, immediate: false }
       for (const proxy of PROXIES) {
@@ -146,9 +193,8 @@ export function installTactilePress() {
 
   const onDown = (e) => {
     if (!e.isPrimary || e.button !== 0) return
-    const target = e.target
-    if (!(target instanceof Element)) return
-    const hit = resolve(target)
+    if (!(e.target instanceof Element)) return
+    const hit = resolve(e)
     if (!hit) return
     const { el, pressed, immediate } = hit
     if (el.matches(':disabled, [aria-disabled="true"]')) return
@@ -165,8 +211,11 @@ export function installTactilePress() {
       released: false,
       downAt: 0,
       delay: 0,
+      ticked: false,
+      tickDelay: 0,
     }
     cur = p
+    if (HAS_HAPTICS) p.tickDelay = setTimeout(() => { if (!p.released) tick(p) }, TICK_DELAY_MS)
     if (immediate || e.pointerType === 'mouse') dip(p)
     else p.delay = setTimeout(() => dip(p), SURFACE_DELAY_MS)
   }

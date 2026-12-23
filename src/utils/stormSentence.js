@@ -1,8 +1,10 @@
 // The phone's Storm Center opens with what's coming, large, and when, under it.
 import { briefCountdown, briefHead, clock, holdUnits, isWindKind, leadWords, spanWords, stormName, whenWords } from './stormBrief'
 import { formatPrecip, formatWind, snowText } from './units'
+import { tornadoSeen } from './warningScene'
 
 const GUSTY = 25 // mph, from where gusts are worth a word
+const SEEN = { ground: 'on the ground', radar: 'seen on radar' }
 const NAMED_HOURS = 12 // a time this soon needs no day of its own
 
 const plain = (v) => (Number.isInteger(+v.toFixed(1)) ? String(Math.round(v)) : v.toFixed(1))
@@ -46,7 +48,8 @@ export function stormSentence(b, nowIso, units) {
 
   if (b.phase === 'act') {
     const count = briefCountdown(b, nowIso)
-    return done(briefHead(b, nowIso)[0], count ? `${b.event}, ${leadWords(hoursBetween(nowIso, count[0]) * 60)} left` : b.event)
+    const left = count && `${leadWords(hoursBetween(nowIso, count[0]) * 60)} left`
+    return done(briefHead(b, nowIso)[0], [b.event, SEEN[tornadoSeen(b.alert)], left].filter(Boolean).join(', '))
   }
 
   const name = stormName(b)[0]

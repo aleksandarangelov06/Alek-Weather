@@ -18,6 +18,18 @@ const BRINGS = [
   [/dust storm/i, { gust: 58, dark: 0.7, fog: 0.85 }],
 ]
 
+/**
+ * How a tornado warning's tornado is known: 'ground' once it has been seen or is doing harm,
+ * 'radar' while only radar shows it, or null when the warning doesn't say.
+ */
+export function tornadoSeen(alert) {
+  if (!/tornado warning/i.test(alert?.properties?.event ?? '')) return null
+  const said = alert.properties.parameters ?? {}
+  const how = said.tornadoDetection?.[0] ?? ''
+  if (/observed/i.test(how) || said.tornadoDamageThreat?.length) return 'ground'
+  return /radar/i.test(how) ? 'radar' : null
+}
+
 /** `scene` (stormScene.js) as it is under `alert`, a warning in effect here. */
 export function warningScene(scene, alert) {
   const event = alert?.properties?.event ?? ''
@@ -30,9 +42,8 @@ export function warningScene(scene, alert) {
   out.gust = Math.max(out.gust, mph(alert, 'maxWindGust'))
   out.wind = Math.max(out.wind, out.gust * 0.6)
   if (least.funnel) {
-    const said = alert.properties.parameters ?? {}
-    // On radar only, the funnel hangs from the cloud. Seen, or doing harm, it's on the ground.
-    out.touch = /observed/i.test(said.tornadoDetection?.[0] ?? '') || said.tornadoDamageThreat?.length ? 1 : 0
+    // Until it's known to be on the ground, the funnel hangs from the cloud.
+    out.touch = tornadoSeen(alert) === 'ground' ? 1 : 0
   }
   return out
 }

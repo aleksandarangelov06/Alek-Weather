@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { chipRows, chipWeek, opensAverages } from './chipDetail'
+import { barTicks, chipLead, chipRows, chipWeek, dayParts, onRuns, opensAverages } from './chipDetail'
 import { outfitChipText, outfitPlan } from './briefing'
 import { dayHazards, tomorrowWindow } from './todayOutlook'
 
@@ -79,4 +79,48 @@ describe('chipRows', () => {
 it('sends only the lines about normals to the averages', () => {
   expect(opensAverages('warm-normal')).toBe(true)
   expect(opensAverages('swing-day')).toBe(false)
+})
+
+describe('chipLead', () => {
+  const lead = (item, live = true) => chipLead({ kind: 'hazard', item, live })
+
+  it('puts when and how much in the sentence, and the advice under it', () => {
+    expect(lead({ when: 'From 10 PM', detail: 'Up to 100% chance · Lightning, stay near shelter' }))
+      .toEqual({ lead: 'From 10 PM, up to 100% chance.', note: 'Lightning, stay near shelter.' })
+    expect(lead({ when: 'All day', detail: 'AQI 160 · limit time outdoors' }, false))
+      .toEqual({ lead: 'Tomorrow all day, AQI 160.', note: 'Limit time outdoors.' })
+  })
+
+  it('does without a figure or advice', () => {
+    expect(lead({ when: '6 to 9 AM', detail: 'Icy roads and walkways likely' }))
+      .toEqual({ lead: '6 to 9 AM.', note: 'Icy roads and walkways likely.' })
+    expect(lead({ when: 'Until 5 PM', detail: 'Gusts to 32 mph' })).toEqual({ lead: 'Until 5 PM, gusts to 32 mph.', note: null })
+    expect(chipLead({ kind: 'heads', item: { detail: 'High only 30°' } })).toEqual({ lead: 'High only 30°.', note: null })
+  })
+})
+
+describe('the hour chart', () => {
+  it('runs up to the close of the last hour, in stretches on and off', () => {
+    const h = hourly(hr => (hr < 9 ? 28 : 45))
+    const win = tomorrowWindow(h, TODAY)
+    const item = dayHazards(h, win).find(x => x.id === 'cold')
+    const { rows, end } = chipRows({ kind: 'hazard', item, hourly: h, win, dateStr: TOMORROW, nowIso: `${TODAY}T20:15` })
+    expect(onRuns(rows).map(r => [r.on, r.start, r.count])).toEqual([[true, 0, 3], [false, 3, rows.length - 3]])
+    expect(end.value).toBe(45)
+    expect(barTicks({ hours: rows, end }).at(-1).time).toBe(end.time)
+  })
+
+  it('breaks where the level changes', () => {
+    const at = (label) => ({ on: true, label, color: label })
+    expect(onRuns([at('Low'), at('Low'), at('High'), at('Low')]).map(r => [r.label, r.start, r.count]))
+      .toEqual([['Low', 0, 2], ['High', 2, 1], ['Low', 3, 1]])
+  })
+
+  it('still ends where the forecast does', () => {
+    const { rows, end } = chipRows({ kind: 'heads', item: { id: 'cold-week' }, hourly: hourly(() => 40), dateStr: TOMORROW })
+    expect(end).toEqual({ time: `${TOMORROW}T23:00`, value: 40 })
+    expect(dayParts(rows).map(p => [p.name, p.start, p.end])).toEqual([
+      ['Overnight', 0, 6], ['Morning', 6, 12], ['Afternoon', 12, 18], ['Evening', 18, 24],
+    ])
+  })
 })

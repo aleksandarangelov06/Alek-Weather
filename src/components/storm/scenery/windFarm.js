@@ -2,13 +2,47 @@
 import { glowAt, lerp } from './shared'
 
 // [across, hub height, blade length, starting angle], in widths and view heights, far to near.
+// The wide ones run the width of the view, the big one clear of the words at the left and of
+// a tornado, which hangs in the middle.
 const TURBINES = {
   tall: [[0.10, 0.048, 0.029, 1.4], [0.57, 0.056, 0.034, 0.3], [0.31, 0.098, 0.060, 0.8], [0.83, 0.205, 0.122, 0.45]],
-  wide: [[0.345, 0.070, 0.042, 0.9], [0.62, 0.060, 0.036, 1.7], [0.03, 0.090, 0.054, 0.2], [0.42, 0.120, 0.072, 1.2], [0.535, 0.265, 0.158, 0.45]],
+  wide: [[0.20, 0.055, 0.033, 0.9], [0.93, 0.064, 0.038, 1.7], [0.395, 0.074, 0.044, 0.6], [0.03, 0.090, 0.054, 0.2], [0.635, 0.125, 0.075, 1.2], [0.80, 0.265, 0.158, 0.45]],
+}
+
+// The red aircraft lamp, standing on the back of the housing at (x, y): a glass dome on a
+// short foot, blinking once it's dark enough to need it. Drawn before the blades, which
+// pass in front of it.
+function lamp(ctx, env, x, y, len, housing, tone) {
+  const on = env.lamps * Math.max(0, Math.sin(env.time * 2.6)) ** 2
+  const r = Math.max(0.7, len * 0.018)
+  const top = y - r * 2.6
+  // Its light on the housing under it.
+  if (on > 0.02) {
+    ctx.save()
+    ctx.clip(housing)
+    glowAt(ctx, x, y, len * 0.10, [255, 70, 54], on * 0.9)
+    ctx.restore()
+  }
+  ctx.fillStyle = tone(112, 2)
+  ctx.fillRect(x - r * 0.75, y - r * 0.9, r * 1.5, r * 1.3)
+  // The dome: lighter toward the light, darker round the far side.
+  const lit = (from, to) => from.map((v, k) => lerp(v, to[k], Math.min(1, on * 1.6)) | 0).join()
+  const glass = ctx.createRadialGradient(x - r * 0.35, top + r * 0.5, 0, x, top + r * 0.9, r * 1.7)
+  glass.addColorStop(0, `rgb(${lit([196, 92, 84], [255, 226, 210])})`)
+  glass.addColorStop(0.45, `rgb(${lit([142, 38, 34], [255, 92, 72])})`)
+  glass.addColorStop(1, `rgb(${lit([74, 18, 20], [196, 30, 28])})`)
+  ctx.fillStyle = glass
+  ctx.beginPath()
+  ctx.moveTo(x - r, y - r * 0.8)
+  ctx.lineTo(x - r, top + r)
+  ctx.arc(x, top + r, r, Math.PI, 0)
+  ctx.lineTo(x + r, y - r * 0.8)
+  ctx.fill()
+  glowAt(ctx, x, top + r, Math.max(4, len * 0.13), [255, 80, 64], on * 0.8)
 }
 
 function turbine(ctx, env, [across, hub, blade], angle, near) {
-  const { w, h, day, dark, fog, time } = env
+  const { w, h, day, dark, fog } = env
   const x = across * w
   const y = lerp(env.hill(x), env.snowTop(x), 0.65) - hub * h // up with the snow, so the blades clear it
   const len = blade * h
@@ -39,11 +73,17 @@ function turbine(ctx, env, [across, hub, blade], angle, near) {
   ctx.lineTo(x - foot, env.hill(x - foot) + cut)
   ctx.fill()
 
-  // The housing behind the hub.
-  ctx.fillStyle = tone(190, 1.5)
-  ctx.beginPath()
-  ctx.ellipse(x + len * 0.035, y, len * 0.085, len * 0.04, 0, 0, 6.29)
-  ctx.fill()
+  // The housing behind the hub, running back to the right as we see it from the side a
+  // little. Round: lit along the top, in shade under it.
+  const shell = ctx.createLinearGradient(0, y - len * 0.042, 0, y + len * 0.042)
+  shell.addColorStop(0, tone(238, 0.5))
+  shell.addColorStop(0.45, tone(196, 1.5))
+  shell.addColorStop(1, tone(128, 2.5))
+  const housing = new Path2D()
+  housing.ellipse(x + len * 0.048, y, len * 0.098, len * 0.042, 0, 0, 6.29)
+  ctx.fillStyle = shell
+  ctx.fill(housing)
+  lamp(ctx, env, x + len * 0.088, y - len * 0.036, len, housing, tone)
 
   const bladeFill = ctx.createLinearGradient(-len * 0.05, 0, len * 0.06, 0)
   bladeFill.addColorStop(0, tone(255))
@@ -72,9 +112,6 @@ function turbine(ctx, env, [across, hub, blade], angle, near) {
   ctx.beginPath()
   ctx.arc(x, y, Math.max(1, len * 0.05), 0, 6.29)
   ctx.fill()
-
-  // A red lamp on the hub, once it's dark enough to need it.
-  glowAt(ctx, x, y, Math.max(4, len * 0.15), [255, 80, 64], env.lamps * Math.max(0, Math.sin(time * 2.6)) ** 2)
 }
 
 export function windFarm({ wide }) {

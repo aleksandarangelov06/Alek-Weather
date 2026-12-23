@@ -4,12 +4,21 @@ import sharp from 'sharp'
 
 const GLYPHS = 'src/components/weatherGlyphs.jsx'
 const ICON = 'src/components/WeatherIcon.jsx'
-const OUT = 'android/app/src/main/res/drawable-nodpi'
+// The phone's widgets and the watch app each keep a copy.
+const OUTS = ['android/app/src/main/res/drawable-nodpi', 'android/wear/src/main/res/drawable-nodpi']
 // 48dp at xxxhdpi. The largest widget icon is 44dp.
 const SIZE = 192
 
+// The rendered clouds, as PNG: the SVG renderer here may not read WebP.
+const CLOUDS = {}
+for (const [name, file] of Object.entries({ cloud: 'cloud', puff: 'puff', storm: 'storm', stormPuff: 'storm-puff', lit: 'lit' })) {
+  const png = await sharp(`src/assets/clouds/${file}.webp`).png().toBuffer()
+  CLOUDS[name] = `data:image/png;base64,${png.toString('base64')}`
+}
+
 function jsxToSvg(body) {
   return body
+    .replace(/<CloudArt name="(\w+)"/g, (_, name) => `<image preserveAspectRatio="none" href="${CLOUDS[name]}"`)
     .replace(/\{`\$\{u\}-(\w+)`\}/g, '"u-$1"')
     .replace(/\{`url\(#\$\{u\}-(\w+)\)`\}/g, '"url(#u-$1)"')
     .replace(/var\(--[\w-]+,\s*(#[0-9A-Fa-f]+)\)/g, '$1')
@@ -27,7 +36,7 @@ const wrap = (body) =>
 
 const svgs = {}
 const text = fs.readFileSync(GLYPHS, 'utf8')
-const re = /export function (\w+)Glyph\(\{ u \}\) \{\s*return \(\s*<>([\s\S]*?)<\/>\s*\)\s*\}/g
+const re = /export function (\w+)Glyph\((?:\{ u \})?\) \{\s*return \(\s*<>([\s\S]*?)<\/>\s*\)\s*\}/g
 for (const m of text.matchAll(re)) {
   const name = m[1].charAt(0).toLowerCase() + m[1].slice(1)
   const body = jsxToSvg(m[2])
@@ -43,22 +52,17 @@ svgs.stormStrong = svgs.storm +
   '<stop offset="0.3542" stop-color="#FF9B49"/><stop offset="1" stop-color="#FF4E4B"/></linearGradient></defs>' +
   `<path d="${bolt}" fill="url(#u-bolt2)" stroke="#FFE0B0" stroke-width="0.5" stroke-linejoin="round"/></g>`
 
-const fog = (ink) =>
-  `<g stroke="${ink}" stroke-width="2.4" stroke-linecap="round" fill="none">` +
-  '<line x1="11" y1="7" x2="26" y2="7" opacity="0.85"/><line x1="6" y1="13" x2="21" y2="13"/>' +
-  '<line x1="11" y1="19" x2="26" y2="19" opacity="0.9"/><line x1="6" y1="25" x2="21" y2="25" opacity="0.95"/></g>' +
-  `<g fill="${ink}"><circle cx="6" cy="7" r="1.4" opacity="0.85"/><circle cx="26" cy="13" r="1.4"/>` +
-  '<circle cx="6" cy="19" r="1.4" opacity="0.9"/><circle cx="26" cy="25" r="1.4" opacity="0.95"/></g>'
-svgs.fog = fog('#5b6672')
-svgs.fogBright = fog('rgba(255,255,255,0.9)')
+// Brighter mist for dark surfaces.
+svgs.fogBright = svgs.fog.replace('#E6E5F4', '#FFFFFF').replace('#AEADCC', '#D3D2E8')
 
-fs.mkdirSync(OUT, { recursive: true })
+for (const out of OUTS) fs.mkdirSync(out, { recursive: true })
 for (const [name, body] of Object.entries(svgs)) {
   // Android resource names: lowercase and underscores only.
-  const file = path.join(OUT, `wx_${name.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())}.png`)
-  await sharp(Buffer.from(wrap(body)), { density: 72 * (SIZE / 32) })
+  const file = `wx_${name.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())}.png`
+  const png = await sharp(Buffer.from(wrap(body)), { density: 72 * (SIZE / 32) })
     .resize(SIZE, SIZE)
     .png({ compressionLevel: 9 })
-    .toFile(file)
+    .toBuffer()
+  for (const out of OUTS) fs.writeFileSync(path.join(out, file), png)
   console.log('wrote', file)
 }

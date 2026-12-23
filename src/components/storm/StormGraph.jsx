@@ -20,10 +20,10 @@ function Reading({ title, what, rest, sizer = false }) {
 
 /**
  * How hard the storm hits, hour by hour. Drag along it, or press play: the sky behind the
- * page is the hour picked here, and until one is, it's the present: `sky` is that in words, `wind` its wind.
+ * page is the hour picked here, and until one is, it's the present: `sky` is that in words, `wind` its wind, `gust` its gusts in mph.
  * `onNow` lets go of the hour picked; with it, there's a button for that.
  */
-export function StormGraph({ brief: b, units, picked, onPick, onNow = null, sky, wind, children }) {
+export function StormGraph({ brief: b, units, picked, onPick, onNow = null, sky, wind, gust, children }) {
   const id = useId()
   const [playing, setPlaying] = useState(false)
   const { hours } = b
@@ -73,11 +73,16 @@ export function StormGraph({ brief: b, units, picked, onPick, onNow = null, sky,
     const fallen = b.kind === 'snow' ? snowText(soFar, units) : formatPrecip(soFar, units)
     // Its day only when there are two of it.
     const title = now ? 'Now' : n > 24 ? `${clock(h.from)} ${dayWord(h.from, 'short')}` : clock(h.from)
-    // Under a warning the scene is the warning's, which the forecast's words can contradict.
-    const what = now && b.phase === 'act' ? '' : `${hourWords(b.kind, h)}${h.thunder ? ' with lightning' : ''}${now && wind && !windy ? `, ${wind}` : ''}`
+    // The present is what's outside, which the hour's forecast can miss. Under a warning the
+    // scene is the warning's, and either could contradict it.
+    const what = !now ? `${hourWords(b.kind, h)}${h.thunder ? ' with lightning' : ''}`
+      : b.phase === 'act' ? ''
+      : windy ? hourWords(b.kind, { value: gust })
+      : [sky, wind].filter(Boolean).join(', ')
+    const gusts = now ? gust : h.gust
     const rest = [
       !windy && soFar >= (b.kind === 'snow' ? 0.05 : 0.005) && `${fallen} so far`,
-      h.gust >= GUSTY && `gusts to ${formatWind(h.gust, units)}`,
+      gusts >= GUSTY && `gusts to ${formatWind(gusts, units)}`,
     ].filter(Boolean).join(', ').replace(/^g/, 'G')
     return { title, what, rest }
   }

@@ -3,7 +3,7 @@
 import { lyingSnow } from './lyingSnow'
 import { rainAt } from './rainRate'
 import { isoMinutes } from './sunTimes'
-import { RAIN_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
+import { THUNDER_CODES } from './weatherCodes'
 
 const TWILIGHT_MIN = 45     // how long the light takes to go, either side of the horizon
 const LOOM_HOURS = 30       // how far off a storm first shows on the horizon
@@ -89,27 +89,28 @@ function daylight(iso, daily, isDay) {
 
 /**
  * The hour at `i`, with what falls in the one stamped `falls`. `onset` is when the storm starts (naive local time, or null) and `kind`
- * what it is, for the bank of cloud on the horizon beforehand. `live` is the weather code
- * seen outside right now, which the hour's own forecast can miss.
+ * what it is, for the bank of cloud on the horizon beforehand. `live` is the weather outside
+ * right now (stormNow.js), in place of the hour's own forecast.
  */
 export function stormScene({ hourly, daily, i, falls = i, onset = null, kind = null, live = null }) {
   const at = (key) => hourly[key]?.[i]
-  const code = live ?? at('weather_code') ?? 0
-  const snowRate = amount(hourly.snowfall?.[falls])
-  const rainRate = rainAt(hourly, falls)
-  const gust = amount(at('wind_gusts_10m'))
-  const snow = snowRate >= SEEN.snow ? 0.2 + 0.8 * intensity('snow', snowRate) : SNOW_CODES.has(live) ? 0.3 : 0
-  const rain = rainRate >= SEEN.rain ? 0.2 + 0.8 * intensity('rain', rainRate) : !snow && RAIN_CODES.has(live) ? 0.3 : 0
+  const time = live?.time ?? hourly.time[i]
+  const code = (live ? live.code : at('weather_code')) ?? 0
+  const snowRate = amount(live ? live.snow : hourly.snowfall?.[falls])
+  const rainRate = live ? amount(live.rain) : rainAt(hourly, falls)
+  const gust = amount(live ? live.gust : at('wind_gusts_10m'))
+  const snow = snowRate >= SEEN.snow ? 0.2 + 0.8 * intensity('snow', snowRate) : 0
+  const rain = rainRate >= SEEN.rain ? 0.2 + 0.8 * intensity('rain', rainRate) : 0
   const thunder = THUNDER_CODES.has(code) ? 1 : 0
 
   const lying = lyingSnow(hourly, i)
-  const away = onset ? (Date.parse(`${onset}:00Z`) - Date.parse(`${hourly.time[i]}:00Z`)) / 3600000 : Infinity
+  const away = onset ? (Date.parse(`${onset}:00Z`) - Date.parse(`${time}:00Z`)) / 3600000 : Infinity
   const loom = away > 0 && away < LOOM_HOURS ? 0.25 + 0.75 * (1 - away / LOOM_HOURS) : 0
-  const seen = at('visibility')
+  const seen = live ? live.visibility : at('visibility')
   const wet = Math.max(rain, snow)
 
   return {
-    day: daylight(hourly.time[i], daily, at('is_day')),
+    day: daylight(time, daily, live ? live.isDay : at('is_day')),
     cloud: Math.max(CLOUD[code] ?? 0.95, wet ? 0.95 : 0),
     dark: clamp(Math.max(thunder, rain * 0.85, snow * 0.6, gust >= 40 ? 0.5 : 0, code === 3 ? 0.25 : 0)),
     rain: thunder ? Math.max(rain, 0.35) : rain,
@@ -128,6 +129,6 @@ export function stormScene({ hourly, daily, i, falls = i, onset = null, kind = n
     funnel: 0, // a tornado, and whether it's on the ground: only a warning says so (warningScene.js)
     touch: 0,
     gust,                                 // mph
-    wind: amount(at('wind_speed_10m')),   // mph
+    wind: amount(live ? live.wind : at('wind_speed_10m')),   // mph
   }
 }

@@ -43,6 +43,7 @@ object LaunchPrefetch {
     private val OPEN_METEO_HOSTS = setOf("api.open-meteo.com", "air-quality-api.open-meteo.com")
     private const val NWS_HOST = "api.weather.gov"
     private const val MRMS_HOST = "mapservices.weather.noaa.gov"
+    private const val LIVE_MRMS_HOST = "opengeo.ncep.noaa.gov"
 
     /** Hop-by-hop or already-handled headers that mustn't be passed on with the body. */
     private val DROP_HEADERS = setOf(
@@ -119,7 +120,9 @@ object LaunchPrefetch {
         val host = uri.host ?: return false
         return host in OPEN_METEO_HOSTS || host == NWS_HOST ||
             // Radar's point sample (sampleMrms); its map images change every few minutes.
-            (host == MRMS_HOST && uri.path?.endsWith("/getSamples") == true)
+            (host == MRMS_HOST && uri.path?.endsWith("/getSamples") == true) ||
+            // The live radar's list of sweeps (fetchLiveTimes), the first thing its sample needs.
+            (host == LIVE_MRMS_HOST && uri.getQueryParameter("request") == "GetCapabilities")
     }
 
     /** Keeps this launch's requests for the next one, and when the page last fetched. */

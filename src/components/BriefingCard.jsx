@@ -24,14 +24,11 @@ const HEADS_COLOR = {
   wind: 'color-mix(in srgb, var(--text-primary) 72%, transparent)',
 }
 
-// A chip's ground goes by the weather it names, not by how bad it is: deep shades, all dark
-// enough for white words. Only a severe one is red.
-const CHIP_FILL = {
-  snow: '#1f6b8a', ice: '#3a62a8', cold: '#2c4aa6', rain: '#22599f', wet: '#22599f',
-  storm: '#5b3da3', wind: '#3a6266', fog: '#566272', heat: '#b04a1a', hot: '#b04a1a',
-  uv: '#9c5a12', air: '#7a5a34',
-}
-const SEVERE_FILL = '#a82a30'
+// A hazard's icon sits in a spot colored by how bad it is, on the Details tiles' own scale (22-redesign.css).
+// One that's no trouble, or only out of the ordinary, stays plain with a warm or cool icon.
+const LEVEL_LOOK = { severe: 'severe solid', warning: 'moderate solid', caution: 'mild', info: 'cool' }
+const HEADS_LOOK = { hot: 'warm', cold: 'cool', wet: 'cool', snow: 'cool' }
+const chipClass = (look) => (look ?? '').split(' ').filter(Boolean).map(l => ` brief-chip--${l}`).join('')
 
 const ACTIVITIES = [
   { id: 'driving',  label: 'Driving',  Icon: Car },
@@ -273,13 +270,13 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
       }
       for (const w of unsaidWatch({ headline: dBrief.headline, hazards: dHazards, heads: dHeads }).slice(0, 2)) {
         if (w.kind === 'heads') {
-          chips.push({ id: w.x.id, Icon: HEADS_ICONS[w.x.tone] ?? ThermometerSun, fill: CHIP_FILL[w.x.tone], text: w.x.title,
+          chips.push({ id: w.x.id, Icon: HEADS_ICONS[w.x.tone] ?? ThermometerSun, look: HEADS_LOOK[w.x.tone], text: w.x.title,
             page: opensAverages(w.x.id)
               ? { ...snap, kind: 'averages', title: 'Averages', Icon: History }
               : { ...snap, kind: 'heads', item: w.x, title: w.x.title, Icon: HEADS_ICONS[w.x.tone] ?? ThermometerSun, color: HEADS_COLOR[w.x.tone] },
           })
         } else {
-          chips.push({ id: w.h.id, Icon: hazardIcon(w.h, dNight), fill: w.h.level === 'severe' ? SEVERE_FILL : CHIP_FILL[w.h.id], text: `${w.h.label} ${lowerFirst(w.h.when)}`,
+          chips.push({ id: w.h.id, Icon: hazardIcon(w.h, dNight), look: LEVEL_LOOK[w.h.level], text: `${w.h.label} ${lowerFirst(w.h.when)}`,
             page: { ...snap, kind: 'hazard', item: w.h, title: w.h.label, Icon: hazardIcon(w.h, dNight), color: LEVEL_COLOR[w.h.level] },
           })
         }
@@ -321,12 +318,11 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
                     {p.brief.headline}
                   </p>
                   <ul className={`brief-chips${active ? ' glance-anim' : ''}`} style={{ '--i': 1 }}>
-                    {p.chips.map(({ id, Icon, pieces, fill, text, label, page }) => (
+                    {p.chips.map(({ id, Icon, pieces, look, text, label, page }) => (
                       <li key={id}>
                         <button
                           type="button"
-                          className={`brief-chip brief-chip--open${fill && !mono ? ' brief-chip--fill' : ''}${fill === SEVERE_FILL && !mono ? ' brief-chip--severe' : ''}`}
-                          style={fill && !mono ? { '--chip-fill': fill } : undefined}
+                          className={`brief-chip brief-chip--open${mono ? '' : chipClass(look)}`}
                           aria-haspopup="dialog"
                           aria-label={label}
                           onClick={() => openChip(page)}

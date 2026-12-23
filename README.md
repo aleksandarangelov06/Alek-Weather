@@ -6,7 +6,7 @@ That check exists because forecast models are often wrong about right now. Open-
 
 [Web app](https://aleksandarangelov06.github.io/Alek-Weather/) · [Android APK](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) · [Releases](https://github.com/aleksandarangelov06/Alek-Weather/releases)
 
-Current release: web 4.1.0 Beta, Android 3.0 Beta.
+Current release: web 4.1.2 Beta, Android 3.2 Beta.
 
 ## What it does
 
@@ -17,7 +17,7 @@ The main screen opens on the temperature, with the sky, its name and today's hig
 - **Hourly forecast**: a timeline you can switch between temperature, feels like, chance of rain, wind, humidity and UV. A strip down its side shows the sky hour by hour, one band per stretch of the same weather, each named once.
 - **Daily forecast**: 15 days on one temperature chart, three at a time (five on a tablet); swipe for the next ones. The Web style shows ten. Each day has its high and low at the ends of a track, with a pill marking its part of the whole range and, on today's, a dot for the temperature now. Tap a day for its page: its high, low and chance of rain or snow, then its hours on the same timeline as the hourly forecast, one reading at a time. Today starts from now. A day with rain or snow says how much falls, or its chance; its page says when ("Until 8 PM", "Evening", "All day").
 - **Radar**: tap to open it full screen.
-- **Details**: a two-column list of precipitation, storms, humidity, wind, pressure, visibility, the next sunrise or sunset, UV index, air quality, and how today compares with normal. With color coding on, each reading takes the color of its level, the same one its full page uses.
+- **Details**: a two-column list of precipitation, storms, humidity, wind, pressure, visibility, the next sunrise or sunset, UV index, air quality, and how today compares with normal. With color coding on, a tile fills with honey, coral or raspberry as its reading goes from mild to severe; Alerts leaves the fine ones plain, and All colors them green.
 
 The order is yours. Settings > Tiles > Forecast layout puts a bar on each card of the forecast itself, to drag it, step it up or down, or remove one of the first two. The rows inside Details can be put in any order too, under Settings > Tiles > Details.
 
@@ -41,7 +41,7 @@ Hold a spot on the full-size map (or right-click it) to see the place there and 
 
 You can pin it to one source in Settings > Radar:
 
-- **MRMS**: about 1 km resolution, smooth at any zoom, updated about every 5 minutes.
+- **MRMS**: about 1 km resolution, smooth at any zoom, updated about every 2 minutes in the lower 48.
 - **NEXRAD**: the nearest single station at 0.25 km, the sharpest view, but it only reaches about 230 km.
 - **RainViewer**: global, but coarser and updated less often.
 
@@ -104,7 +104,8 @@ Everything is free and public, and nothing needs an API key.
 | --- | --- |
 | [Open-Meteo](https://open-meteo.com/) | Forecast, nowcast, air quality, place search |
 | [National Weather Service](https://www.weather.gov/documentation/services-web-api) | US hourly and daily forecasts, station observations, alerts |
-| NOAA MRMS (`mapservices.weather.noaa.gov`) | US radar map, Enhanced accuracy |
+| NOAA MRMS (`opengeo.ncep.noaa.gov`) | US radar map, Enhanced accuracy, in the lower 48 |
+| NOAA MRMS (`mapservices.weather.noaa.gov`) | The same for Alaska, Hawaii and the territories, and the fallback for the lower 48 |
 | [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/) | NEXRAD station radar, HRRR forecast radar |
 | [RainViewer](https://www.rainviewer.com/api.html) | Radar outside the US, and the fallback |
 | [OpenFreeMap](https://openfreemap.org/) | The map under the radar |
@@ -128,7 +129,7 @@ On a phone, Settings is laid out like this. The Web style has the same options, 
   - Radar: Enhanced accuracy and source.
 - **Touch** (Android app): haptics.
 - **Places**: Open to Home, or to the nearest saved place: the one within about 15 miles, and Home anywhere else. It checks again after the app has been away 15 minutes. In the Android app it uses the phone's last known position, and notifications and widgets follow the place it last opened to. In a browser (the desktop site) it opens to the place it opened to last time, then moves within a few seconds if the browser's location says otherwise. Either way the position is only compared with your saved places, never sent anywhere.
-- **Notifications** (Android app): an on/off switch, then rain, snow and storms; rain starting soon; the amount of rain worth a notice; weather alerts; tomorrow's weather and its time; first freeze, extreme heat, high wind and poor air quality (off at first); Home or your location; quiet hours; the sound of each kind; a test notification; and a link to system notification settings.
+- **Notifications** (Android app): an on/off switch, then rain, snow and storms; rain starting soon; the amount of rain worth a notice; weather alerts; tomorrow's weather and its time; first freeze, extreme heat, high wind and poor air quality (off at first); Home or your location; quiet hours; the sound of each kind, with a Test button that also says when the phone is keeping it quiet; and a link to system notification settings.
 - **Other**
   - App updates in the Android app, and an APK download link when you're in a browser on an Android phone.
   - Add to Home Screen, where the browser supports it.

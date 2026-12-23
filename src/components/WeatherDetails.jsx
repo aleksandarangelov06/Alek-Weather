@@ -1,22 +1,22 @@
 import { memo, useState, useRef, useEffect } from 'react'
-import { Droplets, Eye, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronRight, ChevronUp, Navigation2, CloudRain, CloudLightning, CloudMoon, CloudSnow, CloudSun, History, SunMoon, Wind } from 'lucide-react'
+import { Droplets, Eye, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, Navigation2, CloudRain, CloudLightning, CloudSnow, History, SunMoon, Wind } from 'lucide-react'
 import { ClimateView } from './ClimateView'
 import { useClimateGlance } from '../utils/climate'
 import { DEFAULT_TILE_ORDER } from '../utils/detailTiles'
 import { WindTurbine } from './WindTurbine'
 import { getWindDirection, getUVLabel, formatTime, formatHour, toTemp, sunColor, SUN_ORANGE, MOON_TINT } from '../utils/weatherCodes'
 import {
-  dewPointF, getAQIInfo, getAQINote, getHumidityInfo, getHumidityNote, getPrecipInfo, getPressureInfo, getPressureTrend, pressureHours, pressureNow,
-  getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
+  detailSeverity, dewPointF, getAQIInfo, getAQINote, getHumidityInfo, getHumidityNote, getPrecipInfo, getPressureInfo, getPressureTrend, pressureHours, pressureNow,
+  getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote, SEVERITY,
 } from '../utils/conditions'
-import { calmPressure, detailColor } from '../utils/colorCoding'
-import { formatPrecip, formatUnitDelta, unitSuffix, unitText, unitValue } from '../utils/units'
+import { detailColor } from '../utils/colorCoding'
+import { formatPrecip, formatPressure, formatUnitDelta, formatVisibility, formatWind, unitSuffix, unitText } from '../utils/units'
 import { leaveCover, useCoverHistory } from '../utils/detailCover'
 import { DetailCover } from './DetailCover'
+import { HourChart, LevelWeek } from './ChipCharts'
 import { preloadStormCenter } from './stormCenterChunk'
 import { aqiDriver, pollutantReadings } from '../utils/airQuality'
-import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormNote, stormPartColor, stormParts, stormPeak } from '../utils/stormRisk'
-import { Sparkline } from './web/Sparkline'
+import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormLevel, stormNote, stormPeak } from '../utils/stormRisk'
 import { smoothPath, useMeasure } from './web/chartUtils'
 import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../utils/sunTimes'
 import { getMoonInfo } from '../utils/moon'
@@ -24,8 +24,6 @@ import { DetailedMoon } from './DetailedMoon'
 import { SunPath } from './SunPath'
 
 const METERS_PER_MILE = 1609.34
-
-const TIMELINE_HOURS = 8
 
 function DetailSummary({ value, unit, label, note, color }) {
   return (
@@ -39,6 +37,26 @@ function DetailSummary({ value, unit, label, note, color }) {
         <div className="detail-summary-note">{note}</div>
       </div>
     </div>
+  )
+}
+
+// The opening of a page in the clothing page's style: the reading in a sentence, then what it means.
+function Lead({ text, note }) {
+  return (
+    <section>
+      <p className="wear-lead">{text}</p>
+      {note && <p className="wear-note">{note}</p>}
+    </section>
+  )
+}
+
+function Facts({ items }) {
+  const shown = items.filter(it => it.value != null)
+  if (!shown.length) return null
+  return (
+    <dl className="detail-facts">
+      {shown.map(it => <div key={it.label}><dt>{it.label}</dt><dd>{it.value}</dd>{it.sub && <dd className="detail-facts-sub">{it.sub}</dd>}</div>)}
+    </dl>
   )
 }
 
@@ -58,66 +76,16 @@ function DetailStats({ items }) {
   )
 }
 
-function DetailChart({ values, times, timezone, color, step, format }) {
-  const [ref, width] = useMeasure()
-  const clean = values.filter(v => v != null && Number.isFinite(v))
-  if (clean.length < 2 || Math.min(...clean) === Math.max(...clean)) return null
-  return (
-    <div className="detail-chart" ref={ref}>
-      <Sparkline values={values} width={width} height={52} color={color} step={step} />
-      <div className="detail-chart-axis">
-        <span>Now</span>
-        <span className="detail-chart-range">{format(Math.min(...clean))} – {format(Math.max(...clean))}</span>
-        <span>{times.length ? formatHour(times[times.length - 1], timezone) : ''}</span>
-      </div>
-    </div>
-  )
-}
-
-function StormIcon({ kind, quiet, isDay = true, size }) {
-  if (quiet) return isDay ? <CloudSun size={size} /> : <CloudMoon size={size} />
-  if (kind === 'rain') return <CloudRain size={size} />
-  if (kind === 'snow') return <CloudSnow size={size} />
-  if (kind === 'wind') return <Wind size={size} />
-  return <CloudLightning size={size} />
+// A stretch of hours at one storm level goes by its worst weather.
+const STORM_ICONS = { thunder: CloudLightning, rain: CloudRain, snow: CloudSnow, wind: Wind }
+const stormIconOf = (hours) => {
+  const peak = stormPeak(hours)
+  if (hours.some(h => h.thunderCode)) return CloudLightning
+  return peak?.level.index > 0 ? STORM_ICONS[peak.kind] : null
 }
 
 // Minimal is one level, so its bars all sit at the same stub: a longer bar always means a higher level.
 const stormBarPct = (h) => (h.level.index > 0 ? Math.max(h.score, 3) : 3)
-
-function StormHourlyChart({ hours, timezone, ink, fromNow = true, label = 'Storm risk over the next 24 hours' }) {
-  if (hours.length < 2) return null
-  const last = hours.length - 1
-  const name = (h, i) => (i === 0 && fromNow ? 'Now' : formatHour(h.time, timezone))
-  // A label every six hours, and one on the last hour so the right edge has a time too;
-  // any label too close to the next one is dropped.
-  const marks = new Set([0])
-  for (let i = 6; i <= last; i += 6) if (last - i >= 4) marks.add(i)
-  if (last - Math.max(...marks) >= 4) marks.add(last)
-  return (
-    <div className="storm-chart" role="img" aria-label={label}>
-      <div className="storm-chart-bars">
-        {hours.map((h, i) => (
-          <div
-            key={h.time}
-            className="storm-chart-col"
-            title={`${name(h, i)}: ${h.level.label}${h.level.index > 0 ? `, ${STORM_KIND_NAME[h.kind].toLowerCase()}` : ''}`}
-          >
-            {h.thunderCode && <CloudLightning size={11} className="storm-chart-bolt" style={{ color: ink('var(--cond-orange)') }} />}
-            <span className="storm-chart-bar" style={{ height: `${stormBarPct(h)}%`, background: ink(h.level.color) }} />
-          </div>
-        ))}
-      </div>
-      <div className="storm-chart-axis">
-        {hours.map((h, i) => (
-          <span key={h.time} className={i === last ? 'storm-chart-axis-end' : undefined}>
-            {marks.has(i) ? name(h, i) : ''}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 const AQI_BOUNDS = [50, 100, 150, 200, 300]
 
@@ -215,22 +183,24 @@ export function SunDial({ progress, sunFill }) {
 
 // One reading in the Details list, a pill: its name, then the value with a short note after it.
 // `tint` is its level's color, the same one its opened page uses, or nothing for plain text
-// (see detailColor).
-function DetailRow({ label, value, note, tint, onClick }) {
+// (see detailColor). `severity`, 1 to 3, fills the tile, so what's wrong shows at a glance.
+function DetailRow({ label, value, note, tint, Icon, severity = 0, onClick }) {
   return (
     <button
       type="button"
-      className="detail-row"
+      className={`detail-row${severity ? ` detail-row--${SEVERITY[severity]}` : ''}`}
       onClick={onClick}
       aria-haspopup="dialog"
     >
       <span className="detail-row-text">
         <span className="detail-row-label">{label}</span>
         <span className="detail-row-value" style={tint ? { color: tint } : undefined}>
+          {Icon && <Icon size={17} className="detail-row-icon" aria-hidden="true" />}
           {value}
           {note != null && note !== '' && <span className="detail-row-note"> {note}</span>}
         </span>
       </span>
+      {severity === 3 && <AlertTriangle size={20} className="detail-row-warn" role="img" aria-label="Severe" />}
     </button>
   )
 }
@@ -247,7 +217,7 @@ const COVER_OUT_MS = 400
 export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude, current, daily, hourly, timezone, unit, units, airQuality, colorCoding = 'alerts', order = DEFAULT_TILE_ORDER, onStormCenter = null }) {
   const [expanded, setExpanded] = useState(null)
   const [closing, setClosing] = useState(false)
-  // The day opened in the Storms view's week list, to show its hours.
+  // The day picked in the Storms view's week, to show its hours.
   const [stormDayOpen, setStormDayOpen] = useState(null)
   const closeTimer = useRef(null)
 
@@ -263,6 +233,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     if (expanded === key) { dismissDetail(); return }
     clearTimeout(closeTimer.current)
     setClosing(false)
+    setStormDayOpen(null)
     setExpanded(key)
   }
 
@@ -341,16 +312,9 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const sliceNext = (arr, n) => (arr ?? []).slice(hStart, hStart + n)
   const hourlyTimes = hourly ? sliceNext(hourly.time, 24) : []
 
-  const fmt = (time, i) => i === 0 ? 'Now' : formatHour(time, timezone)
-
   // UV — daytime only
   const uvValues = hourly ? sliceNext(hourly.uv_index, 24) : []
   const uvIsDay  = hourly ? sliceNext(hourly.is_day, 24) : []
-  const isCurrentDaytime = uvIsDay[0] === 1
-  const uvDaytimeItems = hourlyTimes
-    .map((time, i) => ({ time, uv: uvValues[i] ?? 0 }))
-    .filter((_, i) => uvIsDay[i] === 1)
-    .slice(0, 6)
   const uvCurrent = uvValues.length > 0 ? (uvValues[0] ?? current.uv_index) : current.uv_index
   const uv = getUVLabel(uvCurrent)
   // UV > 7 is "Very High"/"Extreme" — swap the sun for a warning symbol.
@@ -364,33 +328,20 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   // high), the moon's after sunset.
   const skyTint = sunUp ? sunTint(sunProgress) : moonTint
 
-  // Wind
-  const windSpeeds = hourly?.wind_speed_10m ? sliceNext(hourly.wind_speed_10m, TIMELINE_HOURS) : []
-  const windDirs   = hourly?.wind_direction_10m ? sliceNext(hourly.wind_direction_10m, TIMELINE_HOURS) : []
-  const windTimes  = windSpeeds.length > 0 ? sliceNext(hourly.time, TIMELINE_HOURS) : []
-
-  // Humidity
-  const humValues = hourly?.relative_humidity_2m ? sliceNext(hourly.relative_humidity_2m, TIMELINE_HOURS) : []
-  const humTemps  = hourly?.temperature_2m ? sliceNext(hourly.temperature_2m, TIMELINE_HOURS) : []
-  const humTimes  = humValues.length > 0 ? sliceNext(hourly.time, TIMELINE_HOURS) : []
-
-  const presValues = presSeries ? sliceNext(presSeries, TIMELINE_HOURS) : []
-  const presTimes  = presValues.length > 0 ? sliceNext(hourly.time, TIMELINE_HOURS) : []
   const presTrend  = getPressureTrend(hourly, hStart)
-
-  // Visibility
-  const visValues = hourly?.visibility ? sliceNext(hourly.visibility, TIMELINE_HOURS) : []
-  const visTimes  = visValues.length > 0 ? sliceNext(hourly.time, TIMELINE_HOURS) : []
 
   // The 24-hour window behind each cover's chart, and the extremes in it.
   const day = (arr) => sliceNext(arr, 24)
   const at = (time) => time === hourlyTimes[0] ? 'now' : `at ${formatHour(time, timezone)}`
-  const extreme = (arr, pick) => day(arr).reduce((best, v, i) => {
+  // Up to and including the hour the chart ends on, and from the reading now when there is one.
+  const extreme = (arr, pick, nowValue = null) => sliceNext(arr, 25).reduce((best, hour, i) => {
+    const v = i === 0 ? nowValue ?? hour : hour
     if (v == null || !Number.isFinite(v)) return best
-    return !best || pick(v, best.v) ? { v, time: hourlyTimes[i] } : best
+    return !best || pick(v, best.v) ? { v, time: hourly.time[hStart + i] } : best
   }, null)
+  const more = (a, b) => a > b
+  const less = (a, b) => a < b
   const gustPeak = extreme(hourly?.wind_gusts_10m, (a, b) => a > b)
-  const visLow   = extreme(hourly?.visibility, (a, b) => a < b)
   // The chart colour follows colour coding like the rest of the card.
   const ink = (c) => colorCoding ? c : 'var(--text-primary)'
 
@@ -439,9 +390,6 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     : rainAt > 0 ? `Rain likely from around ${formatHour(hourlyTimes[rainAt], timezone)}.`
     : popPeak >= 20 ? `A slight chance of showers; up to ${popPeak}% later.`
     : 'No rain expected in the next 24 hours.'
-  const popTimes  = sliceNext(hourly?.time, TIMELINE_HOURS)
-  const popNext   = sliceNext(hourly?.precipitation_probability, TIMELINE_HOURS)
-
   const stormAll  = hourly ? stormHours(hourly, hStart, Infinity, current.severe_storm) : []
   const stormDay  = stormAll.slice(0, 24)
   const stormNow  = stormAll[0] ?? null
@@ -459,15 +407,11 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   })()
   const weekDay = (date) => date === todayStr ? 'Today'
     : new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
-  const thunderDays = stormWeek.filter(d => d.thunder)
-  const stormiestDay = stormWeek.reduce((best, d) => (!best || d.peak.score > best.peak.score ? d : best), null)
   const stormGust = current.wind_gusts_10m ?? hourly?.wind_gusts_10m?.[hStart] ?? null
   const stormDayQuiet = !stormNext || stormNext.level.index === 0
-  const stormDayEnd = stormDay[stormDay.length - 1]
   // The first hour above Minimal this week, for the aside when the next 24 hours are quiet.
   const stormWeekEnd = stormWeek[stormWeek.length - 1]?.date
   const stormNextActive = stormAll.find(h => h.level.index > 0 && h.time.slice(0, 10) <= stormWeekEnd) ?? null
-  const weekIcons = stormWeek.some(d => d.peak.level.index > 0 || d.thunder)
   const aqiPeakDay = aqiPeak ? weekDay(aqiPeak[0].slice(0, 10)) : null
 
   const cardDefs = {
@@ -562,6 +506,19 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   // The same readings as one-line rows for the Details list (see DetailRow).
   const tint = (c, calm) => detailColor(colorCoding, c, calm)
   const windMph = current.wind_speed_10m
+  const gustMph = current.wind_gusts_10m
+  const readings = {
+    stormIndex: stormNow?.level.index, dewF: dewNow, windMph, gustMph, hpa: pressure, miles: visMi,
+    uv: uvCurrent, aqi: airQuality?.us_aqi,
+  }
+  // A level's fill and its number's color. Yellow, orange and red are only for what's filled:
+  // white words go on the two solid fills, and a fine reading is green, or plain in alerts.
+  const level = (id) => {
+    const severity = colorCoding ? detailSeverity(id, readings) : 0
+    if (severity) return { severity, tint: severity === 1 ? 'var(--cond-yellow)' : undefined }
+    return { tint: colorCoding === 'all' ? 'var(--cond-green)' : undefined }
+  }
+  const gustsLead = detailSeverity('wind', readings) > detailSeverity('wind', { windMph })
   const rowDefs = {
     precip: {
       label: 'Precipitation', value: `${Math.round(popNow)}%`, note: popInfo.label,
@@ -570,389 +527,238 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     storm: stormNow ? {
       label: (stormNow.level.index > 0 && STORM_ROW_LABEL[stormNow.kind]) || 'Storm risk',
       value: stormNow.level.label,
-      tint: tint(stormNow.level.color),
+      ...level('storm'),
     } : null,
     humidity: {
       label: 'Humidity', value: `${Math.round(current.relative_humidity_2m)}%`, note: humInfo.label,
-      tint: tint(humInfo.color),
+      ...level('humidity'),
     },
     wind: {
       label: 'Wind', value: `${unitText('wind', windMph, units)} ${unitSuffix('wind', units)}`,
-      note: windMph >= 1 ? `from ${windDir}` : null,
-      tint: tint(windInfo.color),
+      note: gustsLead ? `gusts ${unitText('wind', gustMph, units)}` : windMph >= 1 ? `from ${windDir}` : null,
+      ...level('wind'),
     },
     pressure: {
       label: 'Pressure', value: unitText('pressure', pressure, units),
       // The unit is on the opened page; it only stands in here until there is a trend.
       note: presTrend?.label ?? unitSuffix('pressure', units),
-      tint: tint(presInfo.color, calmPressure(pressure)),
+      ...level('pressure'),
     },
     visibility: {
       label: 'Visibility', value: `${unitText('visibility', current.visibility, units)?.replace(/\.0$/, '') ?? '-'} ${unitSuffix('visibility', units)}`,
       note: visInfo.label,
-      tint: tint(visInfo.color),
+      ...level('visibility'),
     },
     sun: {
       label: sunNext.label === 'until sunset' ? 'Sunset' : 'Sunrise',
       value: sunNext.label === 'until sunset' ? sunset : (nowMin < sun.rise ? sunrise : formatTime(daily.sunrise[1] ?? daily.sunrise[0], timezone)),
-      note: `in ${formatSpan(sunNext.mins)}`,
-      tint: tint(skyTint, true),
+      // To the hour: with the minutes it's too long for a pill. The page has them.
+      note: `in ${sunNext.mins >= 60 ? `${Math.round(sunNext.mins / 60)}h` : formatSpan(sunNext.mins)}`,
+      Icon: sunNext.label === 'until sunset' ? Sunset : Sunrise,
     },
     uv: {
       label: 'UV index', value: Math.round(uvCurrent), note: uv.label,
-      tint: tint(uv.color),
+      ...level('uv'),
     },
     aqi: airQuality ? {
       label: 'Air quality', value: airQuality.us_aqi,
       // The full name of this level is too long for a pill.
       note: aqiInfo?.label === 'Unhealthy for Sensitive Groups' ? 'Unhealthy for some' : aqiInfo?.label,
-      tint: tint(aqiInfo?.color),
+      ...level('aqi'),
     } : null,
     // Left out until there is a figure to show.
     averages: climate ? {
       label: 'Compared to normal', value: climate.diff === 0 ? 'Average' : climate.value,
       note: climate.diff === 0 ? null : climate.diff > 0 ? 'warmer' : 'cooler',
-      tint: tint(climate.diff > 0 ? 'var(--cond-orange)' : climate.diff < 0 ? 'var(--cond-info)' : 'var(--cond-green)', true),
+      tint: tint(climate.diff > 0 ? 'var(--warm)' : climate.diff < 0 ? 'var(--cond-info)' : 'var(--cond-green)'),
     } : null,
   }
+
+  const pct = (v) => `${Math.round(v)}%`
+  const longDay = (date) => new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
+  // The next 24 hours of a reading for HourChart, each with its level's name and color.
+  // The hour it is now shows the live reading, `nowValue`, as the sentence above the chart does.
+  const hours = (series, infoOf, subOf, nowValue = null) => {
+    const row = (i) => {
+      const value = (i === hStart ? nowValue : null) ?? series?.[i] ?? null
+      const info = value == null ? {} : infoOf(value, i)
+      return {
+        key: hourly.time[i], time: hourly.time[i], now: i === hStart, on: true, value, sub: subOf?.(i) ?? null,
+        label: info.label, color: info.color && ink(info.color),
+      }
+    }
+    const last = hStart + hourlyTimes.length
+    return {
+      rows: hourlyTimes.map((_, i) => row(hStart + i)),
+      end: hourly?.time[last] ? row(last) : null,
+      day: '',
+    }
+  }
+
+  // An extreme as one of the figures under a chart: the reading, and when.
+  const fact = (label, peak, format) => ({ label, value: peak ? format(peak.v) : null, sub: peak && at(peak.time) })
+  const highLow = (series, format, nowValue) => [
+    fact('Highest', extreme(series, more, nowValue), format),
+    fact('Lowest', extreme(series, less, nowValue), format),
+  ]
+  const uvStrong = (() => {
+    const list = sliceNext(hourly?.uv_index, 24)
+    const first = list.findIndex(v => v >= 3)
+    if (first === -1) return null
+    const after = list.findIndex((v, i) => i > first && !(v >= 3))
+    const until = hourly.time[hStart + (after === -1 ? list.length : after)]
+    return `${first === 0 ? 'Now' : formatHour(hourlyTimes[first], timezone)}${until ? ` to ${formatHour(until, timezone)}` : ''}`
+  })()
 
   const detailBody = (key) => {
     switch (key) {
       case 'precip':
         return (
           <>
-            <DetailSummary
-              value={Math.round(popNow)} unit="%"
-              label={popInfo.label} color={popInfo.color}
-              note={precipNote}
+            <Lead text={`${Math.round(popNow)}% chance right now.`} note={precipNote} />
+            <HourChart
+              title="Chance of rain or snow" max={100} format={pct} color={ink('var(--cond-blue)')}
+              {...hours(hourly?.precipitation_probability, getPrecipInfo, i => hourly?.precipitation?.[i + 1] || null)}
+              formatSub={v => formatPrecip(v, units)} amounts="Amount each hour"
             />
-            <DetailChart
-              values={popSeries} times={hourlyTimes} timezone={timezone}
-              color={ink(popInfo.color)} step={10} format={v => `${Math.round(v)}%`}
-            />
-            <DetailStats items={[
+            <Facts items={[
               { label: 'Today’s total', value: daily.precipitation_sum?.[0] != null ? formatPrecip(daily.precipitation_sum[0], units) : null },
-              { label: 'Peak next 24h', value: `${popPeak}%`, color: getPrecipInfo(popPeak).color },
+              { label: 'Highest chance', value: `${popPeak}%` },
             ]} />
-            {popTimes.length > 0 && (
-              <div className="detail-section hour-section">
-                <div className="detail-section-label">Next {TIMELINE_HOURS} hours</div>
-                <div className="uv-timeline hour-grid">
-                {popTimes.map((time, i) => {
-                  const val  = popNext[i] ?? 0
-                  const info = getPrecipInfo(val)
-                  return (
-                    <div key={i} className="uv-timeline-item">
-                      <span className="uv-tl-time">{fmt(time, i)}</span>
-                      <span className="uv-tl-val" style={{ color: info.color }}>{Math.round(val)}%</span>
-                      <span className="uv-tl-lbl" style={{ color: info.color }}>{info.label}</span>
-                    </div>
-                  )
-                })}
-                </div>
-              </div>
-            )}
           </>
         )
 
-      case 'storm':
-        return stormNow ? (
+      case 'storm': {
+        if (!stormNow) return null
+        const open = stormWeek.find(d => d.date === stormDayOpen)
+        const from = open ? stormAll.findIndex(h => h.time.startsWith(open.date)) : 0
+        const shown = open ? stormAll.filter(h => h.time.startsWith(open.date)) : stormDay
+        const stormRow = (h) => ({
+          ...h, key: h.time, now: h === stormNow, on: true, value: h.score, label: h.level.label, color: ink(h.level.color),
+          sub: h.level.index > 0 ? STORM_KIND_NAME[h.kind] : null,
+        })
+        const next = stormAll[from + shown.length]
+        const nextRisk = stormDayQuiet && stormNextActive
+          ? ` ${stormNextActive.level.label} risk ${weekDay(stormNextActive.time.slice(0, 10))} at ${formatHour(stormNextActive.time, timezone)}.` : ''
+        return (
           <>
-            <div className="detail-summary">
-              <div className="storm-badge" style={{ color: stormNow.level.color }}>
-                <StormIcon
-                  kind={stormNow.kind} quiet={stormNow.level.index === 0}
-                  isDay={hourly?.is_day?.[hStart] !== 0} size={30}
-                />
-              </div>
-              <div className="detail-summary-text">
-                <div className="detail-summary-label" style={{ color: stormNow.level.color }}>{stormNow.level.label} risk</div>
-                <div className="detail-summary-note">
-                  {stormNote(stormNow, stormNext, stormNext ? formatHour(stormNext.time, timezone) : '')}
-                </div>
-              </div>
-            </div>
-            {/* The three things the level is made of, as they stand now. Each stays uncoloured
-                until it is big enough to lift the level past Minimal by itself. */}
-            <DetailStats items={[
-              { label: 'Rain', value: `${Math.round(popNow)}%`, color: stormPartColor(stormNow.parts.wet) },
-              {
-                label: 'Gusts',
-                value: stormGust != null
-                  ? <>{unitText('wind', stormGust, units)}<span className="detail-stat-unit"> {unitSuffix('wind', units)}</span></>
-                  : null,
-                color: stormGust != null ? stormPartColor(stormParts({ gust: stormGust }).wind) : undefined,
-              },
-              {
-                label: 'Energy',
-                value: stormNow.cape != null
-                  ? <>{Math.round(stormNow.cape).toLocaleString('en-US')}<span className="detail-stat-unit"> J/kg</span></>
-                  : null,
-                color: stormNow.cape != null ? stormPartColor(stormParts({ cape: stormNow.cape }).thunder) : undefined,
-              },
-            ]} />
-            <p className="storm-stats-note">
-              Risk rises past Minimal with a {STORM_THRESHOLDS.pop}% chance of rain,
-              gusts of {unitText('wind', STORM_THRESHOLDS.gustMph, units)} {unitSuffix('wind', units)},
-              or {STORM_THRESHOLDS.cape} J/kg of energy.
-            </p>
-            {stormDay.length > 1 && (
-              <div className="detail-section">
-                <div className="detail-section-label">
-                  Next 24 hours
-                  <span className="detail-section-aside">
-                    {!stormDayQuiet
-                      ? <>Peak <span style={{ color: ink(stormNext.level.color), fontWeight: 600 }}>{stormNext.level.label}</span> {at(stormNext.time)}</>
-                      : stormNextActive
-                        ? <>Next <span style={{ color: ink(stormNextActive.level.color), fontWeight: 600 }}>{stormNextActive.level.label}</span> {weekDay(stormNextActive.time.slice(0, 10))} {formatHour(stormNextActive.time, timezone)}</>
-                        : 'Quiet all week'}
-                  </span>
-                </div>
-                {stormDayQuiet ? (
-                  // Nothing to chart: one quiet strip instead of 24 identical stubs.
-                  <div className="storm-quiet">
-                    <span className="storm-quiet-strip" style={{ background: ink(stormNow.level.color) }} />
-                    <div className="storm-quiet-axis">
-                      <span>Now</span>
-                      <span>
-                        Quiet through {formatHour(stormDayEnd.time, timezone)}
-                        {stormDayEnd.time.slice(0, 10) === todayStr ? '' : ' tomorrow'}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <StormHourlyChart hours={stormDay} timezone={timezone} ink={ink} />
-                )}
-              </div>
-            )}
+            <Lead
+              text={`${stormNow.level.label} risk right now.`}
+              note={stormNote(stormNow, stormNext, stormNext ? formatHour(stormNext.time, timezone) : '') + nextRisk}
+            />
+            <HourChart
+              key={open?.date ?? 'next'}
+              title={!open ? 'Next 24 hours' : open.date === todayStr ? 'Rest of today' : longDay(open.date)}
+              rows={shown.map(stormRow)} end={next ? stormRow(next) : null} day=""
+              max={100} format={v => stormLevel(v).label} short={null} formatSub={v => v} runIcon={stormIconOf}
+            />
             {stormWeek.length > 1 && (
-              <div className="detail-section">
-                <div className="detail-section-label">
-                  This week
-                  <span className="detail-section-aside">
-                    {thunderDays.length ? `Thunder ${thunderDays.map(d => weekDay(d.date)).join(', ')}`
-                      : stormiestDay.peak.level.index > 0
-                        ? <><span style={{ color: ink(stormiestDay.peak.level.color), fontWeight: 600 }}>{stormiestDay.peak.level.label}</span> risk {weekDay(stormiestDay.date)}</>
-                        : 'A quiet week'}
-                  </span>
-                </div>
-                <div className={`storm-week${weekIcons ? '' : ' storm-week--plain'}`}>
-                  {stormWeek.map(d => {
-                    const { level, kind } = d.peak
-                    const dayHours = stormAll.filter(h => h.time.startsWith(d.date))
-                    const canOpen = dayHours.length > 1
-                    const open = canOpen && stormDayOpen === d.date
-                    return (
-                      <div key={d.date} className="storm-week-item">
-                        <button
-                          type="button"
-                          className={`storm-week-row${open ? ' storm-week-row--open' : ''}`}
-                          aria-expanded={canOpen ? open : undefined}
-                          disabled={!canOpen}
-                          onClick={() => setStormDayOpen(open ? null : d.date)}
-                        >
-                          <span className="storm-week-day">{weekDay(d.date)}</span>
-                          {weekIcons && (
-                            <span className="storm-week-icon" style={{ color: ink(level.color) }}>
-                              {(level.index > 0 || d.thunder) && (
-                                <StormIcon kind={d.thunder ? 'thunder' : kind} size={15} />
-                              )}
-                            </span>
-                          )}
-                          <span className="storm-week-track">
-                            <span className="storm-week-fill" style={{ width: `${stormBarPct(d.peak)}%`, background: ink(level.color) }} />
-                          </span>
-                          <span className="storm-week-lbl" style={{ color: ink(level.color) }}>
-                            {level.label}
-                            {canOpen && <ChevronDown size={12} className="storm-week-chevron" aria-hidden="true" />}
-                          </span>
-                        </button>
-                        {open && (
-                          <div className="storm-week-hours">
-                            <StormHourlyChart
-                              hours={dayHours} timezone={timezone} ink={ink}
-                              fromNow={d.date === todayStr}
-                              label={`Storm risk by hour, ${weekDay(d.date)}`}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
+              <LevelWeek
+                title="This week" picked={open?.date ?? null}
+                onPick={date => setStormDayOpen(date === stormDayOpen ? null : date)}
+                days={stormWeek.map(d => {
+                  const dayHours = stormAll.filter(h => h.time.startsWith(d.date))
+                  return {
+                    key: d.date, name: weekDay(d.date), label: d.peak.level.label, index: d.peak.level.index,
+                    note: d.thunder ? 'thunder' : d.peak.level.index > 0 ? STORM_KIND_NAME[d.peak.kind].toLowerCase() : null,
+                    color: ink(d.peak.level.color), pct: stormBarPct(d.peak), Icon: stormIconOf(dayHours),
+                    canOpen: dayHours.length > 1,
+                  }
+                })}
+              />
             )}
+            <Facts items={[
+              { label: 'Rain now', value: `${Math.round(popNow)}%` },
+              { label: 'Gusts now', value: stormGust != null ? formatWind(stormGust, units) : null },
+              { label: 'Storm energy', value: stormNow.cape != null ? `${Math.round(stormNow.cape).toLocaleString('en-US')} J/kg` : null },
+            ]} />
+            <p className="detail-facts-note">
+              Risk goes past Minimal at a {STORM_THRESHOLDS.pop}% chance of rain,
+              gusts of {formatWind(STORM_THRESHOLDS.gustMph, units)} or {STORM_THRESHOLDS.cape} J/kg.
+            </p>
             {onStormCenter && (
               <button type="button" className="storm-center-link" onPointerDown={preloadStormCenter} onClick={() => leaveCover(dismissDetail, onStormCenter)}>
                 Open Storm Center
-                <ChevronRight size={16} aria-hidden="true" />
               </button>
             )}
           </>
-        ) : null
+        )
+      }
 
       case 'humidity':
         return (
           <>
-            <DetailSummary
-              value={Math.round(current.relative_humidity_2m)} unit="%"
-              label={humInfo.label} color={humInfo.color}
+            <Lead
+              text={`${Math.round(current.relative_humidity_2m)}% right now.`}
               note={getHumidityNote(current.relative_humidity_2m, dewNow)}
             />
-            <DetailChart
-              values={day(hourly?.relative_humidity_2m)} times={hourlyTimes} timezone={timezone}
-              color={ink(humInfo.color)} step={10} format={v => `${Math.round(v)}%`}
+            <HourChart
+              title="Humidity" max={100} format={pct}
+              {...hours(hourly?.relative_humidity_2m, (v, i) => getHumidityInfo(v, i === hStart ? dewNow : dewPointF(hourly.temperature_2m?.[i], v)), null, current.relative_humidity_2m)}
             />
             {/* Feels-like is left to the current-weather card, which leads with it. */}
-            <DetailStats items={[
-              { label: 'Dew point', value: current.dew_point_2m != null ? `${toTemp(current.dew_point_2m, unit)}°` : null },
+            <Facts items={[
+              { label: 'Dew point', value: dewNow != null ? `${toTemp(dewNow, unit)}°` : null, sub: 'now' },
+              ...highLow(hourly?.relative_humidity_2m, pct, current.relative_humidity_2m),
             ]} />
-            {humTimes.length > 0 && (
-              <div className="detail-section hour-section">
-                <div className="detail-section-label">Next {TIMELINE_HOURS} hours</div>
-                <div className="uv-timeline hour-grid">
-                {humTimes.map((time, i) => {
-                  const val  = humValues[i] ?? 0
-                  const info = getHumidityInfo(val, dewPointF(humTemps[i], val))
-                  return (
-                    <div key={i} className="uv-timeline-item">
-                      <span className="uv-tl-time">{fmt(time, i)}</span>
-                      <span className="uv-tl-val" style={{ color: info.color }}>{Math.round(val)}%</span>
-                      <span className="uv-tl-lbl" style={{ color: info.color }}>{info.label}</span>
-                    </div>
-                  )
-                })}
-                </div>
-              </div>
-            )}
           </>
         )
 
       case 'wind':
         return (
           <>
-            <DetailSummary
-              value={unitText('wind', current.wind_speed_10m, units)} unit={` ${unitSuffix('wind', units)}`}
-              label={`From the ${windDir}`} color={windInfo.color}
+            <Lead
+              text={current.wind_speed_10m < 1 ? 'Calm right now.' : `${formatWind(current.wind_speed_10m, units)} from the ${windDir}.`}
               note={getWindNote(current.wind_speed_10m)}
             />
-            <DetailChart
-              values={day(hourly?.wind_speed_10m)} times={hourlyTimes} timezone={timezone}
-              color={ink(windInfo.color)} step={5} format={v => `${unitText('wind', v, units)} ${unitSuffix('wind', units)}`}
+            <HourChart
+              title={`Wind (${unitSuffix('wind', units)})`} format={v => formatWind(v, units)} short={v => unitText('wind', v, units)}
+              max={Math.max(25, current.wind_speed_10m, ...sliceNext(hourly?.wind_speed_10m, 25).filter(Number.isFinite))}
+              {...hours(hourly?.wind_speed_10m, v => ({ color: getWindInfo(v).color }), i => (i === hStart ? current.wind_direction_10m : null) ?? hourly?.wind_direction_10m?.[i], current.wind_speed_10m)}
+              formatSub={getWindDirection}
+              mark={r => r.sub != null && (
+                <>
+                  <Navigation2 size={16} style={{ transform: `rotate(${r.sub}deg)` }} />
+                  {getWindDirection(r.sub)}
+                </>
+              )}
             />
-            {/* No separate direction: the heading says it, and the hours show it. */}
-            <DetailStats items={[
-              { label: 'Gusts', value: current.wind_gusts_10m != null ? `${unitText('wind', current.wind_gusts_10m, units)} ${unitSuffix('wind', units)}` : null },
-              {
-                label: 'Strongest gust',
-                value: gustPeak ? `${unitText('wind', gustPeak.v, units)} ${unitSuffix('wind', units)} ${at(gustPeak.time)}` : null,
-                color: gustPeak ? getWindInfo(gustPeak.v).color : undefined,
-              },
+            <Facts items={[
+              { label: 'Gusts now', value: current.wind_gusts_10m != null ? formatWind(current.wind_gusts_10m, units) : null },
+              fact('Strongest gust', gustPeak, v => formatWind(v, units)),
             ]} />
-            {windTimes.length > 0 && (
-              <div className="detail-section hour-section">
-                <div className="detail-section-label">Next {TIMELINE_HOURS} hours</div>
-                <div className="uv-timeline hour-grid">
-                {windTimes.map((time, i) => {
-                  const speed   = windSpeeds[i] ?? 0
-                  const degrees = windDirs[i] ?? 0
-                  const wInfo   = getWindInfo(speed)
-                  return (
-                    <div key={i} className="uv-timeline-item">
-                      <span className="uv-tl-time">{fmt(time, i)}</span>
-                      <Navigation2
-                        size={wInfo.size}
-                        style={{ color: wInfo.color, transform: `rotate(${degrees}deg)`, flexShrink: 0 }}
-                      />
-                      <span className="uv-tl-val" style={{ color: wInfo.color }}>{unitValue('wind', speed, units)}</span>
-                      <span className="uv-tl-lbl" style={{ color: 'var(--text-secondary)' }}>{getWindDirection(degrees)}</span>
-                    </div>
-                  )
-                })}
-                </div>
-              </div>
-            )}
           </>
         )
 
       case 'pressure':
         return (
           <>
-            <DetailSummary
-              value={unitText('pressure', pressure, units)} unit={` ${unitSuffix('pressure', units)}`}
-              label={presInfo.label} color={presInfo.color}
-              note={presTrend?.note ?? 'Pressure is near the seasonal average.'}
+            <Lead
+              text={`${formatPressure(pressure, units)}${presTrend ? ` and ${presTrend.label.toLowerCase()}` : ' right now'}.`}
+              note={presTrend?.note}
             />
-            <DetailChart
-              values={day(presSeries)} times={hourlyTimes} timezone={timezone}
-              color={ink(presInfo.color)} step={2} format={v => unitText('pressure', v, units)}
+            <HourChart
+              title={`Pressure (${unitSuffix('pressure', units)})`} span={12}
+              format={v => formatPressure(v, units)} short={v => unitText('pressure', v, units)}
+              {...hours(presSeries, getPressureInfo, null, pressure)}
             />
-            <DetailStats items={[
-              { label: 'Trend', value: presTrend?.label },
-              {
-                label: '3 hr change',
-                value: presTrend ? formatUnitDelta('pressure', presTrend.delta, units) : null,
-              },
+            <Facts items={[
+              { label: 'Past 3 hours', value: presTrend ? formatUnitDelta('pressure', presTrend.delta, units) : null },
+              ...highLow(presSeries, v => formatPressure(v, units), pressure),
             ]} />
-            {presTimes.length > 0 && (
-              <div className="detail-section hour-section">
-                <div className="detail-section-label">Next {TIMELINE_HOURS} hours</div>
-                <div className="uv-timeline hour-grid">
-                {presTimes.map((time, i) => {
-                  const val  = presValues[i] ?? 0
-                  const info = getPressureInfo(val)
-                  return (
-                    <div key={i} className="uv-timeline-item">
-                      <span className="uv-tl-time">{fmt(time, i)}</span>
-                      <span className="uv-tl-val uv-tl-val--sm" style={{ color: info.color }}>{unitText('pressure', val, units)}</span>
-                      <span className="uv-tl-lbl" style={{ color: info.color }}>{info.label}</span>
-                    </div>
-                  )
-                })}
-                </div>
-              </div>
-            )}
           </>
         )
 
       case 'visibility':
         return (
           <>
-            <DetailSummary
-              value={unitText('visibility', current.visibility, units)} unit={` ${unitSuffix('visibility', units)}`}
-              label={visInfo.label} color={visInfo.color}
-              note={getVisibilityNote(visMi)}
+            <Lead text={`${formatVisibility(current.visibility, units)} right now.`} note={getVisibilityNote(visMi)} />
+            <HourChart
+              title={`Visibility (${unitSuffix('visibility', units)})`} max={10 * METERS_PER_MILE}
+              format={v => formatVisibility(v, units)} short={v => unitText('visibility', v, units)}
+              {...hours(hourly?.visibility, v => getVisibilityInfo(v / METERS_PER_MILE), null, current.visibility)}
             />
-            <DetailChart
-              values={day(hourly?.visibility)} times={hourlyTimes} timezone={timezone}
-              color={ink(visInfo.color)} step={METERS_PER_MILE}
-              format={v => `${unitText('visibility', v, units)} ${unitSuffix('visibility', units)}`}
-            />
-            <DetailStats items={[
-              {
-                label: 'Lowest',
-                value: visLow ? `${unitText('visibility', visLow.v, units)} ${unitSuffix('visibility', units)} ${at(visLow.time)}` : null,
-                color: visLow ? getVisibilityInfo(visLow.v / METERS_PER_MILE).color : undefined,
-              },
-            ]} />
-            {visTimes.length > 0 && (
-              <div className="detail-section hour-section">
-                <div className="detail-section-label">Next {TIMELINE_HOURS} hours</div>
-                <div className="uv-timeline hour-grid">
-                {visTimes.map((time, i) => {
-                  const val  = visValues[i] ?? 0
-                  const info = getVisibilityInfo(val / METERS_PER_MILE)
-                  return (
-                    <div key={i} className="uv-timeline-item">
-                      <span className="uv-tl-time">{fmt(time, i)}</span>
-                      <span className="uv-tl-val uv-tl-val--sm" style={{ color: info.color }}>{unitText('visibility', val, units)}</span>
-                      <span className="uv-tl-lbl" style={{ color: info.color }}>{info.label}</span>
-                    </div>
-                  )
-                })}
-                </div>
-              </div>
-            )}
+            <Facts items={highLow(hourly?.visibility, v => formatVisibility(v, units), current.visibility)} />
           </>
         )
 
@@ -1005,40 +811,18 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
       case 'uv':
         return (
           <>
-            <div className="detail-section">
-              <DetailSummary
-                value={Math.round(uvCurrent)}
-                label={uv.label} color={uv.color}
-                note={getUVNote(uvCurrent)}
-              />
-              <DetailChart
-                values={day(hourly?.uv_index)} times={hourlyTimes} timezone={timezone}
-                color={ink(uv.color)} step={2} format={v => Math.round(v)}
-              />
-              <DetailStats items={[
-                {
-                  label: 'Peak next 24h',
-                  value: uvPeak ? `${Math.round(uvPeak.v)} ${at(uvPeak.time)}` : null,
-                  color: uvPeak ? getUVLabel(uvPeak.v).color : undefined,
-                },
-              ]} />
-              {uvDaytimeItems.length > 0 ? (
-                <div className="uv-timeline">
-                  {uvDaytimeItems.map((item, i) => {
-                    const uvInfo = getUVLabel(item.uv)
-                    return (
-                      <div key={i} className="uv-timeline-item">
-                        <span className="uv-tl-time">{i === 0 && isCurrentDaytime ? 'Now' : formatHour(item.time, timezone)}</span>
-                        <span className="uv-tl-val" style={{ color: uvInfo.color }}>{Math.round(item.uv)}</span>
-                        <span className="uv-tl-lbl" style={{ color: uvInfo.color }}>{uvInfo.label}</span>
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-                <div className="uv-no-exposure">No UV exposure right now</div>
-              )}
-            </div>
+            <Lead
+              text={uvIsDay[0] === 0 ? 'No UV right now.' : `UV index ${Math.round(uvCurrent)} right now.`}
+              note={uvIsDay[0] === 0 ? null : getUVNote(uvCurrent)}
+            />
+            <HourChart
+              title="UV index" max={11} format={v => String(Math.round(v))}
+              {...hours(hourly?.uv_index, getUVLabel)}
+            />
+            <Facts items={[
+              fact('Peak', uvPeak?.v > 0 ? uvPeak : null, v => String(Math.round(v))),
+              { label: '3 or higher', value: uvStrong ?? 'None' },
+            ]} />
           </>
         )
 
