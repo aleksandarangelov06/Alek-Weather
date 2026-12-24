@@ -837,7 +837,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         /** Prefix that turns a CAP identifier into the id the alerts feed uses. */
         private const val NOAA_ALERTS_BASE = "https://api.weather.gov/alerts/"
         internal const val NWS_USER_AGENT =
-            "AlekWeatherApp/1.0 (angelov6+alekweather@terpmail.umd.edu)"
+            "AlekWeatherApp/1.0 (+https://github.com/aleksandarangelov06/Alek-Weather)"
 
         /** What one WMO weather code means for the notification. */
         private data class Precip(val severity: Int, val label: String, val icon: Int)

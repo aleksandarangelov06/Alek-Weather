@@ -51,7 +51,7 @@ const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast'
 const AQI_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
 const NOAA_ALERTS_URL = 'https://api.weather.gov/alerts/active'
 const NWS_POINTS_URL = 'https://api.weather.gov/points'
-export const NWS_HEADERS = { 'User-Agent': 'AlekWeatherApp/1.0 (angelov6+alekweather@terpmail.umd.edu)' }
+export const NWS_HEADERS = { 'User-Agent': 'AlekWeatherApp/1.0 (+https://github.com/aleksandarangelov06/Alek-Weather)' }
 
 const OPEN_METEO_TIMEOUT_MS = 15000
 const AQI_TIMEOUT_MS = 10000

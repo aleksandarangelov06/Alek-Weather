@@ -1,4 +1,4 @@
-const NWS_HEADERS = { 'User-Agent': 'AlekWeatherApp/1.0 (angelov6+alekweather@terpmail.umd.edu)' }
+const NWS_HEADERS = { 'User-Agent': 'AlekWeatherApp/1.0 (+https://github.com/aleksandarangelov06/Alek-Weather)' }
 
 const MAX_ZONES = 60
 
