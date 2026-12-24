@@ -11,7 +11,7 @@ export const REMOVABLE_BLOCKS = ['today', 'totals']
 const HIDDEN_BLOCKS_KEY = 'alek-weather-hidden-blocks'
 // 'overview' was the Weather insight card, retired for the Briefing: dropped from saved layouts.
 const RETIRED_BLOCKS = ['overview']
-const DEFAULT_BLOCK_ORDER = ['today', 'nowcast', 'totals', 'hourly', 'daily', 'radar', 'details']
+const DEFAULT_BLOCK_ORDER = ['today', 'storm', 'nowcast', 'totals', 'hourly', 'daily', 'radar', 'details']
 const SHOW_TODAY_KEY = 'alek-weather-show-today'
 
 // The radar used to sit last, under Details. It now comes first of the two. Once, move it
@@ -96,7 +96,7 @@ export function useCardLayout() {
     })
   }
 
-  // The Details card's tiles, in the order set in Settings > Tiles > Details.
+  // The Details card's tiles, in the order set in Settings > Detail tiles.
   const [tileOrder, setTileOrder] = useState(loadTileOrder)
   const changeTileOrder = useCallback((next) => {
     setTileOrder(next)

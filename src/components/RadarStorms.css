@@ -1,0 +1,35 @@
+.leaflet-storms-pane {
+  pointer-events: none;
+  animation: radar-storms-in 0.25s ease-out;
+}
+
+.radar-storms {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.radar-storms path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The same shape under it, dark, so it reads over any color of rain. */
+.radar-storms path:first-child {
+  stroke: rgb(15 23 42 / 0.85);
+  stroke-width: 3.75;
+}
+
+@keyframes radar-storms-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaflet-storms-pane { animation: none; }
+}

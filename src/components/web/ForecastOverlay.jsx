@@ -74,7 +74,7 @@ export function ForecastOverlay({
               <PrecipTotals hourly={hourly} timezone={timezone} units={units} liveCode={liveCode} current={current} minutely={weather.minutely_15} radarClear={radarClear} />
             </div>
             <footer className="wh-foot">
-              <SourceNote current={current} minutely={weather.minutely_15} radarClear={radarClear} />
+              <SourceNote current={current} minutely={weather.minutely_15} radarClear={radarClear} conditions />
             </footer>
           </div>
         ),
@@ -89,6 +89,7 @@ export function ForecastOverlay({
         body: (
           <div className="wh wm-stack">
             <BriefingCard
+              liveCode={liveCode}
               hourly={hourly}
               daily={daily}
               current={current}

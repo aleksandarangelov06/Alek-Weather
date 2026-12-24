@@ -239,6 +239,11 @@
   font-family: var(--font);
 }
 
+/* Between whole zooms a tile can end partway through a pixel. Two half-covered edges don't add
+   up to a whole one, so the map showed through as a grid of thin lines. Leaflet has this rule
+   for its image tiles, but not for ones drawn on a canvas. */
+.leaflet-container canvas.leaflet-tile { mix-blend-mode: plus-lighter; }
+
 /* Smooth (not pixelated) scaling when radar tiles are upscaled past native zoom */
 .radar-tiles {
   image-rendering: auto;

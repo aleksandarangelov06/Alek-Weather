@@ -2,6 +2,8 @@
 // that one pops in where it sits, from half size with a small overshoot. Used by the launch
 // screen (useBootScreen.js) and by LoadingScreen, which share one layout.
 
+import { launchClock } from './bootStage'
+
 const POP_MS = 450
 const POP_DELAY_MS = 60     // a beat into the launch screen's fade, so the pop is seen
 const POP_EASE = 'cubic-bezier(0.34, 1.56, 0.64, 1)' // overshoots a touch, then settles
@@ -37,7 +39,7 @@ const FLY_MS = 600 // a little longer than the page takes to come in, so it land
 const SWAP_MS = 160
 const FLY_EASE = 'cubic-bezier(0.3, 0, 0.15, 1)'
 
-const LAUNCH_HOLD_MS = 140 // the launch screen is mostly gone before its icon sets off
+const LAUNCH_HOLD_MS = 140 // a browser's launch screen is mostly gone before its icon sets off
 const LAUNCH_ICON = 136, LAUNCH_BLOCK = 242 // the icon, and the icon with the text under it (.loading-cycle)
 
 // The falling drops and turning rays inside an icon, so a copy can carry on mid-motion.
@@ -46,6 +48,14 @@ const motionTimes = (el) => motions(el).map((a) => a.currentTime)
 function resumeMotion(el, times) {
   const list = motions(el)
   if (list.length === times.length) list.forEach((a, i) => { a.currentTime = times[i] })
+}
+
+/** Puts an icon's motion where the native launch screen's is, so one fades into the other in step. */
+export function joinLaunchMotion(el) {
+  const clock = el ? launchClock() : null
+  if (clock === null) return false
+  for (const a of motions(el)) a.currentTime = clock
+  return true
 }
 
 // A copy of the icon `el`, fixed where `rect` is. Same classes as the loading screen, so the
@@ -96,13 +106,14 @@ export function handOffLoadingIcon(el, { fly = false } = {}) {
 
 /**
  * The launch screen `boot` is lifting. The forecast's icon starts where the launch screen's
- * was, under it, then travels to its place in the current card. Returns how long that takes
- * in ms: 0 with no forecast on screen, when the page just comes in.
+ * was, under it, then travels to its place in the current card, once `gone` (a promise) says
+ * the launch screen has cleared, or shortly when there's none. Resolves when it has landed:
+ * at once with no forecast on screen, when the page just comes in.
  */
-export function flyLaunchIcon(boot) {
+export async function flyLaunchIcon(boot, gone = null) {
   const icon = document.querySelector(HERO_ICON)
   const parent = icon?.closest('.main-content')
-  if (!parent || typeof icon.animate !== 'function' || reducedMotion()) return 0
+  if (!parent || typeof icon.animate !== 'function' || reducedMotion()) return
   const page = boot.getBoundingClientRect()
   const from = {
     left: page.left + (page.width - LAUNCH_ICON) / 2,
@@ -112,11 +123,11 @@ export function flyLaunchIcon(boot) {
   }
   const { ghost, live } = makeGhost(icon, from)
   parent.appendChild(ghost)
-  resumeMotion(live, motionTimes(icon))
-  if (flyToHero(ghost, from, LAUNCH_HOLD_MS)) return LAUNCH_HOLD_MS + FLY_MS
+  if (!joinLaunchMotion(live)) resumeMotion(live, motionTimes(icon))
+  const flight = flyToHero(ghost, from, gone ? { gone } : { delay: LAUNCH_HOLD_MS })
+  if (flight) return flight
   ghost.remove()
   popHeroIcon()
-  return 0
 }
 
 function fadeOut(ghost) {
@@ -130,11 +141,22 @@ function fadeOut(ghost) {
   )
 }
 
-// False when the forecast's icon isn't on screen to fly to.
-function flyToHero(ghost, from, delay = 0) {
+/**
+ * Holds every other icon still, and whatever else on the page moves without end, so the one
+ * that's flying gets every frame. Returns what sets them going again.
+ */
+function calmPage(ghost) {
+  const others = (document.getAnimations?.() ?? []).filter((a) => a.playState === 'running'
+    && a.animationName && a.effect?.getTiming().iterations === Infinity && !ghost.contains(a.effect.target))
+  others.forEach((a) => a.pause())
+  return () => others.forEach((a) => { if (a.playState === 'paused') a.play() })
+}
+
+// Resolves when it has landed; null when the forecast's icon isn't on screen to fly to.
+function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
   const icon = document.querySelector(HERO_ICON)
   const to = icon?.getBoundingClientRect()
-  if (!to?.width || to.bottom <= 0 || to.top >= window.innerHeight) return false
+  if (!to?.width || to.bottom <= 0 || to.top >= window.innerHeight) return null
   // The page is still sliding in: aim for where the icon comes to rest, not where it is now.
   const page = icon.closest('.weather-left, .weather-right')
   const slide = page ? new DOMMatrix(getComputedStyle(page).transform) : new DOMMatrix()
@@ -146,8 +168,12 @@ function flyToHero(ghost, from, delay = 0) {
     [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) scale(${to.width / from.width})` }],
     { duration: FLY_MS, delay, easing: FLY_EASE, fill: 'both' },
   )
-  flight.finished.then(() => land(ghost, icon), () => {}).finally(() => { hidden.cancel(); ghost.remove() })
-  return true
+  const resume = calmPage(ghost)
+  if (gone) {
+    flight.pause()
+    gone.then(() => flight.play())
+  }
+  return flight.finished.then(() => { resume(); land(ghost, icon) }, resume).finally(() => { hidden.cancel(); ghost.remove() })
 }
 
 // The forecast's icon takes over from the one that flew in, exactly where that is.

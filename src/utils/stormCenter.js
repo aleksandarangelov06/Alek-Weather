@@ -129,7 +129,9 @@ function scoreHours({ weather, ranked, liveCode, start, count, live = true }) {
       ? Math.max(current.wind_gusts_10m, Number.isFinite(hourGust) ? hourGust : 0)
       : hourGust
     const pop = hourly.precipitation_probability?.[i]
-    let h = stormHour({ cape: hourly.cape?.[i], code, pop, gust, severe: severeNow && k === 0 })
+    // Dry now is dry, whatever chance the forecast gave this hour.
+    const dryNow = k === 0 && liveCode != null && precipTier(liveCode) === 0
+    let h = stormHour({ cape: hourly.cape?.[i], code, pop: dryNow ? 0 : pop, gust, severe: severeNow && k === 0 })
     const freezing = FREEZING_CODES.has(code)
     const snowy = !freezing && (SNOW_CODES.has(code) || snowAt(i) > 0)
     let snowPart = 0
@@ -431,7 +433,9 @@ export function stormOutlook({ weather, alerts, liveCode, start, count = OUTLOOK
     const o = describe(r)
     const wintry = o.kind === 'snow' || o.kind === 'ice'
     if (o.kind === 'thunder' && !o.thunder && o.peakPop < 40) continue
-    if (o.severity < (wintry ? 40 : 60)) continue
+    // Ordinary thunderstorms count once they're close: tonight's come before Thursday's snow.
+    const near = o.kind === 'thunder' && o.thunder && r.from < HAZARD_HOURS && o.peakPop >= 40
+    if (o.severity < (wintry ? 40 : 60) && !near) continue
     storm = o
     break
   }
@@ -471,9 +475,9 @@ export function stormPrecip({ hourly, toMs, start, end, now }) {
   return { rain: gauge(rain, RAIN_GAUGE_MIN), snow: gauge(snow, SNOW_GAUGE_MIN) }
 }
 
-const WET_RAIN = 0.005 // inches in an hour: enough to count as falling
-const WET_SNOW = 0.01
-const SPELL_GAP = 2
+export const WET_RAIN = 0.005 // inches in an hour: enough to count as falling
+export const WET_SNOW = 0.01
+export const SPELL_GAP = 2 // dry hours that still leave it one spell
 const SPELL_AHEAD = 12
 const SPELL_BACK = 24
 const SPELL_MAX = 48
@@ -506,7 +510,8 @@ export function precipSpell({ hourly, toMs, now }) {
   }
   const openEnded = !ended
 
-  return { start: toMs(times[from]) - HOUR_MS, end: toMs(times[to]), openEnded }
+  // `next`: when the first wet hour not over yet begins, which in a dry gap is when it starts again.
+  return { start: toMs(times[from]) - HOUR_MS, next: toMs(times[first]) - HOUR_MS, end: toMs(times[to]), openEnded }
 }
 
 // What to call a storm in the outlook.
@@ -515,7 +520,7 @@ export function outlookName(o) {
   switch (o.kind) {
     case 'ice': return s >= 60 ? 'Ice storm' : 'Freezing rain'
     case 'snow': return s >= 60 ? 'Winter storm' : 'Accumulating snow'
-    case 'thunder': return s >= 80 ? 'Severe storms' : 'Strong storms'
+    case 'thunder': return s >= 80 ? 'Severe storms' : s >= 60 ? 'Strong storms' : 'Thunderstorms'
     case 'wind': return s >= 80 ? 'Damaging winds' : 'High winds'
     default: return s >= 80 ? 'Flooding rain' : 'Heavy rain'
   }
@@ -605,7 +610,8 @@ export function stormCenterState({ weather, alerts, liveCode, start }) {
     const label = liveCode >= 95 ? 'Thunderstorm now'
       : freezingNow ? 'Freezing rain now'
       : SNOW_CODES.has(liveCode) && tier >= 3 ? 'Heavy snow now'
-      : underway ? `${outlookName(outlook)} under way`
+      // No thunder this minute, so it doesn't say there is: the reading may be light rain.
+      : underway ? `${outlookName(outlook)} ${outlook.kind === 'thunder' ? 'at times' : 'under way'}`
       : now?.kind === 'wind' ? 'Strong winds now'
       : SNOW_CODES.has(liveCode) ? 'Snow now'
       : tier >= 3 ? 'Heavy rain now'

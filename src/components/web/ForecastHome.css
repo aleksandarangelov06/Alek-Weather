@@ -44,10 +44,6 @@
   gap: 24px clamp(28px, 3vw, 48px);
 }
 .fh-falling:not(:has(> *)) { display: none; }
-/* The hour ahead gets the room; what's falling now is a summary beside it. */
-@media (min-width: 861px) {
-  .fh-falling:has(> .fh-fall + .card) { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); }
-}
 .web-page.wh.fh .fh-falling > .card {
   margin: 0;
   padding: 0;
@@ -56,31 +52,18 @@
   box-shadow: none;
   backdrop-filter: none;
 }
-/* With the amounts beside it, that it's falling is already said. */
-.fh-falling .fh-fall + .nowcast-card .nowcast-now { display: none; }
+/* The reading above already says that it's falling. */
+.fh-falling:has(> .fh-fall) .nowcast-now { display: none; }
 
-/* The words at the top and the amounts at the foot, level with the graph's two ends. */
+/* How much is down, under the graph: rain and snow side by side. */
 .fh-fall {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  align-items: end;
+  gap: 14px clamp(28px, 3vw, 48px);
   min-width: 0;
   color: var(--text-primary);
 }
-.fh-fall .section-label { margin: 0; }
-.fh-fall-now {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 14px 0 0;
-  font-size: 26px;
-  font-weight: 650;
-  line-height: 1.15;
-  letter-spacing: -0.4px;
-}
-.fh-fall-now svg { flex: none; color: var(--graph-line, var(--accent)); }
-.fh-fall-amounts { display: grid; gap: 14px; }
 .fh-fall-bar {
   height: 8px;
   margin-bottom: 10px;
@@ -129,9 +112,8 @@
 .fh .wh-temps { flex-direction: column; align-self: start; margin-top: 4px; }
 .fh .wh-now-aside { justify-self: stretch; width: auto; padding-top: 0; }
 
-/* Beside the rain graph there's height to fill: a larger reading, from the top. */
+/* Beside the rain graph there's height to fill: a larger reading, midway down it. */
 @media (min-width: 861px) {
-  .fh .wh-now-top:has(.fh-rain) { align-items: start; }
   .fh .wh-now-top:has(.fh-rain) .wh-now-main { grid-template-columns: auto; }
   .fh .wh-now-top:has(.fh-rain) .wh-reading { grid-row: auto; }
   .fh .wh-now-top:has(.fh-rain) .wh-reading-icon { font-size: clamp(84px, 7.2vw, 112px); }
@@ -190,16 +172,19 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
+/* What the totals count, once for both. */
+.fh-rain-rest { margin-left: -10px; font-size: 15px; color: var(--text-secondary); }
 .fh-rain-total svg { color: var(--rain); }
 .fh-rain-total.is-snow svg { color: var(--snow); }
-.fh-rain-plot { height: 154px; }
+.fh-rain-plot { height: 192px; }
 .fh-rain-plot svg { display: block; }
-.fh-rain-base { stroke: var(--web-line); }
+.fh-rain-base, .fh-rain-midnight { stroke: var(--web-line); }
 .fh-rain-bar { fill: var(--rain); opacity: 0.65; }
 .fh-rain-bar.is-snow { fill: var(--snow); }
 .fh-rain-bar.is-peak { opacity: 1; }
 .fh-rain-bar.is-slight { opacity: 0.3; }
 .fh-rain-hour { font-size: 12.5px; font-variant-numeric: tabular-nums; fill: var(--text-secondary); }
+.fh-rain-temp, .fh-rain-most { font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; fill: var(--text-primary); }
 
 .fh-lead {
   margin: 0;

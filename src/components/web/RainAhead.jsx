@@ -1,17 +1,19 @@
 import { CloudRain, Snowflake } from 'lucide-react'
 import { hourWet } from '../../utils/briefing'
 import { RAIN_GAUGE_MIN, SNOW_GAUGE_MIN } from '../../utils/stormCenter'
+import { liveRainRate } from '../../utils/rainRate'
 import { formatPrecip, snowText } from '../../utils/units'
+import { toTemp } from '../../utils/weatherCodes'
 import { useMeasure } from './chartUtils'
 import { buildHours } from './hoursData'
-import { currentHourIndex, hourLabel, weekdayLabel } from './webData'
+import { currentHourIndex, hourLabel, localNow, weekdayLabel } from './webData'
 
 const HOURS = 24
 const MAX_HOURS = 48
 const GAP = 6        // dry hours that end a storm running past the first day
-const BASE = 132
-const TALLEST = 128
-const H = 154
+const BASE = 150
+const TALLEST = 126 // leaves room over the tallest bar for its amount
+const H = 192
 const LABEL_GAP = 42 // the least room between two labels
 const TRACE = 0.005  // inches in an hour
 
@@ -31,10 +33,21 @@ function hoursAhead(weather, radarClear) {
   return all.slice(0, end)
 }
 
+// When rain turns to snow (or back) and stays that way; null when it never does, or keeps switching.
+function turnOf(likely) {
+  const wet = likely.filter((h) => h.amount >= TRACE)
+  const at = wet.findIndex((h) => isSnow(h) !== isSnow(wet[0]))
+  return at > 0 && wet.slice(at).every((h) => isSnow(h) === isSnow(wet[at])) ? wet[at] : null
+}
+
 /** The rain and snow on its way, beside the day in words: how much, when it starts and when it's heaviest. */
-export function RainAhead({ weather, units, radarClear }) {
-  const hours = hoursAhead(weather, radarClear)
-  if (!hours) return null
+export function RainAhead({ weather, unit, units, radarClear }) {
+  const ahead = hoursAhead(weather, radarClear)
+  if (!ahead) return null
+  // The bar for now stands as high as it's raining now, as the reading beside it says, not as
+  // high as the forecast had this hour.
+  const rate = liveRainRate({ current: weather.current, minutely: weather.minutely_15, radarClear, liveCode: ahead[0].code })
+  const hours = rate && !isSnow(ahead[0]) ? [{ ...ahead[0], amount: rate.inHr }, ...ahead.slice(1)] : ahead
   const likely = hours.filter((h) => h.likely)
   const peak = likely.reduce((a, h) => (h.amount > a.amount ? h : a))
   if (peak.amount < TRACE) return null
@@ -44,55 +57,60 @@ export function RainAhead({ weather, units, radarClear }) {
   const at = (h) => (h.k === 0 ? 'now'
     : `around ${day(h) === day(hours[0]) ? '' : `${weekdayLabel(day(h), timezone)} `}${hourLabel(h.time)}`)
   const noun = isSnow(peak) ? 'Snow' : 'Rain'
-  const rain = hours.reduce((s, h) => s + (isSnow(h) ? 0 : h.amount), 0)
-  const snow = hours.reduce((s, h) => s + h.snow, 0)
+  const turn = turnOf(likely)
+  const turns = turn && turn.k > peak.k ? `, turning to ${isSnow(turn) ? 'snow' : 'rain'} ${at(turn)}` : ''
+  // Still to come: of the hour under way, only the part that's left.
+  const left = (h) => (h.k === 0 ? 1 - +localNow(timezone).slice(14, 16) / 60 : 1)
+  const rain = ahead.reduce((s, h) => s + (isSnow(h) ? 0 : h.amount * left(h)), 0)
+  const snow = ahead.reduce((s, h) => s + h.snow * left(h), 0)
+  const showRain = rain >= RAIN_GAUGE_MIN
+  const showSnow = snow >= SNOW_GAUGE_MIN
 
   return (
     <figure className="fh-rain">
       <figcaption className="fh-rain-head">
-        <span className="fh-rain-title">{noun} heaviest {at(peak)}</span>
-        {/* The totals, whose icons are the bars' key. */}
+        <span className="fh-rain-title">{noun} heaviest {at(peak)}{turns}</span>
+        {/* The totals, which are the bars' key too. */}
         <span className="fh-rain-totals">
-          {rain >= RAIN_GAUGE_MIN && (
-            <span className="fh-rain-total"><CloudRain size={17} role="img" aria-label="Rain" />{formatPrecip(rain, units)}</span>
+          {showRain && (
+            <span className="fh-rain-total"><CloudRain size={17} aria-hidden="true" />Rain {formatPrecip(rain, units)}</span>
           )}
-          {snow >= SNOW_GAUGE_MIN && (
-            <span className="fh-rain-total is-snow"><Snowflake size={17} role="img" aria-label="Snow" />{snowText(snow, units)}</span>
+          {showSnow && (
+            <span className="fh-rain-total is-snow"><Snowflake size={17} aria-hidden="true" />Snow {snowText(snow, units)}</span>
           )}
+          {(showRain || showSnow) && <span className="fh-rain-rest">to come</span>}
         </span>
       </figcaption>
-      <RainBars hours={hours} first={likely[0]} peak={peak} timezone={timezone} />
+      <RainBars hours={hours} peak={peak} timezone={timezone} unit={unit} units={units} />
     </figure>
   )
 }
 
-function RainBars({ hours, first, peak, timezone }) {
+function RainBars({ hours, peak, timezone, unit, units }) {
   const [ref, width] = useMeasure()
   const step = width / hours.length
   const x = (h) => (h.k + 0.5) * step
   const barW = Math.min(22, step * 0.72)
 
-  // The start and the heaviest hour first, then now and each new day where there's room.
-  const labels = []
-  const add = (h, text, gap = LABEL_GAP) => {
-    const lx = Math.min(width - 20, Math.max(18, x(h)))
-    if (labels.every((l) => Math.abs(l.x - lx) >= gap)) labels.push({ time: h.time, x: lx, text })
-  }
-  add(first, first.k === 0 ? 'Now' : hourLabel(first.time))
-  add(peak, hourLabel(peak.time))
-  add(hours[0], 'Now')
-  const turn = hours.find((h) => h.likely && h.amount >= TRACE && isSnow(h) !== isSnow(first)) // rain to snow, or back
-  if (turn) add(turn, hourLabel(turn.time))
-  hours.forEach((h) => { if (h.k > 0 && h.time.slice(11, 13) === '00') add(h, weekdayLabel(h.time.slice(0, 10), timezone)) })
-  // Then the clock, every few hours.
-  const every = [3, 6, 12].find((n) => n * step >= LABEL_GAP + 6) ?? 12
-  hours.forEach((h) => { if (+h.time.slice(11, 13) % every === 0) add(h, hourLabel(h.time), Math.max(LABEL_GAP, every * step * 0.95)) })
+  // Now, then the clock at even steps. Midnight goes by the name of the day it starts.
+  const every = [3, 6, 12].find((n) => n * step >= LABEL_GAP) ?? 12
+  const edge = (px) => Math.min(width - 20, Math.max(20, px))
+  const labels = hours
+    .filter((h) => h.k === 0 || (+h.time.slice(11, 13) % every === 0 && x(h) - edge(x(hours[0])) >= LABEL_GAP))
+    .map((h) => ({
+      h, x: edge(x(h)),
+      text: h.k === 0 ? 'Now' : h.time.slice(11, 13) === '00' ? weekdayLabel(h.time.slice(0, 10), timezone) : hourLabel(h.time),
+    }))
+  const midnights = hours.filter((h) => h.k > 0 && h.time.slice(11, 13) === '00')
 
   return (
     <div ref={ref} className="fh-rain-plot">
       {width > 0 && (
         <svg width={width} height={H} aria-hidden="true">
           <line className="fh-rain-base" x1="0" x2={width} y1={BASE + 0.5} y2={BASE + 0.5} />
+          {midnights.map((h) => (
+            <line key={h.time} className="fh-rain-midnight" x1={h.k * step} x2={h.k * step} y1="0" y2={BASE} />
+          ))}
           {hours.map((h) => {
             if (h.amount < TRACE) return null
             const tall = Math.max(3, (Math.min(h.amount, peak.amount) / peak.amount) * TALLEST)
@@ -104,8 +122,14 @@ function RainBars({ hours, first, peak, timezone }) {
               />
             )
           })}
+          <text className="fh-rain-most" x={Math.min(width - 26, Math.max(26, x(peak)))} y={BASE - TALLEST - 8} textAnchor="middle">
+            {isSnow(peak) ? snowText(peak.snow, units) : formatPrecip(peak.amount, units)}
+          </text>
           {labels.map((l) => (
-            <text key={l.time} className="fh-rain-hour" x={l.x} y={BASE + 17} textAnchor="middle">{l.text}</text>
+            <g key={l.h.time} textAnchor="middle">
+              <text className="fh-rain-hour" x={l.x} y={BASE + 17}>{l.text}</text>
+              <text className="fh-rain-temp" x={l.x} y={BASE + 36}>{toTemp(l.h.temp, unit)}°</text>
+            </g>
           ))}
         </svg>
       )}

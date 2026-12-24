@@ -3,21 +3,8 @@ import { GaugeList } from './PrecipGauges'
 import { usePrecipSpell } from '../hooks/usePrecipSpell'
 import { RainIntensity } from './RainIntensity'
 import { liveRainRate } from '../utils/rainRate'
-import { timeLeft } from '../utils/spellText'
-import { fallsNow } from '../utils/weatherCodes'
-
-const DAY_MS = 24 * 3600 * 1000
-
-// "3 PM", or "Sat 3 PM" off today, in the place's own time. Tonight's midnight goes by name:
-// it's already tomorrow by the clock, and "Wed 12 AM" reads like a day away.
-function hourAt(ms, timezone) {
-  const d = new Date(ms)
-  const tz = timezone ? { timeZone: timezone } : {}
-  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...tz }).replace(':00 ', ' ')
-  if (time === '12 AM' && ms > Date.now() && ms - Date.now() <= DAY_MS) return 'midnight'
-  const day = (x) => x.toLocaleDateString('en-CA', tz)
-  return day(d) === day(new Date()) ? time : `${d.toLocaleDateString('en-US', { weekday: 'short', ...tz })} ${time}`
-}
+import { hourAt, timeLeft } from '../utils/spellText'
+import { fallsNow, precipTier } from '../utils/weatherCodes'
 
 export function PrecipTotals({ hourly, timezone, units, liveCode, current, minutely, radarClear }) {
   const found = usePrecipSpell(hourly, timezone)
@@ -27,12 +14,19 @@ export function PrecipTotals({ hourly, timezone, units, liveCode, current, minut
   const rate = precip.rain ? liveRainRate({ current, minutely, radarClear, liveCode }) : null
 
   const title = precip.rain && precip.snow ? 'Rain and snow' : precip.snow ? 'Snowfall' : 'Rainfall'
+  const falls = precip.rain && precip.snow ? 'rain or snow' : precip.snow ? 'snow' : 'rain'
   const until = spell.openEnded ? 'ends later' : `ends at about ${hourAt(spell.end, timezone)}`
   // Falling already, ahead of the hour the forecast has it starting: only the end is left to say.
   const early = clock < spell.start &&
     ((precip.rain && fallsNow('rain', liveCode)) || (precip.snow && fallsNow('snow', liveCode)))
+  // Dry within the spell: the current weather says so, and so should this. The amounts are only
+  // forecast, so the words can't say whether it stopped or never started.
+  const lull = clock >= spell.start && liveCode != null && precipTier(liveCode) === 0 && [precip.rain, precip.snow].some((g) => g?.frac < 1)
+  // One total has room beside it for the end, so the heading only needs the start.
+  const endBelow = !spell.openEnded && !(precip.rain && precip.snow)
   const when = early ? until.replace('ends', 'Ends')
-    : clock < spell.start ? `Starts ${hourAt(spell.start, timezone)}, ${until}`
+    : clock < spell.start ? `Starts ${hourAt(spell.start, timezone)}${endBelow ? '' : `, ${until}`}`
+    : lull ? (spell.next > clock ? `Next ${falls} around ${hourAt(spell.next, timezone)}` : `No ${falls} right now`)
     : `Since ${hourAt(spell.start, timezone)}, ${until}`
 
   return (
@@ -48,7 +42,8 @@ export function PrecipTotals({ hourly, timezone, units, liveCode, current, minut
       </div>
       <div className="precip-totals-row">
         <RainIntensity rate={rate} units={units} />
-        <GaugeList precip={precip} window={spell} clock={clock} units={units} liveCode={liveCode} lead={!rate} />
+        <GaugeList precip={precip} window={spell} clock={clock} units={units} liveCode={liveCode} lead={!rate}
+          lull={lull} ends={spell.openEnded ? null : `ends ${hourAt(spell.end, timezone)}`} />
       </div>
     </div>
   )

@@ -5,6 +5,7 @@ import { precipTier, SNOW_CODES } from './weatherCodes'
 import { gridBlocks } from './nwsGrid'
 
 const HOUR_MS = 3600000
+const SNOW_BELOW_F = 36 // warmer than this, snow isn't what's falling
 const EVEN = 0.5 // how much of a block goes evenly; the rest follows the model
 
 const amount = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
@@ -18,7 +19,7 @@ const amount = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
 export function layNwsAmounts(hourly, grid, keyOf) {
   const at = new Map(hourly.time.map((t, i) => [t, i]))
   const codes = hourly.weather_code
-  const lay = (field, series, fits) => {
+  const lay = (field, series, fits, fallback = null) => {
     const covered = new Set()
     const row = hourly[field]
     if (!row) return covered
@@ -28,7 +29,9 @@ export function layNwsAmounts(hourly, grid, keyOf) {
         .filter((i) => i != null && i + 1 < row.length)
       if (!all.length) continue
       const fit = codes ? all.filter((i) => fits(codes[i])) : []
-      const share = fit.length ? fit : all
+      // No hour named for it: the ones that could have it, if any.
+      const could = fit.length || !fallback ? fit : all.filter(fallback)
+      const share = could.length ? could : all
       const sum = share.reduce((s, i) => s + amount(model[i + 1]), 0)
       const total = value * (all.length / hours)
       for (const i of all) { row[i + 1] = 0; covered.add(i) }
@@ -41,6 +44,7 @@ export function layNwsAmounts(hourly, grid, keyOf) {
   }
   return {
     rain: lay('precipitation', grid.quantitativePrecipitation, (c) => precipTier(c) > 0),
-    snow: lay('snowfall', grid.snowfallAmount, (c) => SNOW_CODES.has(c)),
+    snow: lay('snowfall', grid.snowfallAmount, (c) => SNOW_CODES.has(c),
+      (i) => hourly.temperature_2m?.[i] <= SNOW_BELOW_F),
   }
 }

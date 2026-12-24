@@ -2,6 +2,7 @@ import { loadForecast } from './useWeather'
 import { radarEnhancedOn, radarSensitivity } from './useRadarPrecip'
 import { liveWeatherCode } from '../utils/weatherCodes'
 import { weatherHeadline } from '../utils/headline'
+import { AUTO_SOURCE, readingSource, savedSource } from '../utils/forecastSource'
 
 const TTL = 10 * 60 * 1000
 
@@ -55,7 +56,8 @@ export function placeKey(place) {
   return `${place.latitude.toFixed(2)},${place.longitude.toFixed(2)}`
 }
 
-const cacheKey = (place) => `${placeKey(place)}|${radarEnhancedOn() ? `radar-${radarSensitivity()}` : 'model'}`
+const cacheKey = (place, source = savedSource()) =>
+  `${placeKey(place)}|${radarEnhancedOn() ? `radar-${radarSensitivity()}` : 'model'}${source === AUTO_SOURCE ? '' : `|${source}`}`
 
 // The cached reading for `place` if it is still fresh, else null.
 export function freshConditions(place) {
@@ -79,7 +81,7 @@ function conditionsOf(place, data) {
 
 export function rememberConditions(place, data, at) {
   if (!place || !data?.current) return
-  store(cacheKey(place), conditionsOf(place, data), at)
+  store(cacheKey(place, readingSource(data)), conditionsOf(place, data), at)
 }
 
 export function loadConditions(place, { urgent = false } = {}) {

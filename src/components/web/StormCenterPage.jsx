@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
+import { alertIcon } from '../alertIcon'
 import { AlertModal } from '../WeatherAlerts'
 import { StormCrawl } from '../storm/StormCrawl'
 import { StormGlance } from '../storm/StormGlance'
@@ -10,13 +11,16 @@ import { stormIntroDue } from '../storm/stormIntroOnce'
 import { StormMark } from '../storm/StormMark'
 import { StormRoads } from '../storm/StormRoads'
 import { StormSky } from '../storm/StormSky'
+import { StormSoFar } from '../storm/StormSoFar'
 import { StormTowns } from '../storm/StormTowns'
 import { activeAlerts, eventSign, sortAlerts } from '../../utils/stormCenter'
 import { resolveStyle } from '../../utils/alertStyle'
+import { alertEnd } from '../../utils/alertTime'
 import { briefCountdown, briefHead, clock, dayWord, holdUnits, isWindKind, leadWords, stormBrief, whenWords } from '../../utils/stormBrief'
 import { stormNow } from '../../utils/stormNow'
 import { rateWords, stormScene } from '../../utils/stormScene'
 import { rangeText, stormSentence } from '../../utils/stormSentence'
+import { stormSpan } from '../../utils/stormSpan'
 import { stormSteps } from '../../utils/stormSteps'
 import { stormTravel, travelLead } from '../../utils/stormTravel'
 import { alertAgency } from '../../utils/worldAlerts'
@@ -65,7 +69,7 @@ function alertTime(iso, timezone) {
 
 function alertWhen(p, timezone, now) {
   const startIso = p.onset ?? p.effective
-  const end = alertTime(p.ends ?? p.expires, timezone)
+  const end = alertTime(alertEnd(p), timezone)
   const start = +new Date(startIso ?? NaN) > now ? alertTime(startIso, timezone) : null
   if (start) return end ? `${start} to ${end}` : `Starts ${start}`
   return end ? `Until ${end}` : 'In effect now'
@@ -180,14 +184,17 @@ function Alerts({ alerts, timezone, now, animate, onRead }) {
       </button>
       {many && open && (
         <ul id={id} aria-label="Alerts in effect">
-          {alerts.map((a) => (
-            <li key={a.id}>
-              <button type="button" style={color(a)} onClick={() => onRead(a.id)}>
-                <span><b>{a.properties.event}</b><small>{alertWhen(a.properties, timezone, now)}</small></span>
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
+          {alerts.map((a) => {
+            const Icon = alertIcon(a.properties.event)
+            return (
+              <li key={a.id}>
+                <button type="button" style={color(a)} onClick={() => onRead(a.id)}>
+                  <i className={TIER(a.properties.event) === 'warning' ? 'is-warning' : undefined} aria-hidden="true"><Icon size={17} /></i>
+                  <span><b>{a.properties.event}</b><small>{alertWhen(a.properties, timezone, now)}</small></span>
+                </button>
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>
@@ -411,6 +418,13 @@ export function StormCenterPage({
     </Card>
   )
   const safety = steps && <Steps steps={steps}>{radar}</Steps>
+  // Only once it's under way: before that there's nothing down and no time gone.
+  const span = live ? stormSpan(brief) : null
+  const soFar = span && nowIso >= span.from && (
+    <Card id="sofar" label="The storm so far">
+      <StormSoFar brief={brief} span={span} nowIso={nowIso} units={units} rate={brief.kind === 'snow' ? outside.snow : outside.rain} animate={animate} />
+    </Card>
+  )
   const glance = brief && (
     <Card id="glance" label="The storm at a glance">
       <StormGlance brief={brief} nowIso={nowIso}><p>{story(brief, units, nowIso)}</p></StormGlance>
@@ -426,6 +440,7 @@ export function StormCenterPage({
   const sections = [
     { id: 'steps', label: 'What to do', card: safety },
     { id: 'graph', label: 'Hour by hour', card: graph },
+    { id: 'sofar', label: 'So far', card: soFar },
     { id: 'glance', label: 'Timing', card: glance },
     { id: 'travel', label: 'Travel', card: roads },
     { id: 'map', label: 'Nearby', card: towns },
@@ -454,7 +469,7 @@ export function StormCenterPage({
       {mobile ? (
         <div className={`sc sc--mobile${brief ? '' : ' is-calm'}${graph ? ' has-graph' : ''}${safety ? ' has-steps' : ''}`}>
           {hero}
-          {brief ? <div ref={under} className="sc-under">{graph}{safety}{glance}{roads}{towns}{foot}</div> : foot}
+          {brief ? <div ref={under} className="sc-under">{graph}{safety}{soFar}{glance}{roads}{towns}{foot}</div> : foot}
         </div>
       ) : (
         <div className={`web-page sc sc--desk${brief ? '' : ' is-calm'}`}>

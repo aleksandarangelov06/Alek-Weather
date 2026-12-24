@@ -46,14 +46,23 @@ export const UNIT_GROUPS = {
 
 export const UNIT_GROUP_KEYS = Object.keys(UNIT_GROUPS)
 
-export const UNIT_SYSTEMS = {
-  F: { wind: 'mph', pressure: 'inHg', visibility: 'mi', precip: 'in' },
-  C: { wind: 'kmh', pressure: 'hPa', visibility: 'km', precip: 'mm' },
-}
-
 export const DEFAULT_UNITS = Object.fromEntries(
   UNIT_GROUP_KEYS.map((g) => [g, UNIT_GROUPS[g].fallback]),
 )
+
+// Everything at once, the temperature with it, for the Imperial/Metric switch.
+export const UNIT_SYSTEMS = {
+  imperial: { temp: 'F', wind: 'mph', pressure: 'inHg', visibility: 'mi', precip: 'in' },
+  metric: { temp: 'C', wind: 'kmh', pressure: 'hPa', visibility: 'km', precip: 'mm' },
+}
+
+/** 'imperial' or 'metric' when every unit is that system's, null for a mix. */
+export function unitSystemOf(temp, units) {
+  return Object.keys(UNIT_SYSTEMS).find((id) => {
+    const system = UNIT_SYSTEMS[id]
+    return system.temp === temp && UNIT_GROUP_KEYS.every((g) => system[g] === units?.[g])
+  }) ?? null
+}
 
 export function loadUnits() {
   const out = { ...DEFAULT_UNITS }
@@ -102,6 +111,14 @@ export const formatPrecip     = (inches, units, fallback) => formatUnit('precip'
 
 export const snowText = (inches, units) =>
   units?.precip === 'mm' ? `${(inches * 2.54).toFixed(1)} cm` : `${inches.toFixed(1)} in`
+
+/** A forecast amount no finer than a forecast can be: "86.6 mm" is "87 mm", "3.41 in" is "3.4 in". */
+export function roughAmount(text) {
+  const [number, unit] = text.split(' ')
+  const v = Number(number)
+  if (v >= 10) return `${Math.round(v)} ${unit}`
+  return unit === 'in' && v >= 1 ? `${v.toFixed(1)} ${unit}` : text
+}
 
 export function formatUnitDelta(group, canonicalDelta, units) {
   if (canonicalDelta == null || !Number.isFinite(canonicalDelta)) return null

@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import { stormLevel } from '../../utils/stormRisk'
 import { phaseAt, spanStatus, SPAN_NAMES, stormSpan } from '../../utils/stormSpan'
 import { clock, dayWord, holdUnits, spanWords, whenWords } from '../../utils/stormBrief'
@@ -15,7 +14,7 @@ function layers({ levels, open }, kinds) {
   const n = levels.length
   return kinds.map((kind, k) => {
     const under = new Set(kinds.slice(k)) // the first kind lies on top of the rest
-    const y = levels.map((h) => 100 - (100 - TOP) * h.height * h.kinds.reduce((s, v) => s + (under.has(v) ? h.parts[v] : 0), 0))
+    const y = levels.map((h) => 100 - (100 - TOP) * h.drawn * h.kinds.reduce((s, v) => s + (under.has(v) ? h.parts[v] : 0), 0))
     const line = curve([[0, 100], ...y.map((v, i) => [((i + 0.5) / n) * 100, v]), [100, open ? y[n - 1] : 100]])
     return { kind, d: `${line}V100H0Z` }
   })
@@ -23,7 +22,6 @@ function layers({ levels, open }, kinds) {
 
 // The storm as one swell, drawn as the graph is: what falls, how hard, and how much of it is over.
 function StormSwell({ span, phase, past, nowIso }) {
-  const id = useId()
   const [ref, width] = useMeasure()
   const { from, to, open, mixes, levels, phases } = span
   const share = (iso) => Math.min(1, Math.max(0, (at(iso) - at(from)) / (at(to) - at(from))))
@@ -47,13 +45,7 @@ function StormSwell({ span, phase, past, nowIso }) {
           {levels.length > 0 ? (
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               {layers(span, kinds).map(({ kind, d }) => (
-                <g key={kind} data-kind={kind}>
-                  <linearGradient id={`${id}${kind}`} x1="0" y1="100" x2="0" y2="0" gradientUnits="userSpaceOnUse">
-                    <stop offset="0" stopColor="var(--foot)" />
-                    <stop offset="0.9" stopColor="var(--kind)" />
-                  </linearGradient>
-                  <path d={d} fill={`url(#${id}${kind})`} />
-                </g>
+                <path key={kind} data-kind={kind} d={d} fill="var(--kind)" />
               ))}
             </svg>
           ) : <i className="sc-swell-flat" />}

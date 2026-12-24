@@ -20,7 +20,7 @@ const said = (b, at) => {
 
 describe('stormCardWords', () => {
   it('says when it starts and when it is worst before it gets here', () => {
-    expect(said(storm({ phase: 'ahead' }), 15)).toEqual(['Thunderstorms start around 8 PM tonight', 'Worst around 11 PM'])
+    expect(said(storm({ phase: 'ahead' }), 15)).toEqual(['Thunderstorms start around 8 PM', 'Worst around 11 PM'])
   })
 
   it('follows the storm through its worst to its end', () => {
@@ -40,11 +40,11 @@ describe('stormCardWords', () => {
       time: iso(15 + k), rain: k < 2 || k > 37 ? 0 : k === 26 ? 0.6 : 0.2, snow: 0, gust: 10, thunder: false, freezing: false,
     }))
     const b = storm({ phase: 'ahead', kind: 'rain', onset: iso(17), end: iso(52), ease: iso(48), worst: { from: iso(22), to: iso(46) }, hours: wet, peak: wet[26] })
-    expect(said(b, 11)).toEqual(['Heavy rain starts around 5 PM today', 'Heaviest around 4 PM Tue'])
+    expect(said(b, 11)).toEqual(['Heavy rain starts around 5 PM', 'Heaviest around 4 PM Tue'])
     const now = { ...b, phase: 'now' }
     expect(said(now, 40)[0]).toBe('At its heaviest now')
     // Past the hardest hour, with hours of it still to come.
-    expect(said(now, 43)[0]).toBe('Heavy rain until about 12 AM Wednesday')
+    expect(said(now, 43)[0]).toBe('Heavy rain until about midnight')
   })
 
   it('never says a storm is easing under a warning for right here', () => {

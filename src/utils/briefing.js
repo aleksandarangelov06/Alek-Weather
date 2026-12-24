@@ -1,7 +1,7 @@
 // The Briefing card's words: which day it covers, a headline about what's different, what
 // to wear, and the morning, afternoon and evening. Pure, so it can be tested
 // (briefing.test.js); BriefingCard.jsx draws it.
-import { RAIN_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
+import { hourlyAsNow, RAIN_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 
 const FREEZING_CODES = new Set([56, 57, 66, 67])
 const FOG_CODES = new Set([45, 48])
@@ -10,6 +10,8 @@ const DRIZZLE_CODES = new Set([51, 53, 55])
 
 /** A wet hour counts as likely at this chance, and as possible at MAYBE_POP. */
 const SURE_POP = 40
+/** What an hour needs before rain is said to be likely around it, as on the rain card. */
+const START_POP = 60
 const MAYBE_POP = 20
 
 /** Hours [from, to) of each part of the day, local to the place. */
@@ -256,14 +258,14 @@ const WET_NOUN = { storm: 'Storms', ice: 'Freezing rain', snow: 'Snow', rain: 'R
 const MAYBE_NOUN = { storm: 'storms', ice: 'freezing rain', snow: 'snow', rain: 'rain', showers: 'showers', drizzle: 'drizzle' }
 
 /** Rain that turns to snow, or the other way: "Rain until 7 AM, then snow from 1 to 6 PM." */
-function changeStory(hourly, [a, b], start, end) {
+function changeStory(hourly, [a, b], start, end, slack = 1) {
   const times = hourly.time
   const noun = (run) => WET_NOUN[worstKind(run.hours.map(x => x.w))]
   const a0 = a.hours[0].i, a1 = a.hours.at(-1).i
   const b0 = b.hours[0].i, b1 = b.hours.at(-1).i
   const joined = b0 - a1 <= 2
   const aEnd = joined ? hourLabel(times[b0]) : hourAfter(times, a1)
-  const lead = a0 <= start + 1 ? `until ${aEnd}` : `from ${rangeText(hourLabel(times[a0]), aEnd)}`
+  const lead = a0 <= start + slack ? `until ${aEnd}` : `from ${rangeText(hourLabel(times[a0]), aEnd)}`
   const toEnd = b1 >= end - 1
   const when = joined ? (toEnd ? '' : ` until ${hourAfter(times, b1)}`)
     : toEnd ? ` after ${hourLabel(times[b0])}`
@@ -272,8 +274,10 @@ function changeStory(hourly, [a, b], start, end) {
 }
 
 /** When precipitation comes and goes, in one sentence; null on a dry day. `wholeDay` when it
-    covers a day from its start, so a dry morning is worth naming. */
-function precipStory(hourly, idx, partList, day, underway, throughout = underway ? 'for the rest of the day' : 'most of the day', wholeDay = false) {
+    covers a day from its start, so a dry morning is worth naming. `slack`: how many hours in it
+    can start and still count as falling now; 0 when the first hour is known, not forecast.
+    `startSaid`: the rain card above already says when it starts. */
+function precipStory(hourly, idx, partList, day, underway, throughout = underway ? 'for the rest of the day' : 'most of the day', wholeDay = false, slack = 1, startSaid = false) {
   const times = hourly.time
   const wet = idx.map(i => ({ i, w: hourWet(hourly, i) }))
   const sure = wet.filter(x => x.w?.sure)
@@ -286,21 +290,30 @@ function precipStory(hourly, idx, partList, day, underway, throughout = underway
       if (runs.at(-1)?.snow === snow) runs.at(-1).hours.push(x)
       else runs.push({ snow, hours: [x] })
     }
-    if (runs.length === 2) return changeStory(hourly, runs, start, end)
+    if (runs.length === 2) return changeStory(hourly, runs, start, end, slack)
     const noun = runs.length > 2
       ? `${WET_NOUN[worstKind(sure.filter(x => x.w.kind !== 'snow').map(x => x.w))]} and snow`
       : WET_NOUN[worstKind(sure.map(x => x.w))]
-    const first = sure[0].i, last = sure[sure.length - 1].i
+    let first = sure[0].i, last = sure[sure.length - 1].i
+    // A storm's less likely hours count too: the chip and the Storm Center time it by them all.
+    const stormy = (i) => wet.some(x => x.i === i && x.w?.kind === 'storm')
+    if (stormy(first)) while (stormy(first - 1)) first--
+    if (stormy(last)) while (stormy(last + 1)) last++
     const span = last - first + 1
     const scattered = span >= 4 && sure.length < span * 0.6
     const lead = scattered ? `${noun} on and off` : noun
     if (sure.length >= idx.length * 0.8) {
-      return `${noun} ${throughout}.`
+      // Dry now, with a wet day ahead: when it starts matters most.
+      if (day !== 'today' || startSaid || first <= start + slack) return `${noun} ${throughout}.`
+      const likely = sure.find(x => hourly.precipitation_probability?.[x.i] >= START_POP)?.i
+      const near = likely != null && likely - first <= 3
+      const from = hourLabel(times[near ? likely : first])
+      return `${noun} ${near ? 'likely around' : 'after'} ${from}, then ${throughout === 'tonight' ? 'through the night' : throughout}.`
     }
     // Only dry if there isn't even a chance on that side.
     const dryAfter = !wet.some(x => x.w && x.i > last)
     const dryBefore = !wet.some(x => x.w && x.i < first)
-    if (first <= start + 1) return `${lead} until ${hourAfter(times, last)}${dryAfter ? ', then dry' : ''}.`
+    if (first <= start + slack) return `${lead} until ${hourAfter(times, last)}${dryAfter ? ', then dry' : ''}.`
     if (last >= end - 1) {
       const at = hourLabel(times[first])
       return wholeDay && dryBefore ? `Dry until ${at}, then ${lowerFirst(lead)}.` : `${lead} after ${at}.`
@@ -401,7 +414,7 @@ function nowStory({ hourly, idx, current, wetLine, nowHour, thenF, fmt }) {
   // Already falling: how long, then only what the wind or the chill adds to it.
   if (wetNow) return [wetLine, windNow || feelsOff ? `${words}${feels}.` : change()].filter(Boolean).join(' ')
   // "For now" only when the rain has a start still to come.
-  if (wetLine) return `${wetLine} ${words}${feels || (/ (after|from) /.test(wetLine) ? ' for now' : '')}.`
+  if (wetLine) return `${wetLine} ${words}${feels || (/ (after|from|around) /.test(wetLine) ? ' for now' : '')}.`
 
   const line = `${words}${night ? ' tonight' : ''}${feels}`
   const next = change()
@@ -540,12 +553,15 @@ export function outfitPlan({ hourly, dateStr, fromHour = 0, live = false }) {
  * @param hazards dayHazards() for the same day, for the watch-out lines
  * @param heads   dayHeadsUp() for the same day: when a chip says how unusual the temperature
  *                is, the headline leaves out how it compares
+ * @param liveCode the weather now, where it's known: it speaks for the hour under way
+ * @param startSaid whether the rain card is showing above, which says when rain starts
  */
 export function buildBriefing({
-  hourly, daily, yesterday, current, todayStr, nowHour, day, hazards = [], heads = [],
+  hourly: forecast, daily, yesterday, current, todayStr, nowHour, day, hazards = [], heads = [], liveCode = null, startSaid = false,
   fmt = (f) => `${Math.round(f)}°`,
 }) {
-  if (!hourly?.time?.length || !todayStr) return null
+  if (!forecast?.time?.length || !todayStr) return null
+  const hourly = hourlyAsNow(forecast, forecast.time.indexOf(`${todayStr}T${String(nowHour).padStart(2, '0')}:00`), liveCode)
   const dateStr = day === 'tomorrow' ? addDays(todayStr, 1) : todayStr
   const dayIdx = daily?.time?.indexOf(dateStr) ?? -1
   const live = day === 'today'
@@ -564,9 +580,13 @@ export function buildBriefing({
 
   // ── Headline ──
   // Up before dawn, the rain falling now counts too.
-  const wetIdx = live && nowHour < PARTS[0].from ? indicesFor(hourly, dateStr, nowHour, to) : idx
+  // By evening it runs on to the morning: a storm after midnight is still tonight's.
+  const wetIdx = !live ? idx
+    : nowHour < PARTS[0].from ? indicesFor(hourly, dateStr, nowHour, to)
+    : nowHour >= PARTS[2].from ? [...indicesFor(hourly, dateStr, nowHour, 24), ...indicesFor(hourly, addDays(dateStr, 1), 0, PARTS[0].from)]
+    : idx
   const wetLine = precipStory(hourly, wetIdx, partList, day, live && nowHour > PARTS[0].from,
-    live && nowHour >= PARTS[2].from ? 'tonight' : undefined, !live || nowHour < PARTS[0].from)
+    live && nowHour >= PARTS[2].from ? 'tonight' : undefined, !live || nowHour < PARTS[0].from, live && liveCode != null ? 0 : 1, startSaid)
   const highD = dayIdx === -1 ? null : daily.temperature_2m_max?.[dayIdx]
   const refHigh = live ? yesterday?.max : dayIdx > 0 ? daily.temperature_2m_max?.[dayIdx - 1] : null
   const diffF = highD != null && refHigh != null ? highD - refHigh : null
@@ -629,7 +649,7 @@ export function buildBriefing({
     } else if (evening && colder && rank(colder) - rank(base) >= 2) {
       then = { when: 'evening', text: colder.text, item: colder.item }
     }
-    const wets = idx.map(i => hourWet(hourly, i)).filter(Boolean)
+    const wets = wetIdx.map(i => hourWet(hourly, i)).filter(Boolean)
     const sure = wets.filter(w => w.sure)
     const kind = worstKind(sure.length ? sure : wets)
     let accessory = null

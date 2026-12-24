@@ -288,6 +288,9 @@ object NotifyLogic {
     /** While a notice is up and the rain hasn't begun, look again this often. */
     const val SOON_RECHECK_MIN = 15L
 
+    /** This long after the rain was due, a notice about it leaves the tray. */
+    const val SOON_STALE_MIN = 60L
+
     /** What is falling, mildest first. */
     enum class Kind(val title: String) {
         RAIN("Rain"), SNOW("Snow"), ICE("Freezing Rain"), STORM("Thunderstorms");

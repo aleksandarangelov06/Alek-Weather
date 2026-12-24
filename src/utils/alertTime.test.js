@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alertClock, alertUntil } from './alertTime'
+import { alertClock, alertEnd, alertUntil } from './alertTime'
 
 const NOW = Date.parse('2026-12-23T04:19:00Z') // 10:19 PM on the 22nd in Missouri
 const read = (iso, tz) => { const c = alertClock(iso, tz, NOW); return [c.day, c.time].filter(Boolean).join(' ') }
@@ -39,5 +39,20 @@ describe('alertUntil', () => {
     expect(until('2026-12-22T22:45:00-06:00')).toBe('Until 10:45 PM · 26 min left')
     expect(until('2026-12-22T22:10:00-06:00')).toBe('Ending now')
     expect(until(null)).toBeNull()
+  })
+  it("says when one that hasn't begun starts", () => {
+    const from = (start, end) => alertUntil(end, undefined, NOW, start)
+    expect(from('2026-12-22T23:00:00-06:00', '2026-12-23T11:00:00-06:00')).toBe('11 PM to Wed 11 AM')
+    expect(from('2026-12-23T16:00:00-06:00', null)).toBe('Starts Wed 4 PM')
+    expect(from('2026-12-22T20:00:00-06:00', '2026-12-23T11:00:00-06:00')).toBe('Until Wed 11 AM')
+  })
+})
+
+describe('alertEnd', () => {
+  it("doesn't take the message's expiry for the end of an alert that hasn't begun by then", () => {
+    const onset = '2026-12-25T23:45:00-05:00'
+    expect(alertEnd({ onset, ends: null, expires: '2026-12-24T15:00:00-05:00' })).toBeNull()
+    expect(alertEnd({ onset, ends: '2026-12-27T01:00:00-05:00', expires: '2026-12-24T15:00:00-05:00' })).toBe('2026-12-27T01:00:00-05:00')
+    expect(alertEnd({ expires: '2026-12-24T15:00:00-05:00' })).toBe('2026-12-24T15:00:00-05:00')
   })
 })

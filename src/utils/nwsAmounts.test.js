@@ -37,6 +37,13 @@ describe('layNwsAmounts', () => {
     expect(sum(h.precipitation)).toBeCloseTo(0.5)
   })
 
+  it('puts snow no hour is labeled for in the ones cold enough', () => {
+    const h = hourly({ weather_code: Array(13).fill(61), temperature_2m: [41, 40, 39, 36, 34, 33, 33, 33, 33, 33, 33, 33, 33] })
+    layNwsAmounts(h, { snowfallAmount: series(block(0, 6, 25.4)) }, keyOf)
+    expect(h.snowfall.slice(1, 4)).toEqual([0, 0, 0])
+    expect(sum(h.snowfall.slice(4, 7))).toBeCloseTo(1)
+  })
+
   it('leaves the model alone where the grid has nothing', () => {
     const h = hourly({ snowfall: Array(13).fill(0.2) })
     expect(layNwsAmounts(h, {}, keyOf).snow.size).toBe(0)

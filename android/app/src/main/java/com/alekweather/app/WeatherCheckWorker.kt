@@ -31,6 +31,11 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
     override fun doWork(): Result = synchronized(LOCK) { check() }
 
     private fun check(): Result {
+        // Before the rest: a countdown has to stop even if notifications were just turned off.
+        if (inputData.getString(KEY_MODE) == MODE_DUE) {
+            WeatherNotifier.endCountdown(applicationContext, SOON_TAG, early = false, keepMin = NotifyLogic.SOON_STALE_MIN)
+            return Result.success()
+        }
         val store = NotifyStore(applicationContext)
         if (!store.enabled) return Result.success()
         // The grant can be revoked from system settings while the app is closed.
@@ -437,6 +442,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val soon = NotifyLogic.soonRain(slots, now)
         if (soon == null) {
             if (NotifyLogic.soonFizzled(slots, now)) withdraw(store, SOON_TAG)
+            // It came early, or there's no longer a start to count down to.
+            else WeatherNotifier.endCountdown(applicationContext, SOON_TAG, early = true, keepMin = NotifyLogic.SOON_STALE_MIN)
             return
         }
         if (!NotifyLogic.soonMeets(soon, store.rainLevel)) return
@@ -460,6 +467,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             return
         }
 
+        val startsAt = soon.start.atZone(zone).toInstant().toEpochMilli()
         WeatherNotifier.post(
             applicationContext,
             SOON_TAG,
@@ -469,7 +477,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             if (soon.kind == NotifyLogic.Kind.SNOW) R.drawable.ic_note_snow else R.drawable.ic_note_soon,
             open = openTarget("soon", lat, lon),
             // Old news an hour after it should have started.
-            endsAt = soon.start.plusHours(1).atZone(zone).toInstant().toEpochMilli(),
+            endsAt = startsAt + NotifyLogic.SOON_STALE_MIN * 60_000L,
+            countdownTo = startsAt,
             silent = !news,
             place = store.notifyPlaceName,
             picture = RainGraph.draw(
@@ -481,6 +490,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         if (spell != null) WeatherNotifier.cancel(applicationContext, RAIN_TAG)
         store.setWithdrawn(SOON_TAG, false)
         store.soonStart = soon.start
+        planDue(applicationContext, startsAt)
         recheckSoon(soon, fromSoonRun)
     }
 
@@ -887,10 +897,12 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         private const val ONE_SHOT_WORK = "weather-check-now"
         private const val SUMMARY_WORK = "weather-summary"
         private const val SOON_WORK = "weather-soon"
+        private const val DUE_WORK = "weather-soon-due"
 
         private const val KEY_MODE = "mode"
         private const val MODE_SUMMARY = "summary"
         private const val MODE_SOON = "soon"
+        private const val MODE_DUE = "due"
         private const val MODE_HOURLY = "hourly"
         private const val MODE_ALERTS = "alerts"
 
@@ -957,6 +969,15 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
                 if (fromSoonRun) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
                 request,
             )
+        }
+
+        /** A run at [startsAt] (epoch millis) that stops the notice's countdown. Works offline. */
+        private fun planDue(context: Context, startsAt: Long) {
+            val request = OneTimeWorkRequestBuilder<WeatherCheckWorker>()
+                .setInitialDelay((startsAt - System.currentTimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
+                .setInputData(workDataOf(KEY_MODE to MODE_DUE))
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(DUE_WORK, ExistingWorkPolicy.REPLACE, request)
         }
 
         /**

@@ -63,7 +63,7 @@ export function StormSheet({ tint, onClose, ...pageProps }) {
       <p className="chunk-error-text">The Storm Center couldn&apos;t load.</p>
       <div className="chunk-error-actions">
         <RetryButton retry={retry} attempts={attempts} />
-        <button type="button" className="chunk-error-btn chunk-error-btn--secondary" onClick={onClose}>Close</button>
+        <button type="button" className="chunk-error-btn" onClick={onClose}>Close</button>
       </div>
     </div>
   )

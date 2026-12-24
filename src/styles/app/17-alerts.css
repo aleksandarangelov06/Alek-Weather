@@ -25,7 +25,7 @@
 .alerts-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .alert-row-wrap {
@@ -34,19 +34,24 @@
   gap: 6px;
 }
 
+/* The briefing chips' surface (22-redesign.css): a see-through wash, with the color kept to a
+   round spot behind the icon. */
 .alert-row {
   --alert-color: var(--text-secondary);
-  /* For the connected-layout tint rules shared with At a Glance's banners. */
-  --glance-c: var(--alert-color);
+  /* From the row's own words, which are dark on some styles' light glass. */
+  --text-secondary: color-mix(in srgb, var(--text-primary) 76%, transparent);
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   flex: 1;
   min-width: 0;
-  padding: 10px 12px 10px 10px;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 11px 16px 11px 12px;
   border: none;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--alert-color) 18%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
   color: var(--text-primary);
   font-family: var(--font);
   text-align: left;
@@ -56,7 +61,7 @@
 }
 
 .alert-row:hover {
-  background: color-mix(in srgb, var(--alert-color) 25%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 15%, transparent);
 }
 
 .alert-row-icon {
@@ -64,18 +69,23 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--alert-color) 26%, transparent);
-  color: color-mix(in oklab, var(--alert-color) calc(100% - 46% * var(--temp-light, 0)), var(--alert-ink));
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--alert-color);
+  color: #2a1500;
 }
+.alert-row[style*="--cond-red"] .alert-row-icon { background: var(--alert-red); color: #fff; }
 
+/* The name with its time across from it, and what to expect under both. A time with no room
+   beside the name goes under it. */
 .alert-row-text {
   flex: 1;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
   min-width: 0;
 }
 
@@ -88,23 +98,49 @@
   overflow-wrap: anywhere;
 }
 
+.alert-row-line {
+  flex: 0 0 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .alert-row-when {
   font-size: 12.5px;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
 
-.alert-row-chevron {
-  flex-shrink: 0;
-  color: var(--text-tertiary);
+/* Several at once: a line each, so the weather itself stays on the first screen. What to
+   expect is on the page each one opens. */
+.alerts-list--compact { gap: 6px; }
+.alerts-list--compact .alert-row {
+  min-height: 44px;
+  padding-block: 6px;
+  border-radius: 18px;
+}
+.alerts-list--compact .alert-row-line { display: none; }
+.alerts-more {
+  align-self: flex-start;
+  min-height: 44px;
+  margin: -4px 0 -14px;
+  padding: 0 12px;
+  border: none;
+  background: none;
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* A tornado warning is solid red, so nothing else in the list looks as serious. The fill is a
    layer of its own, over whatever background the row's theme gives it. */
 .alert-row--tornado {
-  position: relative;
   isolation: isolate;
 }
 .alert-row--tornado::before {
@@ -116,8 +152,8 @@
   background: #c4201a;
 }
 .alert-row--tornado:hover::before { background: #b11b16; }
-.alert-row--tornado .alert-row-icon { background: rgb(255 255 255 / 0.2); }
-.alert-row--tornado :is(.alert-row-icon, .alert-row-event, .alert-row-when, .alert-row-chevron) { color: #fff; }
+.alert-row--tornado :is(.alert-row-event, .alert-row-line, .alert-row-when) { color: #fff; }
+.alert-row--tornado[style] .alert-row-icon { background: #fff; color: #c4201a; }
 
 /* With two columns: one button beside Settings for all of them (WeatherAlerts' `pill`). */
 .alert-pill-wrap {
@@ -261,7 +297,7 @@
   width: min(440px, calc(100vw - 32px));
   max-height: min(85vh, 720px);
   background: var(--card-bg);
-  border-radius: 18px;
+  border-radius: 24px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -309,34 +345,37 @@
 
 .alert-sheet-head {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex-shrink: 0;
   padding: 20px 64px 0 20px;
 }
 
+/* The same round spot as in the list. */
+.alert-sheet-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--alert-color);
+  color: #2a1500;
+}
+.alert-sheet[style*="--cond-red"] .alert-sheet-icon { color: #fff; }
+.alert-sheet-name { min-width: 0; }
+
 .alert-sheet-kicker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 600;
-  /* In full on a dark card; on a white one darkened, so yellow still reads. */
-  color: color-mix(in oklab, var(--alert-color) calc(100% - 46% * var(--temp-light, 0)), var(--alert-ink));
-}
-
-.alert-sheet-severity {
-  font-weight: 400;
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--text-secondary);
-}
-
-.alert-sheet-severity::before {
-  content: '·';
-  margin-right: 6px;
 }
 
 .alert-sheet-event {
   margin: 0;
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -364,46 +403,43 @@
   background: var(--hover-medium);
 }
 
+/* A line each, in full: a time or an office is too long for a third of a phone. */
 .alert-sheet-times {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
   flex-shrink: 0;
-  margin: 16px 20px 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  margin: 18px 20px 0;
+  padding: 4px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 
 .alert-sheet-times > div {
-  min-width: 0;
-  padding: 10px 12px 10px 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
 }
 
-.alert-sheet-times > div + div {
-  padding-left: 12px;
-  border-left: 1px solid var(--border);
-}
+.alert-sheet-times > div + div { border-top: 1px solid var(--border); }
 
 .alert-sheet-times dt {
-  font-size: 12.5px;
+  flex: none;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
 .alert-sheet-times dd {
-  margin: 2px 0 0;
-  overflow: hidden;
-  font-size: 15px;
+  margin: 0;
+  min-width: 0;
+  font-size: 14.5px;
   font-weight: 600;
+  text-align: right;
   color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .alert-sheet-headline {
   margin: 0;
-  padding: 11px 14px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--alert-color) 18%, transparent);
   color: var(--text-primary);
   font-size: 14.5px;
   font-weight: 600;
@@ -461,9 +497,9 @@
   min-width: 0;
   height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: transparent;
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
   color: var(--text-primary);
   font-family: var(--font);
   font-size: 14.5px;

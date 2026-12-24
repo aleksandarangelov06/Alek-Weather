@@ -1,5 +1,7 @@
 // The building blocks of every settings page: rows, switches and segmented controls.
 
+import { UNIT_GROUP_KEYS, UNIT_SYSTEMS, unitSystemOf } from '../../utils/units'
+
 export function SettingRow({ label, disabled, children }) {
   return (
     <div className={`settings-row${disabled ? ' settings-row--disabled' : ''}`}>
@@ -23,6 +25,22 @@ export function SegmentedControl({ options, value, onChange }) {
         </button>
       ))}
     </div>
+  )
+}
+
+/** Sets every unit at once. With a mix of the two, neither side is lit. */
+export function UnitSystemControl({ unit, units, onUnitChange, onUnitGroupChange }) {
+  const change = (id) => {
+    const system = UNIT_SYSTEMS[id]
+    onUnitChange(system.temp)
+    for (const group of UNIT_GROUP_KEYS) onUnitGroupChange(group, system[group])
+  }
+  return (
+    <SegmentedControl
+      value={unitSystemOf(unit, units)}
+      onChange={change}
+      options={[{ value: 'imperial', label: 'Imperial' }, { value: 'metric', label: 'Metric' }]}
+    />
   )
 }
 

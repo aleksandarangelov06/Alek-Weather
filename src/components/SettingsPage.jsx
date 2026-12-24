@@ -1,28 +1,31 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { ArrowLeft, ChevronRight, ChevronDown, X } from 'lucide-react'
 import { SHOW_APP_SETTINGS, SHOW_UPDATE_SETTINGS } from '../utils/devShell'
-import { APP_VERSION_LABEL, ANDROID_VERSION_LABEL } from '../utils/version'
-import { UNIT_GROUP_KEYS, UNIT_SYSTEMS } from '../utils/units'
+import { APP_VERSION, ANDROID_VERSION, APP_VERSION_LABEL, ANDROID_VERSION_LABEL } from '../utils/version'
+import { sourceInfo } from '../utils/forecastSource'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { armPageTransition } from '../utils/pageTransition'
 import { StudioMark } from './settings/StudioMark'
 import { SettingRow, SegmentedControl, Toggle } from './settings/controls'
 import {
-  ApkSection, InstallSection, ClearStorageSection, AboutSection, UpdateSection,
+  ApkSection, InstallSection, AboutRows, UpdateSection,
 } from './settings/sections'
 import {
-  NotificationsView, NotifyLabel, DetailTilesView, ColorCodingView, WeatherEffectsView, ThemeView, UnitsView,
-  RadarSettingsView, AccuracySettingsView,
+  NotificationsView, NotifyLabel, DetailTilesView, ColorCodingView, ThemeView, UnitsView,
+  RadarSettingsView,
 } from './settings/subViews'
+import { SourcesView } from './settings/SourcesView'
+import { WhatsNewView } from './settings/WhatsNewView'
 import { WebSettings } from './settings/WebSettings'
 import {
-  isMobileDevice, OPEN_TO_OPTIONS, openToDesc, themeViewProps, unitsViewProps, radarViewProps,
-  accuracyViewProps, SUB_VIEW_TITLES,
+  OPEN_TO_OPTIONS, openToDesc, themeViewProps, unitsViewProps, radarViewProps,
+  radarSourceName, sourcesViewProps, SUB_VIEW_TITLES,
 } from './settings/settingsData'
 
 // Wide enough for the list of settings with the open one beside it.
 const SPLIT_MQ = '(min-width: 760px)'
 
+const onOff = (on) => (on ? 'On' : 'Off')
 const THEME_NAMES = { off: 'Light', on: 'Dark', system: 'System' }
 
 // `value` is what it's set to now, in words. `current`: it's the one open beside the list.
@@ -38,14 +41,53 @@ function LinkRow({ label, value, current, onOpen }) {
 
 // `split`: the sub-page named by `current` is open beside this list, so its rows only link
 // there, without the controls that would show twice.
-function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, onUnitGroupChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onEditLayout, platformTheme, weatherAnimations, onWeatherAnimationsChange, haptics, onHapticsChange, installPrompt, onInstall, openTo, openToPlaceName, onOpenToChange, onSecret }) {
-  const changeUnitSystem = (value) => {
-    onUnitChange(value)
-    for (const group of UNIT_GROUP_KEYS) onUnitGroupChange(group, UNIT_SYSTEMS[value][group])
-  }
+function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onWhatsNewOpen, forecastSource, onEditLayout, platformTheme, haptics, onHapticsChange, installPrompt, onInstall, openTo, openToPlaceName, onOpenToChange, colorSettings, radarSource, radarOutsideUs, notifyEnabled, notifyPermission, detailTileOrder, detailTilesHidden, onSecret }) {
   return (
     <>
-      <div className="settings-group-label">Appearance</div>
+      <div className="settings-group-label">General</div>
+      <div className="card settings-card">
+        {/* One switch for every unit; the page sets any one apart. */}
+        {split ? (
+          <LinkRow label="Units" value={unit === 'C' ? '°C' : '°F'} current={current === 'units'} onOpen={onUnitsOpen} />
+        ) : (
+          <div className="settings-row settings-row--link" onClick={onUnitsOpen}>
+            <div className="settings-row-label">Units</div>
+            <div className="settings-row-controls">
+              <div className="theme-seg-wrap" onClick={e => e.stopPropagation()}>
+                <SegmentedControl
+                  value={unit}
+                  onChange={onUnitChange}
+                  options={[
+                    { value: 'F', label: '°F' },
+                    { value: 'C', label: '°C' },
+                  ]}
+                />
+              </div>
+              <button className="theme-chevron-btn" onClick={(e) => { e.stopPropagation(); onUnitsOpen() }} aria-label="All units">
+                <ChevronRight size={16} className="about-chevron" />
+              </button>
+            </div>
+          </div>
+        )}
+        {openTo && (
+          <>
+            <SettingRow label={<NotifyLabel desc={openToPlaceName ?? 'No saved places yet'}>Open To</NotifyLabel>}>
+              <SegmentedControl value={openTo} onChange={onOpenToChange} options={OPEN_TO_OPTIONS} />
+            </SettingRow>
+            <p className="settings-row-info">{openToDesc(openTo)}</p>
+          </>
+        )}
+        {SHOW_APP_SETTINGS && (
+          <>
+            <LinkRow label="Notifications" value={onOff(notifyEnabled && notifyPermission === 'granted')} current={current === 'notifications'} onOpen={onNotificationsOpen} />
+            <SettingRow label="Haptics">
+              <Toggle id="toggle-haptics" checked={haptics} onChange={onHapticsChange} />
+            </SettingRow>
+          </>
+        )}
+      </div>
+
+      <div className="settings-group-label">Look</div>
       <div className="card settings-card">
         {split ? (
           <LinkRow label="Theme" value={THEME_NAMES[darkMode]} current={current === 'theme'} onOpen={onThemeOpen} />
@@ -71,47 +113,14 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
             </div>
           </div>
         )}
-        {/* A link to the Color Coding page, where it is switched on and off. */}
-        <LinkRow label="Color Coding" current={current === 'colorcoding'} onOpen={onColorCodingOpen} />
-        {isMobileDevice() ? (
-          <LinkRow label="Weather Effects" current={current === 'effects'} onOpen={onWeatherEffectsOpen} />
-        ) : (
-          <div className="settings-row">
-            <div className="settings-row-label">Weather Effects</div>
-            <div className="settings-row-controls">
-              <Toggle id="toggle-weather-anim" checked={weatherAnimations} onChange={onWeatherAnimationsChange} />
-            </div>
-          </div>
-        )}
-        {/* One switch for every unit; the page sets any one apart. */}
-        {split ? (
-          <LinkRow label="Units" value={unit === 'C' ? '°C' : '°F'} current={current === 'units'} onOpen={onUnitsOpen} />
-        ) : (
-          <div className="settings-row settings-row--link" onClick={onUnitsOpen}>
-            <div className="settings-row-label">Units</div>
-            <div className="settings-row-controls">
-              <div className="theme-seg-wrap" onClick={e => e.stopPropagation()}>
-                <SegmentedControl
-                  value={unit}
-                  onChange={changeUnitSystem}
-                  options={[
-                    { value: 'F', label: '°F' },
-                    { value: 'C', label: '°C' },
-                  ]}
-                />
-              </div>
-              <button className="theme-chevron-btn" onClick={(e) => { e.stopPropagation(); onUnitsOpen() }} aria-label="All units">
-                <ChevronRight size={16} className="about-chevron" />
-              </button>
-            </div>
-          </div>
-        )}
+        <LinkRow label="Color Coding" value={onOff(colorSettings.on)} current={current === 'colorcoding'} onOpen={onColorCodingOpen} />
       </div>
 
-      <div className="settings-group-label">Tiles</div>
+      <div className="settings-group-label">Forecast</div>
       <div className="card settings-card">
-        {/* Closes Settings: the cards are moved on the forecast itself. */}
-        {onEditLayout && platformTheme !== 'web' && <LinkRow label="Forecast layout" onOpen={onEditLayout} />}
+        {onSourcesOpen && <LinkRow label="Sources" value={sourceInfo(forecastSource).name} current={current === 'sources'} onOpen={onSourcesOpen} />}
+        {/* Outside the US it's always RainViewer. */}
+        <LinkRow label="Radar" value={radarSourceName(radarOutsideUs ? 'rainviewer' : radarSource)} current={current === 'radar'} onOpen={onRadarOpen} />
         <SettingRow label="Precipitation">
           <SegmentedControl
             value={nowcastMode}
@@ -123,47 +132,28 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
             ]}
           />
         </SettingRow>
-        <LinkRow label="Radar" current={current === 'radar'} onOpen={onRadarOpen} />
+        {/* Closes Settings: the cards are moved on the forecast itself. */}
+        {onEditLayout && platformTheme !== 'web' && <LinkRow label="Forecast Layout" onOpen={onEditLayout} />}
         {/* The Web style lays Details out as its own page, with no tiles to order. */}
         {onDetailTilesOpen && platformTheme !== 'web' && (
-          <LinkRow label="Details" current={current === 'detailtiles'} onOpen={onDetailTilesOpen} />
+          <LinkRow
+            label="Detail Tiles"
+            value={detailTilesHidden.length ? `${detailTileOrder.length - detailTilesHidden.length} of ${detailTileOrder.length}` : 'All'}
+            current={current === 'detailtiles'}
+            onOpen={onDetailTilesOpen}
+          />
         )}
       </div>
 
-      {openTo && (
-        <>
-          <div className="settings-group-label">Places</div>
-          <div className="card settings-card">
-            <SettingRow label={<NotifyLabel desc={openToPlaceName ?? 'No saved places yet'}>Open to</NotifyLabel>}>
-              <SegmentedControl value={openTo} onChange={onOpenToChange} options={OPEN_TO_OPTIONS} />
-            </SettingRow>
-            <p className="notify-hint">{openToDesc(openTo)}</p>
-          </div>
-        </>
-      )}
-
-      {SHOW_APP_SETTINGS && (
-        <>
-          <div className="settings-group-label">Notifications</div>
-          <div className="card settings-card">
-            <LinkRow label="Notifications" current={current === 'notifications'} onOpen={onNotificationsOpen} />
-          </div>
-        </>
-      )}
-
-      <div className="settings-group-label">Other</div>
-      {SHOW_APP_SETTINGS && (
-        <div className="card settings-card">
-          <SettingRow label="Haptics">
-            <Toggle id="toggle-haptics" checked={haptics} onChange={onHapticsChange} />
-          </SettingRow>
-        </div>
-      )}
+      <div className="settings-group-label">App</div>
       {SHOW_UPDATE_SETTINGS && <UpdateSection />}
       <ApkSection />
       <InstallSection installPrompt={installPrompt} onInstall={onInstall} />
-      <ClearStorageSection />
-      <AboutSection onHelpOpen={onHelpOpen} />
+      <div className="card settings-card">
+        {onWhatsNewOpen && <LinkRow label="What’s New" value={SHOW_APP_SETTINGS ? ANDROID_VERSION : APP_VERSION} current={current === 'whatsnew'} onOpen={onWhatsNewOpen} />}
+        {onHelpOpen && <LinkRow label="Help" onOpen={onHelpOpen} />}
+        <AboutRows />
+      </div>
 
       <div className="settings-footer">
         <p className="settings-version">Version {APP_VERSION_LABEL}</p>
@@ -174,7 +164,7 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
   )
 }
 
-export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onAccuracyOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSubViewBack, ...bodyProps }) {
+export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onWhatsNewOpen, onSubViewBack, ...bodyProps }) {
   const [peeking, setPeeking] = useState(false)
   useEffect(() => {
     if (!peeking) return
@@ -204,7 +194,7 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   const wide = useMediaQuery(SPLIT_MQ)
   const split = wide && !modal && !inline && !page
   const [pane, setPane] = useState(null)  // { view, dir }
-  const view = split ? pane?.view ?? subView ?? 'theme' : subView
+  const view = split ? pane?.view ?? subView ?? 'units' : subView
   const opener = (id, open) => (split ? () => setPane({ view: id, dir: 'push' }) : open)
 
   const [prevSubView, setPrevSubView] = useState(subView)
@@ -244,13 +234,14 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
     <SettingsBody
       {...bodyProps}
       split={split}
-      current={split ? (view === 'accuracy' ? 'radar' : view) : null}
+      current={split ? view : null}
       onColorCodingOpen={opener('colorcoding', onColorCodingOpen)}
       onRadarOpen={opener('radar', onRadarOpen)}
-      onWeatherEffectsOpen={opener('effects', onWeatherEffectsOpen)}
       onUnitsOpen={opener('units', onUnitsOpen)}
       onThemeOpen={opener('theme', onThemeOpen)}
       onNotificationsOpen={opener('notifications', onNotificationsOpen)}
+      onSourcesOpen={onSourcesOpen && opener('sources', onSourcesOpen)}
+      onWhatsNewOpen={onWhatsNewOpen && opener('whatsnew', onWhatsNewOpen)}
       onDetailTilesOpen={onDetailTilesOpen && opener('detailtiles', onDetailTilesOpen)}
     />
   )
@@ -265,6 +256,10 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
         onHiddenChange={bodyProps.onDetailTilesHiddenChange}
       />
     )
+  } else if (view === 'whatsnew') {
+    body = <WhatsNewView />
+  } else if (view === 'sources') {
+    body = <SourcesView {...sourcesViewProps(bodyProps)} />
   } else if (view === 'colorcoding') {
     body = <ColorCodingView settings={bodyProps.colorSettings} onChange={bodyProps.onColorSettingChange} />
   } else if (view === 'theme') {
@@ -272,18 +267,7 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   } else if (view === 'units') {
     body = <UnitsView {...unitsViewProps(bodyProps)} />
   } else if (view === 'radar') {
-    body = <RadarSettingsView {...radarViewProps(bodyProps)} radarEnhanced={bodyProps.radarEnhanced} onAccuracyOpen={opener('accuracy', onAccuracyOpen)} />
-  } else if (view === 'accuracy') {
-    body = <AccuracySettingsView {...accuracyViewProps(bodyProps)} />
-  } else if (view === 'effects') {
-    body = (
-      <WeatherEffectsView
-        weatherAnimations={bodyProps.weatherAnimations}
-        onWeatherAnimationsChange={bodyProps.onWeatherAnimationsChange}
-        gyroscope={bodyProps.gyroscope}
-        onGyroscopeChange={bodyProps.onGyroscopeChange}
-      />
-    )
+    body = <RadarSettingsView {...radarViewProps(bodyProps)} />
   } else if (view === 'notifications') {
     body = (
       <NotificationsView
@@ -377,11 +361,6 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
       >
         {split && (
           <div className="settings-pane-head">
-            {view === 'accuracy' && (
-              <button className="settings-pane-back" onClick={() => setPane({ view: 'radar', dir: 'pop' })} aria-label="Back to Radar">
-                <ArrowLeft size={20} />
-              </button>
-            )}
             <h2 className="settings-pane-title">{SUB_VIEW_TITLES[view]}</h2>
           </div>
         )}
@@ -391,7 +370,7 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   )
 }
 
-export function SettingsPill({ expanded, onToggle, subView, onColorCodingOpen, onRadarOpen, onAccuracyOpen, onWeatherEffectsOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onSubViewBack, ...bodyProps }) {
+export function SettingsPill({ expanded, onToggle, subView, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onSubViewBack, ...bodyProps }) {
   let body
   if (subView === 'colorcoding') {
     body = <ColorCodingView settings={bodyProps.colorSettings} onChange={bodyProps.onColorSettingChange} onBack={onSubViewBack} />
@@ -400,19 +379,7 @@ export function SettingsPill({ expanded, onToggle, subView, onColorCodingOpen, o
   } else if (subView === 'units') {
     body = <UnitsView {...unitsViewProps(bodyProps)} onBack={onSubViewBack} />
   } else if (subView === 'radar') {
-    body = <RadarSettingsView {...radarViewProps(bodyProps)} radarEnhanced={bodyProps.radarEnhanced} onAccuracyOpen={onAccuracyOpen} onBack={onSubViewBack} />
-  } else if (subView === 'accuracy') {
-    body = <AccuracySettingsView {...accuracyViewProps(bodyProps)} onBack={onSubViewBack} />
-  } else if (subView === 'effects') {
-    body = (
-      <WeatherEffectsView
-        weatherAnimations={bodyProps.weatherAnimations}
-        onWeatherAnimationsChange={bodyProps.onWeatherAnimationsChange}
-        gyroscope={bodyProps.gyroscope}
-        onGyroscopeChange={bodyProps.onGyroscopeChange}
-        onBack={onSubViewBack}
-      />
-    )
+    body = <RadarSettingsView {...radarViewProps(bodyProps)} onBack={onSubViewBack} />
   } else if (subView === 'notifications') {
     body = (
       <NotificationsView
@@ -435,7 +402,7 @@ export function SettingsPill({ expanded, onToggle, subView, onColorCodingOpen, o
       />
     )
   } else {
-    body = <SettingsBody {...bodyProps} onColorCodingOpen={onColorCodingOpen} onRadarOpen={onRadarOpen} onWeatherEffectsOpen={onWeatherEffectsOpen} onUnitsOpen={onUnitsOpen} onThemeOpen={onThemeOpen} onNotificationsOpen={onNotificationsOpen} />
+    body = <SettingsBody {...bodyProps} onColorCodingOpen={onColorCodingOpen} onRadarOpen={onRadarOpen} onUnitsOpen={onUnitsOpen} onThemeOpen={onThemeOpen} onNotificationsOpen={onNotificationsOpen} />
   }
 
   return (

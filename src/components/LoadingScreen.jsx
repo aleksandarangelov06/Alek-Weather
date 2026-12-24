@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cloneBootStage } from '../utils/bootStage'
-import { handOffLoadingIcon } from '../utils/iconHandoff'
+import { handOffLoadingIcon, joinLaunchMotion } from '../utils/iconHandoff'
 import { getWeatherInfo } from '../utils/weatherCodes'
 import { WeatherIcon } from './WeatherIcon'
 
@@ -31,6 +31,7 @@ export function LoadingScreen({ place = '', now = null }) {
   const line = useLoadingLine()
   // Under the launch screen, which looks just like this one: already in place when it lifts.
   const [launching] = useState(() => document.documentElement.dataset.boot === 'cover')
+  const [held, setHeld] = useState(launching) // its icon stays still until the launch screen lifts
 
   const icon = now?.code != null ? getWeatherInfo(now.code, !now.isDay, now.severe).icon : null
 
@@ -53,12 +54,14 @@ export function LoadingScreen({ place = '', now = null }) {
       host.appendChild(stage)
       stageRef.current = stage
     }
-    const place = () => { raf = requestAnimationFrame(() => { raf = requestAnimationFrame(add) }) }
+    const place = () => { raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => { setHeld(false); add() }) }) }
     if (root.dataset.boot === 'cover') {
       watch = new MutationObserver(() => {
         if (root.dataset.boot === 'cover') return
         watch.disconnect()
         watch = null
+        joinLaunchMotion(iconRef.current?.firstElementChild)
+        setHeld(false)
         add()
       })
       watch.observe(root, { attributes: true, attributeFilter: ['data-boot'] })
@@ -74,7 +77,7 @@ export function LoadingScreen({ place = '', now = null }) {
   }, [])
 
   return (
-    <div className={`loading-screen loading-cycle${launching ? ' loading-cycle--launch' : ''}`} role="status">
+    <div className={`loading-screen loading-cycle${launching ? ' loading-cycle--launch' : ''}${held ? ' loading-cycle--held' : ''}`} role="status">
       <div className={`loading-cycle-host${icon ? ' is-known' : ''}`} aria-hidden="true">
         <div ref={hostRef} className="loading-cycle-logo" />
         {icon && <div ref={iconRef} key={icon} className="loading-cycle-live"><WeatherIcon id={icon} /></div>}
@@ -84,6 +87,7 @@ export function LoadingScreen({ place = '', now = null }) {
         <p className="loading-cycle-place">{place && <span key={place}>{place}</span>}</p>
         {line && <p key={line} className="loading-cycle-line">{line}</p>}
       </div>
+      {launching && <p className="loading-cycle-studio" aria-hidden="true">Alek Studios&#8482;</p>}
     </div>
   )
 }

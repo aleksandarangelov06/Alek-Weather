@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { planSlots } from './bootWeather'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { artName, planSlots, restyleBootPlan, savedArt } from './bootWeather'
+import { setIconSet } from './iconSet'
 
 const updated = Date.UTC(2026, 11, 23, 20, 10)
 const times = Array.from({ length: 48 }, (_, i) => new Date(Date.UTC(2026, 11, 23, i)).toISOString().slice(0, 16))
@@ -26,5 +27,39 @@ describe('planSlots', () => {
 
   it('keeps just the reading when the hourly forecast is missing', () => {
     expect(planSlots({ weather: { timezone: 'UTC', current: { is_day: 1 } }, liveCode: 0, updated })).toHaveLength(1)
+  })
+})
+
+describe('the icon style', () => {
+  const store = new Map()
+  beforeEach(() => {
+    store.clear()
+    vi.stubGlobal('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) })
+    vi.stubGlobal('window', {})
+  })
+  afterEach(() => {
+    setIconSet('color')
+    vi.unstubAllGlobals()
+  })
+  const saved = () => JSON.parse(store.get('alek-weather-boot')).slots.map((s) => s.icon)
+
+  it('puts a saved plan in the style in use, both ways', () => {
+    store.set('alek-weather-boot', JSON.stringify({ at: [0, 0], until: 1, slots: [{ from: 0, icon: 'cloud' }, { from: 1, icon: 'rainLight' }] }))
+    setIconSet('line')
+    expect(restyleBootPlan()).toEqual(['cloud', 'rainLight'])
+    expect(saved()).toEqual(['cloudLine', 'rainLightLine'])
+    setIconSet('color')
+    restyleBootPlan()
+    expect(saved()).toEqual(['cloud', 'rainLight'])
+  })
+
+  it('names icons so the APK accepts them', () => {
+    expect(artName('stormStrong', 'line')).toMatch(/^[A-Za-z]+$/)
+  })
+
+  it('counts nothing as saved when it was drawn another way', () => {
+    store.set('alek-weather-boot-art', JSON.stringify({ key: 'old', icons: ['cloud'], skies: {} }))
+    expect(savedArt('new').icons).toEqual([])
+    expect(savedArt('old').icons).toEqual(['cloud'])
   })
 })

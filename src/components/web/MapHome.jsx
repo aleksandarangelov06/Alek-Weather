@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import {
-  CalendarDays, ChevronLeft, ChevronRight, CloudRain, Droplets, Gauge, Info, Layers, LineChart, Maximize2, Newspaper,
+  CalendarDays, ChevronLeft, ChevronRight, CloudRain, Droplets, Gauge, Info, MoveUpRight, Layers, LineChart, Maximize2, Newspaper,
   RadioTower, Snowflake, Thermometer, TriangleAlert, Waves, X, Zap,
 } from 'lucide-react'
 import { WeatherRadar } from '../WeatherRadarLazy'
@@ -31,10 +31,10 @@ import './MapHome.css'
 const LAYERS_KEY = 'alek-weather-map-layers'
 const DOCK_KEY = 'alek-weather-map-dock'
 const PANEL_KEY = 'alek-weather-map-layer-panel'
-const DEFAULT_LAYERS = { alerts: true, stations: true, outlook: 0, marine: true, advisories: true }
+const DEFAULT_LAYERS = { alerts: true, stations: true, storms: true, outlook: 0, marine: true, advisories: true }
 // The Radar tab starts quieter: the alerts that matter on land, and no radar site labels.
 const RADAR_TAB_LAYERS_KEY = 'alek-weather-radar-tab-layers'
-const RADAR_TAB_LAYERS = { alerts: true, stations: false, outlook: 0, marine: false, advisories: false }
+const RADAR_TAB_LAYERS = { alerts: true, stations: false, storms: true, outlook: 0, marine: false, advisories: false }
 const STATIONS_LISTED = 5
 
 // Whether the layers leave an alert type off the map.
@@ -346,6 +346,7 @@ function LayerPanel({ map, layers, setLayers, site, onClearSite, outlook, autoSo
           )}
 
           <Toggle on={layers.stations} onChange={set('stations')} icon={RadioTower} label="Radar sites" />
+          <Toggle on={layers.storms} onChange={set('storms')} icon={MoveUpRight} label="Storm arrows" />
 
           <div className="wm-outlook-row">
             <Zap size={16} aria-hidden="true" />
@@ -460,15 +461,15 @@ function CardLink({ onClick, children }) {
   )
 }
 
-function BriefLine({ weather, unit }) {
+function BriefLine({ weather, unit, liveCode }) {
   const { hourly, daily, current, timezone } = weather
   const brief = useMemo(() => {
     const { todayStr, hourStr } = placeNow(timezone)
     return buildBriefing({
       hourly, daily, current, todayStr, yesterday: weather.yesterday, nowHour: Number(hourStr),
-      day: 'today', fmt: (f) => `${toTemp(f, unit)}°`,
+      day: 'today', liveCode, fmt: (f) => `${toTemp(f, unit)}°`,
     })
-  }, [hourly, daily, current, timezone, weather.yesterday, unit])
+  }, [hourly, daily, current, timezone, weather.yesterday, unit, liveCode])
   if (!brief) return <p className="wm-tile-text">The day ahead, in words.</p>
   return (
     <p className="wm-tile-text">
@@ -712,6 +713,7 @@ export function MapHome(props) {
         onMap={setMap}
         active={active && !overlay}
         fill
+        stormArrows={layers.storms}
         onSource={setRadarSource}
         unit={unit}
         onOpenPlace={onOpenPlace}
@@ -719,7 +721,7 @@ export function MapHome(props) {
 
       {dockOpen ? (
         <aside className="wm-dock" aria-label="Forecast" data-map-keys="off" ref={dockRef}>
-          <WeatherAlerts alerts={alerts} location={location} timezone={timezone} />
+          <WeatherAlerts alerts={alerts} location={location} timezone={timezone} unit={unit} units={units} />
 
           <DockCard
             id="now"
@@ -745,7 +747,7 @@ export function MapHome(props) {
 
           <DockCard id="briefing" title="Briefing" icon={Newspaper} onOpen={openOverlay}>
             {stormLabel && <StormNote kind={stormKind} label={stormLabel} color={stormColor} />}
-            <BriefLine weather={weather} unit={unit} />
+            <BriefLine weather={weather} unit={unit} liveCode={liveCode} />
           </DockCard>
 
           <DockCard

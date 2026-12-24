@@ -13,7 +13,7 @@ import { useForecastOverlay } from './useForecastOverlay'
 import { buildBriefing, placeNow } from '../../utils/briefing'
 import { isSnowing } from '../../utils/conditions'
 import { dayChange } from '../../utils/dayChange'
-import { getWeatherInfo, liveWeatherCode, precipTier, tempInk, tempStyle, toTemp } from '../../utils/weatherCodes'
+import { getWeatherInfo, liveWeatherCode, precipTier, tempInk, tempStyle, THUNDER_CODES, toTemp } from '../../utils/weatherCodes'
 import { currentHourIndex, dayRange, localNow, weekdayLabel } from './webData'
 import './HomePage.css'
 import './MapHome.css'
@@ -25,20 +25,26 @@ const GRAPH_HOURS = 25 // the same hour tomorrow closes it
 // A headline that already covers the rain or snow.
 const SAYS_WET = /rain|shower|drizzle|storm|snow/i
 
+const sentence = (label) => label.charAt(0) + label.slice(1).toLowerCase()
+
 // The day in words, beside the reading.
 function DayInWords({ weather, unit, units, words, radarClear, onOpen }) {
   const { hourly, daily, current, timezone, yesterday } = weather
+  const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
   const brief = useMemo(() => {
     const { todayStr, hourStr } = placeNow(timezone)
     return buildBriefing({
       hourly, daily, current, todayStr, yesterday, nowHour: Number(hourStr),
-      day: 'today', fmt: (f) => `${toTemp(f, unit)}°`,
+      day: 'today', liveCode, fmt: (f) => `${toTemp(f, unit)}°`,
     })
-  }, [hourly, daily, current, timezone, yesterday, unit])
+  }, [hourly, daily, current, timezone, yesterday, unit, liveCode])
   // Only what the headline hasn't said: not its rain, nor a high it already gives.
   const said = brief?.headline ?? ''
   const rest = words.rest.replace(/^(?:Warming|Cooling) to (-?\d+°) by [^.]*\.\s*/, (all, t) => (said.includes(` ${t}`) ? '' : all))
-  const line = [!SAYS_WET.test(said) && words.wet, rest].filter(Boolean).join(' ')
+  // Storms in the headline, under a reading of plain rain: say how the two fit.
+  const calmer = /storms/i.test(said) && precipTier(liveCode) > 0 && !THUNDER_CODES.has(liveCode)
+  const forNow = calmer && `${sentence(getWeatherInfo(liveCode, !current.is_day).label)} for now.`
+  const line = [forNow, !SAYS_WET.test(said) && words.wet, rest].filter(Boolean).join(' ')
 
   return (
     <div className="fh-day-ahead">
@@ -48,7 +54,7 @@ function DayInWords({ weather, unit, units, words, radarClear, onOpen }) {
         {/* The words themselves open the briefing. */}
         <button type="button" className="fh-words-open" onClick={onOpen} aria-label="Open the full briefing" title="Full briefing" />
       </div>
-      <RainAhead weather={weather} units={units} radarClear={radarClear} />
+      <RainAhead weather={weather} unit={unit} units={units} radarClear={radarClear} />
     </div>
   )
 }
@@ -161,8 +167,6 @@ export function ForecastHome(props) {
 
         {/* One card, only while rain or snow is falling or on its way: hidden when empty. */}
         <section className="card wh-panel fh-falling" aria-label="Rain and snow now">
-          {/* While it falls: how hard, and how much is down. Until then the top card has the totals. */}
-          {precipTier(liveCode) > 0 && <FallingNow weather={weather} units={units} liveCode={liveCode} radarClear={radarClear} />}
           <PrecipNowcast
             minutely={weather.minutely_15}
             currentTime={current.time}
@@ -173,6 +177,8 @@ export function ForecastHome(props) {
             title="Next hour"
             wide
           />
+          {/* While it falls: how much is down. Until then the top card has the totals. */}
+          {precipTier(liveCode) > 0 && <FallingNow weather={weather} units={units} />}
         </section>
 
         <section className="card wh-panel wh-hours" aria-labelledby="fh-hours-title">

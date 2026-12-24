@@ -2,7 +2,7 @@ import { GripVertical, Minus } from 'lucide-react'
 import { blockMeta } from './blockMeta'
 
 // `meta` names a row and gives its icon: the forecast's cards by default.
-// `variant` 'tile' draws it as a cell in a grid of them (Settings > Tiles > Details),
+// `variant` 'tile' draws it as a cell in a grid of them (Settings > Detail tiles),
 // by name alone, like the Details card's own rows.
 export function ReorderRowView({ id, onRemove, rowRef, handleRef, handleProps, style, dragging = false, meta = blockMeta, variant = 'row' }) {
   const { label, Icon, note } = meta(id)

@@ -27,11 +27,6 @@ export function useClearStorage() {
   }
 
   async function handleDelete() {
-    if (!confirmDelete) {
-      setConfirmDelete(true)
-      setTimeout(() => setConfirmDelete(false), 3500)
-      return
-    }
     setDeleting(true)
     localStorage.clear()
     if ('caches' in window) {
@@ -44,18 +39,17 @@ export function useClearStorage() {
   return { cleared, confirmDelete, setConfirmDelete, deleting, handleClear, handleDelete }
 }
 
-export const ABOUT_DESC = 'Alek Weather uses free, open-source weather APIs. Open-Meteo provides the forecast, including the full seven-day outlook. In the US, current conditions and the next day or two of hourly detail come from NWS instead, for the range it forecasts hour by hour.'
+export const DELETE_DESC = "Delete all your saved places, recent searches and settings? This can't be undone."
 
-export const ABOUT_APIS = [
-  ['Weather & Forecast', 'api.open-meteo.com'],
-  ['US Current & Hourly', 'api.weather.gov'],
-  ['US Weather Alerts', 'api.weather.gov'],
-  ['Canada Weather Alerts', 'api.weather.gc.ca'],
-  ['Norway Weather Alerts', 'api.met.no'],
-  ['Germany Weather Alerts', 'maps.dwd.de'],
-  ['Air Quality', 'air-quality-api.open-meteo.com'],
-  ['Geocoding', 'geocoding-api.open-meteo.com'],
-  ['Radar Map Place Names', 'nominatim.openstreetmap.org'],
+export const ABOUT_DESC = 'Alek Weather runs on free data from these services.'
+
+export const ABOUT_SOURCES = [
+  ['Forecast', 'Open-Meteo, National Weather Service'],
+  ['Alerts', 'National Weather Service, Environment Canada, MET Norway, DWD'],
+  ['Radar', 'NOAA, Iowa State University, RainViewer'],
+  ['Air Quality', 'Open-Meteo'],
+  ['Maps', 'OpenFreeMap, OpenStreetMap'],
+  ['Places', 'Open-Meteo, BigDataCloud, OpenStreetMap'],
 ]
 
 export const RADAR_SENSITIVITY_OPTIONS = [
@@ -70,7 +64,7 @@ const RADAR_SENSITIVITY_DESC = {
   strong: 'Trusts the radar the most, even for light drizzle.',
 }
 
-export const ACCURACY_DESC = 'Uses the radar to more accurately show the current conditions for your area.'
+export const ACCURACY_DESC = 'Checks your current conditions against the radar'
 
 const RADAR_SENSITIVITY_OUTSIDE_US = 'Sensitivity only works in the US.'
 
@@ -82,15 +76,13 @@ export const OPEN_TO_OPTIONS = [{ value: 'home', label: 'Home' }, { value: 'near
 
 // Notifications and widgets only exist in the Android app, so only it mentions them.
 export function openToDesc(openTo) {
-  if (openTo !== 'nearest') return "Always opens to Home. Choose Nearest to open to whichever saved place you're at."
-  return "Opens to the saved place you're near (within about 15 miles), and to Home anywhere else. " +
-    (SHOW_APP_SETTINGS
-      ? 'Notifications and widgets follow the place it last opened to.'
-      : "Uses this browser's location, which Alek Weather only compares with your saved places.")
+  if (openTo !== 'nearest') return 'Nearest opens to whichever saved place you’re at.'
+  return 'Opens to a saved place within about 15 miles, or Home. ' +
+    (SHOW_APP_SETTINGS ? 'Notifications and widgets follow it.' : 'Your location is only compared with your saved places.')
 }
 
 // Color Coding. `needsTemps` rows only do something to a colored temperature.
-export const COLOR_TEMP_DESC = 'Represent the temperature from cold blue to hot red or glow in extreme conditions.'
+export const COLOR_TEMP_DESC = 'Blue for cold, red for hot. Glow marks the extremes.'
 export const COLOR_TEMP_ROWS = [
   { key: 'hourly', label: 'Hourly Forecast' },
   { key: 'daily',  label: 'Daily Forecast' },
@@ -125,6 +117,9 @@ export function themeViewProps(bodyProps) {
     cardTransparency: bodyProps.cardTransparency,
     onCardTransparencyChange: bodyProps.onCardTransparencyChange,
     weatherAnimations: bodyProps.weatherAnimations,
+    onWeatherAnimationsChange: bodyProps.onWeatherAnimationsChange,
+    gyroscope: bodyProps.gyroscope,
+    onGyroscopeChange: bodyProps.onGyroscopeChange,
     iconSet: bodyProps.iconSet,
     onIconSetChange: bodyProps.onIconSetChange,
     iconMotion: bodyProps.iconMotion,
@@ -141,13 +136,13 @@ export function unitsViewProps(bodyProps) {
   }
 }
 
-// A line under the radar source picker saying what the selected one does.
-export const RADAR_SOURCE_DESC = {
-  auto: 'NOAA radar throughout: the national mosaic zoomed out, the radar station nearest the middle of the map zoomed in, and the HRRR model for the forecast. It changes radars as you move the map.',
-  rainviewer: 'RainViewer\'s global radar, with NOAA\'s HRRR model for the forecast. Coarser and updated less often than NOAA\'s own radar.',
-  mrms: 'NOAA\'s national radar mosaic, updated every few minutes. Smooth coverage at any zoom.',
-  nexrad: 'The nearest single radar station. The sharpest detail, but it only reaches about 230 km out.',
-}
+export const RADAR_SOURCES = [
+  { id: 'auto',       name: 'Default',    desc: 'The national radar zoomed out, the nearest station zoomed in' },
+  { id: 'mrms',       name: 'MRMS',       desc: 'NOAA’s national radar, smooth at any zoom' },
+  { id: 'nexrad',     name: 'NEXRAD',     desc: 'The nearest station: the sharpest, but only reaches about 140 miles (230 km)' },
+  { id: 'rainviewer', name: 'RainViewer', desc: 'Covers the world, with less detail and fewer updates' },
+]
+export const radarSourceName = (id) => RADAR_SOURCES.find((s) => s.id === id)?.name
 
 export function radarViewProps(bodyProps) {
   return {
@@ -155,19 +150,25 @@ export function radarViewProps(bodyProps) {
     onRadarSourceChange: bodyProps.onRadarSourceChange,
     radarOutsideUs: bodyProps.radarOutsideUs,
     onRadarHelpOpen: bodyProps.onRadarHelpOpen,
-  }
-}
-
-export function accuracyViewProps(bodyProps) {
-  return {
     radarEnhanced: bodyProps.radarEnhanced,
     onRadarEnhancedChange: bodyProps.onRadarEnhancedChange,
     radarSensitivity: bodyProps.radarSensitivity,
     onRadarSensitivityChange: bodyProps.onRadarSensitivityChange,
     radarReading: bodyProps.radarReading,
     radarPlace: bodyProps.radarPlace,
-    radarOutsideUs: bodyProps.radarOutsideUs,
   }
 }
 
-export const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', accuracy: 'Enhanced Accuracy', effects: 'Weather Effects', units: 'Units', theme: 'Theme', notifications: 'Notifications', detailtiles: 'Details' }
+export function sourcesViewProps(bodyProps) {
+  return {
+    source: bodyProps.forecastSource,
+    onSourceChange: bodyProps.onForecastSourceChange,
+    state: bodyProps.forecastSourceState,
+    weather: bodyProps.sourceWeather,
+    radarClear: bodyProps.sourceRadarClear,
+    location: bodyProps.sourceLocation,
+    unit: bodyProps.unit,
+  }
+}
+
+export const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', units: 'Units', theme: 'Theme', notifications: 'Notifications', detailtiles: 'Detail Tiles', sources: 'Sources', whatsnew: 'What’s New' }

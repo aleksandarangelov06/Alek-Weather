@@ -1,0 +1,41 @@
+/* Settings > What's New. */
+
+.whats-new.settings-card { padding: 18px 18px 20px !important; }
+
+.whats-new-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.whats-new-head h3 {
+  margin: 0;
+  font-family: var(--font-display), var(--font);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.whats-new-head span {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.whats-new-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 620px;
+  margin: 14px 0 0;
+  padding-left: 18px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.whats-new-notes li::marker { color: var(--text-tertiary); }
+
+/* The web's Version row: the number, then the button to its notes. */
+.ws-version + .ws-btn { margin-left: 14px; }

@@ -5,7 +5,7 @@ import {
 import { HouseFilled, UpdatedText } from '../CurrentWeather'
 import { WeatherIcon } from '../WeatherIcon'
 import { getWeatherInfo, toTemp } from '../../utils/weatherCodes'
-import { placeName, sameCity } from '../../utils/location'
+import { placeName, sameCity, shortPlaceName } from '../../utils/location'
 import { useHeaderSlot } from './useHeaderSlot'
 import './MapHome.css'
 import './WebPlaceCard.css'
@@ -82,7 +82,7 @@ function PlaceCard({
       >
         <span className="wp-pin" aria-hidden="true"><PlaceIcon size={16} /></span>
         <span className="wp-text" aria-hidden="true">
-          <b className="wp-name">{placeName(location)}</b>
+          <b className="wp-name">{shortPlaceName(location)}</b>
           <small className="wp-meta">
             {dateStr}
             <span className="wp-dot">·</span>

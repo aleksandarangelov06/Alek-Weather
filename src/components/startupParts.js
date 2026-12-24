@@ -6,6 +6,7 @@ import { lazyPart } from './lazyPart'
 export const DailyForecast = lazyPart(() => import('./DailyForecast'), 'DailyForecast', { placeholder: 420, label: 'The daily forecast' })
 export const WeatherDetails = lazyPart(() => import('./WeatherDetails'), 'WeatherDetails', { placeholder: 640, label: 'Details' })
 export const ChipDetails = lazyPart(() => import('./ChipDetails'), 'ChipDetails', { label: 'This page' })
+export const RainPage = lazyPart(() => import('./RainPage'), 'RainPage', { label: 'This page' })
 export const HelpPage = lazyPart(() => import('./HelpPage'), 'HelpPage', { label: 'Help' })
 export const SearchSheet = lazyPart(() => import('./SearchSheet'), 'SearchSheet', { label: 'Search' })
 export const SavedCitiesPage = lazyPart(() => import('./SavedCitiesPage'), 'SavedCitiesPage', { label: 'Your places' })

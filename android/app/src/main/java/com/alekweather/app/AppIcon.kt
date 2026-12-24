@@ -3,6 +3,7 @@ package com.alekweather.app
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 
 object AppIcon {
     /** Icon id (as the page names it) -> alias class name. The first is the default. */
@@ -18,6 +19,15 @@ object AppIcon {
         "dark" -> R.drawable.widget_plate_dark
         else -> R.drawable.widget_plate_sky
     }
+
+    /** The chosen icon itself, in the phone's icon shape. */
+    fun drawable(ctx: Context): Drawable? = ctx.getDrawable(
+        when (current(ctx)) {
+            "night" -> R.mipmap.ic_launcher_night
+            "dark" -> R.mipmap.ic_launcher_dark
+            else -> R.mipmap.ic_launcher
+        },
+    )
 
     private fun component(ctx: Context, alias: String) =
         ComponentName(ctx.packageName, ctx.packageName + alias)

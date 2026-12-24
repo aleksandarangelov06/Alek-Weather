@@ -330,7 +330,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, timezo
                 {openLine}
               </p>
               {metrics.length > 1 && (
-                <HourMetricChips className="day-metrics" metrics={metrics} metric={metric} onPick={setPicked} unit={unit} units={units} />
+                <HourMetricChips className={`day-metrics${note ? '' : ' day-metrics--bare'}`} metrics={metrics} metric={metric} onPick={setPicked} unit={unit} units={units} />
               )}
               {note && <p className="day-note" aria-live="polite">{note}</p>}
               <HourTimeline

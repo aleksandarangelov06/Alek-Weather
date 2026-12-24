@@ -18,14 +18,15 @@
 </style>
 <main>
   <h1>Notification sounds</h1>
-  <button data-s="severe"><b>Severe storms</b><span>2.8 s</span></button>
-  <button data-s="soon"><b>Starting soon, or a storm on the way</b><span>1.9 s</span></button>
-  <button data-s="small"><b>Smaller events</b><span>1.7 s</span></button>
+  <button data-s="severe"><b>Severe storms</b><span>2.5 s</span></button>
+  <button data-s="alerts"><b>Weather alerts</b><span>1.7 s</span></button>
+  <button data-s="soon"><b>Starting soon, or rain on the way</b><span>1.7 s</span></button>
+  <button data-s="small"><b>Smaller events</b><span>1.5 s</span></button>
 </main>
 <script>
   let now
   for (const b of document.querySelectorAll('button')) {
-    const a = new Audio(b.dataset.s + '.wav?v=8')
+    const a = new Audio(b.dataset.s + '.wav?v=9')
     a.onplay = () => b.classList.add('on')
     a.onpause = a.onended = () => b.classList.remove('on')
     b.onclick = () => { now?.pause(); now = a; a.currentTime = 0; a.play() }

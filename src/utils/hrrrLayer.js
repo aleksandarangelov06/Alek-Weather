@@ -252,7 +252,9 @@ async function storeTile(key, run, rec) {
 }
 
 function paint(tile, rec) {
-  const ctx = tile.getContext('2d')
+  // Kept in ordinary memory: RadarRain reads every tile in view several times a second, and
+  // each read from the graphics chip made it stop and copy.
+  const ctx = tile.getContext('2d', { willReadFrequently: true })
   ctx.clearRect(0, 0, tile.width, tile.height)
   if (!rec) return
   const img = ctx.createImageData(tile.width, rec.rows)

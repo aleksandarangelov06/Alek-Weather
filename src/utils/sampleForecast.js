@@ -75,7 +75,12 @@ function onePlace(q, lat, lon, now, code) {
     if (!names) return
     const times = Array.from({ length: Math.round((to - from) / step) }, (_, i) => from + i * step)
     reply[part] = { time: times.map((t) => (step === DAY && q.get('timeformat') !== 'unixtime' ? stamp(t).slice(0, 10) : stamp(t))) }
-    for (const n of names) reply[part][n] = times.map((t) => at(n, t))
+    // Several models asked for at once come back side by side, each a little warmer than the last.
+    const models = q.get('models')?.split(',') ?? []
+    for (const n of names) {
+      if (models.length < 2) reply[part][n] = times.map((t) => at(n, t))
+      else models.forEach((m, k) => { reply[part][`${n}_${m}`] = times.map((t) => (/^temperature/.test(n) ? at(n, t) + k : at(n, t))) })
+    }
     reply[`${part}_units`] = { visibility: inch ? 'ft' : 'm' }
   }
   fill('hourly', HOUR, value)

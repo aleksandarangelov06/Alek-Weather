@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { dayEvent, dayNote, wetAmount, wetWhen } from './dayPage'
-import { hourText, rowHeights, rowRuns, skyRuns } from './hourTimeline'
+import { hourText, rowHeights, rowRuns, skyRuns, timelineRows } from './hourTimeline'
 import { WEATHER_LABELS } from './weatherCodes'
 
 const DAY = '2026-12-22', NEXT = '2026-12-23'
@@ -127,10 +127,12 @@ describe('rowRuns', () => {
   ).map(r => [r.tone, r.start, r.end])
 
   it('gives the sky now a whole row, then the rain that follows', () => {
-    expect(rows([3, 80, 80, 80, 95, 95], 2, true)).toEqual([['overcast', 0, 1], ['rain-light', 1, 2], ['storm', 2, 3]])
+    expect(rows([3, 80, 80, 80, 95, 95], 2, true)).toEqual([['overcast', 0, 1], ['rain-light', 1, 2], ['storm', 2, 4]])
+    expect(timelineRows(6, 2, true)).toEqual([0, 1, 3, 5])
+    expect(timelineRows(6, 2)).toEqual([0, 2, 4])
   })
   it('never drops a one-hour shower', () => {
-    expect(rows([3, 80, 3, 3, 3, 3], 2, true)).toEqual([['overcast', 0, 1], ['rain-light', 1, 2], ['overcast', 2, 3]])
+    expect(rows([3, 80, 3, 3, 3, 3], 2, true)).toEqual([['overcast', 0, 1], ['rain-light', 1, 2], ['overcast', 2, 4]])
     expect(rows([3, 3, 3, 80, 3, 3], 2, false)).toEqual([['overcast', 0, 1], ['rain-light', 1, 2], ['overcast', 2, 3]])
   })
   it('takes the heavier of two in one row, and joins equal neighbours', () => {

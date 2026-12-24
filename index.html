@@ -101,6 +101,11 @@
         font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.4px;
         text-align: center; text-wrap: balance;
       }
+      #boot .boot-studio {
+        position: absolute; inset: auto 0 56px; margin: 0;
+        font-size: 12px; font-weight: 600; line-height: 1.35; text-align: center; opacity: 0.7;
+      }
+      :root[data-boot-sky] #boot .boot-studio { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.18); }
       /* The launch screen is clean and still from the first frame: the weather where the app
          opens over the place's name (boot-sky.js), or the logo when that isn't known. Laid
          out as LoadingScreen (.loading-cycle), which takes over when the forecast is slow. */
@@ -254,6 +259,7 @@
         </div>
       </div>
       <p class="boot-name"><span>Alek Weather</span></p>
+      <p class="boot-studio" aria-hidden="true">Alek Studios&#8482;</p>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>

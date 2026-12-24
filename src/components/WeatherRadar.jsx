@@ -8,6 +8,7 @@ import { noteTileSuccess } from '../utils/tileTrip'
 import { addBasemap } from '../utils/basemap'
 import { RadarRain } from './RadarRain'
 import { RadarRing } from './RadarRing'
+import { RadarStorms } from './RadarStorms'
 import { RadarBackdrop } from './RadarBackdrop'
 import { RadarLoadingCard, RadarLoadingFill } from './RadarLoadingCard'
 import { RadarPlacePick } from './RadarPlacePick'
@@ -57,11 +58,13 @@ function useSteady(on) {
 // pauses and leaves the keyboard alone. With `onOpenPlace`, holding a spot on the
 // full-size map shows the place there and offers to open it. `onRadarPick` hands the page a radar
 // taken from the out-of-range prompt; without it the radar keeps the pick itself, while it's open.
+// `stormArrows` marks where strong storms are heading (the Web layout's radar only, for now).
 // With `onSourceChange` (which saves the source setting) the open radar has a button to choose one.
 export function WeatherRadar({
   location, timezone, source: sourceSetting = 'auto', site: siteProp = null, fill = false, sky = '',
   rainFx = true, snow = false, metric = false, onOpen = null, onMap = null, active = true, onSource = null,
   unit = 'F', onOpenPlace = null, onRadarPick = null, onSourceChange = null,
+  stormArrows = false,
 }) {
   const [ownPick, setOwnPick] = useState(null)
   const [follow, setFollow] = useState(null)
@@ -132,6 +135,7 @@ export function WeatherRadar({
   const [zooming, setZooming] = useState(false)
   const [rainMap, setRainMap]     = useState(null)
   const [hd, setHd] = useState(true)
+  const [stormsShown, setStormsShown] = useState(false) // arrows in view (RadarStorms)
 
   const [revealStyle, setRevealStyle] = useState(null)
   const irisFrameRef  = useRef(null)
@@ -1004,6 +1008,11 @@ export function WeatherRadar({
   const sourceName = isForecast && frameSrc !== 'hrrr' ? 'RainViewer nowcast' : SOURCE_NAMES[frameSrc] ?? SOURCE_NAMES.rv
   const shownTime = frames[shownIdx] && drawnTime(frames[shownIdx], hd)
 
+  // Storm arrows: only on the newest scan, held still. Playing shows the movement itself.
+  const stormTime = stormArrows && fullSize && active && !phase && !playing && !dragging && pastCount > 0 && idx === pastCount - 1
+    ? shownTime : null
+  const stormNote = stormsShown ? ' · Arrows show where storms are heading' : ''
+
   const forecastGap = !forecastHere && frames[idx]?.src === 'hrrr'
 
   const irisOn = !!revealStyle && (phase === 'arm' || phase === 'in' || phase === 'out')
@@ -1049,6 +1058,9 @@ export function WeatherRadar({
         {document.documentElement.dataset.shell !== 'desktop' && <RadarBackdrop done={baseIn} />}
         {rainFx && rainMap && (
           <RadarRain map={rainMap} getLayer={getActiveLayer} snow={snow} paused={irisOn} />
+        )}
+        {rainMap && stormTime && (
+          <RadarStorms map={rainMap} time={stormTime} onShown={setStormsShown} />
         )}
         {onOpenPlace && rainMap && fullSize && active && !phase && (
           <RadarPlacePick map={rainMap} unit={unit} onOpen={openPicked} />
@@ -1158,7 +1170,7 @@ export function WeatherRadar({
                 <span className={`radar-rel${idx >= pastCount ? ' radar-rel--future' : ''}`}>
                   {shownTime ? fmtRelative(shownTime, nowSec) : ''}
                 </span>
-                <span className="radar-time-src">{isForecast ? sourceName : `Observed · ${sourceName}`}</span>
+                <span className="radar-time-src">{isForecast ? sourceName : `Observed · ${sourceName}${stormNote}`}</span>
               </div>
             </div>
             <div className="radar-legend radar-legend--dock" aria-label="Precipitation intensity, light to heavy">

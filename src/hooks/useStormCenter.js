@@ -38,15 +38,31 @@ export function useStormCenter({ weather, alerts, liveCode, placeKey }) {
   return { state: holding ? held.state : raw, alerts: current, now }
 }
 
-export function useStormView(state, placeKey) {
-  const [choice, setChoice] = useState(null) // { key, rank, level, open }
-  const r = rank(state)
-  const level = state?.level.index ?? 0
+// The choice once this render's place and storm are known. One made with no forecast up (a
+// click on Home from the search screen) goes to the place that then loads, and holds there
+// however bad the storm: its alerts and radar can come in after the forecast does.
+export function settleStormChoice(choice, { state, placeKey, ready }) {
+  if (choice?.waiting) return ready ? { key: placeKey, rank: Infinity, level: Infinity, open: choice.open } : choice
   // With the storm gone the page is too, and a later one starts afresh.
-  if (choice?.open && choice.key === placeKey && r === 0) setChoice(null)
+  if (choice?.open && choice.key === placeKey && rank(state) === 0) return null
+  return choice
+}
+
+export function stormViewOpen(choice, { state, placeKey }) {
   // Once opened it stays open while there's a storm. Closed, it stays closed until something worse turns up.
-  const applies = !!choice && choice.key === placeKey && (choice.open || (r <= choice.rank && level <= choice.level))
-  const open = applies ? choice.open : state?.mode === 'live'
-  const setOpen = (value) => setChoice({ key: placeKey, rank: r, level, open: value })
-  return [open, setOpen]
+  const applies = !!choice && choice.key === placeKey
+    && (choice.open || (rank(state) <= choice.rank && (state?.level.index ?? 0) <= choice.level))
+  return applies ? choice.open : state?.mode === 'live'
+}
+
+/** `ready`: there's a forecast up, so the choice is about its place. */
+export function useStormView(state, placeKey, ready) {
+  const [choice, setChoice] = useState(null) // { key, rank, level, open } or { waiting, open }
+  const at = { state, placeKey, ready }
+  const settled = settleStormChoice(choice, at)
+  if (settled !== choice) setChoice(settled)
+  const setOpen = (open) => setChoice(ready
+    ? { key: placeKey, rank: rank(state), level: state?.level.index ?? 0, open }
+    : { waiting: true, open })
+  return [stormViewOpen(settled, at), setOpen]
 }

@@ -1,12 +1,14 @@
-import { memo, useState, useEffect, useRef } from 'react'
+import { createElement, memo, useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { TriangleAlert, X, ChevronRight, Map, Radar, Tornado } from 'lucide-react'
-import { alertClock, alertElsewhere, alertUntil } from '../utils/alertTime'
+import { TriangleAlert, X, ChevronRight, Map, Radar } from 'lucide-react'
+import { alertClock, alertElsewhere, alertEnd, alertUntil } from '../utils/alertTime'
 import { sortAlerts } from '../utils/stormCenter'
 import { resolveStyle } from '../utils/alertStyle'
 import { alertBlocks, alertParagraphs, alertTierName, headlineLines } from '../utils/alertText'
 import { lockScroll } from '../utils/scrollLock'
 import { alertSourceName } from '../utils/worldAlerts'
+import { alertLine } from '../utils/alertLine'
+import { alertIcon } from './alertIcon'
 import { AlertAreaMap } from './AlertAreaMapLazy'
 import { DetailCover } from './DetailCover'
 import { leaveCover, useCoverHistory } from '../utils/detailCover'
@@ -77,10 +79,9 @@ export function AlertModal({ alert, location, timezone, onClose, onStormCenter =
 
   const props = alert.properties
   const cfg = resolveStyle(props)
-  const tier = alertTierName(props.event)
   const instruction = alertParagraphs(props.instruction)
   const startIso = props.onset ?? props.effective ?? props.sent
-  const endIso = props.ends ?? props.expires
+  const endIso = alertEnd(props)
   const started = startIso && +new Date(startIso) <= openedAt
   const office = (props.senderName ?? '').replace(/^NWS\s+/, '')
   const nwsHeadline = props.parameters?.NWSheadline?.[0]?.replace(/^\.+|\.+$/g, '').trim()
@@ -98,12 +99,11 @@ export function AlertModal({ alert, location, timezone, onClose, onStormCenter =
         onClick={e => e.stopPropagation()}
       >
         <header className="alert-sheet-head">
-          <p className="alert-sheet-kicker">
-            <TriangleAlert size={15} aria-hidden="true" />
-            {tier}
-            <span className="alert-sheet-severity">{cfg.label}</span>
-          </p>
-          <h2 id="alert-sheet-title" className="alert-sheet-event">{props.event}</h2>
+          <span className="alert-sheet-icon" aria-hidden="true">{createElement(alertIcon(props.event), { size: 21 })}</span>
+          <div className="alert-sheet-name">
+            <h2 id="alert-sheet-title" className="alert-sheet-event">{props.event}</h2>
+            <p className="alert-sheet-kicker">{cfg.label === 'Alert' ? alertTierName(props.event) : cfg.label}</p>
+          </div>
           <button className="alert-close-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
@@ -162,7 +162,7 @@ export function AlertModal({ alert, location, timezone, onClose, onStormCenter =
 
 function alertParts(props, openedAt) {
   const startIso = props.onset ?? props.effective ?? props.sent
-  const endIso = props.ends ?? props.expires
+  const endIso = alertEnd(props)
   const nwsHeadline = props.parameters?.NWSheadline?.[0]?.replace(/^\.+|\.+$/g, '').trim()
   return {
     started: startIso && +new Date(startIso) <= openedAt,
@@ -188,7 +188,7 @@ function AlertPage({ alert, timezone, closing, onClose, onMap, onStormCenter }) 
       variant="alert"
       closing={closing}
       title={props.event}
-      icon={<TriangleAlert size={28} aria-hidden="true" />}
+      icon={createElement(alertIcon(props.event), { size: 28, 'aria-hidden': true })}
       iconStyle={{ color: cfg.color }}
       onClose={onClose}
       bodyClass="alert-page-body"
@@ -257,6 +257,10 @@ function AlertPage({ alert, timezone, closing, onClose, onMap, onStormCenter }) 
   )
 }
 
+// On the page: from this many, one line each, and past this many the rest wait behind a button.
+const COMPACT_FROM = 3
+const SHOWN_MAX = 4
+
 const isTornado = (alert) => /^tornado warning$/i.test((alert.properties?.event ?? '').trim())
 
 // How long the page takes to go (pageBgOut and its delay, App.css).
@@ -264,7 +268,7 @@ const PAGE_OUT_MS = 220
 
 // `pill` (the phone styles with two columns) shows one button for the header instead of the
 // card: it opens a lone alert, or a list of several.
-export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, timezone, onStormCenter = null, openRequest = null, pill = false }) {
+export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, timezone, unit, units, onStormCenter = null, openRequest = null, pill = false }) {
   const [selected, setSelected] = useState(null)
   const [asPage, setAsPage] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -291,6 +295,7 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, tim
   const pageToStormCenter = () => leaveCover(dismissPage, onStormCenter)
   const [mapped, setMapped] = useState(null)
   const [listed, setListed] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const pillRef = useRef(null)
   useEffect(() => {
     if (!listed) return
@@ -335,12 +340,14 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, tim
   const mappedAlert   = alerts.find(a => a.id === mapped)
   const sorted = sortAlerts(alerts)
   const first = sorted[0]
+  const cut = !showAll && sorted.length > SHOWN_MAX
   const rows = sorted.map(alert => {
     const props = alert.properties
     const cfg = resolveStyle(props)
-    const until = alertUntil(props.ends ?? props.expires, timezone, now)
+    const until = alertUntil(alertEnd(props), timezone, now, props.onset)
     const event = props.event ?? ''
-    const Icon = /tornado/i.test(event) ? Tornado : TriangleAlert
+    const Icon = alertIcon(event)
+    const line = alertLine(props, unit, units)
     return (
       <div key={alert.id} className="alert-row-wrap">
         <button
@@ -349,13 +356,13 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, tim
           onClick={() => { setListed(false); openAlert(alert.id) }}
         >
           <span className="alert-row-icon" aria-hidden="true">
-            <Icon size={18} />
+            <Icon size={17} />
           </span>
           <span className="alert-row-text">
             <span className="alert-row-event">{event}</span>
             {until && <span className="alert-row-when">{until}</span>}
+            {line && <span className="alert-row-line">{line}</span>}
           </span>
-          <ChevronRight size={16} className="alert-row-chevron" aria-hidden="true" />
         </button>
         <button
           className="alert-map-btn"
@@ -392,7 +399,14 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, tim
       ) : (
         <div className="card alerts-card">
           <div className="section-label">Weather alerts</div>
-          <div className="alerts-list">{rows}</div>
+          <div className={`alerts-list${rows.length >= COMPACT_FROM ? ' alerts-list--compact' : ''}`}>
+            {cut ? rows.slice(0, SHOWN_MAX - 1) : rows}
+            {cut && (
+              <button type="button" className="alerts-more" onClick={() => setShowAll(true)}>
+                {rows.length - SHOWN_MAX + 1} more alerts
+              </button>
+            )}
+          </div>
         </div>
       )}
 

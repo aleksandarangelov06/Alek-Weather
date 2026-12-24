@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronRight, RefreshCw, TriangleAlert } from 'lucide-react'
+import { alertIcon } from '../alertIcon'
 import { AlertModal } from '../WeatherAlerts'
 import { resolveStyle } from '../../utils/alertStyle'
 import { sortAlerts } from '../../utils/stormCenter'
@@ -19,6 +20,14 @@ function roomFor(text, more) {
   return (more ? 114 : 62) + longest * 8
 }
 
+// The name, or a shorter one that fits where the whole doesn't; null when neither does. How bad
+// it is (Severe, Warning, Watch) always stays. The menu and the alert itself have it in full.
+function nameFor(text, more, room) {
+  const short = text.replace(/^Special (?=Weather)/i, '').replace(/Thunderstorm/i, 'Storm')
+    .replace(/^(?:Coastal|Lakeshore|River|Areal|Small Stream) (?=Flood)/i, '')
+  return [text, short].find((t) => room >= roomFor(t, more)) ?? null
+}
+
 const eventName = (a) => (a.properties?.event ?? '').trim() || 'Weather alert'
 const isWarning = (a) => /warning$/i.test(eventName(a))
 
@@ -28,7 +37,8 @@ function Pill({ alerts, leaving, onOpen }) {
   const [menu, setMenu] = useState(false)
   const top = alerts[0]
   const more = alerts.length - 1
-  const small = room < roomFor(eventName(top), more > 0)
+  const name = nameFor(eventName(top), more > 0, room)
+  const small = !name
   const open = menu && more > 0 && !leaving
 
   useEffect(() => {
@@ -66,7 +76,7 @@ function Pill({ alerts, leaving, onOpen }) {
         title={eventName(top)}
       >
         <TriangleAlert size={20} strokeWidth={2.2} className="wal-icon" aria-hidden="true" />
-        <span className="wal-name" aria-hidden="true">{eventName(top)}</span>
+        <span className="wal-name" aria-hidden="true">{name}</span>
         {more > 0 && <span className="wal-more" aria-hidden="true">+{more}</span>}
         {more > 0 && <ChevronDown size={16} className="wal-chev" aria-hidden="true" />}
       </button>
@@ -75,20 +85,21 @@ function Pill({ alerts, leaving, onOpen }) {
         <div className="aw-glass wp-menu wal-menu" id="wal-menu" role="group" aria-label="Weather alerts">
           <p className="wp-kicker">Alerts here</p>
           <ul className="wp-places">
-            {alerts.map((a, i) => (
-              <li key={a.id ?? i}>
+            {alerts.map((a, i) => {
+              const Icon = alertIcon(eventName(a))
+              return (<li key={a.id ?? i}>
                 <button
                   type="button"
                   className="wm-toggle wal-row"
                   style={{ '--wal': resolveStyle(a.properties).color }}
                   onClick={() => { setMenu(false); onOpen(a) }}
                 >
-                  <TriangleAlert size={16} className="wal-icon" aria-hidden="true" />
+                  <Icon size={16} className="wal-icon" aria-hidden="true" />
                   <span className="wal-row-name">{eventName(a)}</span>
                   <ChevronRight size={16} aria-hidden="true" />
                 </button>
-              </li>
-            ))}
+              </li>)
+            })}
           </ul>
         </div>
       )}

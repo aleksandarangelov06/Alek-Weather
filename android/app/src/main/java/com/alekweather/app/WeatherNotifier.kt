@@ -2,6 +2,7 @@ package com.alekweather.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -25,7 +26,7 @@ object WeatherNotifier {
     /** Severe and extreme alerts: heads-up, at any hour. */
     const val CHANNEL_SEVERE = "weather_severe_2"
     /** Advisories, watches and other lesser alerts. */
-    const val CHANNEL_ALERTS = "weather_alerts_2"
+    const val CHANNEL_ALERTS = "weather_alerts_3"
     /** Precipitation on the way. */
     const val CHANNEL_RAIN = "weather_rain_2"
     /** Rain or snow starting where you are within the hour, from the 15-minute nowcast. */
@@ -40,15 +41,15 @@ object WeatherNotifier {
     private const val LEGACY_CHANNEL = "weather"
 
     /**
-     * The channels from before the app had its own sounds. A channel's sound is fixed once it
-     * exists, so each was replaced: old ID to new.
+     * The channels each one replaced, newest first. Which sound a channel plays is fixed once it
+     * exists, so it took new ones to give the app its own sounds, and later to give alerts theirs.
      */
-    private val SOUNDLESS = mapOf(
-        CHANNEL_SEVERE to "weather_severe",
-        CHANNEL_ALERTS to "weather_alerts",
-        CHANNEL_RAIN to "weather_rain",
-        CHANNEL_SOON to "weather_soon",
-        CHANNEL_CONDITIONS to "weather_conditions",
+    private val REPLACED = mapOf(
+        CHANNEL_SEVERE to listOf("weather_severe"),
+        CHANNEL_ALERTS to listOf("weather_alerts_2", "weather_alerts"),
+        CHANNEL_RAIN to listOf("weather_rain"),
+        CHANNEL_SOON to listOf("weather_soon"),
+        CHANNEL_CONDITIONS to listOf("weather_conditions"),
     )
 
     /** JSON describing what a tap should open; MainActivity hands it to the page. */
@@ -72,7 +73,7 @@ object WeatherNotifier {
             channel(
                 CHANNEL_ALERTS, "Weather alerts", NotificationManager.IMPORTANCE_DEFAULT,
                 "Advisories, watches and other alerts for your area",
-                soundUri(context, R.raw.notify_soon),
+                soundUri(context, R.raw.notify_alerts),
             ),
             channel(
                 CHANNEL_RAIN, "Rain, snow & storms", NotificationManager.IMPORTANCE_DEFAULT,
@@ -94,8 +95,8 @@ object WeatherNotifier {
                 "An evening summary of tomorrow's forecast",
             ),
         )
-        nm.createNotificationChannels(channels.map { carryOver(nm, it) })
-        SOUNDLESS.values.forEach(nm::deleteNotificationChannel)
+        nm.createNotificationChannels(channels.map { carryOver(context, nm, it) })
+        REPLACED.values.flatten().forEach(nm::deleteNotificationChannel)
         nm.deleteNotificationChannel(LEGACY_CHANNEL)
     }
 
@@ -108,13 +109,15 @@ object WeatherNotifier {
 
     /**
      * Keeps what the person chose for the channel [fresh] replaces: off or quieter, vibration,
-     * and a sound of their own (or none). Only the phone's default sound gives way to the app's.
+     * and a sound of their own (or none). Only the phone's default sound and the app's earlier
+     * one give way to the app's.
      */
-    private fun carryOver(nm: NotificationManager, fresh: NotificationChannel): NotificationChannel {
-        val old = SOUNDLESS[fresh.id]?.let(nm::getNotificationChannel) ?: return fresh
+    private fun carryOver(context: Context, nm: NotificationManager, fresh: NotificationChannel): NotificationChannel {
+        val old = REPLACED[fresh.id]?.firstNotNullOfOrNull(nm::getNotificationChannel) ?: return fresh
         return NotificationChannel(fresh.id, fresh.name, old.importance).apply {
             description = fresh.description
-            val ownSound = old.sound != Settings.System.DEFAULT_NOTIFICATION_URI
+            val ownSound = old.sound != Settings.System.DEFAULT_NOTIFICATION_URI &&
+                old.sound != soundUri(context, R.raw.notify_soon)
             if (ownSound) setSound(old.sound, old.audioAttributes) else setSound(fresh.sound, fresh.audioAttributes)
             vibrationPattern = old.vibrationPattern
             enableVibration(old.shouldVibrate())
@@ -162,6 +165,8 @@ object WeatherNotifier {
      * @param silent replace an earlier notification without a sound or a heads-up.
      * @param place the place it is about, named beside the app's name.
      * @param expanded the text when expanded, if there is more to say than [body].
+     * @param countdownTo epoch millis to count down to beside the app's name, in place of the time it
+     *   was posted. It runs on past zero, so whoever sets it books [endCountdown].
      * @param picture shown when expanded, above [body]; replaces [expanded].
      */
     @SuppressLint("MissingPermission")
@@ -178,6 +183,7 @@ object WeatherNotifier {
         place: String? = null,
         expanded: String? = null,
         picture: Bitmap? = null,
+        countdownTo: Long? = null,
         actions: List<NotificationCompat.Action> = emptyList(),
     ) {
         if (!canPost(context)) return
@@ -200,6 +206,9 @@ object WeatherNotifier {
             .setAutoCancel(true)
             .setSilent(silent)
         actions.forEach { builder.addAction(it) }
+        if (countdownTo != null && countdownTo > System.currentTimeMillis()) {
+            builder.setWhen(countdownTo).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+        }
         if (endsAt != null) {
             val left = endsAt - System.currentTimeMillis()
             if (left <= 0) {
@@ -209,6 +218,33 @@ object WeatherNotifier {
             builder.setTimeoutAfter(left)
         }
         NotificationManagerCompat.from(context).notify(tag, tag.hashCode(), builder.build())
+    }
+
+    /**
+     * Stops the countdown on a notification still in the tray, without a sound; the rest of it stays.
+     * @param early stop it even with time left.
+     * @param keepMin minutes past the time it counted to before it leaves the tray.
+     */
+    @SuppressLint("MissingPermission")
+    fun endCountdown(context: Context, tag: String, early: Boolean, keepMin: Long) {
+        val old = shown(context, tag) ?: return
+        if (!old.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)) return
+        val now = System.currentTimeMillis()
+        if (!early && old.`when` > now) return
+        val left = old.`when` + keepMin * 60_000L - now
+        if (left <= 0) {
+            cancel(context, tag)
+            return
+        }
+        if (!canPost(context)) return
+        val still = Notification.Builder.recoverBuilder(context, old)
+            .setUsesChronometer(false)
+            .setChronometerCountDown(false)
+            .setWhen(minOf(old.`when`, now))
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(left)
+            .build()
+        NotificationManagerCompat.from(context).notify(tag, tag.hashCode(), still)
     }
 
     /** Opens the app at [open]. Intents differ only by [key], since extras don't count. */

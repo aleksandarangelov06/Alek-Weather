@@ -1,0 +1,63 @@
+/* The rain card's page (RainPage.jsx). Its switch and note are ChipDetails.css's, and its bars and their colors the card's own (22-redesign.css). */
+.detail-page-title:has(+ .rain-page) {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+/* Close under the title it finishes. */
+.wear-note.rain-note {
+  margin-top: -14px;
+  font-size: 16px;
+}
+.rain-read {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.rain-steps {
+  --half-gap: 3px;
+  display: grid;
+}
+.rain-steps--day { --half-gap: 1.5px; }
+/* The outer bars' own room, given back so they meet the text's edges. */
+:is(.rain-steps-bars, .rain-steps-times) { margin-inline: calc(-1 * var(--half-gap)); }
+.rain-steps--bands {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+}
+/* A band for each class of rain, named beside it. */
+.rain-steps-bands {
+  display: grid;
+  grid-auto-rows: 1fr;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.rain-steps-bands > span { align-self: center; }
+.rain-steps-bars {
+  position: relative;
+  display: grid;
+  grid-template-rows: 100%;
+  height: clamp(200px, 38dvh, 320px);
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rain-steps-col {
+  display: flex;
+  align-items: flex-end;
+  padding-inline: var(--half-gap);
+  border-radius: 6px 6px 0 0;
+}
+.rain-steps-col.is-picked { background: color-mix(in srgb, var(--text-primary) 9%, transparent); }
+.rain-steps-col > .rain-soon-bar { width: 100%; }
+.rain-soon-times.rain-steps-times {
+  gap: 0;
+  grid-column: -2 / -1;
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+.rain-steps-times > span { padding-inline-start: var(--half-gap); }

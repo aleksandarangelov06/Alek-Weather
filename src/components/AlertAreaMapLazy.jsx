@@ -25,7 +25,7 @@ export function AlertAreaMap(props) {
         <p className="chunk-error-text">The map couldn't load.</p>
         <div className="chunk-error-actions">
           <RetryButton retry={retry} attempts={attempts} />
-          <button type="button" className="chunk-error-btn chunk-error-btn--secondary" onClick={props.onClose}>Close</button>
+          <button type="button" className="chunk-error-btn" onClick={props.onClose}>Close</button>
         </div>
       </div>
     </AlertMapSkeleton>

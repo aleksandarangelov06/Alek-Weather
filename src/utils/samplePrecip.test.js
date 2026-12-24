@@ -13,7 +13,7 @@ describe('the sample rain and snow', () => {
   const precip = stormPrecip({ hourly, toMs, start: spell.start, end: spell.end, now: toMs(NOW) })
 
   it('makes a shower that starts, peaks and eases', () => {
-    expect(rainSoon(shower)).toMatchObject({ wet: true, snow: false, sentence: 'Rain starts around 10:30, heaviest near 11:15, easing by 12.' })
+    expect(rainSoon(shower)).toMatchObject({ wet: true, snow: false, sentence: 'Rain starts around 10:30 PM, heaviest near 11:15 PM, easing by 12 AM.' })
   })
 
   it('makes a spell under way with both rain and snow', () => {

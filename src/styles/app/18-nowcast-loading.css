@@ -66,7 +66,10 @@
   pointer-events: none;
   contain: layout style;
 }
-.boot-probe * { animation: none !important; transition: none !important; }
+.boot-probe * { transition: none !important; }
+/* At rest to be drawn, then moving to have its motion saved (bootMotion.js). */
+.boot-probe--still *,
+.boot-probe .loading-cycle-live { animation: none !important; }
 
 /* The icon, kept a moment after the loading screen goes (iconHandoff.js). */
 .loading-cycle.loading-ghost {
@@ -98,6 +101,22 @@
 }
 .loading-cycle-place span { animation: loadingFadeIn 0.35s ease backwards; }
 .loading-cycle-text .loading-cycle-line { margin-top: 8px; opacity: 0.8; animation: loadingFadeIn 0.6s ease backwards; }
+
+/* Measured from the bottom of the screen itself, clear of any navigation bar, so it's in the
+   same place as on the launch screens. */
+.loading-cycle-studio {
+  position: absolute;
+  inset: auto 0 56px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--text-primary);
+  opacity: 0.7;
+}
+.app.sky-active .loading-cycle-studio { color: #fff; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.18); }
 
 /* Nothing else on the screen until the forecast is in. */
 .app-header.app-header--loading { visibility: hidden; opacity: 0; pointer-events: none; }
@@ -258,11 +277,12 @@
   animation: none;
 }
 
-:root[data-boot="cover"] .loading-cycle * {
+.loading-cycle--held * {
   animation-play-state: paused;
 }
 
-:root[data-boot="cover"] :is(.weather-left, .weather-right, .splash-logo) {
+/* Until the launch icon has landed: dropping these layers repaints both columns. */
+:root[data-boot] :is(.weather-left, .weather-right, .splash-logo) {
   will-change: transform, opacity;
 }
 

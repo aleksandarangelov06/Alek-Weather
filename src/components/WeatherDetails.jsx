@@ -213,7 +213,7 @@ const STORM_ROW_LABEL = {
 const COVER_OUT_MS = 400
 
 // `colorCoding` is false, 'alerts' (color only what's worth a look) or 'all'; the opened pages
-// use color with either. `order` is the tiles' order, set in Settings > Tiles > Details (see utils/detailTiles).
+// use color with either. `order` is the tiles' order, set in Settings > Detail tiles (see utils/detailTiles).
 export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude, current, daily, hourly, timezone, unit, units, airQuality, colorCoding = 'alerts', order = DEFAULT_TILE_ORDER, onStormCenter = null }) {
   const [expanded, setExpanded] = useState(null)
   const [closing, setClosing] = useState(false)

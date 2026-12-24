@@ -1,0 +1,86 @@
+/* The glass of rain or snow (StormGlass.jsx), in the one flat color its section gives it (--fill). */
+.sc-glass {
+  --h: 132px;
+  --mark: color-mix(in srgb, var(--text-primary) 50%, transparent);
+  position: relative;
+  flex: none;
+  width: 66px;
+  height: var(--h);
+  overflow: hidden;
+  border: 1.5px solid color-mix(in srgb, var(--text-primary) 34%, transparent);
+  border-radius: 13px 13px 18px 18px;
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+.sc--mobile .sc-glass { --h: 116px; width: 58px; }
+.sc--mobile .sc-glass[data-kind="snow"] { --mark: #8790a8; }
+
+/* As tall as the glass and slid up from under it. The whole storm comes to 86%, which leaves
+   room for the snow's mound and for the spring to run past its mark. */
+.sc-glass-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--fill);
+  translate: 0 calc(100% - 86% * var(--full));
+}
+.sc-glass.is-moving .sc-glass-fill { transition: translate var(--pour); }
+/* More of the same under it, so the spring never lifts it off the bottom. */
+.sc-glass-fill::after { content: ''; position: absolute; inset: 100% 0 -30%; background: inherit; }
+
+/* The water's surface: a low swell, one 40px wave to a tile. */
+.sc-glass-fill::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  width: calc(100% + 40px);
+  height: 5px;
+  background: inherit;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 4' preserveAspectRatio='none'%3E%3Cpath d='M0 2 Q10 0 20 2 T40 2 V4 H0 Z'/%3E%3C/svg%3E") 0 0 / 40px 5px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 4' preserveAspectRatio='none'%3E%3Cpath d='M0 2 Q10 0 20 2 T40 2 V4 H0 Z'/%3E%3C/svg%3E") 0 0 / 40px 5px repeat-x;
+}
+.sc-glass.is-moving .sc-glass-fill::before { animation: sc-glass-wave 4s linear infinite; }
+@keyframes sc-glass-wave { to { translate: -40px 0; } }
+
+/* Snow settles in a mound. */
+.sc-glass[data-kind="snow"] .sc-glass-fill::before {
+  left: -10%;
+  bottom: calc(100% - 6px);
+  width: 120%;
+  height: 13px;
+  border-radius: 50% 50% 0 0;
+  -webkit-mask: none;
+  mask: none;
+  animation: none;
+}
+/* With none of it down, neither shows over the bottom. */
+.sc-glass.is-empty .sc-glass-fill::before { opacity: 0; }
+
+/* Quarters of the storm's total, the top one being all of it. */
+.sc-glass-marks i { position: absolute; right: 0; width: 10px; height: 1.5px; background: var(--mark); }
+.sc-glass-marks i:nth-child(1) { bottom: 21.5%; }
+.sc-glass-marks i:nth-child(2) { bottom: 43%; width: 16px; }
+.sc-glass-marks i:nth-child(3) { bottom: 64.5%; }
+.sc-glass-marks i:nth-child(4) { bottom: 86%; width: 16px; }
+
+/* Behind the fill, so they go in at its surface. */
+.sc-glass-drops i {
+  position: absolute;
+  top: -10px;
+  left: var(--x);
+  width: 2.5px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--fill);
+  animation: sc-glass-drop 0.9s cubic-bezier(0.5, 0, 0.9, 0.6) var(--wait) infinite;
+}
+.sc-glass[data-kind="snow"] .sc-glass-drops i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  animation: sc-glass-flake 3s linear calc(var(--wait) * 3) infinite;
+}
+@keyframes sc-glass-drop { to { translate: 0 calc(var(--h) + 10px); } }
+@keyframes sc-glass-flake {
+  50% { translate: 4px calc(var(--h) * 0.5); }
+  to { translate: -3px calc(var(--h) + 10px); }
+}

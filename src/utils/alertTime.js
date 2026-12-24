@@ -32,25 +32,41 @@ export function alertClock(iso, timezone, now = Date.now()) {
   }
 }
 
-/**
- * When an alert ends, for its row: "Until 11 PM", "Until midnight", "Until Sat 11 AM", with
- * "· 38 min left" in its last hour. Null when it has no end.
- */
-export function alertUntil(iso, timezone, now = Date.now()) {
+// "4 PM", "Sat noon", "midnight".
+function hourWords(iso, ms, timezone, now) {
   const at = alertClock(iso, timezone, now)
-  if (!at) return null
-  const end = Date.parse(iso)
-  const left = Math.ceil((end - now) / 60000)
-  if (left <= 0) return 'Ending now'
-  let when
   if (at.time === '12:00 AM') {
     // Midnight belongs to the day it closes, so tonight's needs no day.
-    const day = dayOf(iso, end - 60000, timezone, now)
-    when = day ? `midnight ${day}` : 'midnight'
-  } else {
-    when = [at.day, at.time === '12:00 PM' ? 'noon' : at.time.replace(':00', '')].filter(Boolean).join(' ')
+    const day = dayOf(iso, ms - 60000, timezone, now)
+    return day ? `midnight ${day}` : 'midnight'
   }
-  return `Until ${when}${left <= 60 ? ` · ${left} min left` : ''}`
+  return [at.day, at.time === '12:00 PM' ? 'noon' : at.time.replace(':00', '')].filter(Boolean).join(' ')
+}
+
+/**
+ * When an alert ends, for its row: "Until 11 PM", "Until midnight", "Until Sat 11 AM", with
+ * "· 38 min left" in its last hour. Before it begins, "4 PM to Sat 11 AM". Null
+ * when it has no end and has begun.
+ */
+export function alertUntil(iso, timezone, now = Date.now(), startIso = null) {
+  const start = Date.parse(startIso ?? '')
+  const from = start > now ? hourWords(startIso, start, timezone, now) : null
+  const at = alertClock(iso, timezone, now)
+  if (!at) return from && `Starts ${from}`
+  const end = Date.parse(iso)
+  if (from) return end > start ? `${from} to ${hourWords(iso, end, timezone, now)}` : `Starts ${from}`
+  const left = Math.ceil((end - now) / 60000)
+  if (left <= 0) return 'Ending now'
+  return `Until ${hourWords(iso, end, timezone, now)}${left <= 60 ? ` · ${left} min left` : ''}`
+}
+
+/**
+ * When an alert ends, or null when it doesn't say. `expires` stands in for a missing end, but
+ * it's only when the message runs out: one that does before the alert begins says nothing.
+ */
+export function alertEnd(props) {
+  if (props.ends) return props.ends
+  return Date.parse(props.expires ?? '') <= Date.parse(props.onset ?? '') ? null : props.expires ?? null
 }
 
 /** Whether the place's clock reads differently from this device's. */

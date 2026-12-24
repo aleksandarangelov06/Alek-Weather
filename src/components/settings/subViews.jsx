@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { AlertTriangle, ArrowLeft, ChevronRight, Plus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { IS_PHONE } from '../../utils/device'
 import { UNIT_GROUPS, UNIT_GROUP_KEYS } from '../../utils/units'
 import { MAX_CARD_TRANSPARENCY } from '../../utils/appearance'
@@ -14,11 +14,11 @@ import { haptic } from '../../utils/haptics'
 import {
   SUMMARY_TIMES, summaryTimeLabel, RAIN_LEVELS, minutesToTime, timeToMinutes, openNotificationSettings, openSoundSettings, testNotificationSound,
 } from '../../utils/notifications'
-import { SettingRow, SegmentedControl, Toggle } from './controls'
+import { SettingRow, SegmentedControl, Toggle, UnitSystemControl } from './controls'
 import {
-  isMobileDevice, RADAR_SENSITIVITY_OPTIONS, ACCURACY_DESC, sensitivityNote,
+  isMobileDevice, RADAR_SENSITIVITY_OPTIONS, ACCURACY_DESC, sensitivityNote, RADAR_SOURCES,
   COLOR_TEMP_DESC, COLOR_TEMP_ROWS, COLOR_CONDITIONS_DESC, DETAIL_COLOR_OPTIONS, COLOR_KEY,
-  ICON_SET_OPTIONS, RADAR_SOURCE_DESC,
+  ICON_SET_OPTIONS,
 } from './settingsData'
 
 // The pages under Settings (Notifications, Theme, Units, Radar and the rest).
@@ -39,26 +39,19 @@ export function RadarReadout({ reading, place }) {
   )
 }
 
-const NOTIFY_RAIN = [
-  { type: 'rain', label: 'Rain, Snow & Storms' },
-  { type: 'soon', label: 'Rain Starting Soon' },
-]
-const NOTIFY_ALERTS = [
-  { type: 'alerts', label: 'Weather Alerts',   desc: 'US, Canada, Germany and Norway' },
-  { type: 'freeze', label: 'First Freeze',     desc: 'First in two months' },
-  { type: 'heat',   label: 'Extreme Heat',     desc: 'Feels like 100°F (38°C) or more' },
-  { type: 'wind',   label: 'High Wind',        desc: 'Gusts of 45 mph (72 km/h) or more' },
-  { type: 'air',    label: 'Poor Air Quality', desc: 'Air quality index over 100' },
-]
+// What each switch turns on. It shows as on while any of its types are.
+const NOTIFY_RAIN = ['rain', 'soon']
+const NOTIFY_ALERTS = ['alerts']
+const NOTIFY_EXTREMES = ['freeze', 'heat', 'wind', 'air']
+const NOTIFY_SUMMARY = ['tomorrow']
 
-// One row for each kind Android keeps a sound for (WeatherNotifier.channelFor).
+// One row for each kind that makes a sound (WeatherNotifier.channelFor).
 const NOTIFY_SOUNDS = [
   { kind: 'severe',     label: 'Severe Weather Alerts' },
   { kind: 'alerts',     label: 'Weather Alerts' },
   { kind: 'rain',       label: 'Rain, Snow & Storms' },
   { kind: 'soon',       label: 'Rain Starting Soon' },
   { kind: 'conditions', label: 'Freeze, Heat, Wind & Air' },
-  { kind: 'tomorrow',   label: 'Weather Tomorrow' },
 ]
 
 // A name and a line under it.
@@ -79,13 +72,13 @@ export function NotificationsView({ notifyEnabled, notifyTypes, permission, summ
   const unsupported = permission === 'unsupported'
   const denied = permission === 'denied'
   const active = notifyEnabled && permission === 'granted'
+  const [soundsOpen, setSoundsOpen] = useState(false)
   const [tested, setTested] = useState(null) // { kind, result } of the last sound tried
 
-  const rainOn = notifyTypes.includes('rain') || notifyTypes.includes('soon')
-  const summaryOn = notifyTypes.includes('tomorrow')
-  const typeRow = ({ type, label, desc }) => (
-    <SettingRow key={type} label={desc ? <NotifyLabel desc={desc}>{label}</NotifyLabel> : label}>
-      <Toggle id={`toggle-notify-${type}`} checked={notifyTypes.includes(type)} onChange={() => onTypeToggle(type)} />
+  const isOn = (types) => types.some((type) => notifyTypes.includes(type))
+  const typeRow = (types, label, desc) => (
+    <SettingRow label={desc ? <NotifyLabel desc={desc}>{label}</NotifyLabel> : label}>
+      <Toggle id={`toggle-notify-${types[0]}`} checked={isOn(types)} onChange={(on) => onTypeToggle(types, on)} />
     </SettingRow>
   )
   const quietTime = (key, label) => (
@@ -123,27 +116,23 @@ export function NotificationsView({ notifyEnabled, notifyTypes, permission, summ
       </div>
       {active && (
         <>
-          <div className="settings-group-label">Rain & Snow</div>
-          <div className="card settings-card">
-            {NOTIFY_RAIN.map(typeRow)}
-            <SettingRow label="Amount" disabled={!rainOn}>
-              <SegmentedControl value={rainLevel} onChange={onRainLevelChange} options={RAIN_LEVELS} />
-            </SettingRow>
+          <div className="card settings-card notify-system">
+            {typeRow(NOTIFY_RAIN, 'Rain & Snow')}
+            {isOn(NOTIFY_RAIN) && (
+              <SettingRow label="Amount">
+                <SegmentedControl value={rainLevel} onChange={onRainLevelChange} options={RAIN_LEVELS} />
+              </SettingRow>
+            )}
+            {typeRow(NOTIFY_ALERTS, 'Weather Alerts', 'US, Canada, Germany and Norway')}
+            {typeRow(NOTIFY_EXTREMES, 'Extreme Conditions', 'First freeze, heat, wind and poor air')}
+            {typeRow(NOTIFY_SUMMARY, 'Weather Tomorrow')}
+            {isOn(NOTIFY_SUMMARY) && (
+              <SettingRow label="Time">
+                <SegmentedControl value={summaryAt} onChange={onSummaryAtChange} options={SUMMARY_TIME_OPTIONS} />
+              </SettingRow>
+            )}
           </div>
-          <div className="settings-group-label">Alerts & Extremes</div>
-          <p className="color-coding-desc">Alerts can arrive late, so keep your phone's emergency alerts on.</p>
-          <div className="card settings-card">
-            {NOTIFY_ALERTS.map(typeRow)}
-          </div>
-          <div className="settings-group-label">Daily Summary</div>
-          <div className="card settings-card">
-            {typeRow({ type: 'tomorrow', label: 'Weather Tomorrow' })}
-            <SettingRow label="Time" disabled={!summaryOn}>
-              <SegmentedControl value={summaryAt} onChange={onSummaryAtChange} options={SUMMARY_TIME_OPTIONS} />
-            </SettingRow>
-          </div>
-          <div className="settings-group-label">Location</div>
-          <div className="card settings-card">
+          <div className="card settings-card notify-system">
             <SettingRow label={<NotifyLabel desc={placeName ?? 'No place set yet'}>Location</NotifyLabel>}>
               <SegmentedControl
                 value={notifyAt}
@@ -154,25 +143,23 @@ export function NotificationsView({ notifyEnabled, notifyTypes, permission, summ
                 ]}
               />
             </SettingRow>
-          </div>
-          <div className="settings-group-label">Quiet Hours</div>
-          <p className="color-coding-desc">Only severe weather comes through.</p>
-          <div className="card settings-card">
-            <SettingRow label="Quiet Hours">
+            <SettingRow label={<NotifyLabel desc="Only severe weather comes through">Quiet Hours</NotifyLabel>}>
               <Toggle id="toggle-notify-quiet" checked={quiet.on} onChange={(on) => onQuietChange({ ...quiet, on })} />
             </SettingRow>
-            <SettingRow label="Hours" disabled={!quiet.on}>
-              <div className="notify-times">
-                {quietTime('start', 'Quiet hours start')}
-                <span>to</span>
-                {quietTime('end', 'Quiet hours end')}
-              </div>
-            </SettingRow>
-          </div>
-          <div className="settings-group-label">Sounds</div>
-          <p className="color-coding-desc">Tap a name to change its sound in system settings.</p>
-          <div className="card settings-card">
-            {NOTIFY_SOUNDS.map(({ kind, label }) => (
+            {quiet.on && (
+              <SettingRow label="Hours">
+                <div className="notify-times">
+                  {quietTime('start', 'Quiet hours start')}
+                  <span>to</span>
+                  {quietTime('end', 'Quiet hours end')}
+                </div>
+              </SettingRow>
+            )}
+            <button type="button" className="settings-row about-row" aria-expanded={soundsOpen} onClick={() => setSoundsOpen(!soundsOpen)}>
+              <div className="settings-row-label">Sounds</div>
+              <ChevronDown size={16} className="about-chevron" aria-hidden="true" />
+            </button>
+            {soundsOpen && NOTIFY_SOUNDS.map(({ kind, label }) => (
               <Fragment key={kind}>
                 <div className="settings-row">
                   <button className="notify-sound-name" onClick={() => openSoundSettings(kind)}>
@@ -191,12 +178,13 @@ export function NotificationsView({ notifyEnabled, notifyTypes, permission, summ
               </Fragment>
             ))}
           </div>
+          <p className="color-coding-desc">Alerts can arrive late, so keep your phone's emergency alerts on.</p>
         </>
       )}
       {!unsupported && (
         <div className="card settings-card notify-system">
           <button className="settings-row about-row" onClick={openNotificationSettings}>
-            <div className="settings-row-label">System notification settings</div>
+            <div className="settings-row-label">System Notification Settings</div>
             <ChevronRight size={16} className="about-chevron" />
           </button>
         </div>
@@ -205,7 +193,7 @@ export function NotificationsView({ notifyEnabled, notifyTypes, permission, summ
   )
 }
 
-// Settings > Tiles > Details: which tiles the Details card shows, and in what order. Laid
+// Settings > Detail tiles: which tiles the Details card shows, and in what order. Laid
 // out in two columns like the card itself.
 export function DetailTilesView({ order, hidden, onChange, onHiddenChange }) {
   const shown = order.filter((id) => !hidden.includes(id))
@@ -302,14 +290,11 @@ export function ColorCodingView({ settings, onChange, onBack }) {
           <div className="settings-group-label">Temperatures</div>
           <p className="color-coding-desc">{COLOR_TEMP_DESC}</p>
           <div className="card settings-card">
-            {COLOR_TEMP_ROWS.map(({ key, label, needsTemps }) => {
-              const disabled = needsTemps && !temps
-              return (
-                <SettingRow key={key} label={label} disabled={disabled}>
-                  <Toggle id={`toggle-cc-${key}`} checked={settings[key]} disabled={disabled} onChange={(on) => onChange(key, on)} />
-                </SettingRow>
-              )
-            })}
+            {COLOR_TEMP_ROWS.filter(({ needsTemps }) => temps || !needsTemps).map(({ key, label }) => (
+              <SettingRow key={key} label={label}>
+                <Toggle id={`toggle-cc-${key}`} checked={settings[key]} onChange={(on) => onChange(key, on)} />
+              </SettingRow>
+            ))}
           </div>
           <div className="settings-group-label">Conditions</div>
           <p className="color-coding-desc">{COLOR_CONDITIONS_DESC}</p>
@@ -328,32 +313,18 @@ export function ColorCodingView({ settings, onChange, onBack }) {
   )
 }
 
-export function WeatherEffectsView({ weatherAnimations, onWeatherAnimationsChange, gyroscope, onGyroscopeChange, onBack }) {
+function EffectsSection({ weatherAnimations, onWeatherAnimationsChange, gyroscope, onGyroscopeChange }) {
   return (
-    <>
-      {onBack && (
-        <button className="back-btn color-coding-back" onClick={onBack} aria-label="Back to settings">
-          <ArrowLeft size={18} />
-          <span>Back</span>
-        </button>
-      )}
-      <p className="color-coding-desc">Color and animate the background with the current conditions: rain, snow, clouds, and more.</p>
-      <div className="card settings-card">
-        <SettingRow label="Weather Effects">
-          <Toggle id="toggle-weather-anim" checked={weatherAnimations} onChange={onWeatherAnimationsChange} />
+    <div className="card settings-card">
+      <SettingRow label={<NotifyLabel desc="An animated sky that matches the weather">Weather Effects</NotifyLabel>}>
+        <Toggle id="toggle-weather-anim" checked={weatherAnimations} onChange={onWeatherAnimationsChange} />
+      </SettingRow>
+      {weatherAnimations && isMobileDevice() && (
+        <SettingRow label={<NotifyLabel desc="Moves the sky as you tilt your phone">Gyroscope Tilt</NotifyLabel>}>
+          <Toggle id="toggle-gyroscope" checked={gyroscope} onChange={onGyroscopeChange} />
         </SettingRow>
-      </div>
-      {isMobileDevice() && (
-        <>
-          <p className="color-coding-desc">Tilt the effects with your device's motion for a sense of depth.</p>
-          <div className={`card settings-card${weatherAnimations ? '' : ' settings-card--disabled'}`}>
-            <SettingRow label="Gyroscope Tilt">
-              <Toggle id="toggle-gyroscope" checked={gyroscope} onChange={onGyroscopeChange} />
-            </SettingRow>
-          </div>
-        </>
       )}
-    </>
+    </div>
   )
 }
 
@@ -377,7 +348,6 @@ export function IconSetPreview() {
 function IconsSection({ iconSet, onIconSetChange, iconMotion, onIconMotionChange }) {
   return (
     <>
-      <p className="color-coding-desc">Choose the weather icons.</p>
       <div className="card settings-card">
         <SettingRow label="Icon Style">
           <SegmentedControl value={iconSet} onChange={onIconSetChange} options={ICON_SET_OPTIONS} />
@@ -402,7 +372,7 @@ function AppIconSection() {
   }
   return (
     <>
-      <p className="color-coding-desc">Choose the color of the app's home-screen icon. For an icon that shows the live weather, add the Weather icon widget; it uses this color too.</p>
+      <p className="color-coding-desc">For an icon that shows the live weather, add the Weather icon widget.</p>
       <div className="card settings-card">
         <div className="settings-row app-icon-row">
           <div className="settings-row-label">App Icon</div>
@@ -437,9 +407,10 @@ const MATERIAL_SEEDS = [
   { value: '#8c4a60', label: 'Rose'    },
 ]
 
-function CardTransparencyRow({ transparency, onTransparencyChange, onPeekChange, disabled }) {
+// Only of use over the animated sky, so it's only offered with Weather Effects on.
+function CardTransparencyRow({ transparency, onTransparencyChange, onPeekChange }) {
   return (
-    <div className={`settings-row md-slider-row${disabled ? ' settings-row--disabled' : ''}`}>
+    <div className="settings-row md-slider-row">
       <div className="settings-row-label">Card Transparency</div>
       <div className="md-slider-wrap">
         <input
@@ -450,7 +421,6 @@ function CardTransparencyRow({ transparency, onTransparencyChange, onPeekChange,
           step="5"
           value={transparency}
           style={{ '--fill': `${(transparency / MAX_CARD_TRANSPARENCY) * 100}%` }}
-          disabled={disabled}
           onChange={e => onTransparencyChange(Number(e.target.value))}
           onPointerDown={() => onPeekChange(true)}
           onPointerUp={() => onPeekChange(false)}
@@ -462,28 +432,11 @@ function CardTransparencyRow({ transparency, onTransparencyChange, onPeekChange,
   )
 }
 
-function NoSkyNote() {
+function GlassSection({ transparency, onTransparencyChange, onPeekChange }) {
   return (
-    <p className="color-coding-desc">
-      Card transparency needs a sky to show through; turn Weather Effects back on to use it.
-    </p>
-  )
-}
-
-function GlassSection({ transparency, onTransparencyChange, onPeekChange, weatherAnimations }) {
-  return (
-    <>
-      <p className="color-coding-desc">Choose how much of the sky behind the cards shows through the glass.</p>
-      <div className="card settings-card md-peek-host">
-        <CardTransparencyRow
-          transparency={transparency}
-          onTransparencyChange={onTransparencyChange}
-          onPeekChange={onPeekChange}
-          disabled={!weatherAnimations}
-        />
-      </div>
-      {!weatherAnimations && <NoSkyNote />}
-    </>
+    <div className="card settings-card md-peek-host">
+      <CardTransparencyRow transparency={transparency} onTransparencyChange={onTransparencyChange} onPeekChange={onPeekChange} />
+    </div>
   )
 }
 
@@ -493,7 +446,6 @@ function MaterialYouSection({ color, onColorChange, transparency, onTransparency
   const custom = !following && !MATERIAL_SEEDS.some(seed => seed.value === color)
   return (
     <>
-      <p className="color-coding-desc">Choose the color the Material You theme is built from.</p>
       <div className="card settings-card md-peek-host">
         <div className="settings-row md-color-row">
           <div className="settings-row-label">Theme Color</div>
@@ -533,19 +485,15 @@ function MaterialYouSection({ color, onColorChange, transparency, onTransparency
             </label>
           </div>
         </div>
-        <CardTransparencyRow
-          transparency={transparency}
-          onTransparencyChange={onTransparencyChange}
-          onPeekChange={onPeekChange}
-          disabled={!weatherAnimations}
-        />
+        {weatherAnimations && (
+          <CardTransparencyRow transparency={transparency} onTransparencyChange={onTransparencyChange} onPeekChange={onPeekChange} />
+        )}
       </div>
-      {!weatherAnimations && <NoSkyNote />}
     </>
   )
 }
 
-export function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatformThemeChange, materialColor, onMaterialColorChange, cardTransparency, onCardTransparencyChange, onPeekChange, weatherAnimations, iconSet, onIconSetChange, iconMotion, onIconMotionChange, onBack }) {
+export function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatformThemeChange, materialColor, onMaterialColorChange, cardTransparency, onCardTransparencyChange, onPeekChange, weatherAnimations, onWeatherAnimationsChange, gyroscope, onGyroscopeChange, iconSet, onIconSetChange, iconMotion, onIconMotionChange, onBack }) {
   return (
     <>
       {onBack && (
@@ -554,7 +502,6 @@ export function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatfor
           <span>Back</span>
         </button>
       )}
-      <p className="color-coding-desc">Choose the app's appearance.</p>
       <div className="card settings-card">
         <SettingRow label="Theme">
           <SegmentedControl
@@ -567,13 +514,6 @@ export function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatfor
             ]}
           />
         </SettingRow>
-      </div>
-      <p className="color-coding-desc">
-        {IS_PHONE
-          ? "Choose the app's style."
-          : "Choose the app's style."}
-      </p>
-      <div className="card settings-card">
         <SettingRow label="App Style">
           <SegmentedControl
             value={platformTheme}
@@ -587,6 +527,12 @@ export function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatfor
           />
         </SettingRow>
       </div>
+      <EffectsSection
+        weatherAnimations={weatherAnimations}
+        onWeatherAnimationsChange={onWeatherAnimationsChange}
+        gyroscope={gyroscope}
+        onGyroscopeChange={onGyroscopeChange}
+      />
       {platformTheme === 'android' && (
         <MaterialYouSection
           color={materialColor}
@@ -597,12 +543,11 @@ export function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatfor
           weatherAnimations={weatherAnimations}
         />
       )}
-      {platformTheme === 'ios' && (
+      {platformTheme === 'ios' && weatherAnimations && (
         <GlassSection
           transparency={cardTransparency}
           onTransparencyChange={onCardTransparencyChange}
           onPeekChange={onPeekChange}
-          weatherAnimations={weatherAnimations}
         />
       )}
       {onIconSetChange && (
@@ -628,6 +573,9 @@ export function UnitsView({ unit, onUnitChange, units, onUnitGroupChange, onBack
         </button>
       )}
       <div className="card settings-card">
+        <SettingRow label="All Units">
+          <UnitSystemControl unit={unit} units={units} onUnitChange={onUnitChange} onUnitGroupChange={onUnitGroupChange} />
+        </SettingRow>
         <SettingRow label="Temperature">
           <SegmentedControl
             value={unit}
@@ -669,46 +617,24 @@ export function RadarCoverageNote({ onHelpOpen }) {
   )
 }
 
-export function RadarSettingsView({ radarSource, onRadarSourceChange, radarOutsideUs, onRadarHelpOpen, radarEnhanced, onAccuracyOpen, onBack }) {
+/** Every radar source with what it does, one of them chosen. */
+export function RadarSourceList({ value, onChange }) {
   return (
-    <>
-      {onBack && (
-        <button className="back-btn color-coding-back" onClick={onBack} aria-label="Back to settings">
-          <ArrowLeft size={18} />
-          <span>Back</span>
-        </button>
-      )}
-      <div className="card settings-card">
-        <button className="settings-row about-row" onClick={onAccuracyOpen}>
-          <div className="settings-row-label">Enhanced accuracy</div>
-          <span className="settings-row-trail">
-            <span className="settings-row-value">{radarEnhanced ? 'On' : 'Off'}</span>
-            <ChevronRight size={16} className="about-chevron" />
+    <div role="radiogroup" aria-label="Radar source">
+      {RADAR_SOURCES.map(({ id, name, desc }) => (
+        <button key={id} type="button" role="radio" aria-checked={id === value} className="source-row source-row--plain" onClick={() => onChange(id)}>
+          <span className="source-check" aria-hidden="true">{id === value && <Check size={14} strokeWidth={3} />}</span>
+          <span className="source-name">
+            {name}
+            <span className="notify-type-desc">{desc}</span>
           </span>
         </button>
-      </div>
-      <p className="color-coding-desc">Radar source. Outside the US, RainViewer is always used.</p>
-      <div className="card settings-card">
-        <div className="settings-row radar-source-row">
-          <SegmentedControl
-            value={radarSource}
-            onChange={onRadarSourceChange}
-            options={[
-              { value: 'auto',   label: 'Default' },
-              { value: 'rainviewer', label: 'RainViewer' },
-              { value: 'mrms',   label: 'MRMS'   },
-              { value: 'nexrad', label: 'NEXRAD' },
-            ]}
-          />
-        </div>
-      </div>
-      {radarOutsideUs && <RadarCoverageNote onHelpOpen={onRadarHelpOpen} />}
-      <p className="color-coding-desc">{RADAR_SOURCE_DESC[radarSource]}</p>
-    </>
+      ))}
+    </div>
   )
 }
 
-export function AccuracySettingsView({ radarEnhanced, onRadarEnhancedChange, radarSensitivity, onRadarSensitivityChange, radarReading, radarPlace, radarOutsideUs, onBack }) {
+export function RadarSettingsView({ radarSource, onRadarSourceChange, radarOutsideUs, onRadarHelpOpen, radarEnhanced, onRadarEnhancedChange, radarSensitivity, onRadarSensitivityChange, radarReading, radarPlace, onBack }) {
   return (
     <>
       {onBack && (
@@ -717,23 +643,25 @@ export function AccuracySettingsView({ radarEnhanced, onRadarEnhancedChange, rad
           <span>Back</span>
         </button>
       )}
-      <p className="color-coding-desc">{ACCURACY_DESC}</p>
       <div className="card settings-card">
-        <SettingRow label="Enhanced accuracy">
+        <SettingRow label={<NotifyLabel desc={ACCURACY_DESC}>Enhanced Accuracy</NotifyLabel>}>
           <Toggle id="toggle-radar-enhanced" checked={radarEnhanced} onChange={onRadarEnhancedChange} />
         </SettingRow>
         {radarEnhanced && (
-          <SettingRow label="Sensitivity">
-            <SegmentedControl value={radarSensitivity} onChange={onRadarSensitivityChange} options={RADAR_SENSITIVITY_OPTIONS} />
-          </SettingRow>
+          <>
+            <SettingRow label="Sensitivity">
+              <SegmentedControl value={radarSensitivity} onChange={onRadarSensitivityChange} options={RADAR_SENSITIVITY_OPTIONS} />
+            </SettingRow>
+            <p className="settings-row-info">{sensitivityNote(radarSensitivity, radarOutsideUs)}</p>
+          </>
         )}
-        {radarEnhanced && sensitivityNote(radarSensitivity, radarOutsideUs) && (
-          <p className="settings-row-info">{sensitivityNote(radarSensitivity, radarOutsideUs)}</p>
-        )}
+        <RadarReadout reading={radarReading} place={radarPlace} />
       </div>
-      {radarReading && (
+      <div className="settings-group-label">Source</div>
+      {/* Outside the US it's always RainViewer, so there's nothing to choose. */}
+      {radarOutsideUs ? <RadarCoverageNote onHelpOpen={onRadarHelpOpen} /> : (
         <div className="card settings-card">
-          <RadarReadout reading={radarReading} place={radarPlace} />
+          <RadarSourceList value={radarSource} onChange={onRadarSourceChange} />
         </div>
       )}
     </>

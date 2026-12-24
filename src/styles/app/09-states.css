@@ -46,6 +46,21 @@
   .location-error-card { max-width: none; }
 }
 
+/* The phone styles: open on the sky like the forecast, with only its buttons in containers. */
+:root[data-shell="mobile"] .app .location-error-card {
+  padding: 24px 32px;
+  background: none;
+  box-shadow: none;
+}
+:root[data-shell="mobile"] .app .location-error-card--page { margin-top: 20vh; }
+/* White over any sky, as the forecast's own words are. */
+:root[data-shell="mobile"] .app .location-error-card--sky {
+  --text-primary: #fff;
+  --text-secondary: rgb(255 255 255 / 0.85);
+  --text-tertiary: rgb(255 255 255 / 0.7);
+  text-shadow: 0 1px 14px rgb(0 0 0 / 0.18);
+}
+
 .location-error-icon {
   color: var(--text-tertiary);
 }
@@ -72,27 +87,36 @@
 
 .location-error-msg {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--text-secondary);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: balance;
+  color: var(--text-primary);
 }
 
+/* The app's soft see-through container, as on its chips. */
 .location-error-search {
-  background: none;
-  border: 1.5px solid var(--accent);
-  color: var(--accent);
-  border-radius: 8px;
-  padding: 7px 16px;
-  font-size: 13px;
-  font-weight: 600;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--text-primary) 11%, transparent);
+  color: var(--text-primary);
   font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
 }
 
-.location-error-search:hover {
-  background: var(--accent);
-  color: #fff;
+.location-error-search:active { background: color-mix(in srgb, var(--text-primary) 20%, transparent); }
+@media (hover: hover) {
+  .location-error-search:hover { background: color-mix(in srgb, var(--text-primary) 17%, transparent); }
+}
+.location-error-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .location-error-actions {

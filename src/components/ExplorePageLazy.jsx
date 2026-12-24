@@ -19,7 +19,7 @@ export function ExplorePage(props) {
       <p className="chunk-error-text">Explore couldn&apos;t load.</p>
       <div className="chunk-error-actions">
         <RetryButton retry={retry} attempts={attempts} />
-        {!props.page && <button type="button" className="chunk-error-btn chunk-error-btn--secondary" onClick={props.onClose}>Close</button>}
+        {!props.page && <button type="button" className="chunk-error-btn" onClick={props.onClose}>Close</button>}
       </div>
     </div>
   )

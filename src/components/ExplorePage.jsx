@@ -343,7 +343,7 @@ export function ExplorePage({ unit, units, onClose, onGo, page = false, sky = fa
       </div>
 
       <p className="explore-foot">
-        Conditions from Open-Meteo, alerts from the National Weather Service. Alek Studios&#8482;
+        Conditions from Open-Meteo, alerts from the National Weather Service.
       </p>
     </>
   )

@@ -66,9 +66,11 @@ export function useNotifications() {
     }
   }, [])
 
-  const toggleType = useCallback((type) => {
+  // One switch can stand for several types.
+  const toggleTypes = useCallback((types, on) => {
     setNotifyTypes(prev => {
-      const next = prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
+      const others = prev.filter(t => !types.includes(t))
+      const next = on ? [...others, ...types] : others
       localStorage.setItem(NOTIFY_TYPES_KEY, JSON.stringify(next))
       return next
     })
@@ -90,6 +92,6 @@ export function useNotifications() {
 
   return {
     notifyEnabled, notifyTypes, permission, summaryAt, rainLevel, quiet, notifyAt,
-    toggleNotifyEnabled, toggleType, setSummaryAt, setRainLevel, setQuiet, setNotifyAt,
+    toggleNotifyEnabled, toggleTypes, setSummaryAt, setRainLevel, setQuiet, setNotifyAt,
   }
 }

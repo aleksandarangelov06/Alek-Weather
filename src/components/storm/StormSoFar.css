@@ -1,0 +1,33 @@
+/* How much of the storm is down, and how much of its time is up (StormSoFar.jsx). */
+.sc-sofar { --fill: #4f9cf7; display: flex; align-items: center; gap: 20px; }
+.sc-sofar[data-kind="snow"] { --fill: #a3a8f6; }
+.sc-sofar[data-kind="ice"] { --fill: #45c1d8; }
+.sc-sofar[data-kind="thunder"] { --fill: #7f8ff8; }
+.sc-sofar[data-kind="wind"] { --fill: #3fb3a3; }
+.sc--mobile .sc-sofar[data-kind="snow"] { --fill: #e6e8ff; }
+.sc--desk .sc-sofar { gap: 28px; }
+
+.sc-sofar-words { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.sc-sofar-words p { margin-top: 4px; color: var(--text-secondary); }
+
+.sc-sofar-bar {
+  height: 14px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+}
+/* Slid in from the left, and longer than the bar on that side, so the spring can run past
+   its mark without baring the start. */
+.sc-sofar-bar i {
+  display: block;
+  width: 120%;
+  height: 100%;
+  margin-left: -20%;
+  border-radius: inherit;
+  background: var(--fill);
+  translate: calc((var(--past) - 1) * 83.333%) 0;
+}
+.sc-sofar-bar.is-moving i { transition: translate var(--pour); }
+
+.sc-sofar-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }

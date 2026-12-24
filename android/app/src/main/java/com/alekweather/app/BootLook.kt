@@ -102,12 +102,29 @@ internal class BootLook(private val theme: String, private val plan: String) {
                 val tmp = File(file.path + ".tmp")
                 tmp.writeBytes(Base64.decode(image, Base64.DEFAULT))
                 tmp.renameTo(file)
+                // It moved like the picture this replaces; the page saves its motion again next.
+                motionFile(context, id).delete()
             } catch (e: java.io.IOException) {
                 // Not saved this time; the logo stands in.
             } catch (e: IllegalArgumentException) {
                 // Not base64.
             }
         }
+
+        fun saveMotion(context: Context, id: String, motion: String) {
+            if (!ICON_ID.matches(id)) return
+            try {
+                val file = motionFile(context, id)
+                file.parentFile?.mkdirs()
+                val tmp = File(file.path + ".tmp")
+                tmp.writeText(motion)
+                tmp.renameTo(file)
+            } catch (e: java.io.IOException) {
+                // Not saved this time; the icon is shown still.
+            }
+        }
+
+        fun motionFile(context: Context, id: String) = File(File(context.filesDir, ICON_DIR), "$id.json")
 
         private fun iconFile(context: Context, id: String) = File(File(context.filesDir, ICON_DIR), "$id.webp")
 

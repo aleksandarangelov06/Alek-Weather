@@ -27,3 +27,6 @@ export function spring({ period, damping, fallback }) {
 
 /** Things under a finger: quick, with a clear bounce. */
 export const SNAP = spring({ period: 0.3, damping: 0.38, fallback: 'cubic-bezier(0.34, 1.56, 0.64, 1)' })
+
+/** Something poured: slower and heavier, past its mark once and back. */
+export const POUR = spring({ period: 0.7, damping: 0.55, fallback: 'cubic-bezier(0.3, 1.3, 0.6, 1)' })

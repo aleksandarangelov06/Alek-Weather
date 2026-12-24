@@ -1,6 +1,6 @@
 // What the phone's storm card says: when the storm is at its worst and when it lets up, the
 // two things the alerts above it don't. Times are the Storm Center's own (stormSpan.js).
-import { briefHead, holdUnits, isWindKind, stormName } from './stormBrief'
+import { briefHead, holdUnits, isWindKind, stormName, whenWords } from './stormBrief'
 import { soonWords } from './stormSentence'
 
 const HOUR_MS = 3600000
@@ -11,6 +11,9 @@ const LONG_HOURS = 6 // a worst stretch longer than this says little, so its har
 const plusHours = (iso, n) => new Date(ms(iso) + n * HOUR_MS).toISOString().slice(0, 16)
 const hoursIn = ({ from, to }) => Math.round((ms(to) - ms(from)) / HOUR_MS)
 const worstName = (kind) => (isWindKind(kind) ? 'Strongest' : kind === 'thunder' ? 'Worst' : 'Heaviest')
+
+// "3 AM" when it's hours away: "3 AM today" says nothing more. Midnight keeps its name.
+const startWords = (iso, nowIso) => (iso.slice(11, 16) === '00:00' ? whenWords : soonWords)(iso, nowIso)
 
 // The hardest hour. Amounts are stamped at the end of the hour they fell in, gusts at their own.
 function peakHour(b) {
@@ -43,7 +46,7 @@ export function stormCardWords(b, span, nowIso) {
   const long = !!stretch && hoursIn(stretch) > LONG_HOURS
   const worst = long ? peakHour(b) : stretch
   const over = !span ? '' : span.open ? 'No clear end yet' : span.to > nowIso ? `Over by ${soonWords(span.to, nowIso)}` : ''
-  if (b.phase === 'ahead') return words(briefHead(b, nowIso).join(' '), worst ? worstWords(b, worst, nowIso) : over)
+  if (b.phase === 'ahead') return words(briefHead(b, nowIso, startWords).join(' '), worst ? worstWords(b, worst, nowIso) : over)
 
   if (worst && nowIso < worst.to) {
     // After the one hardest hour of many there can be more to come, so that isn't its easing.

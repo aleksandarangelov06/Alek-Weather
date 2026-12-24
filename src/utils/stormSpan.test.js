@@ -46,6 +46,22 @@ describe('stormSpan', () => {
     expect(heights[8]).toBeGreaterThan(heights[2])
   })
 
+  it('follows light rain to its end, but does not begin a spell with it', () => {
+    const fell = (i) => (between(i, 35, 40) ? 0.2 : between(i, 41, 43) ? 0.008 : 0)
+    expect(stormSpan(brief((i) => ({ rain: fell(i) }))).to).toBe(iso(43))
+    expect(stormSpan(brief((i) => ({ rain: fell(i) || (i === 50 ? 0.008 : 0) }))).to).toBe(iso(43))
+  })
+
+  it('draws six-hour blocks without steps, with the hardest hour still the top', () => {
+    const blocks = [0.03, 0.12, 0.18, 0.09, 0.03]
+    const b = brief((i) => (between(i, 35, 64) ? { rain: blocks[Math.floor((i - 35) / 6)] + (i === 50 ? 0.03 : 0) } : {}), 30, 70)
+    const { levels } = stormSpan({ ...b, kind: 'rain', peak: { time: iso(50) }, worst: { from: iso(46), to: iso(52) } })
+    const drawn = levels.map((l) => l.drawn)
+    const jump = (row) => Math.max(...row.slice(1).map((v, i) => Math.abs(v - row[i])))
+    expect(drawn.indexOf(Math.max(...drawn))).toBe(15) // from 49 to 50
+    expect(jump(drawn)).toBeLessThan(jump(levels.map((l) => l.height)) / 2)
+  })
+
   it('splits an hour between rain and snow by the water in each', () => {
     // 0.7 in of snow is 0.1 in of water, against 0.3 in of rain.
     const span = stormSpan({ ...brief((i) => (between(i, 35, 37) ? { rain: 0.3, snow: 0.7 } : {})), kind: 'snow' })

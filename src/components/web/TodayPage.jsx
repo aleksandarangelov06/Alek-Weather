@@ -513,7 +513,7 @@ export function TodayPage(props) {
 
   return (
     <div className="web-page wh">
-      <WeatherAlerts alerts={alerts} location={location} />
+      <WeatherAlerts alerts={alerts} location={location} timezone={timezone} unit={unit} units={units} />
 
       <PlaceBar {...props} />
 
@@ -523,6 +523,7 @@ export function TodayPage(props) {
       </div>
 
       <BriefingCard
+        liveCode={liveCode}
         className="wh-brief"
         hourly={hourly}
         daily={daily}

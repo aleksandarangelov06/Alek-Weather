@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { loadForecast } from './useWeather'
 import { clearNwsPoints } from '../utils/nwsPoints'
+import { clearRainCheck } from '../utils/rainCheck'
 
 const NOW = new Date('2026-07-16T18:00:00Z')
 const HANG = Symbol('hang')
@@ -120,6 +121,31 @@ describe('loadForecast', () => {
     const late = await nwsLate
     expect(late.data.current.temperature_2m).toBe(77) // NWS hour stamped on
     expect(data.current.temperature_2m).toBe(80) // the reading already out is untouched
+  })
+
+  it('shows a chosen model in place of the NWS, and Open-Meteo when the model is out', async () => {
+    const load = async (model) => {
+      const asked = []
+      vi.stubGlobal('fetch', vi.fn((url) => {
+        asked.push(url)
+        const reply = (body) => Promise.resolve({ ok: body != null, status: body != null ? 200 : 404, json: async () => body })
+        if (url.includes('models=ecmwf_ifs')) return reply(model)
+        if (url.includes('api.open-meteo.com')) return reply(openMeteo())
+        if (url.includes('/points/')) return reply({ properties: { forecastHourly: 'https://api.weather.gov/hourly' } })
+        return reply(null)
+      }))
+      const pending = loadForecast(LOC, { source: 'ecmwf' })
+      await vi.advanceTimersByTimeAsync(4000)
+      return { current: (await pending).data.current, asked }
+    }
+    const om = openMeteo()
+    om.current.temperature_2m = 71
+    const { current, asked } = await load(om)
+    expect(current).toMatchObject({ temperature_2m: 71, forecast_source: 'ecmwf' })
+    expect(current.source_missed).toBeUndefined()
+    expect(asked.some((url) => url.endsWith('/hourly'))).toBe(false)
+
+    expect((await load(null)).current).toMatchObject({ temperature_2m: 80, forecast_source: 'ecmwf', source_missed: true })
   })
 
   it('goes out without a stalled radar, handing it back to apply later', async () => {
@@ -271,6 +297,37 @@ describe('loadForecast', () => {
     const urls = fetch.mock.calls.map(([u]) => u)
     expect(urls.some(u => u.includes('air-quality'))).toBe(false)
     expect(urls.some(u => u.includes('api.weather.gov/daily'))).toBe(false)
+  })
+
+  it('takes light rain the other models leave out off the hours and the day, unless an alert is out', async () => {
+    const time = Array.from({ length: 6 }, (_, i) => `2026-07-16T${18 + i}:00`)
+    const all = (v) => time.map(() => v)
+    const load = async (alerts) => {
+      clearRainCheck()
+      const om = openMeteo()
+      om.hourly = { time, weather_code: all(2), temperature_2m: all(80), is_day: all(1), precipitation_probability: all(10) }
+      om.daily = { ...om.daily, precipitation_probability_max: [10] }
+      const icon = (i) => `https://api.weather.gov/icons/land/day/${i < 3 ? 'ovc' : 'rain_showers,30'}`
+      vi.stubGlobal('fetch', fakeNetwork([
+        ['models=ecmwf_ifs,', () => ({ hourly: { time, ...Object.fromEntries(
+          ['ecmwf_ifs', 'gfs_seamless', 'icon_seamless', 'gem_seamless', 'ukmo_seamless'].map((m) => [`precipitation_${m}`, all(0)])) } })],
+        ['api.open-meteo.com', () => om],
+        ['/points/', () => ({ properties: { forecastHourly: 'https://api.weather.gov/hourly' } })],
+        ['api.weather.gov/hourly', () => ({ properties: { periods: time.map((t, i) => ({
+          startTime: `${t}:00Z`, icon: icon(i), temperature: 77, probabilityOfPrecipitation: { value: i < 3 ? 5 : 30 },
+        })) } })],
+        ['api.weather.gov/alerts', () => ({ features: alerts })],
+      ]))
+      const pending = loadForecast(LOC, { source: 'auto' })
+      await vi.advanceTimersByTimeAsync(20000)
+      return (await pending).data
+    }
+    const calm = await load([])
+    expect(calm.hourly.weather_code.slice(3, 5)).toEqual([3, 3])
+    expect(calm.hourly.precipitation_probability.slice(3, 5)).toEqual([30, 30])
+    const alerted = await load([{ id: 'a', properties: { event: 'Flood Watch', severity: 'Moderate' } }])
+    expect(alerted.hourly.weather_code.slice(3, 5)).toEqual([80, 80])
+    expect(alerted.daily.weather_code).toEqual([80])
   })
 
   // Last: the stand-down it starts is module state and outlives the test.

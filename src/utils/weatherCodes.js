@@ -59,9 +59,54 @@ export const DRY_POP = 15
 const DRY_POP_NOW = 5
 const DRY_CODE = 3
 
+// Inches an hour from which rain is moderate, then heavy: the same classes as RAIN_CLASSES in
+// rainRate.js, so the hours, the day and the rainfall card go by one scale.
+const HOUR_RAIN = [[0.3, 65, 82], [0.1, 63, 81]] // [at least, as rain, as showers]
+const PLAIN_RAIN = new Set([51, 53, 55, 61, 63, 65])
+const SHOWERS = new Set([80, 81, 82])
+// "Violent Showers" is for more than a heavy hour, so showers stop at moderate short of this.
+const VIOLENT = 2
+
+/** A plain rain or shower code, raised to suit `rate` (in/h). Never lowered; ice, snow and thunder stay. */
+function codeForRain(code, rate) {
+  const showers = SHOWERS.has(code)
+  if (!showers && !PLAIN_RAIN.has(code)) return code
+  const [, asRain, asShowers] = HOUR_RAIN.find(([least]) => rate >= least) ?? []
+  const to = showers ? (asShowers === 82 && rate < VIOLENT ? 81 : asShowers) : asRain
+  return precipTier(to) > precipTier(code) ? to : code
+}
+
+/**
+ * Names each hour's rain by how much falls in it, then each day by its hardest hour still to
+ * come, in place. The forecast's codes can say "Light Rain" over hours that bring far more,
+ * and a day named any other way than its hours contradicts them. Codes are at the start of
+ * their hour, amounts at the end (startOfHourCodes).
+ */
+export function matchRainCodes(data) {
+  const { hourly, daily, current } = data ?? {}
+  const codes = hourly?.weather_code
+  if (!codes || !hourly.time) return data
+  const now = current?.time?.slice(0, 13) ?? ''
+  const hardest = new Map()
+  codes.forEach((code, i) => {
+    // Snow counts in the amount too, melted.
+    const rate = (hourly.precipitation?.[i + 1] ?? 0) - (hourly.snowfall?.[i + 1] ?? 0) / 7
+    codes[i] = codeForRain(code, rate)
+    const time = hourly.time[i]
+    if (time.slice(0, 13) < now || !(SHOWERS.has(codes[i]) || PLAIN_RAIN.has(codes[i]))) return
+    const date = time.slice(0, 10)
+    if (precipTier(codes[i]) > precipTier(hardest.get(date))) hardest.set(date, codes[i])
+  })
+  daily?.weather_code?.forEach((code, i) => {
+    const top = hardest.get(daily.time?.[i])
+    if ((SHOWERS.has(code) || PLAIN_RAIN.has(code)) && precipTier(top) > precipTier(code)) daily.weather_code[i] = top
+  })
+  return data
+}
+
 export function reconcileDryCodes(data) {
   const now = data?.current?.time
-  const soon = now ? shiftHours(now, NOWCAST_HORIZON_HOURS) : ''
+  const soon = now ? nowcastEnd(now) : ''
   const fix = (codes, pops, times) => {
     if (!codes || !pops) return
     for (let i = 0; i < codes.length; i++) {
@@ -218,12 +263,15 @@ function shiftHours(localTimeStr, hours) {
   return d.toISOString().slice(0, 16)
 }
 
+/** Through this hour the radar and nowcast have the say. Both times are the place's own clock. */
+export const nowcastEnd = (now) => shiftHours(now, NOWCAST_HORIZON_HOURS)
+
 export function nowcastHourlyCode(code, minutely, slotTimeStr, current) {
   if (precipTier(code) === 0) return code
   if (!minutely?.time?.length || !minutely?.precipitation?.length) return code
   if (!current?.time) return code
   if (current.nws_hourly) return code
-  if (slotTimeStr > shiftHours(current.time, NOWCAST_HORIZON_HOURS)) return code
+  if (slotTimeStr > nowcastEnd(current.time)) return code
   if (current.weather_code_confirmed && precipTier(current.weather_code) > 0) return code
   // slotTimeStr format: "YYYY-MM-DDTHH:MM" — match all minutely entries in the same hour.
   const prefix = slotTimeStr.slice(0, 14) // "YYYY-MM-DDTHH:"
@@ -455,6 +503,21 @@ export function sunColor(progress) {
 // Days of the forecast shown at full strength. Past this the models drift apart and
 // (in the US) the NWS forecast no longer checks them, so the lists draw them lighter.
 export const FIRM_DAYS = 7
+
+/**
+ * The hours with the one under way, at index `i`, as it is now. The forecast can have a storm
+ * this hour while it's dry outside, and the words about today have to agree with the reading.
+ */
+export function hourlyAsNow(hourly, i, liveCode) {
+  if (liveCode == null || !(i >= 0) || !hourly?.weather_code) return hourly
+  const put = (list, value) => list.map((v, k) => (k === i ? value : v))
+  const pop = hourly.precipitation_probability
+  return {
+    ...hourly,
+    weather_code: put(hourly.weather_code, liveCode),
+    ...(Number.isFinite(pop?.[i]) && { precipitation_probability: put(pop, precipTier(liveCode) > 0 ? Math.max(pop[i], 90) : 0) }),
+  }
+}
 
 /** Whether rain (or snow, by `id`) is coming down now, by the live weather code. */
 export function fallsNow(id, liveCode) {

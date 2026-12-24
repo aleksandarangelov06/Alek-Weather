@@ -29,7 +29,7 @@ export function DetailCover({
       <div className="detail-page-scroll">
         {!barTitle && (
           <h2 className="detail-page-title">
-            <span className="detail-cover-icon" style={iconStyle}>{icon}</span>
+            {icon && <span className="detail-cover-icon" style={iconStyle}>{icon}</span>}
             {title}
           </h2>
         )}

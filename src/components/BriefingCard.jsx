@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   CloudLightning, CloudHail, CloudSnow, CloudRain, CloudDrizzle, CloudFog,
@@ -10,7 +10,7 @@ import { DetailCover } from './DetailCover'
 import { ChipDetails } from './startupParts'
 import { LEVEL_COLOR, MONO_INK, hazardIcon, hazardFmt } from './glanceShared'
 import { DayCurve } from './DayCurve'
-import { toTemp, tempInk } from '../utils/weatherCodes'
+import { hourlyAsNow, toTemp, tempInk } from '../utils/weatherCodes'
 import { todayWindow, tomorrowWindow, dayHazards, rateActivities, scoreColor, scoreLabel } from '../utils/todayOutlook'
 import { PARTS, addDays, afterSunset, buildBriefing, placeNow, unsaidWatch, outfitChipText, outfitPieces, PIECE_LABELS } from '../utils/briefing'
 import { dayHeadsUp } from '../utils/headsUp'
@@ -37,6 +37,9 @@ const ACTIVITIES = [
 ]
 
 const CHIP_OUT_MS = 400
+
+/** About as many letters as the clothing chip holds on one line on a small phone. */
+const WEAR_CHIP_MAX = 34
 
 /** At most this many lines under Watch for: the serious first, then what's unusual. */
 const WATCH_MAX = 4
@@ -80,12 +83,17 @@ function partOfMonth(dateStr) {
  * reader turns it to tomorrow.
  * In the desktop dialog (`headSlot`) the day, score and switch go up in its header.
  */
-export const BriefingCard = memo(function BriefingCard({ hourly, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true, className = '', headSlot = null, place = null, lean = false }) {
+export const BriefingCard = memo(function BriefingCard({ hourly: forecast, liveCode = null, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true, className = '', headSlot = null, place = null, lean = false, startSaid = false }) {
   // `lean` (the phone styles): just the headline and chips. The hero above has today's high
   // and low, the hourly list the parts of the day, and each day's page in the 7-day list
   // the activity scores, so the full card's sections would only repeat them.
   const mono = !colorCode
   const { todayStr, hourStr, nowIso } = placeNow(timezone)
+  // The hour under way goes by the weather now, as the reading above the card does.
+  const hourly = useMemo(
+    () => hourlyAsNow(forecast, forecast?.time?.indexOf(`${todayStr}T${hourStr}:00`) ?? -1, liveCode),
+    [forecast, todayStr, hourStr, liveCode],
+  )
   const sunDown = afterSunset({ daily, todayStr, nowIso })
   // A pick holds until midnight, when the days themselves move on.
   const [picked, setPicked] = useState(null)
@@ -143,7 +151,7 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
     // Once the sun is down, today's high is behind us: nothing left to say about its warmth.
     const dHeads = sunDown && !tmr ? all.filter(x => x.tone !== 'hot') : all
     const words = buildBriefing({
-      hourly, daily, yesterday, current, todayStr, nowHour: Number(hourStr), day: d, hazards: dHazards, heads: dHeads, fmt: fmtTemp,
+      hourly, daily, yesterday, current, todayStr, nowHour: Number(hourStr), day: d, hazards: dHazards, heads: dHeads, fmt: fmtTemp, liveCode, startSaid,
     })
     return { brief: words, heads: words ? dHeads : [], normals: words ? dNormals : null, dayIdx: words ? at : 0 }
   }
@@ -287,7 +295,9 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
       if (first.length) {
         // Tomorrow's chip needs no time: the sentence above already names the day.
         const when = tmr ? '' : dOutfit.when === 'Now' ? ' now' : ` ${lowerFirst(dOutfit.when)}`
-        chips.push({ id: 'wear', pieces: first, label: `${listed(first)}${when}`, text: `${outfitChipText(dOutfit.item, dOutfit.accessory)}${when}`,
+        const wear = outfitChipText(dOutfit.item, dOutfit.accessory)
+        // The time goes when it would push the chip onto a second line; the chip's page has it.
+        chips.push({ id: 'wear', pieces: first, label: `${listed(first)}${when}`, text: wear.length + when.length <= WEAR_CHIP_MAX ? wear + when : wear,
           page: { ...snap, kind: 'wear', title: 'Clothing', Icon: Shirt } })
       }
       const dWeekday = new Date(`${dBrief.dateStr}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
@@ -327,10 +337,11 @@ export const BriefingCard = memo(function BriefingCard({ hourly, daily, current,
                           aria-label={label}
                           onClick={() => openChip(page)}
                         >
-                          {Icon && <Icon size={14} aria-hidden="true" />}
+                          {/* Smaller inside a colored spot, which makes up the rest. */}
+                          {Icon && <Icon size={/mild|solid/.test(look) && !mono ? 14 : 16} aria-hidden="true" />}
                           {pieces && (
                             <span className="brief-chip-pieces">
-                              {pieces.map(piece => <PieceIcon key={piece} id={piece} size={15} />)}
+                              {pieces.map(piece => <PieceIcon key={piece} id={piece} size={16} />)}
                             </span>
                           )}
                           {text}

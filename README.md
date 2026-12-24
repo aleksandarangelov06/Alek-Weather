@@ -6,7 +6,7 @@ That check exists because forecast models are often wrong about right now. Open-
 
 [Web app](https://aleksandarangelov06.github.io/Alek-Weather/) · [Android APK](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) · [Releases](https://github.com/aleksandarangelov06/Alek-Weather/releases)
 
-Current release: web 4.1.2 Beta, Android 3.2 Beta.
+Current release: web 4.1.3 Beta, Android 3.3 Beta.
 
 ## What it does
 
@@ -63,7 +63,7 @@ Behind the forecast there's an animated sky that matches the weather (rain, snow
 
 The APK is the same web app in a native shell, with its own copy of the build. It doesn't load the website. It adds a few things the web can't do:
 
-- Notifications for rain, snow and storms on the way, rain or snow about to start where you are (from the 15-minute nowcast, up to 45 minutes ahead), weather alerts (US, Canada, Germany and Norway), and a summary of tomorrow, for your Home place (or your first saved place if there's no Home), or for where your phone was when you last opened the app. You can also turn on the first freeze, extreme heat, high wind and poor air quality, and choose how much rain is worth a notice. Rain notices expand to a graph and have a button for the radar; lesser alerts can be muted. The forecast is checked about once an hour in the background and alerts about every 15 minutes, even with the app closed. During quiet hours (10 pm to 7 am unless you change them), only severe weather and severe alerts come through. The summary arrives at a time you pick, and the app has its own sounds for severe weather, weather on the way and smaller events, which you can change for each kind. Tapping a notification opens that alert, or the forecast it was about.
+- Notifications for rain, snow and storms on the way, rain or snow about to start where you are (from the 15-minute nowcast, up to 45 minutes ahead, with a countdown), weather alerts (US, Canada, Germany and Norway), and a summary of tomorrow, for your Home place (or your first saved place if there's no Home), or for where your phone was when you last opened the app. You can also turn on the first freeze, extreme heat, high wind and poor air quality, and choose how much rain is worth a notice. Rain notices expand to a graph and have a button for the radar; lesser alerts can be muted. The forecast is checked about once an hour in the background and alerts about every 15 minutes, even with the app closed. During quiet hours (10 pm to 7 am unless you change them), only severe weather and severe alerts come through. The summary arrives at a time you pick, and the app has its own sounds for severe weather, weather alerts, rain on the way and smaller events, which you can change for each kind. Tapping a notification opens that alert, or the forecast it was about.
 - Home-screen widgets for the same place: Compact (2×2), Now + 3-day and Hourly (4×2), Details & conditions (4×3), and a Big combo (4×4) with any active NWS alert on top. On the smaller widgets an alert replaces the condition line in red, and the Weather icon widget gets a red dot; tapping the alert opens it in the app. Each one has a theme, Default (the app's own look) or Android (Material You), and a background: Sky (follows the weather like the app's background), Theme colors (navy or your wallpaper's colors, in light, dark or following the system) or Frosted glass, picked when you add it and changed later by holding it. They refresh about every 30 minutes, whenever you open the app, and when you tap the refresh button.
 - Updates from GitHub, automatically. Every few hours the app checks for a newer release in the background and downloads it. On Android 12 and later it installs itself when you're not using the app; on older versions a notification lets you install it. You can turn this off, or check any time, in Settings > App updates.
 - Haptics on presses, which you can turn off under Settings > Touch.
@@ -118,18 +118,16 @@ Everything is free and public, and nothing needs an API key.
 On a phone, Settings is laid out like this. The Web style has the same options, grouped into sections down the side.
 
 - **Appearance**
-  - Theme: light, dark or system. Its page also has the app style (iOS, Android, Web), the Material You color and card transparency.
+  - Theme: light, dark or system. Its page also has the app style (iOS, Android, Web), Weather Effects (the animated sky, and gyroscope tilt on phones), the Material You color, card transparency, and the icons: color or line, animated or not.
   - Color Coding: per card (hourly, daily, insight, details), plus a heat glow and a frozen effect at the extremes.
-  - Weather Effects: the animated sky, and gyroscope tilt on phones.
-  - Icons: color or line, animated or not.
 - **Units**: °F/°C; wind in mph, km/h, m/s or knots; pressure in inHg, hPa or mmHg; distance (visibility, and how far away rain is on the radar card) in miles or km; precipitation in inches or mm. Switching doesn't refetch anything.
 - **Tiles**
   - Forecast layout: move the cards on the forecast itself (not in the Web style).
   - Precipitation: on, off, or auto (only when it's raining or about to be).
-  - Radar: Enhanced accuracy and source.
+  - Radar: Enhanced Accuracy with its sensitivity, and the source (only a choice in the US).
 - **Touch** (Android app): haptics.
 - **Places**: Open to Home, or to the nearest saved place: the one within about 15 miles, and Home anywhere else. It checks again after the app has been away 15 minutes. In the Android app it uses the phone's last known position, and notifications and widgets follow the place it last opened to. In a browser (the desktop site) it opens to the place it opened to last time, then moves within a few seconds if the browser's location says otherwise. Either way the position is only compared with your saved places, never sent anywhere.
-- **Notifications** (Android app): an on/off switch, then rain, snow and storms; rain starting soon; the amount of rain worth a notice; weather alerts; tomorrow's weather and its time; first freeze, extreme heat, high wind and poor air quality (off at first); Home or your location; quiet hours; the sound of each kind, with a Test button that also says when the phone is keeping it quiet; and a link to system notification settings.
+- **Notifications** (Android app): an on/off switch, then one switch each for rain and snow (with the amount worth a notice), weather alerts, extreme conditions (first freeze, extreme heat, high wind and poor air quality; off at first) and tomorrow's weather (with its time); Home or your location; quiet hours; the sound of each kind, folded away, with a Test button that also says when the phone is keeping it quiet; and a link to system notification settings.
 - **Other**
   - App updates in the Android app, and an APK download link when you're in a browser on an Android phone.
   - Add to Home Screen, where the browser supports it.
@@ -247,7 +245,7 @@ The web app deploys itself: every push to `main` builds and publishes to GitHub 
 For the Android app:
 
 1. Raise `versionCode` and set `versionName` in [`android/app/build.gradle`](android/app/build.gradle) (2.1 is `21`). `versionCode` has to go up every time.
-2. Set `ANDROID_VERSION` (and `APP_CHANNEL`, `'Beta'` or empty) in [`src/utils/version.js`](src/utils/version.js) to match, and bump `version` in `package.json` if the web app changed.
+2. Set `ANDROID_VERSION` (and `APP_CHANNEL`, `'Beta'` or empty) in [`src/utils/version.js`](src/utils/version.js) to match, and bump `version` in `package.json` if the web app changed. Add the release's main changes to [`src/utils/patchNotes.js`](src/utils/patchNotes.js), which Settings > What's New shows; a test fails until they're there.
 3. Build with `-Release`.
 4. Make a GitHub release tagged `vX.Y` and attach the APK as `AlekWeather.apk`. Keep the tag to plain numbers, because the updater compares tags numerically and something like `v2.2-beta` would look older. The file name matters too, since the download link points at `releases/latest/download/AlekWeather.apk`.
 5. Sign every release with the same keystore. Android won't install an update signed with a different key.

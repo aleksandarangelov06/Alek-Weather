@@ -44,7 +44,7 @@ function Storm({ done, roadsRef }) {
     if (!ctx) return
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let w = 0, h = 0, step = 1, cols = 0, rows = 0, scale = 1, grid = null
-    let raf = 0, last = -Infinity, seen = true
+    let raf = 0, last = -Infinity, seen = false
 
     const draw = (now) => {
       if (!grid) return
@@ -80,13 +80,18 @@ function Storm({ done, roadsRef }) {
       cols = Math.ceil(w / step) + 1
       rows = Math.ceil(h / step) + 1
       grid = new Float32Array(cols * rows)
-      draw(performance.now())
+      if (seen) draw(performance.now())
     }
 
     measure()
     const sizes = new ResizeObserver(measure)
     sizes.observe(canvas)
-    const sight = new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting })
+    // Below the screen, as it is at launch, it isn't drawn at all.
+    const sight = new IntersectionObserver((entries) => {
+      const was = seen
+      seen = entries.at(-1).isIntersecting
+      if (seen && !was) draw(performance.now())
+    })
     sight.observe(canvas)
     const tick = (now) => {
       raf = requestAnimationFrame(tick)

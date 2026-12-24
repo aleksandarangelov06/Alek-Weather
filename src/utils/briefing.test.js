@@ -129,6 +129,20 @@ describe('buildBriefing', () => {
     expect(text(b)).toBe('Rain from 2 to 5 PM. High of 68°.')
   })
 
+  it('says when a wet day starts while it is still dry', () => {
+    const say = (extra = {}, sky = 3) => text(buildBriefing({
+      hourly: makeHourly({
+        weather_code: on(TODAY, 2, 24, 63),
+        precipitation_probability: (t, i, prev) => on(TODAY, 3, 24, 80)(t, i, on(TODAY, 2, 3, 50)(t, i, prev)),
+      }),
+      daily: makeDaily(), todayStr: TODAY, nowHour: 1, day: 'today', liveCode: sky, ...extra,
+    }))
+    expect(say()).toBe('Rain likely around 3 AM, then most of the day. High of 68°.')
+    // The rain card above has the start, or it's here already.
+    expect(say({ startSaid: true })).toBe('Rain most of the day. High of 68°.')
+    expect(say({}, 63)).toBe('Rain most of the day. High of 68°.')
+  })
+
   it('treats a small chance as a maybe', () => {
     const b = tomorrowBrief(makeHourly({
       weather_code: on(TOMORROW, 13, 16, 61),

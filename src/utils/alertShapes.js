@@ -7,6 +7,14 @@ import { alertRank } from './alertTypes'
 const TILE = 256
 // Closes the hairline gaps the simplified shapes leave between neighboring counties.
 const SEAM = 1.5
+// Drawn in ordinary memory, never by the graphics chip: with many alerts out, their outlines
+// could hang it for seconds and take the base map down too.
+const IN_MEMORY = { willReadFrequently: true }
+// How long a frame may spend on them, in ms, so a zoom stays smooth while its tiles fill in.
+const FRAME_MS = 6
+// Points closer than this, in px, are left out: shapes loaded close up have thousands too fine
+// to see once zoomed out. Under SEAM, so neighbors still meet.
+const MIN_STEP = 0.7
 // Fill and outline by how serious the type is: warnings, watches, then the rest.
 const LOOKS = [
   { fill: 0.3, line: 2.2 },
@@ -49,7 +57,7 @@ let scratch = null
 // One tile: each type's areas as one shape, with a line only around the outside.
 function paint(canvas, coords, shapes, colors) {
   const scale = canvas.width / TILE
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d', IN_MEMORY)
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, canvas.width, canvas.height)
 
@@ -62,10 +70,14 @@ function paint(canvas, coords, shapes, colors) {
     if (x1 < left - pad || x0 > left + span + pad || y1 < top - pad || y0 > top + span + pad) continue
     const path = new Path2D()
     for (const ring of s.rings) {
+      let ax = 0, ay = 0
       ring.forEach(([x, y], i) => {
         const px = (x - left) * world, py = (y - top) * world
+        if (i && Math.abs(px - ax) < MIN_STEP && Math.abs(py - ay) < MIN_STEP) return
         if (i) path.lineTo(px, py)
         else path.moveTo(px, py)
+        ax = px
+        ay = py
       })
       path.closePath()
     }
@@ -76,7 +88,7 @@ function paint(canvas, coords, shapes, colors) {
 
   scratch ??= document.createElement('canvas')
   if (scratch.width !== canvas.width) scratch.width = scratch.height = canvas.width
-  const pen = scratch.getContext('2d')
+  const pen = scratch.getContext('2d', IN_MEMORY)
   const start = (color) => {
     pen.setTransform(1, 0, 0, 1, 0, 0)
     pen.globalCompositeOperation = 'source-over'
@@ -126,6 +138,7 @@ export const AlertShapes = L.GridLayer.extend({
     this._colors = new Map()
     this._have = null
     this._asked = 0
+    this._waiting = new Map() // canvas -> { coords, done }
     L.GridLayer.prototype.onAdd.call(this, map)
     map.on('moveend', this._look, this)
     this._every = setInterval(() => this._fetch(), this.options.refreshMs)
@@ -137,6 +150,9 @@ export const AlertShapes = L.GridLayer.extend({
     clearInterval(this._every)
     clearTimeout(this._later)
     this._asked++
+    cancelAnimationFrame(this._frame)
+    this._frame = 0
+    this._waiting.clear()
     L.GridLayer.prototype.onRemove.call(this, map)
   },
 
@@ -145,13 +161,35 @@ export const AlertShapes = L.GridLayer.extend({
     this._repaint()
   },
 
-  createTile(coords) {
+  createTile(coords, done) {
     const canvas = document.createElement('canvas')
     // Finer than the screen, so it stays sharp between zoom levels.
     const scale = Math.min(3, (window.devicePixelRatio || 1) * 1.5)
     canvas.width = canvas.height = Math.round(TILE * scale)
-    this._paint(canvas, coords)
+    this._queue(canvas, coords, done)
     return canvas
+  },
+
+  // Until its turn comes, a new tile leaves the last zoom's in its place, and one being
+  // drawn again keeps its old picture.
+  _queue(canvas, coords, done) {
+    this._waiting.set(canvas, { coords, done: done ?? this._waiting.get(canvas)?.done })
+    this._frame ||= requestAnimationFrame(() => this._drain())
+  },
+
+  _drain() {
+    this._frame = 0
+    // The level on screen first. Ones zoomed past are dropped as Leaflet takes them away.
+    const now = ([, { coords }]) => (coords.z === this._tileZoom ? 0 : 1)
+    const end = performance.now() + FRAME_MS
+    for (const [canvas, { coords, done }] of [...this._waiting].sort((a, b) => now(a) - now(b))) {
+      this._waiting.delete(canvas)
+      if (!canvas.isConnected) continue
+      this._paint(canvas, coords)
+      done?.(null, canvas)
+      if (performance.now() > end) break
+    }
+    if (this._waiting.size) this._frame ||= requestAnimationFrame(() => this._drain())
   },
 
   _paint(canvas, coords) {
@@ -160,7 +198,7 @@ export const AlertShapes = L.GridLayer.extend({
 
   // In place, so the layer never blinks out.
   _repaint() {
-    for (const t of Object.values(this._tiles ?? {})) this._paint(t.el, t.coords)
+    for (const t of Object.values(this._tiles ?? {})) this._queue(t.el, t.coords)
   },
 
   // After a move: only when it left the areas loaded, or needs them in finer detail.

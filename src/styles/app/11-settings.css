@@ -242,11 +242,6 @@
   margin-top: 26px;
 }
 
-.settings-card--disabled {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
 .settings-row--disabled {
   opacity: 0.5;
   pointer-events: none;
@@ -256,16 +251,6 @@
   padding: 16px 16px 48px;
   max-width: 480px;
   margin: 0 auto;
-}
-
-.radar-source-row .settings-options {
-  flex: 1;
-  display: flex;
-}
-.radar-source-row .setting-opt {
-  flex: 1;
-  padding-left: 4px;
-  padding-right: 4px;
 }
 
 .settings-group-label {
@@ -426,12 +411,7 @@
 .settings-card > .radar-readout:first-child { border-top: none; }
 
 
-/* A nav row's current value, beside its chevron. */
-.settings-row-trail {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+.about-row > .settings-row-value { margin-left: auto; }
 .settings-row-value {
   font-size: 14px;
   color: var(--text-secondary);
@@ -480,6 +460,7 @@
 }
 
 .install-btn {
+  font-family: var(--font);
   background: var(--accent);
   color: #fff;
   border: none;
@@ -591,11 +572,42 @@
 .clear-cache-btn:hover { background: var(--hover-subtle); }
 .clear-cache-btn:disabled { opacity: 0.45; cursor: default; }
 
-/* Destructive "Delete data" action: red label, and a filled red state once armed. */
-.delete-data-btn .settings-row-label { color: #ef4444; }
-.delete-data-btn.confirming { background: rgba(239, 68, 68, 0.12); }
-.delete-data-btn.confirming:hover { background: rgba(239, 68, 68, 0.18); }
-.delete-data-btn.confirming .settings-row-label { font-weight: 600; }
+/* Destructive "Delete Data": a red label, then a question with Cancel and Delete. */
+:root .settings-card .delete-data-btn.delete-data-btn .settings-row-label { color: #ef4444; }
+.settings-row.delete-confirm {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.delete-confirm p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+.delete-confirm-actions,
+.ws-confirm {
+  display: flex;
+  gap: 10px;
+}
+.delete-choice {
+  flex: 1;
+  min-height: 46px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, opacity 0.15s;
+}
+.delete-choice--yes { background: #dc2626; color: #fff; }
+.delete-choice:active { transform: scale(0.97); }
+.delete-choice:disabled { opacity: 0.55; cursor: default; }
+.delete-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .install-ios-hint {
   font-size: 13px;
@@ -716,4 +728,164 @@
 @keyframes fadeOutBackdrop {
   from { opacity: 1; }
   to   { opacity: 0; }
+}
+
+/* ── Sources: each forecast, with its today and tomorrow in columns ── */
+.source-head,
+.source-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 62px 62px;
+  align-items: center;
+  column-gap: 10px;
+  padding: 12px 16px;
+}
+.source-head {
+  padding-block: 12px 0;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+.source-head > :first-child { grid-column: 3; }
+.source-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  font-family: var(--font);
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* No forecast beside the name: just what the source is. */
+.source-row--plain { grid-template-columns: 22px minmax(0, 1fr); }
+.ws-group .source-row--plain { padding-inline: 22px; }
+.source-row + .source-row { border-top: 1px solid var(--border); }
+.source-row:active { background: var(--hover-subtle); }
+@media (hover: hover) {
+  .source-row:hover { background: var(--hover-subtle); }
+}
+.source-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.source-check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid var(--text-tertiary);
+  border-radius: 50%;
+}
+.source-row[aria-checked="true"] .source-check {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--md-on-primary, var(--bg, #fff));
+}
+.source-name {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+.source-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.source-day-icon,
+.source-day-icon > svg { display: block; width: 26px !important; height: 26px !important; }
+.source-day-low { font-weight: 400; color: var(--text-secondary); }
+.source-day--none { min-height: 45px; justify-content: center; color: var(--text-tertiary); }
+.source-failed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* The card at the top: what the source in use says it's like now. */
+.source-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.source-now-temp {
+  flex: none;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.source-more { margin-top: 16px; }
+:is(.source-more, .notify-system) [aria-expanded="true"] .about-chevron { transform: rotate(180deg); }
+
+.source-badge {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 0;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+/* How often each source was right: one bar each, best first, the one in use in color. */
+.source-chart.settings-card { margin-top: 10px; padding: 14px 16px !important; }
+.source-chart-about {
+  margin: 14px 0 6px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.source-bars {
+  position: relative;
+  height: calc(var(--rows) * 36px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.source-bars > li {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  transform: translateY(calc(var(--at) * 36px));
+  transition: transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1);
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.source-bar { height: 14px; }
+.source-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--text-secondary) 55%, transparent);
+  transition: width 0.5s cubic-bezier(0.3, 1.3, 0.5, 1), background-color 0.3s;
+  animation: source-bar-grow 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+@keyframes source-bar-grow { from { width: 0; } }
+.source-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.source-bars > .is-on { font-weight: 600; color: var(--text-primary); }
+.source-bars > .is-on .source-bar > span { background: var(--accent); }
+.source-chart-from {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .source-bars > li, .source-bar > span { transition: none; animation: none; }
 }

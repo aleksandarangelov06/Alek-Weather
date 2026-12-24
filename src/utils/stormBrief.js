@@ -1,6 +1,6 @@
 // The Storm Center's one reading of a storm. Every number on the page comes from here,
 // measured over one window, so no two can disagree.
-import { alertTier, HAZARD_ALERTS, isPointAlert, isStormAlert, sortAlerts, stormCenterAlert, stormCenterState } from './stormCenter'
+import { alertTier, HAZARD_ALERTS, isPointAlert, isStormAlert, SPELL_GAP, sortAlerts, stormCenterAlert, stormCenterState, WET_RAIN, WET_SNOW } from './stormCenter'
 import { hourWet } from './briefing'
 import { officialAmount } from './officialForecast'
 import { rainAt } from './rainRate'
@@ -122,8 +122,14 @@ export function stormBrief({ weather, alerts, liveCode, start, now, toMs }) {
   const a = Math.max(0, start - BACK_HOURS, froms.length ? indexAt(Math.min(...froms)) : start)
   let b = Math.min(last, Math.max(a + 1, tos.length ? indexAt(Math.max(...tos)) : start + MIN_HOURS))
   // Rain that has turned to snow, or the other way about, is still the same storm.
-  if (outlook && !isWindKind(kind)) {
-    while (b < last && b - a < MAX_HOURS && (rainAt(hourly, b + 1) >= 0.02 || amount(hourly.snowfall?.[b + 1]) >= 0.05)) b++
+  // So is what's left of it as it tapers off, to where the Rainfall card has it end (precipSpell).
+  if (outlook ? !isWindKind(kind) : kind === 'rain' || kind === 'snow') {
+    const wet = (i) => rainAt(hourly, i) >= WET_RAIN || amount(hourly.snowfall?.[i]) >= WET_SNOW
+    let dry = 0
+    for (let i = b; i > a && !wet(i); i--) dry++
+    for (let i = b + 1; i <= last && i - a <= MAX_HOURS; i++) {
+      if (wet(i)) { b = i; dry = 0 } else if (++dry > SPELL_GAP) break
+    }
   }
 
   let onset = -1
@@ -256,9 +262,11 @@ export function clock(iso) {
   return `${h % 12 || 12}${min && min !== '00' ? `:${min}` : ''} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-// "10 PM tonight", "6 AM Wednesday". Always one clock time and one day.
+// "10 PM tonight", "6 AM Wednesday". Always one clock time and one day, but for tonight's
+// midnight: "12 AM Thursday" sounds a day away.
 export function whenWords(iso, nowIso, style) {
   const h = +iso.slice(11, 13)
+  if (iso.slice(11, 16) === '00:00' && dayNumber(iso) - dayNumber(nowIso) === 1) return 'midnight'
   const today = dayNumber(iso) === dayNumber(nowIso)
   return `${clock(iso)} ${today ? (h >= 18 ? 'tonight' : 'today') : dayWord(iso, style)}`
 }
@@ -290,12 +298,13 @@ const ACTIONS = [
   [/hurricane|typhoon|storm surge|tropical/i, 'Follow local evacuation orders'],
 ]
 
-/** The headline in two parts, [what, when]: together, the one thing to know as a sentence. */
-export function briefHead(b, nowIso) {
+/** The headline in two parts, [what, when]: together, the one thing to know as a sentence.
+    `startWords` puts its start in words. */
+export function briefHead(b, nowIso, startWords = whenWords) {
   if (b.phase === 'act') return [ACTIONS.find(([re]) => re.test(b.event))?.[1] ?? b.event, '']
   if (b.phase === 'alert') return [b.event, `${b.alertFrom > nowIso ? 'starts at' : 'until'} ${whenWords(b.alertFrom > nowIso ? b.alertFrom : b.alertTo, nowIso)}`]
   const [name, plural] = stormName(b)
-  if (b.phase === 'ahead') return [b.gentle ? (b.kind === 'snow' ? 'Snow' : 'Rain') : name, `${plural ? 'start' : 'starts'} around ${whenWords(b.onset, nowIso)}`]
+  if (b.phase === 'ahead') return [b.gentle ? (b.kind === 'snow' ? 'Snow' : 'Rain') : name, `${plural ? 'start' : 'starts'} around ${startWords(b.onset, nowIso)}`]
   if (b.ease && b.ease > nowIso) return [name, `until about ${whenWords(b.ease, nowIso)}`]
   if (b.end && b.end > nowIso) return [name, `easing, done by about ${whenWords(b.end, nowIso)}`]
   return [name, b.end ? 'winding down' : 'with no clear end yet']

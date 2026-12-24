@@ -14,7 +14,7 @@ export function SettingsPage(props) {
       <p className="chunk-error-text">Settings couldn't load.</p>
       <div className="chunk-error-actions">
         <RetryButton retry={retry} attempts={attempts} />
-        {close && <button type="button" className="chunk-error-btn chunk-error-btn--secondary" onClick={close}>Close</button>}
+        {close && <button type="button" className="chunk-error-btn" onClick={close}>Close</button>}
       </div>
     </div>
   )

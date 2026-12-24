@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { rainSoon } from '../utils/rainSoon'
 import { sampleShower, sampleSpell } from '../utils/samplePrecip'
 import { PrecipTotals } from './PrecipTotals'
-import { RainSoon } from './RainSoon'
+import { RainSoonCard } from './RainSoon'
 import { localNow } from './web/webData'
 
 // The two rain cards with made-up weather in them, for editing the layout on a dry day.
 
 export function SampleRain({ timezone }) {
   const [info] = useState(() => rainSoon(sampleShower(localNow(timezone))))
-  return <RainSoon info={info} />
+  return <RainSoonCard info={info} timezone={timezone} />
 }
 
 const RAIN_CODE = 63

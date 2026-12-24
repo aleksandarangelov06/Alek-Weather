@@ -4,7 +4,7 @@ const same = (a, b) => a.length === b.length && a.every((id, i) => id === b[i])
 
 /**
  * The phone styles on a screen wide enough for two columns: the left one (current weather,
- * storm, briefing) never moves while the forecast scrolls beside it.
+ * briefing, storm) never moves while the forecast scrolls beside it.
  *
  * `blocks` are the ids of the cards that go there if there is room, the first to stay first;
  * in the column they are its last children, marked with data-block. Those that don't fit come

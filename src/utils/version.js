@@ -1,7 +1,7 @@
 import { version } from '../../package.json'
 
 export const APP_VERSION = version
-export const ANDROID_VERSION = '3.2'
+export const ANDROID_VERSION = '3.3'
 export const APP_CHANNEL = 'Beta'
 export const APP_VERSION_LABEL = APP_CHANNEL ? `${APP_VERSION} ${APP_CHANNEL}` : APP_VERSION
 export const ANDROID_VERSION_LABEL = APP_CHANNEL ? `${ANDROID_VERSION} ${APP_CHANNEL}` : ANDROID_VERSION

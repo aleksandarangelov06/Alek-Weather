@@ -201,10 +201,8 @@
   color: #fff;
 }
 
-:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .ws-btn--danger:not(:hover):not(.confirming) {
-  color: #fecaca;
-  border-color: rgba(254, 202, 202, 0.5);
-  background: rgba(239, 68, 68, 0.16);
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .ws-btn--danger:not(.confirming) {
+  color: #fca5a5;
 }
 :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .about-help-btn {
   color: #fff;
@@ -227,6 +225,22 @@
   font-weight: 650;
   color: var(--text-primary);
 }
+
+/* A control for the whole card, on its title's line. */
+.ws-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 12px 22px;
+  border-radius: inherit;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+.ws-group-head .ws-group-title { padding: 0; }
+.ws-group-head + .ws-row { border-top: 1px solid var(--border); }
 
 .ws-row {
   display: flex;
@@ -252,15 +266,14 @@
 
 .ws-sources { margin: 0; padding: 6px 22px 14px; }
 .ws-sources > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 16px;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
   padding: 6px 0;
   font-size: 13.5px;
 }
 .ws-sources dt { color: var(--text-primary); }
-.ws-sources dd { margin: 0; }
+.ws-sources dd { margin: 0; color: var(--text-secondary); }
 
 .ws-row-text {
   min-width: 0;
@@ -329,20 +342,14 @@
 
 .ws-btn--danger {
   color: var(--cond-red, #dc2626);
-  border-color: color-mix(in srgb, var(--cond-red, #dc2626) 35%, transparent);
 }
 
-.ws-btn--danger:hover:not(:disabled),
-.ws-btn--danger.confirming {
+/* Solid only once it asks to be sure. */
+.ws-btn--danger.confirming,
+.ws-btn--danger.confirming:hover:not(:disabled) {
   background: var(--cond-red, #dc2626);
   border-color: var(--cond-red, #dc2626);
   color: #fff;
-}
-
-.ws-api-url {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  color: var(--text-secondary);
 }
 
 .ws-version {
@@ -357,9 +364,10 @@
   display: flex;
   justify-content: center;
   gap: 18px;
-  padding: 6px 0 4px;
-  font-size: 12.5px;
-  color: var(--text-tertiary);
+  padding: 20px 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .sky-lvl-slight .ws-footer,
@@ -378,6 +386,8 @@
 .ws-legacy .card {
   margin-bottom: 0;
 }
+
+.ws-col.ws-legacy > .color-coding-desc { margin-block: 4px; }
 
 @media (max-width: 860px) {
   .ws-layout {

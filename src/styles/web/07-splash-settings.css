@@ -108,7 +108,7 @@
 }
 :root[data-splash-sky="dark"] .app--web-splash :is(.web-tab-pill),
 :root[data-splash-sky][data-theme="dark"] .app--web-splash :is(.web-tab-pill) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.22);
 }
 :root[data-splash-sky="dark"] .app--web-splash .web-tab--active,
 :root[data-splash-sky][data-theme="dark"] .app--web-splash .web-tab--active {
@@ -123,7 +123,7 @@
     --pill-drop: 0 1px 2px rgba(0, 0, 0, 0.22), 0 4px 12px rgba(0, 0, 0, 0.2);
   }
   :root[data-splash-sky]:not([data-theme="light"]) .app--web-splash .web-tab-pill {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.14));
+    background: rgba(255, 255, 255, 0.22);
   }
   :root[data-splash-sky]:not([data-theme="light"]) .app--web-splash .web-tab--active {
     color: #fff;

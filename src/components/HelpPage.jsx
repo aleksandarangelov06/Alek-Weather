@@ -224,6 +224,14 @@ function RadarMap() {
         one station&apos;s range looks empty, even when it&apos;s raining there.
       </p>
 
+      <h3>The arrows</h3>
+      <p>
+        In the Web layout, an arrow on a strong storm shows where it&apos;s
+        heading, going by how radar has seen it move. Arrows only show on the
+        newest scan, while the radar is paused, and only in the US. To turn them
+        off, open the layers menu on the radar map and switch off Storm arrows.
+      </p>
+
       <h3>The forecast part</h3>
       <p>
         Frames marked Forecast haven&apos;t happened yet. They come from HRRR, a

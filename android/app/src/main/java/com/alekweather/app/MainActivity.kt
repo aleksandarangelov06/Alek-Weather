@@ -1,6 +1,7 @@
 package com.alekweather.app
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,7 +10,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
@@ -18,6 +21,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -37,6 +41,10 @@ import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.math.roundToInt
 import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
@@ -51,6 +59,14 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var insetBottomCss = 0f
     @Volatile private var insetLeftCss = 0f
     private var pageReady = false
+
+    /** The WebView has drawn its page once, which holds up all drawing for a good part of a second. */
+    @Volatile private var webDrawn = false
+    private var onWebDrawn: (() -> Unit)? = null
+
+    /** The app's icon is still up, or on its way to being the launch screen's (see [fadeSystemSplash]). */
+    @Volatile private var arriving = false
+    private var liftWhenArrived = false
 
     @Volatile private var boot: BootOverlay? = null
 
@@ -111,7 +127,17 @@ class MainActivity : AppCompatActivity() {
         const val WIDGET_FRESH_MS = 10 * 60 * 1000L
 
         const val BOOT_FALLBACK_MS = 10_000L
+
+        /** The launch screen waits this much for its icon's moving pieces, then shows it still. */
+        const val BOOT_MOTION_WAIT_MS = 120L
         const val SPLASH_FADE_MS = 220L
+        const val ICON_IN_MS = 120L
+
+        /** The longest the app's icon stays up for the WebView's first drawing. */
+        const val SPLASH_HOLD_MS = 1_500L
+
+        /** The launch screen is on show at least this long once the app's icon has become it. */
+        const val ARRIVED_MS = 200L
 
         /** Below this relative luminance a background needs light (white) icons. */
         const val LIGHT_ICON_THRESHOLD = 0.5
@@ -126,6 +152,11 @@ class MainActivity : AppCompatActivity() {
         LaunchPrefetch.start(this)
         applyEdgeToEdge()
         val bootLook = BootLook.load(this)
+        // Its moving pieces are read while the WebView starts up.
+        val bootMotion = FutureTask {
+            if (ValueAnimator.areAnimatorsEnabled()) BootMotion.load(applicationContext, bootLook) else null
+        }
+        Thread(bootMotion, "BootMotion").start()
         val bootIcon = bootLook.icon(this)
         // Only the logo has to be drawn; the weather was saved ready to show.
         val bootArt = if (bootIcon == null) BootArt.renderAsync(this, resources.displayMetrics.density) else null
@@ -147,7 +178,14 @@ class MainActivity : AppCompatActivity() {
         root.addView(web, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         boot = try {
             val art = bootArt?.get()
-            if (bootIcon == null && art == null) null else BootOverlay(this, bootLook, bootIcon, art)
+            if (bootIcon == null && art == null) null else {
+                val motion = if (bootIcon == null) null else try {
+                    bootMotion.get(BOOT_MOTION_WAIT_MS, TimeUnit.MILLISECONDS)
+                } catch (e: TimeoutException) {
+                    null
+                }
+                BootOverlay(this, bootLook, bootIcon, motion, art)
+            }
         } catch (e: Exception) {
             null
         }
@@ -227,6 +265,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageCommitVisible(view: WebView, url: String) {
+                noteFirstDrawing()
                 onPageUp()
             }
 
@@ -262,9 +301,29 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, backCallback)
 
-        if (savedInstanceState != null) web.restoreState(savedInstanceState)
-        else web.loadUrl(START_URL)
+        if (savedInstanceState != null) {
+            // Nothing to restore if the last activity went before its page had begun to load.
+            if (web.restoreState(savedInstanceState) == null) web.loadUrl(START_URL)
+        } else {
+            web.loadUrl(START_URL)
+        }
         backCallback.isEnabled = web.canGoBack()
+    }
+
+    /** The page is about to be drawn for the first time: notes when that's over. */
+    private fun noteFirstDrawing(frames: Int = 2) {
+        if (webDrawn || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        web.viewTreeObserver.registerFrameCommitCallback {
+            web.post {
+                if (frames > 1) {
+                    noteFirstDrawing(frames - 1)
+                } else if (!webDrawn) {
+                    webDrawn = true
+                    onWebDrawn?.invoke()
+                }
+            }
+        }
+        web.invalidate()
     }
 
     private fun onPageUp() {
@@ -276,10 +335,18 @@ class MainActivity : AppCompatActivity() {
     /** Fades the launch screen out and drops it once it has gone. Only the first call does anything. */
     private fun liftBoot() {
         val overlay = boot ?: return
+        if (arriving) {
+            liftWhenArrived = true
+            return
+        }
         boot = null
         // The page's own bar colors, held back while the launch screen was over it.
         pageBars?.let { (status, nav) -> setBarIcons(status, nav) }
-        overlay.lift { (overlay.parent as? ViewGroup)?.removeView(overlay) }
+        overlay.lift {
+            (overlay.parent as? ViewGroup)?.removeView(overlay)
+            // The page's icon was waiting for this to set off (nativeBootGone in bootStage.js).
+            if (!isDestroyed) web.evaluateJavascript("window.alekBootGone && window.alekBootGone()", null)
+        }
     }
 
     inner class HapticBridge {
@@ -318,6 +385,21 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun icon(id: String, image: String) = BootLook.saveIcon(this@MainActivity, id, image)
 
+        /** How that icon moves (src/utils/bootMotion.js), after its picture. */
+        @JavascriptInterface
+        fun motion(id: String, motion: String) = BootLook.saveMotion(this@MainActivity, id, motion)
+
+        /** How far the icon on show is into its motion, in ms; -1 when it's still. */
+        @JavascriptInterface
+        fun clock(): Double = boot?.clock() ?: -1.0
+
+        /**
+         * Whether the page can take over from the launch screen: that's in place, and the
+         * WebView's first drawing is over, which would hold up the fade.
+         */
+        @JavascriptInterface
+        fun settled(): Boolean = !arriving && (webDrawn || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
+
         /** The page is ready (useBootScreen.js lifting #boot): fade the screen out. */
         @JavascriptInterface
         fun lift() {
@@ -326,15 +408,58 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Android's own splash (the app icon) fades into the launch screen instead of being cut
-     * off. Android 12 and up; earlier versions only show the window background.
+     * Android's own splash (the app icon) turns into the launch screen instead of being cut
+     * off, once the WebView has drawn: until then nothing on screen could move smoothly, and
+     * that icon is meant to be still. Opened from a widget, the splash is a plain color (the
+     * home screen asks for that, whatever the theme says), so the icon is put there first.
+     * Android 12 and up; earlier versions only show the window background.
      */
     private fun fadeSystemSplash() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         splashScreen.setOnExitAnimationListener { splash ->
-            splash.iconView?.animate()?.scaleX(0.8f)?.scaleY(0.8f)?.setDuration(SPLASH_FADE_MS)?.start()
-            splash.animate().alpha(0f).setDuration(SPLASH_FADE_MS).withEndAction { splash.remove() }.start()
+            val overlay = boot?.takeIf { it.width > 0 }
+            val appIcon = splash.iconView?.takeIf { it.width > 0 && it.height > 0 }
+                ?: if (overlay != null) addAppIcon(splash) else null
+            if (appIcon == null || overlay == null) {
+                splash.animate().alpha(0f).setDuration(SPLASH_FADE_MS).withEndAction { splash.remove() }.start()
+                return@setOnExitAnimationListener
+            }
+            arriving = true
+            var begun = false
+            val begin = {
+                if (!begun) {
+                    begun = true
+                    appIcon.animate().cancel()
+                    overlay.takeOver(splash, appIcon) {
+                        splash.remove()
+                        overlay.postDelayed({ arrived() }, ARRIVED_MS)
+                    }
+                }
+            }
+            if (webDrawn && appIcon.width > 0) {
+                begin()
+            } else {
+                onWebDrawn = begin
+                overlay.postDelayed(begin, if (webDrawn) ICON_IN_MS else SPLASH_HOLD_MS)
+            }
         }
+    }
+
+    /** The app's icon as Android's splash shows it, for one that came without. */
+    private fun addAppIcon(splash: ViewGroup): View? {
+        val icon = AppIcon.drawable(this) ?: return null
+        val size = (BootOverlay.SPLASH_ICON_DP * resources.displayMetrics.density).roundToInt()
+        return ImageView(this).apply {
+            setImageDrawable(icon)
+            alpha = 0f
+            splash.addView(this, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+            animate().alpha(1f).setDuration(ICON_IN_MS).start()
+        }
+    }
+
+    private fun arrived() {
+        arriving = false
+        if (liftWhenArrived) liftBoot()
     }
 
     private fun isLight(color: Int) = ColorUtils.calculateLuminance(color) > LIGHT_ICON_THRESHOLD

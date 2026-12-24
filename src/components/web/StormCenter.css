@@ -289,13 +289,15 @@
   color: #fff;
   letter-spacing: normal;
 }
-.sc .sc-alerts li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 7px 12px 7px 14px; border: 0; background: none; }
+/* As in the forecast's own list: the color only round the icon. */
+.sc .sc-alerts li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 9px 14px 9px 12px; border: 0; background: none; }
 .sc-alerts li + li { border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .sc-alerts li span { flex: 1; min-width: 0; }
 .sc-alerts li :is(b, small) { display: block; line-height: 1.3; }
-.sc-alerts li b { font-size: 15px; font-weight: 600; color: var(--alert); }
+.sc-alerts li b { font-size: 15px; font-weight: 600; color: #fff; }
 .sc-alerts li small { font-size: 13px; color: rgba(255, 255, 255, 0.84); }
-.sc-alerts li svg { flex: none; opacity: 0.7; }
+.sc-alerts li i { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--alert); color: #2a1500; }
+.sc-alerts li i.is-warning { color: #fff; }
 .sc-alerts button:active { opacity: 0.8; }
 
 /* ── The cards ── */
@@ -401,17 +403,17 @@
 .sc--mobile .sc-card--glance h3 { font-size: 24px; font-weight: 500; }
 
 /* The graph's colors: each kind light at the foot, full at the top. */
-.sc-swell { --foot: #93c5fd; --kind: #3f8df5; margin-top: 18px; }
-.sc-swell [data-kind="rain"] { --foot: #93c5fd; --kind: #3f8df5; }
-.sc-swell [data-kind="snow"] { --foot: #c4c8fb; --kind: #e6e8ff; }
+.sc-swell { --kind: #3f8df5; margin-top: 18px; }
+.sc-swell [data-kind="rain"] { --kind: #3f8df5; }
+.sc-swell [data-kind="snow"] { --kind: #e6e8ff; }
 /* On a card that can be white. */
 .sc--desk .sc-swell [data-kind="snow"] { --kind: #a3a8f6; }
 .sc--desk .sc-swell .sc-past { opacity: 0.5; }
-.sc-swell [data-kind="ice"] { --foot: #b2ebf4; --kind: #45c1d8; }
-.sc-swell [data-kind="thunder"] { --foot: #a5a0fb; --kind: #8b5cf6; }
-.sc-swell [data-kind="wind"] { --foot: #a9ded5; --kind: #3fb3a3; }
+.sc-swell [data-kind="ice"] { --kind: #45c1d8; }
+.sc-swell [data-kind="thunder"] { --kind: #8b5cf6; }
+.sc-swell [data-kind="wind"] { --kind: #3fb3a3; }
 
-.sc-swell-flat { position: absolute; inset: 55% 0 0; border-radius: 12px 12px 0 0; background: linear-gradient(var(--kind), var(--foot)); }
+.sc-swell-flat { position: absolute; inset: 55% 0 0; border-radius: 12px 12px 0 0; background: var(--kind); }
 /* Where one phase turns to the next. */
 .sc-swell-turn { position: absolute; top: 0; bottom: 0; border-left: 1px dotted color-mix(in srgb, var(--text-primary) 55%, transparent); }
 
@@ -697,7 +699,7 @@
   .sc--mobile .sc-hero { padding-inline: var(--edge); }
   .sc--mobile.has-graph .sc-hero { min-height: calc(100svh - 52px - 292px - var(--sa-top, 0px) - var(--sa-bottom, 0px)); }
   .sc--mobile .sc-under { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px; align-items: start; padding-inline: var(--edge); }
-  .sc--mobile .sc-under > :is(.sc-card--graph, .sc-card--map, .sc-foot) { grid-column: 1 / -1; }
+  .sc--mobile .sc-under > :is(.sc-card--graph, .sc-card--sofar, .sc-card--map, .sc-foot) { grid-column: 1 / -1; }
   /* Nothing else to stand beside the glance. */
   .sc--mobile .sc-under:not(:has(.sc-card--travel, .sc-card--steps)) > .sc-card--map { grid-column: auto; }
   .sc--mobile.is-calm .sc-foot { padding-inline: var(--edge); }

@@ -112,7 +112,7 @@ export class ErrorBoundary extends Component {
           </p>
           <div className="error-boundary-actions">
             <button
-              className="error-boundary-btn error-boundary-btn--secondary"
+              className="error-boundary-btn"
               onClick={() => this.setState({ confirmingReset: false })}
             >
               Cancel
@@ -140,7 +140,7 @@ export class ErrorBoundary extends Component {
             Reload
           </button>
           <button
-            className="error-boundary-btn error-boundary-btn--secondary"
+            className="error-boundary-btn"
             onClick={() => this.setState({ confirmingReset: true })}
           >
             Reset app

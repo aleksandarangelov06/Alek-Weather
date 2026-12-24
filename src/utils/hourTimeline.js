@@ -36,10 +36,11 @@ export function metricText(id, v, unit, units) {
   }
 }
 
-/** The hours drawn as rows: every `step`th of `count`, from `start`. */
-export function timelineRows(count, step) {
-  const rows = []
-  for (let i = 0; i < count; i += step) rows.push(i)
+/** The hours drawn as rows: every `step`th of `count`. With `live` the first is now, on its own,
+    and the steps begin at the next hour, so what's about to start isn't skipped over. */
+export function timelineRows(count, step, live = false) {
+  const rows = live && count > 0 ? [0] : []
+  for (let i = rows.length; i < count; i += step) rows.push(i)
   return rows
 }
 
@@ -123,16 +124,15 @@ const wetRank = (run) => WET_RANK.indexOf(run.tone) + 1
 /**
  * The bands fitted to rows of `step` hours, so none is a sliver: { ..., start, end } in rows.
  * A row takes the heaviest weather in its hours, else the sky at its own hour. With `live` the
- * first row is the sky now, and what the rest of its hours bring counts toward the second.
+ * first row is only the sky now (see timelineRows).
  */
 export function rowRuns(runs, count, step, live = false) {
   const out = []
-  timelineRows(count, step).forEach((hour, row) => {
-    const from = live && row === 1 ? 1 : hour
+  timelineRows(count, step, live).forEach((hour, row) => {
     const to = live && row === 0 ? 1 : Math.min(count, hour + step)
     let pick = runs.find(r => r.start <= hour && hour < r.end)
     for (const r of runs) {
-      if (r.start < to && r.end > from && wetRank(r) > wetRank(pick)) pick = r
+      if (r.start < to && r.end > hour && wetRank(r) > wetRank(pick)) pick = r
     }
     const last = out[out.length - 1]
     if (last?.tone === pick.tone) last.end = row + 1

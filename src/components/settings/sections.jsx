@@ -1,12 +1,12 @@
-import { useState, useEffect, useRef } from 'react'
-import { ChevronRight, LifeBuoy } from 'lucide-react'
+import { Fragment, useState, useEffect, useRef } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { ANDROID_VERSION_LABEL } from '../../utils/version'
 import { APK_URL, showApkSetting } from '../../utils/apk'
 import { DEV_DEVICE } from '../../utils/device'
 import { SettingRow, Toggle } from './controls'
-import { isMobileDevice, useClearStorage, ABOUT_DESC, ABOUT_APIS } from './settingsData'
+import { isMobileDevice, useClearStorage, DELETE_DESC, ABOUT_DESC, ABOUT_SOURCES } from './settingsData'
 
-// Settings sections that stand alone: installing, clearing data, About and app updates.
+// Settings sections that stand alone: installing, About with clearing data, and app updates.
 
 const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || !!window.navigator.standalone
@@ -17,7 +17,7 @@ export function ApkSection() {
   if (!showApkSetting()) return null
   return (
     <div className="card settings-card">
-      <SettingRow label="Android app">
+      <SettingRow label="Android App">
         <a className="install-btn apk-download-btn" href={APK_URL}>Download APK</a>
       </SettingRow>
     </div>
@@ -51,57 +51,56 @@ export function InstallSection({ installPrompt, onInstall }) {
   return null
 }
 
-export function ClearStorageSection() {
+function ClearStorageRows() {
   const { cleared, confirmDelete, setConfirmDelete, deleting, handleClear, handleDelete } = useClearStorage()
 
   return (
-    <div className="card settings-card">
+    <>
       <button className="settings-row clear-cache-btn" onClick={handleClear} disabled={cleared || deleting}>
-        <div className="settings-row-label">{cleared ? 'Refreshing…' : 'Refresh app'}</div>
+        <div className="settings-row-label">{cleared ? 'Refreshing…' : 'Refresh App'}</div>
       </button>
-      <button
-        className={`settings-row clear-cache-btn delete-data-btn${confirmDelete ? ' confirming' : ''}`}
-        onClick={handleDelete}
-        onBlur={() => setConfirmDelete(false)}
-        disabled={deleting || cleared}
-      >
-        <div className="settings-row-label">
-          {deleting ? 'Deleting…' : confirmDelete ? 'Tap again to delete all data' : 'Delete data'}
+      {confirmDelete ? (
+        <div className="settings-row delete-confirm" role="group" aria-label="Delete data">
+          <p>{DELETE_DESC}</p>
+          <div className="delete-confirm-actions">
+            {/* Cancel has the focus, so a stray second press can't delete anything. */}
+            <button type="button" className="delete-choice" onClick={() => setConfirmDelete(false)} disabled={deleting} autoFocus>Cancel</button>
+            <button type="button" className="delete-choice delete-choice--yes" onClick={handleDelete} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete'}</button>
+          </div>
         </div>
-      </button>
-    </div>
+      ) : (
+        <button className="settings-row clear-cache-btn delete-data-btn" onClick={() => setConfirmDelete(true)} disabled={cleared}>
+          <div className="settings-row-label">Delete Data</div>
+        </button>
+      )}
+    </>
   )
 }
 
-export function AboutSection({ onHelpOpen }) {
+/** About, and under it once open: where the data comes from, Refresh app and Delete data. */
+export function AboutRows() {
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="card settings-card">
-      <button className="settings-row about-row" onClick={() => setOpen(v => !v)}>
+    <>
+      <button className="settings-row about-row" aria-expanded={open} onClick={() => setOpen(v => !v)}>
         <div className="settings-row-label">About</div>
         <ChevronRight size={16} className={`about-chevron ${open ? 'open' : ''}`} />
       </button>
       {open && (
-        <div className="about-content">
-          <p className="about-desc">{ABOUT_DESC}</p>
-          <div className="about-apis">
-            {ABOUT_APIS.map(([name, url]) => (
-              <div key={name} className="about-api-row">
-                <span className="about-api-name">{name}</span>
-                <span className="about-api-url">{url}</span>
-              </div>
-            ))}
+        <>
+          <div className="about-content">
+            <p className="about-desc">{ABOUT_DESC}</p>
+            <dl className="about-sources">
+              {ABOUT_SOURCES.map(([name, from]) => (
+                <Fragment key={name}><dt>{name}</dt><dd>{from}</dd></Fragment>
+              ))}
+            </dl>
           </div>
-          {onHelpOpen && (
-            <button className="about-help-btn" onClick={onHelpOpen}>
-              <LifeBuoy size={15} aria-hidden="true" />
-              Help
-            </button>
-          )}
-        </div>
+          <ClearStorageRows />
+        </>
       )}
-    </div>
+    </>
   )
 }
 
@@ -150,7 +149,7 @@ export function UpdateSection() {
     <div className="card settings-card">
       <div className="settings-row">
         <div className="settings-row-label">
-          {phase === 'available' ? `Version ${latest} available` : 'App updates'}
+          {phase === 'available' ? `Version ${latest} available` : 'App Updates'}
         </div>
         {phase === 'available'
           ? <button className="install-btn" onClick={install}>Update</button>
@@ -159,7 +158,7 @@ export function UpdateSection() {
       {status && <p className="settings-row-info">{status}</p>}
       {hasAuto && (
         <>
-          <SettingRow label="Update automatically">
+          <SettingRow label="Update Automatically">
             <Toggle id="toggle-auto-update" checked={auto} onChange={changeAuto} />
           </SettingRow>
           {auto && (

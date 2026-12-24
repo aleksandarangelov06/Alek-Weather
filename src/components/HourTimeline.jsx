@@ -44,7 +44,7 @@ export function HourMetricChips({ metrics, metric, onPick, unit, units, classNam
 /**
  * `count` hours of the forecast from index `start`, a row every `step` hours: the sky in
  * bands down the side, and one reading in a pill that sits further along the higher it is.
- * With `live`, the first hour is the current one.
+ * With `live`, the first hour is the current one, and the steps begin after it.
  */
 export function HourTimeline({ hourly, start, count, step, live, metric, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null }) {
   const small = useSyncExternalStore(subscribeSmall, isSmall, () => false)
@@ -84,7 +84,7 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
     return () => { alive = false }
   }, [])
 
-  const rowIdx = timelineRows(n, step)
+  const rowIdx = timelineRows(n, step, live)
   const values = rowIdx.map(i => hourly[metric.key]?.[start + i])
   const finite = values.filter(Number.isFinite)
   const [lo, hi] = (small && metric.scale?.(Math.max(...finite))) || [Math.min(...finite), Math.max(...finite)]

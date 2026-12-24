@@ -1,13 +1,16 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { nowcastHourlyCode, precipTier, livePrecipRate, precipIsSnow, reconcileDryCodes, skyCode, SNOW_CODES, startOfHourCodes } from '../utils/weatherCodes'
+import { nowcastHourlyCode, precipTier, livePrecipRate, precipIsSnow, matchRainCodes, reconcileDryCodes, skyCode, SNOW_CODES, startOfHourCodes } from '../utils/weatherCodes'
 import { gridHourly, gridHourlySpans, localHourKey } from '../utils/nwsGrid'
 import { layNwsAmounts } from '../utils/nwsAmounts'
 import { sampleRadar, radarVerdict } from './useRadarPrecip'
 import { IS_ANDROID_APP } from '../utils/version'
 import { deadline, fetchWithin } from '../utils/fetchTimeout'
 import { assertOpenMeteoQuota, noteOpenMeteo429, clearOpenMeteoBlock } from '../utils/openMeteoQuota'
+import { STALE_MS } from './useStaleRefresh'
 import { cachedNwsPoint, rememberNwsPoint, rememberNwsStations, forgetNwsPoint } from '../utils/nwsPoints'
 import { dayRange, dayStart, measuredYesterday, rememberYesterday } from '../utils/yesterday'
+import { AUTO_SOURCE, layModel, savedSource, sourceInfo } from '../utils/forecastSource'
+import { checkLightRain } from '../utils/rainCheck'
 import { fetchWorldAlerts, hasNwsAlerts, hasWorldAlerts } from '../utils/worldAlerts'
 
 function geoPlatform() {
@@ -48,10 +51,12 @@ const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast'
 const AQI_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
 const NOAA_ALERTS_URL = 'https://api.weather.gov/alerts/active'
 const NWS_POINTS_URL = 'https://api.weather.gov/points'
-const NWS_HEADERS = { 'User-Agent': 'AlekWeatherApp/1.0 (angelov6+alekweather@terpmail.umd.edu)' }
+export const NWS_HEADERS = { 'User-Agent': 'AlekWeatherApp/1.0 (angelov6+alekweather@terpmail.umd.edu)' }
 
 const OPEN_METEO_TIMEOUT_MS = 15000
 const AQI_TIMEOUT_MS = 10000
+// A chosen source is asked for beside the usual forecast, which stands in if it's slow.
+const MODEL_TIMEOUT_MS = 8000
 const NWS_REQUEST_TIMEOUT_MS = 6000
 const NWS_BUDGET_MS = 10000
 const NWS_GRACE_MS = 2500
@@ -526,7 +531,7 @@ export function obsIsDry(obs) {
 }
 
 // A station much higher or lower than the place has its own temperature.
-const MAX_STATION_CLIMB_M = 150
+export const MAX_STATION_CLIMB_M = 150
 // ASOS stations report no farther than 10 miles, so this much only means "at least".
 const STATION_VISIBILITY_CAP_M = 16000
 const BAD_QC = new Set(['X', 'Q', 'B']) // rejected, questioned, bad
@@ -777,7 +782,8 @@ const AQI_PARAMS = [
   'forecast_days=5',
 ].join('&')
 
-async function startNwsChain(loc, key, nwsFetch, lite) {
+// `forecasts` off: only its stations, which measure the weather now, for a forecast from elsewhere.
+async function startNwsChain(loc, key, nwsFetch, lite, forecasts = true) {
   const cached = cachedNwsPoint(key)
   let point = cached?.point ?? null
   if (cached === undefined) {
@@ -804,17 +810,17 @@ async function startNwsChain(loc, key, nwsFetch, lite) {
     (reason) => ({ status: 'rejected', reason }),
   )
   const skipped = { status: 'rejected', reason: null }
-  const forecasts = Promise.all([
-    point.forecastHourly ? settle(nwsFetch(point.forecastHourly)) : skipped,
-    point.forecast && !lite ? settle(nwsFetch(point.forecast)) : skipped, // daily only
-    point.forecastGridData ? settle(nwsFetch(point.forecastGridData)) : skipped,
+  const asked = Promise.all([
+    point.forecastHourly && forecasts ? settle(nwsFetch(point.forecastHourly)) : skipped,
+    point.forecast && forecasts && !lite ? settle(nwsFetch(point.forecast)) : skipped, // daily only
+    point.forecastGridData && forecasts ? settle(nwsFetch(point.forecastGridData)) : skipped,
   ]).then((results) => {
     if (cached && results.some((r) => r.value?.status === 404)) forgetNwsPoint(key)
     return results
   })
   const obs = walkStations(loc, key, point, cached?.stations, nwsFetch)
     .catch(() => ({ obs: null, dry: false, reports: [] }))
-  return { forecasts, obs }
+  return { forecasts: asked, obs }
 }
 
 async function walkStations(loc, key, point, known, nwsFetch) {
@@ -858,8 +864,9 @@ async function walkStations(loc, key, point, known, nwsFetch) {
   return { obs: null, dry, reports: read }
 }
 
+// `source` is whose forecast it is (forecastSource.js), the one chosen in Settings unless given.
 // `onCurrent` hears the weather now as soon as it's in, before the stations and radar have had their say.
-export async function loadForecast(loc, { lite = false, quick = false, onCurrent = null } = {}) {
+export async function loadForecast(loc, { lite = false, quick = false, onCurrent = null, source = savedSource() } = {}) {
   assertOpenMeteoQuota()
   const radarPromise = sampleRadar(loc.latitude, loc.longitude)
   const radarWaitUntil = Date.now() + (quick ? RADAR_WAIT_QUICK_MS : RADAR_WAIT_MS)
@@ -877,7 +884,7 @@ export async function loadForecast(loc, { lite = false, quick = false, onCurrent
     return askNws(url)
   }
   const point = `${loc.latitude.toFixed(4)},${loc.longitude.toFixed(4)}`
-  const nwsChain = startNwsChain(loc, point, nwsFetch, lite)
+  const nwsChain = startNwsChain(loc, point, nwsFetch, lite, source === AUTO_SOURCE)
   // An alert service that didn't answer isn't the same as one with no alerts.
   let alertsFailed = false
   const checked = (res) => {
@@ -900,14 +907,26 @@ export async function loadForecast(loc, { lite = false, quick = false, onCurrent
     : fetchWithin(`${AQI_URL}?latitude=${loc.latitude}&longitude=${loc.longitude}&${AQI_PARAMS}`, AQI_TIMEOUT_MS)
   ).then((value) => ({ status: 'fulfilled', value }), (reason) => ({ status: 'rejected', reason }))
 
-  const weatherRes = await fetchWithin(`${WEATHER_URL}?latitude=${loc.latitude}&longitude=${loc.longitude}&${lite ? LITE_PARAMS : PARAMS}`, OPEN_METEO_TIMEOUT_MS)
+  const weatherUrl = `${WEATHER_URL}?latitude=${loc.latitude}&longitude=${loc.longitude}&${lite ? LITE_PARAMS : PARAMS}`
+  const { model } = sourceInfo(source)
+  const modelPending = model
+    ? fetchWithin(`${weatherUrl}&models=${model}`, MODEL_TIMEOUT_MS).then((res) => (res.ok ? res.json() : null)).catch(() => null)
+    : null
+  const weatherRes = await fetchWithin(weatherUrl, OPEN_METEO_TIMEOUT_MS)
   if (weatherRes.status === 429) await noteOpenMeteo429(weatherRes)
   if (!weatherRes.ok) {
     const err = new Error(`Open-Meteo forecast returned ${weatherRes.status}`)
     err.status = weatherRes.status
     throw err
   }
-  const data = visibilityToMeters(await weatherRes.json())
+  const raw = await weatherRes.json()
+  if (raw.current) raw.current.forecast_source = source
+  if (model) {
+    const chosen = await modelPending
+    if (chosen?.current?.temperature_2m != null) layModel(raw, chosen)
+    else if (raw.current) raw.current.source_missed = true
+  }
+  const data = visibilityToMeters(raw)
 
   // Slice daily from today so existing components are unaffected.
   const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: data.timezone })
@@ -932,6 +951,7 @@ export async function loadForecast(loc, { lite = false, quick = false, onCurrent
 
   startOfHourCodes(data)
   reconcileDryCodes(data)
+  matchRainCodes(data)
   markFog(data)
   dailyRangeFromHours(data)
   onCurrent?.({ code: data.current?.weather_code, isDay: data.current?.is_day !== 0 })
@@ -944,7 +964,9 @@ export async function loadForecast(loc, { lite = false, quick = false, onCurrent
     alertFeatures = (await overlayNws(data, nwsChain, alertsPromise)).alertFeatures
   } else {
     const overlaid = structuredClone(data)
-    const overlay = overlayNws(overlaid, nwsChain, alertsPromise)
+    // Hours under an alert keep their rain, so with the alerts unknown it isn't questioned.
+    const checkRain = (alerts, covers) => (hasNwsAlerts(loc) && !alertsFailed ? checkLightRain(overlaid, loc, alerts, covers) : null)
+    const overlay = overlayNws(overlaid, nwsChain, alertsPromise, checkRain)
     if (data.yesterday && !measured) {
       yesterdayPending = overlay.then(({ reports }) => fetchYesterday(data, reports, point)).catch(() => null)
     }
@@ -982,7 +1004,7 @@ export async function loadForecast(loc, { lite = false, quick = false, onCurrent
   return { data: reading, alertFeatures, alertsResult, aqiPending, radarLate: late ? radarPromise : null, nwsLate, yesterdayPending }
 }
 
-async function overlayNws(data, nwsChain, alertsPromise) {
+async function overlayNws(data, nwsChain, alertsPromise, checkRain = null) {
   const [nws, alertFeatures] = await Promise.all([nwsChain, alertsPromise])
   let merged = false
   let reports = []
@@ -1013,6 +1035,7 @@ async function overlayNws(data, nwsChain, alertsPromise) {
       const amounts = grid && layNwsAmounts(data.hourly, grid, (ms) => localHourKey(new Date(ms), data.timezone))
 
       if (nwsHourlyMerged || gridMaps) stampCurrentFromNWS(data, gridMaps)
+      if (nwsHourlyMerged) await checkRain?.(alertFeatures, (key) => nwsCovers(horizons, 'weather_code', key))
 
       let nwsDailyMerged = false
       if (data.daily && nwsForecastRes.status === 'fulfilled' && nwsForecastRes.value.ok) {
@@ -1047,6 +1070,7 @@ async function overlayNws(data, nwsChain, alertsPromise) {
     } catch { /* non-fatal */ }
   }
   reconcileDryCodes(data)
+  matchRainCodes(data)
   dailyRangeFromHours(data)
   confirmCurrentCode(data, alertFeatures)
   return { alertFeatures, merged, reports }
@@ -1098,6 +1122,9 @@ const SHARED_READINGS_KEY = 'alek-weather-readings'
 const LEGACY_READING_KEY = 'alek-weather-last-reading'
 const MAX_READINGS = 5
 const LAST_READING_MAX_AGE_MS = 24 * 60 * 60 * 1000
+// Raise this when the way a forecast's weather is named changes (matchRainCodes): the names are
+// saved with the reading, so one from before is shown but counts as stale, and is fetched again.
+const READING_RULES = 2
 
 const readingKey = (loc) => `${loc.latitude.toFixed(2)},${loc.longitude.toFixed(2)}`
 
@@ -1151,13 +1178,14 @@ function storeReading(reading) {
   try { localStorage.setItem(READINGS_INDEX_KEY, JSON.stringify(index)) } catch { /* the reading is in; the index catches up next time */ }
 }
 
-function loadLastReading(loc) {
+export function loadLastReading(loc) {
   if (!loc) return null
   try {
     migrateReadings()
     const r = JSON.parse(localStorage.getItem(READING_PREFIX + readingKey(loc)) ?? 'null')
     if (!r?.weather || !r.location) return null
     if (!(Date.now() - r.updated < LAST_READING_MAX_AGE_MS)) return null
+    if (r.rules !== READING_RULES) r.updated = Math.min(r.updated, Date.now() - STALE_MS)
     return r
   } catch { return null }
 }
@@ -1188,7 +1216,7 @@ export function useWeather(initialCity = null) {
     const last = storedRef.current
     if (last && last.weather === weather && last.airQuality === airQuality) return
     storedRef.current = { weather, airQuality }
-    storeReading({ location, weather, alerts, airQuality, updated: lastUpdated.getTime() })
+    storeReading({ location, weather, alerts, airQuality, updated: lastUpdated.getTime(), rules: READING_RULES })
   }, [weather, airQuality]) // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState(null)
   const geoActiveRef = useRef(false)
@@ -1325,7 +1353,7 @@ export function useWeather(initialCity = null) {
         failedLocRef.current = loc
         setError(e?.status === 429
           ? 'quota:The forecast service has hit its request limit for now. Please try again later.'
-          : 'Failed to fetch weather data. Please try again.')
+          : 'Failed to fetch live weather data.')
       }
       // Resolves true once the reading is up, false if it failed, and undefined if a newer
       // load took over or a silent one was skipped.

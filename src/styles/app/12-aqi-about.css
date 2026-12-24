@@ -283,7 +283,7 @@
 .about-row:active:not(:disabled) { background: var(--hover-subtle); }
 .about-row:disabled { cursor: default; opacity: 0.45; }
 
-/* Settings > Tiles > Details: in the Details card's two columns (.details-list in
+/* Settings > Detail tiles: in the Details card's two columns (.details-list in
    22-redesign.css), with a button to hide each tile (or, under Hidden, to bring it back). Not clipped, so a dragged tile can lift over the edge. */
 .card.settings-card.reorder-card { overflow: visible; }
 .reorder-grid {
@@ -377,6 +377,8 @@
   animation: dropIn 0.18s ease;
 }
 
+.about-content + .settings-row { border-top: 1px solid var(--border); }
+
 .about-desc {
   font-size: 13px;
   color: var(--text-secondary);
@@ -384,29 +386,16 @@
   line-height: 1.5;
 }
 
-.about-apis {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.about-sources {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 20px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
 }
-
-.about-api-row {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.about-api-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.about-api-url {
-  font-size: 12px;
-  color: var(--accent);
-  font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, 'Fira Code', monospace;
-}
+.about-sources dt { font-weight: 500; color: var(--text-primary); }
+.about-sources dd { margin: 0; color: var(--text-secondary); }
 
 .sortable-block {
   position: relative;

@@ -354,8 +354,7 @@
 }
 
 .web-tabs {
-  --pill-top: rgba(255, 255, 255, 0.85);
-  --pill-bottom: rgba(255, 255, 255, 0.15);
+  --pill-fill: rgba(255, 255, 255, 0.5);
   --pill-rim-hi: rgba(255, 255, 255, 0.95);
   --pill-rim-lo: color-mix(in srgb, var(--accent) 22%, transparent);
   --pill-ring: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -363,8 +362,7 @@
 }
 
 [data-theme="dark"] .web-tabs {
-  --pill-top: rgba(255, 255, 255, 0.14);
-  --pill-bottom: rgba(255, 255, 255, 0.02);
+  --pill-fill: rgba(255, 255, 255, 0.08);
   --pill-rim-hi: rgba(255, 255, 255, 0.22);
   --pill-rim-lo: rgba(0, 0, 0, 0.35);
   --pill-ring: color-mix(in srgb, var(--accent) 28%, transparent);
@@ -372,8 +370,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .web-tabs {
-    --pill-top: rgba(255, 255, 255, 0.14);
-    --pill-bottom: rgba(255, 255, 255, 0.02);
+    --pill-fill: rgba(255, 255, 255, 0.08);
     --pill-rim-hi: rgba(255, 255, 255, 0.22);
     --pill-rim-lo: rgba(0, 0, 0, 0.35);
     --pill-ring: color-mix(in srgb, var(--accent) 28%, transparent);
@@ -388,7 +385,7 @@
   left: 0;
   border-radius: 999px;
   background:
-    linear-gradient(180deg, var(--pill-top), var(--pill-bottom)),
+    linear-gradient(var(--pill-fill) 0 0),
     var(--accent-light);
   box-shadow:
     inset 0 1px 0 var(--pill-rim-hi),
@@ -432,7 +429,7 @@
 .sky-lvl-medium .web-tab-pill,
 .sky-lvl-dark .web-tab-pill,
 .sky-lvl-darkest .web-tab-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.2);
 }
 
 /* Over a sky the bar is tinted blue: a frosted-glass key, lit along the top. */
@@ -669,7 +666,7 @@
   opacity: 1;
 }
 
-/* Why it glows, under its name. */
+/* Why it's lit, under its name. */
 .web-tab.web-tab--sub {
   padding-block: 2px;
   line-height: 1.2;
@@ -691,30 +688,25 @@
   inset: 0;
   z-index: -1;
   border-radius: 999px;
-  background: radial-gradient(ellipse at 50% 50%,
-    color-mix(in srgb, var(--event) 55%, transparent) 0%,
-    color-mix(in srgb, var(--event) 24%, transparent) 50%,
-    transparent 74%);
-  filter: blur(6px);
+  background: color-mix(in srgb, var(--event) 26%, transparent);
   pointer-events: none;
   animation: tab-breathe 3.2s ease-in-out infinite;
 }
 
 @keyframes tab-breathe {
-  0%, 100% { opacity: 0.55; scale: 0.96; }
-  50%      { opacity: 1;    scale: 1.04; }
+  0%, 100% { opacity: 0.65; }
+  50%      { opacity: 1; }
 }
 
-/* A storm: a steady glow broken by lightning-quick double flashes. */
+/* A storm: a steady tint broken by lightning-quick double flashes. */
 .web-tab--storm::before {
   animation: tab-flicker 4.5s linear infinite;
 }
 
 @keyframes tab-flicker {
-  0%, 60%, 68%, 100% { opacity: 0.6; scale: 1; }
-  62%                { opacity: 1;   scale: 1.1; }
-  64%                { opacity: 0.5; scale: 1; }
-  66%                { opacity: 1;   scale: 1.12; }
+  0%, 60%, 68%, 100% { opacity: 0.65; }
+  62%, 66%           { opacity: 1; }
+  64%                { opacity: 0.55; }
 }
 
 /* Extreme: a faster red pulse and a ring round the tab. */
@@ -734,8 +726,8 @@
 }
 
 @keyframes tab-alarm {
-  0%, 100% { opacity: 0.6; scale: 0.95; }
-  50%      { opacity: 1;   scale: 1.08; }
+  0%, 100% { opacity: 0.6; }
+  50%      { opacity: 1; }
 }
 
 @keyframes tab-ring {
@@ -774,7 +766,7 @@
   .web-brand-search-word { transition: none; }
   .web-brand:hover .web-brand-img,
   .web-brand--search:hover .web-brand-glyph { rotate: none; scale: none; }
-  /* The glow still shows, it just holds still. */
+  /* The tint still shows, it just holds still. */
   .web-tab--event::before { animation: none; }
   .web-tab--extreme::after { display: none; }
 }
