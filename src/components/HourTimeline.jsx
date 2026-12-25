@@ -39,7 +39,7 @@ export function HourMetricChips({ metrics, metric, onPick, unit, units, classNam
  * bands down the side, and one reading in a pill that sits further along the higher it is.
  * With `live`, the first hour is the current one, and the steps begin after it.
  */
-export function HourTimeline({ hourly, start, count, step, live, metric, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null }) {
+export function HourTimeline({ hourly, start, count, step, live, metric, unit, units, colorCoding = true, skyColors = true, glow = true, frost = true, current, minutely, radarClear = null }) {
   const small = useSyncExternalStore(subscribeSmall, isSmall, () => false)
   const slice = (arr) => (arr ?? []).slice(start, start + count)
   const hours = slice(hourly.time)
@@ -68,7 +68,7 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
   useLayoutEffect(() => {
     let alive = true
     const measure = () => {
-      const w = alive && sizerRef.current?.getBoundingClientRect().width
+      const w = alive && sizerRef.current?.offsetWidth // unlike its box, the same while the page is zoomed out
       if (w) setRunsW(Math.ceil(w) + 1)
     }
     measure()
@@ -86,7 +86,7 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
   const chances = metric.id === 'precip' ? [] : rowChances(slice(hourly.precipitation_probability), n, step, live)
 
   return (
-    <div className={`hourly-tl${metric.id === 'wind' ? ' hourly-tl--wide' : ''}`} style={{ '--rows': rowIdx.length, ...(runsW && { '--hrl-runs-w': `${runsW}px` }) }}>
+    <div className={`hourly-tl${metric.id === 'wind' ? ' hourly-tl--wide' : ''}${skyColors ? ' hourly-tl--sky' : ''}`} style={{ '--rows': rowIdx.length, ...(runsW && { '--hrl-runs-w': `${runsW}px` }) }}>
       {/* The sky hour by hour, one band per stretch of the same weather, named once. */}
       <span className="hourly-tl-runs" style={{ gridTemplateRows }} aria-hidden="true">
         <span className="hourly-tl-run-label hourly-tl-run-sizer" ref={sizerRef}>

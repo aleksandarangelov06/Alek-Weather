@@ -1,0 +1,11 @@
+.sc-sky { position: absolute; inset: 0; overflow: hidden; background: #101a26; }
+.sc-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.3s ease; }
+.sc-sky canvas.is-on { opacity: 1; }
+
+/* Where the shader can't run: the same view, plainly. */
+.sc-sky.is-plain {
+  --ground: 42%;
+  background: linear-gradient(to top, #2c6a10, #7fb52a var(--ground), #cdeef7 var(--ground), #2f7fc4 100%);
+}
+.sc-sky.is-plain.is-wide { --ground: 43%; }
+.sc-sky.is-plain[data-night] { background: linear-gradient(to top, #0b1d12, #1c3a24 var(--ground), #1b3a5c var(--ground), #050d1f 100%); }

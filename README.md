@@ -6,7 +6,7 @@ That check exists because forecast models are often wrong about right now. Open-
 
 [Web app](https://aleksandarangelov06.github.io/Alek-Weather/) · [Android APK](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) · [Releases](https://github.com/aleksandarangelov06/Alek-Weather/releases)
 
-Current release: web 4.1.4 Beta, Android 3.4 Beta.
+Current release: web 4.1.5 Beta, Android 3.5 Beta.
 
 ## What it does
 
@@ -19,7 +19,7 @@ The main screen opens on the temperature, with the sky, its name and today's hig
 - **Radar**: tap to open it full screen.
 - **Details**: a two-column list of what to wear now, a score for getting out (being outdoors, driving and exercise), precipitation, storms, humidity, wind, pressure, visibility, the next sunrise or sunset, UV index, air quality, and how today compares with normal. With color coding on, a tile fills with honey, coral or raspberry as its reading goes from mild to severe; Alerts leaves the fine ones plain, and All colors them green. Clothing opens the day's clothes hour by hour, today and tomorrow. Activities opens with the best time to go out, then why each one scores what it does and its hours.
 
-The order is yours. Settings > Tiles > Forecast layout puts a bar on each card of the forecast itself, to drag it or step it up or down. Today's line stays at the top. The rows inside Details can be put in any order too, under Settings > Tiles > Details.
+The order is yours. Hold a card for a menu that moves it up or down, or keep holding and drag it where you want it. Today's line stays at the top. The rows inside Details can be put in any order too, under Settings > Tiles > Details.
 
 Each Details row opens into a full page with more behind it: today's rain total and the peak over the next day, a storm risk level worked out from rain chance, gusts and CAPE, dew point, the pressure trend, the lowest visibility ahead, first light, golden hour and last light, and the AQI broken down by pollutant.
 
@@ -122,7 +122,6 @@ On a phone, Settings is laid out like this. The Web style has the same options, 
   - Color Coding: per card (hourly, daily, insight, details), plus a heat glow and a frozen effect at the extremes.
 - **Units**: °F/°C; wind in mph, km/h, m/s or knots; pressure in inHg, hPa or mmHg; distance (visibility, and how far away rain is on the radar card) in miles or km; precipitation in inches or mm. Switching doesn't refetch anything.
 - **Tiles**
-  - Forecast layout: move the cards on the forecast itself (not in the Web style).
   - Precipitation: on, off, or auto (only when it's raining or about to be).
   - Radar: Enhanced Accuracy with its sensitivity, and the source (only a choice in the US).
 - **Touch** (Android app): haptics.

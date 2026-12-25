@@ -90,4 +90,25 @@ describe('rainSoon', () => {
   it('notes a later peak in rain falling now', () => {
     expect(run([0.03, 0.05, 0.1, 0.06, 0.04, 0.03, 0.03, 0.02, 0.02], 61).sentence).toBe('Rain now, heaviest near 8:30 AM.')
   })
+  it('says when rain turns to snow, and snow to rain', () => {
+    const at = (precipitation, liveCode, codes) => rainSoon({
+      minutely: { time: times, precipitation },
+      hourly: { time: ['2026-12-19T08:00', '2026-12-19T09:00', '2026-12-19T10:00'], weather_code: codes },
+      current: { time: NOW, temperature_2m: 34 }, liveCode,
+    })
+    const all = Array(9).fill(0.03)
+    const r = at(all, 61, [61, 73, 73])
+    expect(r.sentence).toBe('Rain now, turning to snow around 9 AM.')
+    expect(r.snow).toBe(false)
+    expect(r.bars.map(b => b.snow)).toEqual([false, false, false, false, true, true, true, true])
+    expect(at(all, 73, [73, 61, 61]).sentence).toBe('Snow now, turning to rain around 9 AM.')
+    // What's falling now outranks the forecast for this hour, but not for the next.
+    expect(at(all, 61, [73, 73, 73]).sentence).toBe('Rain now, turning to snow around 9 AM.')
+    expect(at(all, 61, [61, 61, 61]).sentence).toBe('Rain for the next 2 hours.')
+    expect(at([0.03, 0.03, 0.03, 0.03, 0.05, 0.03, 0, 0, 0], 61, [61, 73, 73]).sentence).toBe('Rain now, turning to snow around 9 AM, ending around 9:30 AM.')
+    // Over before the colder hour: no change to speak of.
+    expect(at([0.03, 0.03, 0, 0, 0, 0, 0, 0, 0], 61, [61, 73, 73]).sentence).toBe('Rain now, ending around 8:30 AM.')
+    expect(at([0.03, 0, 0, 0, 0, 0.03, 0.03, 0, 0], 61, [61, 73, 73]).sentence).toBe('Rain now, stopping around 8:15 AM, snow around 9:15 AM.')
+    expect(at([0, 0, 0.03, 0.03, 0.03, 0.03, 0, 0, 0], 3, [61, 73, 73]).sentence).toBe('Rain starts around 8:30 AM, turning to snow around 9 AM, easing by 9:30 AM.')
+  })
 })

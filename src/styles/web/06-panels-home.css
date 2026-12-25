@@ -377,6 +377,8 @@
 
 .splash-bg--web .splash-logo-icon {
   font-size: var(--splash-icon);
+  pointer-events: auto; /* it answers a tap (iconTap.js) */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .splash-home {

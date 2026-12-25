@@ -53,34 +53,86 @@
 }
 :root[data-shell="mobile"][data-platform] .app .app-header .header-search-icons,
 :root[data-shell="mobile"][data-platform] .app .app-header :is(.header-search-icons > svg, .settings-btn > svg) {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
 }
-/* The glyphs are filled shapes in a 256 box: an outline brings their lines from 1.5px to 2px. */
+/* The glyphs are filled shapes in a 256 box: an outline brings their lines from 1.6px to 2.4px. */
 :root:root:root[data-shell="mobile"][data-platform] .app .app-header :is(.header-icon-btn:not(.ptr-disc), .settings-btn) svg {
   overflow: visible;
   stroke: currentColor;
-  stroke-width: 5;
+  stroke-width: 8;
 }
-/* One flat fill, for every platform and card style: no rim, shadow or tint. */
+/* Bare icons on the sky. A flat circle comes up behind one under a finger, or with the page
+   scrolled beneath them. No rim, shadow or tint, for every platform and card style. */
 :root:root:root[data-shell="mobile"][data-platform] .app .app-header :is(.header-icon-btn:not(.ptr-disc), .settings-btn) {
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  background: transparent;
   border-color: transparent;
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 :root:root:root[data-shell="mobile"][data-platform] .app .app-header :is(.header-icon-btn:not(.ptr-disc), .settings-btn):is(:active, [data-pressed]) {
-  background: color-mix(in srgb, currentColor 22%, transparent);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+/* The icon lines up with the cards' contents, not the 44px around it that takes the tap. */
+:root:root:root[data-shell="mobile"][data-platform] .app .app-header > .header-icon-btn:not(.ptr-disc) { margin-left: -11px; }
+:root:root:root[data-shell="mobile"][data-platform] .app .app-header > .settings-btn { margin-right: -11px; }
+/* The gear winds back a notch under a finger, then springs on as it's let go. */
+:root[data-shell="mobile"] .app .app-header .settings-gear {
+  transition: rotate 0.4s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+:root[data-shell="mobile"] .app .app-header .settings-btn:is(:active, [data-pressed]) .settings-gear {
+  rotate: -30deg;
+  transition: rotate 0.09s cubic-bezier(0.2, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell="mobile"] .app .app-header .settings-btn .settings-gear { rotate: none; }
 }
 :root:root:root[data-shell="mobile"][data-platform] .app.sky-active .app-header :is(.header-icon-btn:not(.ptr-disc), .settings-btn) {
   color: #fff;
 }
-/* Only with the page scrolled under them is there anything to blur. */
-:root:root:root[data-shell="mobile"][data-platform] .app .app-header[data-scrolled] :is(.header-icon-btn:not(.ptr-disc), .settings-btn) {
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+/* As the place name's own shadow, for a bright sky. */
+:root:root:root[data-shell="mobile"][data-platform] .app.sky-active .app-header:not([data-scrolled]) :is(.header-icon-btn:not(.ptr-disc), .settings-btn) svg {
+  filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.18));
 }
+/* With the page scrolled under them, the two circles and the reading between them are one set:
+   the same fill, solid enough that nothing behind shows through. */
+:root[data-shell="mobile"] .app {
+  --bar-fill: color-mix(in srgb, var(--text-primary) 9%, var(--bg));
+  --bar-press: color-mix(in srgb, var(--text-primary) 18%, var(--bg));
+}
+:root[data-shell="mobile"] .app.sky-active {
+  --bar-fill: color-mix(in srgb, #fff 12%, var(--sky-card-deep, #2d3f55));
+  --bar-press: color-mix(in srgb, #fff 22%, var(--sky-card-deep, #2d3f55));
+}
+:root[data-theme="dark"][data-shell="mobile"] .app.sky-active {
+  --bar-fill: #30363c;
+  --bar-press: #434a51;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-shell="mobile"] .app.sky-active {
+    --bar-fill: #30363c;
+    --bar-press: #434a51;
+  }
+}
+:root:root:root[data-shell="mobile"][data-platform] .app .app-header .header-now,
+:root:root:root[data-shell="mobile"][data-platform] .app .app-header[data-scrolled] :is(.header-icon-btn:not(.ptr-disc), .settings-btn) {
+  border-color: transparent;
+  background: var(--bar-fill);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root:root:root[data-shell="mobile"][data-platform] .app .app-header[data-scrolled] :is(.header-icon-btn:not(.ptr-disc), .settings-btn):is(:active, [data-pressed]) {
+  background: var(--bar-press);
+}
+/* The circle, now that it shows, lines up with the cards in the icon's place. */
+:root:root:root[data-shell="mobile"][data-platform] .app:not(.app--splash-handoff) .app-header :is(.header-icon-btn:not(.ptr-disc), .settings-btn):not(:active, [data-pressed]) {
+  transition: color 0.15s, background 0.15s, translate 0.28s cubic-bezier(0.2, 0.8, 0.3, 1),
+              transform 0.4s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+:root:root:root[data-shell="mobile"][data-platform] .app .app-header[data-scrolled] > .header-icon-btn:not(.ptr-disc) { translate: 11px 0; }
+:root:root:root[data-shell="mobile"][data-platform] .app .app-header[data-scrolled] > .settings-btn { translate: -11px 0; }
 
 :root[data-shell="mobile"] .app-title.app-title--behind-place {
   position: absolute;
@@ -224,12 +276,11 @@
   text-overflow: ellipsis;
 }
 :root[data-shell="mobile"] .app-place-date {
-  margin-top: 3px;
+  margin-top: 2px;
   max-width: 100%;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.2;
   color: var(--text-tertiary);
   white-space: nowrap;
   overflow: hidden;
@@ -543,7 +594,7 @@ a.apk-download-btn {
 :root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light :is(
   .weather-content :is(.detail-card:not(.detail-expand-tile--active), .aqi-pollutant, .card--daily .daily-low, .card--daily .daily-high),
   .weather-right > .card.reorder-row,
-  .detail-page :is(.day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .storm-week-hours, .alert-page-action, .alert-page-panel),
+  .detail-page :is(.day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .storm-week-hours, .alert-page-action),
   .detail-page--details :is(:is(.detail-chart, .aqi-scale):not(.detail-section *), .detail-section:not(.hour-section):not(:has(.storm-week)))
 ) {
   --text-primary: #1a1a2e; --temp-light: 1;
@@ -576,7 +627,7 @@ a.apk-download-btn {
   :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light :is(
     .weather-content :is(.detail-card:not(.detail-expand-tile--active), .aqi-pollutant, .card--daily .daily-low, .card--daily .daily-high),
     .weather-right > .card.reorder-row,
-    .detail-page :is(.day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .storm-week-hours, .alert-page-action, .alert-page-panel),
+    .detail-page :is(.day-stat, .detail-stat:not(.detail-section *), .hour-grid .uv-timeline-item, .storm-week-row, .storm-week-hours, .alert-page-action),
     .detail-page--details :is(:is(.detail-chart, .aqi-scale):not(.detail-section *), .detail-section:not(.hour-section):not(:has(.storm-week)))
   ) {
     --text-primary: #1a1a2e; --temp-light: 1;

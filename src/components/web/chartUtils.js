@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 export function smoothPath(pts) {
   if (pts.length < 2) return ''
@@ -17,33 +17,20 @@ export function smoothPath(pts) {
   return d
 }
 
+// The element is state, not a ref object: a chart that first renders nothing is still
+// measured once it shows.
 export function useMeasure() {
-  const ref = useRef(null)
+  const [el, ref] = useState(null)
   const [width, setWidth] = useState(0)
   useEffect(() => {
-    const el = ref.current
     if (!el) return
-    setWidth(el.getBoundingClientRect().width)
-    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return [ref, width]
-}
-
-/** The size of whatever `ref` is on, for a chart that fills it. It may come and go. */
-export function useBox() {
-  const [el, ref] = useState(null)
-  const [box, setBox] = useState({ width: 0, height: 0 })
-  useEffect(() => {
-    if (!el) return
-    const read = ({ width, height }) => setBox({ width, height: Math.floor(height) })
+    const read = (box) => setWidth(box.width)
     read(el.getBoundingClientRect())
     const ro = new ResizeObserver(([entry]) => read(entry.contentRect))
     ro.observe(el)
     return () => ro.disconnect()
   }, [el])
-  return [ref, box]
+  return [ref, width]
 }
 
 export function niceBounds(values, step = 5, pad = 1) {

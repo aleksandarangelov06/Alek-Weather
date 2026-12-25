@@ -9,8 +9,18 @@
 /* Opened from search, it takes that page's place on the same surface: search is hidden so it
    doesn't show through the glass, and only the content comes in. */
 .app:has(> .explore) > .search-overlay:not(.explore) { visibility: hidden; }
+/* Growing out of its row, it covers search first. */
+.app:has(> .explore[data-grows]) > .search-overlay:not(.explore) { transition: visibility 0s 0.3s; }
 .app:has(> .search-overlay--main) > .explore,
 .app:has(> .search-overlay--main) > .explore::before { animation: none !important; }
+
+/* On its way out search shows again under it, and the whole page fades as one. */
+.app:has(> .explore.closing) > .search-overlay:not(.explore) { visibility: visible; transition: none; }
+.app > .explore.explore.closing {
+  animation: explore-out 0.28s cubic-bezier(0.3, 0, 0.8, 0.15) forwards !important;
+  pointer-events: none;
+}
+@keyframes explore-out { to { opacity: 0; } }
 
 /* ── Top bar ── */
 

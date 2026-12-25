@@ -9,6 +9,7 @@ import { DetailsPage } from './DetailsPage'
 import { HoursExplorer } from './HoursExplorer'
 import { NowPanel } from './TodayPage'
 import { placeName } from '../../utils/location'
+import { rainEnds } from '../../utils/rainSoon'
 
 const DETAIL_TITLES = {
   precip: 'Precipitation', wind: 'Wind', humidity: 'Humidity', uv: 'UV index',
@@ -89,7 +90,7 @@ export function ForecastOverlay({
         body: (
           <div className="wh wm-stack">
             <BriefingCard
-              liveCode={liveCode}
+              liveCode={liveCode} wetEnds={rainEnds(weather, liveCode)}
               hourly={hourly}
               daily={daily}
               current={current}

@@ -41,10 +41,10 @@ export function useStormCenter({ weather, alerts, liveCode, placeKey }) {
 // The choice once this render's place and storm are known. One made with no forecast up (a
 // click on Home from the search screen) goes to the place that then loads, and holds there
 // however bad the storm: its alerts and radar can come in after the forecast does.
-export function settleStormChoice(choice, { state, placeKey, ready }) {
+export function settleStormChoice(choice, { state, placeKey, ready, always = false }) {
   if (choice?.waiting) return ready ? { key: placeKey, rank: Infinity, level: Infinity, open: choice.open } : choice
-  // With the storm gone the page is too, and a later one starts afresh.
-  if (choice?.open && choice.key === placeKey && rank(state) === 0) return null
+  // With the storm gone the page is too, unless it's `always` there, and a later one starts afresh.
+  if (!always && choice?.open && choice.key === placeKey && rank(state) === 0) return null
   return choice
 }
 
@@ -55,10 +55,10 @@ export function stormViewOpen(choice, { state, placeKey }) {
   return applies ? choice.open : state?.mode === 'live'
 }
 
-/** `ready`: there's a forecast up, so the choice is about its place. */
-export function useStormView(state, placeKey, ready) {
+/** `ready`: there's a forecast up, so the choice is about its place. `always`: the page is there with no storm too. */
+export function useStormView(state, placeKey, ready, always = false) {
   const [choice, setChoice] = useState(null) // { key, rank, level, open } or { waiting, open }
-  const at = { state, placeKey, ready }
+  const at = { state, placeKey, ready, always }
   const settled = settleStormChoice(choice, at)
   if (settled !== choice) setChoice(settled)
   const setOpen = (open) => setChoice(ready

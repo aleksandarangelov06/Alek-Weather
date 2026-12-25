@@ -87,6 +87,42 @@ const restOf = (pressed) => ({ ...REST, ...(pressed.transform && { transform: FL
 
 const live = new Map()
 
+const stateOf = (el, leans) => {
+  const cs = getComputedStyle(el)
+  return {
+    scale: cs.scale === 'none' ? '1' : cs.scale,
+    translate: cs.translate === 'none' ? '0 0' : cs.translate,
+    ...(leans && { transform: cs.transform === 'none' ? FLAT : cs.transform }),
+  }
+}
+
+/** Springs back whatever is pressed now: a hold has moved on to the card around it. */
+export let endPress = () => {}
+
+const SINK = { duration: 250, easing: 'cubic-bezier(0.2, 0, 0.2, 1)', fill: 'forwards' }
+
+/**
+ * A whole forecast card sinking under a held finger at `x`, `y` (useCardArrange.js), the way a
+ * tile does. Returns what springs it back up, which gives back where it sprang from.
+ */
+export function sinkCard(el, x, y) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => null
+  const down = el.animate([{ scale: '1', transform: FLAT }, tilePress(el, { clientX: x, clientY: y })], SINK)
+  return () => {
+    const { scale, transform } = stateOf(el, true)
+    down.cancel()
+    return bounceFrom(el, { scale, transform })
+  }
+}
+
+/** Springs `el` up from a pressed state, past flat and back. */
+export function bounceFrom(el, from) {
+  if (from && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.animate([from, { scale: '1', ...(from.transform && { transform: FLAT }) }], UP)
+  }
+  return from
+}
+
 export function releasePress(el) {
   const p = el && live.get(el)
   if (!p) return 1
@@ -138,11 +174,8 @@ export function installTactilePress() {
     const down = p.anim
     if (!down || p.released) return
     // From wherever the dip got to, so a press cut short doesn't jump.
-    const from = {}
-    const cs = getComputedStyle(p.el)
-    from.scale = cs.scale === 'none' ? '1' : cs.scale
-    from.translate = cs.translate === 'none' ? '0 0' : cs.translate
-    if (p.pressed.transform) from.transform = down.playState === 'finished' ? p.pressed.transform : cs.transform
+    const from = stateOf(p.el, !!p.pressed.transform)
+    if (p.pressed.transform && down.playState === 'finished') from.transform = p.pressed.transform
     const up = p.el.animate([from, restOf(p.pressed)], UP)
     down.cancel()
     p.anims = [up]
@@ -230,12 +263,15 @@ export function installTactilePress() {
   const onUp = (e) => { if (cur && e.isPrimary) end(cur, { hold: true }) }
   const onCancel = () => { if (cur) end(cur, { hold: false }) }
 
+  endPress = onCancel
+
   const opts = { passive: true, capture: true }
   document.addEventListener('pointerdown', onDown, opts)
   document.addEventListener('pointermove', onMove, opts)
   document.addEventListener('pointerup', onUp, opts)
   document.addEventListener('pointercancel', onCancel, opts)
   return () => {
+    endPress = () => {}
     document.removeEventListener('pointerdown', onDown, opts)
     document.removeEventListener('pointermove', onMove, opts)
     document.removeEventListener('pointerup', onUp, opts)

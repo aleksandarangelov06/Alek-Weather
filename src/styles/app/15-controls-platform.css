@@ -838,6 +838,9 @@
   pointer-events: none;
 }
 
+/* Only ever with its page, which can take a moment to load. */
+.settings-sky:not(:has(+ .settings-page)) { visibility: hidden; }
+
 [data-platform="ios"] .settings-page {
   background: var(--bg);
 }

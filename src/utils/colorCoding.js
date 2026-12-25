@@ -1,13 +1,13 @@
 // Color coding: what Settings keeps, and what the cards are told to draw.
 //
-// Two kinds of color. Temperatures (hourly, daily) are always colored, on one scale from cold
-// to hot. Conditions (glance: the Briefing, details) are colored by how much attention they
+// Three kinds of color. Temperatures (hourly, daily) are always colored, on one scale from cold
+// to hot. The hourly blocks (sky) go by their weather. Conditions (glance: the Briefing, details) are colored by how much attention they
 // need, and Details can hold back until a reading is worth a look.
 
 export const DETAIL_MODES = ['off', 'alerts', 'all']
 
 export const DEFAULT_COLOR_SETTINGS = {
-  on: true, hourly: true, daily: true, glow: true, glance: true, details: 'alerts',
+  on: true, hourly: true, daily: true, glow: true, sky: true, glance: true, details: 'alerts',
 }
 
 const PARTS = ['hourly', 'daily', 'glance', 'details']
@@ -16,7 +16,7 @@ const PARTS = ['hourly', 'daily', 'glance', 'details']
 export function readColorSettings(saved) {
   if (!saved || typeof saved !== 'object') return DEFAULT_COLOR_SETTINGS
   const next = { ...DEFAULT_COLOR_SETTINGS }
-  for (const key of ['on', 'hourly', 'daily', 'glow', 'glance']) {
+  for (const key of ['on', 'hourly', 'daily', 'glow', 'sky', 'glance']) {
     if (typeof saved[key] === 'boolean') next[key] = saved[key]
   }
   // Frost was a switch of its own: the one for both is on if either was.
@@ -40,6 +40,7 @@ export function activeColorCoding(settings) {
     daily: on && settings.daily,
     glow: on && settings.glow,
     frost: on && settings.glow,  // the cold end of the same glow
+    sky: on && settings.sky,
     glance: on && settings.glance,
     details: on && settings.details !== 'off' ? settings.details : false,
     pages: on,  // a full-screen page is in color even when the card it opens from is plain

@@ -425,3 +425,23 @@ describe('alignDailyWithHourly', () => {
     expect(daily.precipitation_probability_max).toEqual([60, 90])
   })
 })
+
+describe('light snow against the radar', () => {
+  // Over Bel Air at 3:35 AM on December 25, 2026: 36 degrees, light snow, and an echo of 7 dBZ.
+  const shown = (code, points) => {
+    const data = applyRadar({ current: {
+      sky_code: 3, temperature_2m: 36, relative_humidity_2m: 90, weather_code: code, model_weather_code: 3,
+      weather_code_confirmed: true, weather_code_source: 'forecast',
+    } }, { source: 'mrms', sweeps: [{ time: 1, points }] })
+    return liveWeatherCode(data.current, null, data.radarClear)
+  }
+  const FAINT = [7, 7, 6.7, 7, 5.8]
+
+  it('keeps forecast snow under a faint echo, a little above freezing', () => {
+    expect(shown(71, FAINT)).toBe(71)
+  })
+  it('still clears rain that faint, and snow with nothing overhead', () => {
+    expect(shown(61, FAINT)).toBe(3)
+    expect(shown(71, Array(5).fill(-Infinity))).toBe(3)
+  })
+})

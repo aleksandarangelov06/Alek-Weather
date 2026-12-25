@@ -296,6 +296,12 @@ export function ColorCodingView({ settings, onChange, onBack }) {
               </SettingRow>
             ))}
           </div>
+          <div className="settings-group-label">Weather</div>
+          <div className="card settings-card">
+            <SettingRow label="Hourly Blocks">
+              <Toggle id="toggle-cc-sky" checked={settings.sky} onChange={(on) => onChange('sky', on)} />
+            </SettingRow>
+          </div>
           <div className="settings-group-label">Conditions</div>
           <p className="color-coding-desc">{COLOR_CONDITIONS_DESC} The pages they open are always in color.</p>
           <div className="card settings-card">
@@ -345,13 +351,50 @@ export function IconSetPreview() {
   )
 }
 
-function IconsSection({ iconSet, onIconSetChange, iconMotion, onIconMotionChange }) {
+const ALL_ICONS = [
+  ['sun', 'Clear'], ['sunSmall', 'Mostly Clear'], ['moon', 'Clear Night'],
+  ['sunCloud', 'Partly Cloudy'], ['cloud', 'Overcast'], ['fog', 'Fog'],
+  ['sunRain', 'Showers'], ['rainLight', 'Light Rain'], ['rain', 'Rain'],
+  ['rainSteady', 'Steady Rain'], ['rainHeavy', 'Heavy Rain'], ['storm', 'Thunderstorm'], ['stormStrong', 'Heavy Thunderstorm'],
+  ['snowLight', 'Light Snow'], ['snow', 'Snow'], ['snowHeavy', 'Heavy Snow'],
+]
+
+// Every weather icon in the chosen style, large and by name.
+export function IconStyleView({ iconSet, onIconSetChange }) {
+  return (
+    <div className="card settings-card">
+      <SettingRow label="Icon Style">
+        <SegmentedControl value={iconSet} onChange={onIconSetChange} options={ICON_SET_OPTIONS} />
+      </SettingRow>
+      <div className="icon-gallery">
+        {ALL_ICONS.map(([id, label]) => (
+          <div key={id} className="icon-gallery-item">
+            <span className="icon-set-preview-cell"><WeatherIcon id={id} /></span>
+            <span>{label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function IconsSection({ iconSet, onIconSetChange, iconMotion, onIconMotionChange, onIconStyleOpen }) {
   return (
     <>
       <div className="card settings-card">
-        <SettingRow label="Icon Style">
-          <SegmentedControl value={iconSet} onChange={onIconSetChange} options={ICON_SET_OPTIONS} />
-        </SettingRow>
+        <div className={`settings-row${onIconStyleOpen ? ' settings-row--link' : ''}`} onClick={onIconStyleOpen}>
+          <div className="settings-row-label">Icon Style</div>
+          <div className="settings-row-controls">
+            <div className="theme-seg-wrap" onClick={(e) => e.stopPropagation()}>
+              <SegmentedControl value={iconSet} onChange={onIconSetChange} options={ICON_SET_OPTIONS} />
+            </div>
+            {onIconStyleOpen && (
+              <button className="theme-chevron-btn" onClick={(e) => { e.stopPropagation(); onIconStyleOpen() }} aria-label="See all icons">
+                <ChevronRight size={16} className="about-chevron" />
+              </button>
+            )}
+          </div>
+        </div>
         <IconSetPreview />
         <SettingRow label="Animated Icons">
           <Toggle id="toggle-icon-motion" checked={iconMotion} onChange={onIconMotionChange} />
@@ -493,7 +536,7 @@ function MaterialYouSection({ color, onColorChange, transparency, onTransparency
   )
 }
 
-export function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatformThemeChange, materialColor, onMaterialColorChange, cardTransparency, onCardTransparencyChange, onPeekChange, weatherAnimations, onWeatherAnimationsChange, gyroscope, onGyroscopeChange, iconSet, onIconSetChange, iconMotion, onIconMotionChange, onBack }) {
+export function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatformThemeChange, materialColor, onMaterialColorChange, cardTransparency, onCardTransparencyChange, onPeekChange, weatherAnimations, onWeatherAnimationsChange, gyroscope, onGyroscopeChange, iconSet, onIconSetChange, iconMotion, onIconMotionChange, onIconStyleOpen, onBack }) {
   return (
     <>
       {onBack && (
@@ -556,6 +599,7 @@ export function ThemeView({ darkMode, onDarkModeChange, platformTheme, onPlatfor
           onIconSetChange={onIconSetChange}
           iconMotion={iconMotion}
           onIconMotionChange={onIconMotionChange}
+          onIconStyleOpen={onIconStyleOpen}
         />
       )}
       {canChooseAppIcon() && <AppIconSection />}

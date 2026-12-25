@@ -1,4 +1,4 @@
-import { codeForDbz, getWeatherInfo, liveWeatherCode, precipIsSnow, precipTier, THUNDER_CODES } from './weatherCodes'
+import { codeForDbz, getWeatherInfo, liveWeatherCode, radarForSnow, precipTier, THUNDER_CODES } from './weatherCodes'
 
 // The radar's reading in words, by why it decided (radarVerdict's reason).
 const DRY_TEXT = {
@@ -34,7 +34,7 @@ export function radarReading(weather, enhanced, sensitivity = 'balanced') {
   if (!weather.radar) radar = 'No reading'
   else if (clear === true) radar = DRY_TEXT[reason] ?? 'Dry'
   else if (clear === false) {
-    const snowy = precipIsSnow(cur)
+    const snowy = radarForSnow(base)
     radar = cur.radar_dbz != null
       ? label(codeForDbz(snowy ? 71 : 61, cur.radar_dbz))
       : snowy ? 'Snow' : 'Precipitation'

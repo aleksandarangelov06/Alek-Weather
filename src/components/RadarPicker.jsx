@@ -46,7 +46,7 @@ export function RadarPicker({ map, home, source, site, world, onSource, onSite, 
   return (
     <div className={`radar-picker${closing ? ' is-closing' : ''}`} data-map-keys="off">
       <button type="button" className="radar-picker-scrim" onClick={onClose} aria-label="Close" tabIndex={-1} />
-      <section className="radar-picker-sheet" role="dialog" aria-modal="true" aria-label="Choose a radar">
+      <section className={`radar-picker-sheet${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label="Choose a radar">
         <header>
           <h2>Radar</h2>
           <button ref={closeRef} type="button" className="radar-picker-x" onClick={onClose} aria-label="Close"><X size={18} /></button>

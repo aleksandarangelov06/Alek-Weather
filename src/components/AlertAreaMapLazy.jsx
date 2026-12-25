@@ -8,12 +8,9 @@ const freshImpl = () => { AlertAreaMapImpl = makeImpl() }
 
 function AlertMapSkeleton({ children }) {
   return (
-    <div className="alert-map-overlay" aria-hidden={children ? undefined : 'true'}>
-      <header className="alert-map-bar" />
-      <div className="alert-map-wrap">
-        <div className="alert-map" />
-        {children ?? <p className="alert-map-note">Loading map…</p>}
-      </div>
+    <div className={`alert-map-overlay${children ? '' : ' alert-map-overlay--loading'}`} aria-hidden={children ? undefined : 'true'}>
+      <div className="alert-map" />
+      {children ?? <div className="alert-map-glass alert-map-plate"><p>Loading map…</p></div>}
     </div>
   )
 }

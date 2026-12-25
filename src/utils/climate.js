@@ -152,6 +152,54 @@ async function runAll(jobs, onProgress) {
   return results
 }
 
+// ---------------------------------------------------------------- snow
+
+// Two stretches of midwinter in each of the last eight, 26 of the hundred or so days it snows on.
+const SNOW_YEARS = 8
+const SNOW_SEASON = 100 / 26
+const SNOW_PREFIX = 'alek-weather-snow-norm-v1:'
+const snowKey = ({ latitude, longitude }) => `${SNOW_PREFIX}${latitude.toFixed(1)},${longitude.toFixed(1)}`
+
+/** The stored answer of loadSnowNorm, or null. */
+export function storedSnowNorm(place) {
+  try {
+    const r = JSON.parse(localStorage.getItem(snowKey(place)) ?? 'null')
+    return Number.isFinite(r?.inches) && Date.now() - r.at < MONTHS_MAX_AGE_MS ? r.inches : null
+  } catch { return null }
+}
+
+const snowLoads = new Map()
+
+/** Roughly how much snow a usual winter brings a place, in inches. Kept for a year. */
+export function loadSnowNorm(place) {
+  const stored = storedSnowNorm(place)
+  if (stored != null) return Promise.resolve(stored)
+  const key = snowKey(place)
+  if (snowLoads.has(key)) return snowLoads.get(key)
+  const middles = place.latitude >= 0 ? [[1, 14], [2, 10]] : [[7, 14], [8, 10]]
+  const last = new Date().getUTCFullYear() - 1
+  const jobs = Array.from({ length: SNOW_YEARS }, (_, k) => middles.map(([m, d]) => {
+    const q = new URLSearchParams({
+      latitude: place.latitude.toFixed(1), longitude: place.longitude.toFixed(1),
+      start_date: isoDay(dayMs(last - k, m, d, -HALF_WINDOW)), end_date: isoDay(dayMs(last - k, m, d, HALF_WINDOW)),
+      daily: 'snowfall_sum', precipitation_unit: 'inch', timezone: 'auto',
+    })
+    return `${ARCHIVE_URL}?${q}`
+  })).flat()
+  const load = runAll(jobs).then((replies) => {
+    const got = replies.filter((r) => r?.daily?.snowfall_sum)
+    if (got.length < jobs.length * 0.6) throw new Error('snow norm: too few winters')
+    const fell = got.flatMap((r) => r.daily.snowfall_sum).filter(finite).reduce((a, b) => a + b, 0)
+    const inches = Math.round((fell / (got.length / middles.length)) * SNOW_SEASON * 10) / 10
+    try { localStorage.setItem(key, JSON.stringify({ inches, at: Date.now() })) } catch { /* storage off or full */ }
+    return inches
+  })
+  snowLoads.set(key, load)
+  // One that failed can be tried again on another visit to the page.
+  load.catch(() => snowLoads.delete(key))
+  return load
+}
+
 // ---------------------------------------------------------------- today's normals
 
 function todayStats(replies, years, today) {
@@ -380,9 +428,14 @@ const glanceTried = new Set()  // place and date: one try each per visit, whatev
  * missing (not the months, which only the opened page needs); a failed load waits for that page.
  */
 export function useClimateGlance({ latitude, longitude, timezone, high, unit, fetch = false }) {
-  const c = useClimate({ latitude, longitude, timezone })
   const key = climateKey(latitude, longitude)
-  const wanted = fetch && key != null && finite(high) && !c.today && c.todayStatus === 'idle'
+  // Only these two, not the progress: that changes with every year that loads, and each
+  // change draws all of Details again.
+  const stored = useSyncExternalStore(subscribe, () => (key ? stateFor(key) : EMPTY).today)
+  const status = useSyncExternalStore(subscribe, () => (key ? stateFor(key) : EMPTY).todayStatus)
+  const { m, d } = placeToday(timezone)
+  const today = stored?.days?.[monthDay(m, d)] ?? null
+  const wanted = fetch && key != null && finite(high) && !today && (status === 'idle' || status === 'ready')
   useEffect(() => {
     if (!wanted) return
     const { m, d } = placeToday(timezone)
@@ -394,8 +447,8 @@ export function useClimateGlance({ latitude, longitude, timezone, high, unit, fe
     }, GLANCE_WAIT_MS)
     return () => clearTimeout(t)
   }, [wanted, key, latitude, longitude, timezone])
-  if (!c.today || !finite(high)) return null
-  const diff = toTemp(high, unit) - toTemp(c.today.avgHigh, unit)
+  if (!today || !finite(high)) return null
+  const diff = toTemp(high, unit) - toTemp(today.avgHigh, unit)
   return {
     diff,
     value: diff === 0 ? 'Avg' : `${diff > 0 ? '+' : '−'}${Math.abs(diff)}°`,

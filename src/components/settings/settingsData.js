@@ -90,6 +90,13 @@ export const COLOR_KEY = [
   { label: 'Severe',   color: 'var(--level-severe)' },
 ]
 
+export const STORM_CENTER_OPTIONS = [
+  { value: 'on',   label: 'On'   },
+  { value: 'auto', label: 'Auto' },
+  { value: 'off',  label: 'Off'  },
+]
+export const STORM_CENTER_DESC = 'Auto shows it only when a storm is on or near.'
+
 export const ICON_SET_OPTIONS = [
   { value: 'color', label: '3D' },
   { value: 'line',  label: '2D' },
@@ -161,4 +168,4 @@ export function sourcesViewProps(bodyProps) {
   }
 }
 
-export const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', units: 'Units', theme: 'Theme', notifications: 'Notifications', detailtiles: 'Detail Tiles', sources: 'Sources', whatsnew: 'What’s New', search: 'Search' }
+export const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', units: 'Units', theme: 'Theme', iconstyle: 'Icon Style', notifications: 'Notifications', detailtiles: 'Detail Tiles', sources: 'Sources', storm: 'Storm Center', whatsnew: 'What’s New', search: 'Search' }

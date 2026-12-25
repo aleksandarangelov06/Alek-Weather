@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { TriangleAlert } from 'lucide-react'
+import { ChevronDown, TriangleAlert } from 'lucide-react'
 import { alertIcon } from '../alertIcon'
 import { AlertModal } from '../WeatherAlerts'
 import { StormCrawl } from '../storm/StormCrawl'
@@ -8,11 +8,21 @@ import { StormGlance } from '../storm/StormGlance'
 import { StormGraph } from '../storm/StormGraph'
 import { StormIntro } from '../storm/StormIntro'
 import { stormIntroDue } from '../storm/stormIntroOnce'
+import { RiskMeter } from '../storm/RiskMeter'
 import { StormMark } from '../storm/StormMark'
+import { StormNear } from '../storm/StormNear'
+import { StormPower } from '../storm/StormPower'
 import { StormRoads } from '../storm/StormRoads'
 import { StormSky } from '../storm/StormSky'
 import { StormSoFar } from '../storm/StormSoFar'
 import { StormTowns } from '../storm/StormTowns'
+import { useNearStorm } from '../../hooks/useNearStorm'
+import { useSnowNorm } from '../../hooks/useSnowNorm'
+import { useStormChange } from '../../hooks/useStormChange'
+import { outageRisk } from '../../utils/outageRisk'
+import { CLOSURE_WORDS, closureRisk, closureWhy, schoolDay } from '../../utils/schoolClosure'
+import { useSchoolClosures } from '../../utils/schoolSetting'
+import { stormReady } from '../../utils/stormReady'
 import { activeAlerts, eventSign, sortAlerts } from '../../utils/stormCenter'
 import { resolveStyle } from '../../utils/alertStyle'
 import { alertEnd } from '../../utils/alertTime'
@@ -23,9 +33,9 @@ import { rangeText, stormSentence } from '../../utils/stormSentence'
 import { stormSpan } from '../../utils/stormSpan'
 import { stormSteps } from '../../utils/stormSteps'
 import { stormTravel, travelLead } from '../../utils/stormTravel'
-import { alertAgency } from '../../utils/worldAlerts'
+import { alertAgency, hasNwsAlerts } from '../../utils/worldAlerts'
 import { tornadoSeen, warningScene } from '../../utils/warningScene'
-import { getWeatherInfo, liveWeatherCode, THUNDER_CODES } from '../../utils/weatherCodes'
+import { getWeatherInfo, liveWeatherCode, RAIN_CODES, SNOW_CODES, THUNDER_CODES } from '../../utils/weatherCodes'
 import { formatPrecip, formatWind, snowText } from '../../utils/units'
 import { useMediaQuery } from './useMediaQuery'
 import { currentHourIndex, localNow, naiveMinutes } from './webData'
@@ -224,7 +234,7 @@ function Hero({ mark, head: [what, when], stats, note, long }) {
 }
 
 // The phone's: the same thing as one sentence, with what's worth adding on a line under it.
-function PhoneHero({ say, when, more, scene, children }) {
+function PhoneHero({ say, when, more, change, scene, children }) {
   return (
     <section className="sc-hero" aria-label="The storm here">
       <div className="sc-lockup">
@@ -233,6 +243,7 @@ function PhoneHero({ say, when, more, scene, children }) {
       </div>
       {when && <p className="sc-hero-when">{when}</p>}
       {more && <p className="sc-hero-more">{more}</p>}
+      {change && <p className="sc-hero-more"><b>{change.since}:</b> {holdUnits(change.what)}</p>}
       {scene && <p className="sc-hero-scene"><b>{scene.time}</b>{scene.sky && <span>{scene.sky}</span>}</p>}
     </section>
   )
@@ -241,7 +252,17 @@ function PhoneHero({ say, when, more, scene, children }) {
 const isBig = (daily, i) => (daily.snowfall_sum?.[i] ?? 0) >= 1 || (daily.precipitation_sum?.[i] ?? 0) >= 0.5 || THUNDER_CODES.has(daily.weather_code?.[i])
 
 // With nothing on or near: only what to keep an eye on, if there is anything.
-function calmHead({ daily, easing, units }) {
+// It's only "All clear" when it's dry and no alert is out.
+function calmHead({ daily, easing, units, liveCode, alert, timezone, now }) {
+  const thunder = THUNDER_CODES.has(liveCode)
+  const falling = SNOW_CODES.has(liveCode) ? 'snow' : RAIN_CODES.has(liveCode) ? 'rain' : null
+  if (alert || falling) {
+    return { head: [
+      thunder ? 'Thunderstorm now' : 'No storm right now',
+      alert ? `${alert.properties.event} ${alertWhen(alert.properties, timezone, now).replace(/^[A-Z]/, (c) => c.toLowerCase())}`
+        : `some ${falling} around`,
+    ] }
+  }
   if (easing) return { head: ['All clear', 'quiet again for now'] }
   const days = Math.min(7, daily.time?.length ?? 0)
   const big = Array.from({ length: days }, (_, i) => i).find((i) => i > 0 && isBig(daily, i))
@@ -250,6 +271,19 @@ function calmHead({ daily, easing, units }) {
   const rain = daily.precipitation_sum?.[big] ?? 0
   const what = snow >= 1 ? `${snowText(snow, units)} of snow` : rain >= 0.5 ? `${formatPrecip(rain, units)} of rain` : 'Thunderstorms'
   return { head: ['All clear', 'for now'], note: `Next to watch: ${what} on ${dayWord(daily.time[big])}.` }
+}
+
+// The graph ends the phone's first screen, so this says there's more under it, until the page moves.
+function MoreBelow({ animate }) {
+  const down = (e) => {
+    const page = e.currentTarget.closest('.sc-sheet-scroll')
+    page?.scrollBy({ top: page.clientHeight * 0.7, behavior: animate ? 'smooth' : 'auto' })
+  }
+  return (
+    <button type="button" className={`sc-more${animate ? ' is-moving' : ''}`} onClick={down} aria-label="Scroll down for more">
+      <span><ChevronDown size={18} aria-hidden="true" /></span>
+    </button>
+  )
 }
 
 function Steps({ steps, children }) {
@@ -262,6 +296,20 @@ function Steps({ steps, children }) {
     </Card>
   )
 }
+
+function Ready({ ready, nowIso }) {
+  return (
+    <Card id="ready" title="Get ready" sub={holdUnits(`Before ${whenWords(ready.by, nowIso)}`)}>
+      <ol className="sc-steps">
+        {ready.steps.map(([step, why]) => <li key={step}><b>{step}</b><span>{why}</span></li>)}
+      </ol>
+    </Card>
+  )
+}
+
+// Shown in testing mode, where there's no earlier forecast and no radar storm to go by.
+const SAMPLE_CHANGE = { since: 'Since 8 AM', what: 'Starts 3 hours later' }
+const SAMPLE_NEAR = { km: 19, bearing: 262, toward: 80, course: 'coming' }
 
 function Towns({ brief: b, location, units, nowIso, sample, nws }) {
   const [hasArea, setHasArea] = useState(false)
@@ -332,6 +380,21 @@ export function StormCenterPage({
   const agency = alertAgency(location, alerts)
   const brief = stormBrief({ weather, alerts, liveCode, start, now, toMs })
   const lead = brief?.alert ?? null
+  const sample = !!testScene?.sample
+  const moved = useStormChange({
+    brief, now, nowIso, units, source: current.forecast_source, place: testScene ? null : `${location.latitude},${location.longitude}`,
+  })
+  const change = sample && brief?.phase === 'ahead' ? SAMPLE_CHANGE : moved
+  const wetStorm = brief?.kind === 'thunder' || brief?.kind === 'rain'
+  const tracked = useNearStorm({ location, now, on: active && wetStorm && !testScene && hasNwsAlerts(location) })
+  const near = sample && brief?.kind === 'thunder' ? SAMPLE_NEAR : tracked
+  const outage = brief && outageRisk({ brief, hourly, latitude: location.latitude, nowIso })
+  const ready = brief && stormReady(brief, outage, nowIso)
+  // Testing shows it on any day of the week.
+  const askSchools = useSchoolClosures()
+  const school = brief && askSchools ? schoolDay(nowIso, { us: hasNwsAlerts(location), latitude: location.latitude }, !!testScene) : null
+  const winter = useSnowNorm({ location, on: active && !testScene && !!school && (brief.kind === 'snow' || brief.kind === 'ice') })
+  const closure = school && closureRisk({ brief, hourly, date: school, winter })
 
   const act = brief?.phase === 'act'
   // Once it's here, the present hour is the live scene: picking it lets go of the graph.
@@ -356,7 +419,7 @@ export function StormCenterPage({
   const travel = brief && !steps ? stormTravel({ hourly, start: Math.max(start, hourly.time.indexOf(brief.hours[0].from)), end: brief.hours[brief.hours.length - 1].i }) : null
   const main = brief && headlineAmount(brief, units)
   const count = act && briefCountdown(brief, nowIso)
-  const calm = brief ? null : calmHead({ daily, easing: !!stormKind, units })
+  const calm = brief ? null : calmHead({ daily, easing: !!stormKind, units, liveCode, alert: alerts[0], timezone, now })
   const live = brief?.phase === 'now' || act
 
   const animate = weatherAnimations && !reduced
@@ -382,7 +445,7 @@ export function StormCenterPage({
   const scene = shaped ? null
     : pickedHour ? { time: clock(pickedHour.from) } : { time: 'Now', sky: act ? null : holdUnits([skyNow, windNow].filter(Boolean).join(', ')) }
   // On the desktop the alerts are in the header, on every page.
-  const hero = sentence ? <PhoneHero {...sentence} scene={scene}>{banner}</PhoneHero> : (
+  const hero = sentence ? <PhoneHero {...sentence} change={change} scene={scene}>{banner}</PhoneHero> : (
     <Hero
       // Red for a warning, as everywhere else; the app's own blue when there's no alert out.
       mark={brief && (
@@ -399,7 +462,7 @@ export function StormCenterPage({
         main,
         brief?.gustMax >= 25 && !isWindKind(brief.kind) && { big: formatWind(brief.gustMax, units), sub: 'top gusts' },
       ]}
-      note={calm?.note ?? (act ? TORNADO_NOTE[tornadoSeen(brief.alert)] : null)}
+      note={calm?.note ?? (act ? TORNADO_NOTE[tornadoSeen(brief.alert)] : change ? holdUnits(`${change.since}: ${change.what}`) : null)}
     />
   )
   // The phone's; the desktop has its own beside the tabs.
@@ -411,6 +474,7 @@ export function StormCenterPage({
   // A warning can come with nothing in the forecast to draw: then there is no graph or map.
   const graph = shaped && (
     <Card id="graph" label="Hour by hour">
+      {mobile && <MoreBelow animate={animate} />}
       <StormGraph brief={brief} units={units} picked={picked} onPick={pick} onNow={mobile ? null : () => setPicked(null)} sky={skyNow} wind={windNow} gust={outside.gust}>
         {mobile && main?.note && <p className="sc-fine">{main.note}</p>}
         {!steps && radar}
@@ -436,13 +500,25 @@ export function StormCenterPage({
       <StormRoads rows={travel} nowIso={nowIso} />
     </Card>
   )
+  const nearest = near && <Card id="near" label="The nearest strong storm"><StormNear storm={near} units={units} /></Card>
+  const prep = ready && <Ready ready={ready} nowIso={nowIso} />
+  const power = outage && <Card id="power" title="Power outage risk"><StormPower risk={outage} units={units} nowIso={nowIso} /></Card>
+  const schools = closure && (
+    <Card id="school" title="School closures" sub={`For ${dayWord(closure.date)}`}>
+      <RiskMeter label="Chance of school closures" words={CLOSURE_WORDS} level={closure.level} why={closureWhy(closure, units)} />
+    </Card>
+  )
   const towns = shaped && <Towns brief={brief} location={location} units={units} nowIso={nowIso} sample={testScene?.sample} nws={!!current.nws_forecast} />
   const sections = [
     { id: 'steps', label: 'What to do', card: safety },
     { id: 'graph', label: 'Hour by hour', card: graph },
+    { id: 'near', label: 'Nearest storm', card: nearest },
+    { id: 'ready', label: 'Get ready', card: prep },
     { id: 'sofar', label: 'So far', card: soFar },
     { id: 'glance', label: 'Timing', card: glance },
+    { id: 'power', label: 'Power', card: power },
     { id: 'travel', label: 'Travel', card: roads },
+    { id: 'school', label: 'Schools', card: schools },
     { id: 'map', label: 'Nearby', card: towns },
   ].filter((s) => s.card)
   const warning = act ? brief.event : null
@@ -454,7 +530,7 @@ export function StormCenterPage({
         {agency
           ? <>Alerts come from {agency.the ? `the ${agency.name}` : agency.name}. </>
           : <>Official weather alerts aren&apos;t available for this area. </>}
-        Always follow official guidance.{travel && ' Travel is judged by the weather, not road reports.'}{brief && ' Map data from OpenStreetMap.'}
+        Always follow official guidance.{travel && ' Travel is judged by the weather, not road reports.'}{outage && ' Outage risk is an estimate from the weather, not from your power company.'}{closure && ' School closures are a guess from the weather. Check with your school.'}{brief && ' Map data from OpenStreetMap.'}
       </p>
     </footer>
   )
@@ -469,7 +545,7 @@ export function StormCenterPage({
       {mobile ? (
         <div className={`sc sc--mobile${brief ? '' : ' is-calm'}${graph ? ' has-graph' : ''}${safety ? ' has-steps' : ''}`}>
           {hero}
-          {brief ? <div ref={under} className="sc-under">{graph}{safety}{soFar}{glance}{roads}{towns}{foot}</div> : foot}
+          {brief ? <div ref={under} className="sc-under">{graph}{safety}{nearest}{prep}{soFar}{glance}{power}{roads}{schools}{towns}{foot}</div> : foot}
         </div>
       ) : (
         <div className={`web-page sc sc--desk${brief ? '' : ' is-calm'}`}>

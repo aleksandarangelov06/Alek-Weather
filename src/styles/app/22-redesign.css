@@ -58,6 +58,9 @@
   font-size: 84px;
   margin: -12px -8px -10px 0;
 }
+/* It answers a tap (iconTap.js) with its own motion, not the browser's gray flash. */
+.current-icon { -webkit-tap-highlight-color: transparent; }
+.current-icon .weather-icon--therm .wi-part--body { transform-box: view-box; transform-origin: 50% 80%; }
 .current-hero .current-icon .weather-icon {
   margin-inline: auto 0;
 }
@@ -299,6 +302,24 @@
 .hourly-tl-run:is(.hourly-tl-run--rain, .hourly-tl-run--snow, .hourly-tl-run--ice) { --run-tint: 30%; }
 .hourly-tl-run:is(.hourly-tl-run--rain-heavy, .hourly-tl-run--snow-heavy, .hourly-tl-run--storm) { --run-tint: 40%; }
 .hourly-tl-run:is(.hourly-tl-run--sunny, .hourly-tl-run--clear, .hourly-tl-run--mainly, .hourly-tl-run--partly, .hourly-tl-run--overcast, .hourly-tl-run--fog) { --run-tint: 60%; }
+/* Color coding (Settings): filled with the weather's own flat color, as the temperature pills
+   are, and the words in whichever ink reads on it. Rain, snow, ice and storms have the rain
+   card's and the Storm Center's colors (.sc-graph), deeper the more falls. */
+.hourly-tl--sky .hourly-tl-run            { --run-ground: #2f3d6b; --run-on: #e8edff; }
+.hourly-tl--sky .hourly-tl-run--sunny      { --run-ground: #f7bd50; --run-on: #2a1e00; }
+.hourly-tl--sky .hourly-tl-run--partly     { --run-ground: #a9b8cb; --run-on: #111a26; }
+.hourly-tl--sky .hourly-tl-run--overcast   { --run-ground: #7f8ea4; --run-on: #0d1420; }
+.hourly-tl--sky .hourly-tl-run--fog        { --run-ground: #949da6; --run-on: #0f151b; }
+.hourly-tl--sky .hourly-tl-run--maybe      { --run-ground: #44688f; --run-on: #fff; }
+.hourly-tl--sky .hourly-tl-run--rain-light { --run-ground: #8db0ff; --run-on: #06182c; }
+.hourly-tl--sky .hourly-tl-run--rain       { --run-ground: #5b8cff; --run-on: #04152a; }
+.hourly-tl--sky .hourly-tl-run--rain-heavy { --run-ground: #2563eb; --run-on: #fff; }
+.hourly-tl--sky .hourly-tl-run--ice        { --run-ground: #67d3e6; --run-on: #06282d; }
+.hourly-tl--sky .hourly-tl-run--snow-light { --run-ground: #c4c8fb; --run-on: #14183a; }
+.hourly-tl--sky .hourly-tl-run--snow       { --run-ground: #a3a8f6; --run-on: #0f1333; }
+.hourly-tl--sky .hourly-tl-run--snow-heavy { --run-ground: #7c83ec; --run-on: #090c26; }
+.hourly-tl--sky .hourly-tl-run--storm      { --run-ground: #8b5cf6; --run-on: #fff; }
+.hourly-tl--sky .hourly-tl-run-label { color: var(--run-on); }
 /* Wraps between words, to two lines (three in a tall band): a band always has room for its longest word. */
 .hourly-tl-run-label {
   display: -webkit-box;
@@ -648,7 +669,7 @@
 
 /* ── Rain soon (phone): a sentence and a bar per 15 minutes for the next two hours.
       It opens a page (RainPage.jsx), which shares its colors, but has no fill of its own ── */
-:is(.rain-soon, .rain-page) {
+:is(.rain-soon, .rain-page, .rain-soon-bar--rain) {
   --rs-light: #8db0ff;
   --rs-heavy: #5b8cff;
 }
@@ -668,7 +689,7 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-:is(.rain-soon--snow, .rain-page--snow) {
+:is(.rain-soon--snow, .rain-page--snow, .rain-soon-bar--snow) {
   --rs-light: #c4c8fb;
   --rs-heavy: #8f95f0;
 }
@@ -705,12 +726,12 @@
   color: var(--text-secondary);
 }
 /* Light ground: deeper blues, so the bars hold up against a pale card. */
-:root[data-theme="light"] :is(.rain-soon:not(.rain-soon--snow), .rain-page:not(.rain-page--snow)) {
+:root[data-theme="light"] :is(.rain-soon:not(.rain-soon--snow), .rain-page:not(.rain-page--snow), .rain-soon-bar--rain) {
   --rs-light: #7aa2f7;
   --rs-heavy: #3b6fe0;
 }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme]) :is(.rain-soon:not(.rain-soon--snow), .rain-page:not(.rain-page--snow)) {
+  :root:not([data-theme]) :is(.rain-soon:not(.rain-soon--snow), .rain-page:not(.rain-page--snow), .rain-soon-bar--rain) {
     --rs-light: #7aa2f7;
     --rs-heavy: #3b6fe0;
   }

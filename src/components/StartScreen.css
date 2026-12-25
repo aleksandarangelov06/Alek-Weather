@@ -307,6 +307,20 @@ button.start-hero:active { transform: scale(0.98); }
   pointer-events: none;
 }
 
+/* The same glass as the card it belongs to. */
+:root[data-shell="mobile"][data-platform] .start .start-place .splash-menu {
+  --splash-menu-bg: var(--start-wash-press);
+  --splash-menu-text: var(--start-ink);
+  --splash-menu-icon: var(--start-soft);
+  --splash-menu-rule: transparent;
+  --splash-menu-press: var(--start-wash);
+  border-radius: 20px;
+  -webkit-backdrop-filter: blur(32px) brightness(0.65);
+  backdrop-filter: blur(32px) brightness(0.65);
+  box-shadow: none;
+}
+:root[data-splash-sky][data-shell="mobile"][data-platform] .start .start-place .splash-menu { --splash-menu-danger: #ffb4ab; }
+
 /* ── Opening a place, and coming back ── */
 .start--busy :is(.start-place:not(.start-place--opening), .start-search) { opacity: 0.5; }
 

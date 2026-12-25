@@ -229,12 +229,13 @@
   animation: var(--page-content-out);
 }
 
-@keyframes settingsNavPush { from { transform: translateX(28px); } }
-@keyframes settingsNavPop  { from { transform: translateX(-28px); } }
+/* A page inside Settings comes in from the side, on the spring the other pages grow with. */
+@keyframes settingsNavPush { from { transform: translateX(72px); } }
+@keyframes settingsNavPop  { from { transform: translateX(-72px); } }
 :root[data-shell="mobile"][data-platform] .settings-page:not(.settings-page--modal):not(.closing) > .settings-body[data-nav] > * {
   animation:
     pageFadeIn 0.2s cubic-bezier(0, 0, 0.2, 1) backwards,
-    settingsNavPush 0.34s cubic-bezier(0.05, 0.7, 0.1, 1) backwards;
+    settingsNavPush 0.45s var(--page-spring, cubic-bezier(0.05, 0.7, 0.1, 1)) backwards;
 }
 :root[data-shell="mobile"][data-platform] .settings-page:not(.settings-page--modal):not(.closing) > .settings-body[data-nav="pop"] > * {
   animation-name: pageFadeIn, settingsNavPop;

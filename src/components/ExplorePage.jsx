@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft, CloudFog, CloudLightning, CloudRain, Flame, MapPin, RefreshCw, Snowflake, Tornado, Wind,
 } from 'lucide-react'
 import { PlaceGlance, PlaceRow, PlaceSection } from './PlaceRows'
 import { getWeatherInfo, toTemp } from '../utils/weatherCodes'
 import { formatWind } from '../utils/units'
+import { useGrow } from '../hooks/useGrow'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { alertPlace, CATEGORIES, ExploreLimitError, fetchLiveConditions, fetchNotableAlerts, PLACES } from '../utils/explore'
 import { WeatherFinder } from './WeatherFinder'
@@ -182,7 +183,9 @@ function AlertGroup({ category, alerts, pendingId, onOpen, card }) {
  * the same surface; `sky` and `backdrop` say what is behind it, as for search. On the web
  * (`page`) it's a page in the tab bar, on Home's cards.
  */
-export function ExplorePage({ unit, units, onClose, onGo, page = false, sky = false, backdrop = false }) {
+export function ExplorePage({ unit, units, onClose, onGo, page = false, sky = false, backdrop = false, closing = false }) {
+  const ref = useRef(null)
+  useGrow(ref, closing, { open: !page })
   const card = page ? ' card wh-panel' : ''
   const [live, reloadLive] = useLoad(fetchLiveConditions)
   const [nws, reloadNws] = useLoad(fetchNotableAlerts)
@@ -360,9 +363,10 @@ export function ExplorePage({ unit, units, onClose, onGo, page = false, sky = fa
 
   return (
     <>
-      {backdrop && <div className="search-backdrop" />}
+      {backdrop && <div className={`search-backdrop${closing ? ' closing' : ''}`} />}
       <div
-        className={`explore search-overlay search-overlay--sheet${sky ? ' search-overlay--sky' : ''}`}
+        ref={ref}
+        className={`explore search-overlay search-overlay--sheet${sky ? ' search-overlay--sky' : ''}${closing ? ' closing' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label="Explore the weather"

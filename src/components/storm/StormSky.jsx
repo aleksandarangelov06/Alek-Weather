@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { loadPlaces, placeKind } from '../../utils/stormPlace'
+import { backgroundPlace, useStormBackground } from '../../utils/stormBackground'
 import { createStormSky } from './skyPainter'
+import './StormSky.css'
 
 const SHOW = import.meta.env.DEV ? new URLSearchParams(location.search).get('scene') : null
 const DEV_PLACES = {
@@ -12,16 +14,17 @@ const DEV_PLACES = {
   peaks: { kind: 'city', peaks: true },
 }
 
-// What kind of country the place is in, or null for the moment it takes to look up.
+// What kind of country to show: the one picked in Settings, else the place's own, or null for the moment it takes to look up.
 function usePlaceKind(lat, lon, scenery) {
   const [places, setPlaces] = useState(null)
+  const chosen = backgroundPlace(useStormBackground())
   useEffect(() => {
     let on = true
     // Without the map, open country suits anywhere.
     loadPlaces().catch(() => ({ rows: [], cities: [] })).then((p) => { if (on) setPlaces(p) })
     return () => { on = false }
   }, [])
-  return useMemo(() => scenery ?? DEV_PLACES[SHOW] ?? (places && placeKind(places, lat, lon)), [scenery, places, lat, lon])
+  return useMemo(() => scenery ?? DEV_PLACES[SHOW] ?? chosen ?? (places && placeKind(places, lat, lon)), [scenery, chosen, places, lat, lon])
 }
 
 // How far into the page in front the ground still shows: the fade in StormCenter.css (.sc-under).

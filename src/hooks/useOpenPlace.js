@@ -8,6 +8,8 @@ import {
 const RESUME_AFTER_MS = 15 * 60 * 1000
 /** A fresh fix may move the app only this soon after it opened (or came back). */
 const SWITCH_WINDOW_MS = 20 * 1000
+/** A notification's tap reaches the page just before it hears that the app is back. */
+const STOP_HOLDS_MS = 5 * 1000
 
 /**
  * "Open to: Nearest saved place" while the app runs. App.jsx picks the first place from
@@ -24,6 +26,8 @@ export function useOpenPlace({ openTo, home, cities, location, launch, fetchWeat
   // A place opened from a link stays put: the window to move off it is already shut.
   const anchor = useRef({ place: launch.place, until: launch.linked ? 0 : launch.at + SWITCH_WINDOW_MS })
 
+  const stoppedAt = useRef(0)
+
   useEffect(() => { saveAutoPlace(autoPlace) }, [autoPlace])
 
   const decide = useEffectEvent((fix) => {
@@ -39,7 +43,8 @@ export function useOpenPlace({ openTo, home, cities, location, launch, fetchWeat
   })
 
   const resume = useEffectEvent(() => {
-    anchor.current = { place: location, until: Date.now() + SWITCH_WINDOW_MS }
+    const stopped = Date.now() - stoppedAt.current < STOP_HOLDS_MS
+    anchor.current = { place: location, until: stopped ? 0 : Date.now() + SWITCH_WINDOW_MS }
     decide(lastKnownFix())
     requestFreshFix()
   })
@@ -66,7 +71,10 @@ export function useOpenPlace({ openTo, home, cities, location, launch, fetchWeat
     }
   }, [openTo])
 
-  const stopAutoSwitch = useCallback(() => { anchor.current.until = 0 }, [])
+  const stopAutoSwitch = useCallback(() => {
+    anchor.current.until = 0
+    stoppedAt.current = Date.now()
+  }, [])
 
   return { autoPlace, stopAutoSwitch }
 }

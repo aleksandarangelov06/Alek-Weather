@@ -2,6 +2,7 @@ import { memo, useEffect, useReducer, useRef, useState } from 'react'
 import { Bookmark, RefreshCw, House } from 'lucide-react'
 import { getWeatherInfo, liveWeatherCode, toTemp, tempStyle } from '../utils/weatherCodes'
 import { ChangingIcon } from './ChangingIcon'
+import { tapIcon } from '../utils/iconTap'
 import { haptic } from '../utils/haptics'
 import { placeName } from '../utils/location'
 
@@ -154,7 +155,7 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
             <WhenOld date={lastUpdated}>{updated}</WhenOld>
           </div>
           <div className="current-hero-side">
-            <div className="current-icon"><ChangingIcon id={info.icon} alt={info.label} /></div>
+            <div className="current-icon" onClick={(e) => tapIcon(e.currentTarget, info.icon, e.clientX)}><ChangingIcon id={info.icon} alt={info.label} /></div>
             <div key={info.label} className="current-condition">{info.label}</div>
             {hasRange && (
               <div className="current-feels current-range">
@@ -165,7 +166,7 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
         </div>
       ) : (
         <>
-          <div className="current-icon"><ChangingIcon id={info.icon} alt={info.label} /></div>
+          <div className="current-icon" onClick={(e) => tapIcon(e.currentTarget, info.icon, e.clientX)}><ChangingIcon id={info.icon} alt={info.label} /></div>
           <div className="current-temp" ref={tempRef} style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
           <div key={info.label} className="current-condition">{info.label}</div>
         </>

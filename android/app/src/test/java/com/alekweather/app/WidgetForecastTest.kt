@@ -113,6 +113,7 @@ class WidgetForecastTest {
 
     @Test fun aVeryWetDayGetsTheHeavyCloud() {
         assertEquals(65, SettledForecast.dayIconCode(63, 0.4))
+        assertEquals(SettledForecast.STEADY_RAIN, SettledForecast.dayIconCode(61, 0.47))
         assertEquals(63, SettledForecast.dayIconCode(63, 0.2))
         assertEquals(63, SettledForecast.dayIconCode(63, null))
         assertEquals(95, SettledForecast.dayIconCode(95, 2.0))

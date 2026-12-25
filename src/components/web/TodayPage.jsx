@@ -12,6 +12,7 @@ import { WeatherIcon } from '../WeatherIcon'
 import { SourceNote } from '../SourceNote'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { HourGraph } from './HomeHours'
+import { isChristmas } from '../../utils/christmas'
 import { hourWet, nightAhead } from '../../utils/briefing'
 import { detailColor } from '../../utils/colorCoding'
 import { isSnowing, dewPointF, getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
@@ -22,6 +23,7 @@ import {
 import { formatPrecip, formatWind, unitSuffix, visibilityNow } from '../../utils/units'
 import { formatMinutes, isoMinutes } from '../../utils/sunTimes'
 import { placeName, sameCity } from '../../utils/location'
+import { rainEnds } from '../../utils/rainSoon'
 import {
   currentHourIndex, dayRange, daylightLength, hourLabel, localNow, METERS_PER_MILE, naiveMinutes, shortDate, weekdayLabel,
 } from './webData'
@@ -348,7 +350,7 @@ function DayColumns({ weather, unit, colorCoding, onOpenDay, onNavigate }) {
               >
                 <span className="wh-day-name">{name}</span>
                 <span className="wh-day-date">{shortDate(date)}</span>
-                <span className="wh-day-icon"><WeatherIcon id={info.icon} alt="" /></span>
+                <span className="wh-day-icon"><WeatherIcon id={info.icon} alt="" hat={isChristmas(date)} /></span>
                 <span className={`wh-day-chance${chance >= 10 ? '' : ' is-none'}`}>
                   <Droplets size={11} aria-hidden="true" />{chance}%
                 </span>
@@ -530,7 +532,7 @@ export function TodayPage(props) {
       </div>
 
       <BriefingCard
-        liveCode={liveCode}
+        liveCode={liveCode} wetEnds={rainEnds(weather, liveCode)}
         className="wh-brief"
         hourly={hourly}
         daily={daily}

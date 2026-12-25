@@ -123,26 +123,62 @@ export function barTicks({ hours, end }) {
   return Array.from({ length: gaps + 1 }, (_, i) => ({ ...all[Math.round((i / gaps) * n)], at: (i / gaps) * 100 }))
 }
 
-/** The parts of the day, with where each starts and ends along the hours. */
-export function dayParts(hours) {
-  const out = []
-  hours.forEach((h, i) => {
-    const hour = +h.time.slice(11, 13)
-    const name = hour < 6 ? 'Overnight' : hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening'
-    const last = out[out.length - 1]
-    if (last?.name === name) last.end = i + 1
-    else out.push({ name, start: i, end: i + 1 })
+/** Where the highest and the lowest of `rows` are, the first of each. */
+export function extremes(rows) {
+  let high = -1, low = -1
+  rows.forEach((r, i) => {
+    if (!Number.isFinite(r.value)) return
+    if (high === -1 || r.value > rows[high].value) high = i
+    if (low === -1 || r.value < rows[low].value) low = i
   })
+  return { high, low }
+}
+
+/** The levels among `rows` for the key under a chart, { label, color }, from the lowest reading up. */
+export function rowKey(rows) {
+  const least = new Map()
+  for (const r of rows) {
+    if (!r.label || !Number.isFinite(r.value)) continue
+    const was = least.get(r.label)
+    if (!was || r.value < was.value) least.set(r.label, { label: r.label, color: r.color, value: r.value })
+  }
+  // Two levels can share a color ("Good" and "Damp" air): one entry then, naming both.
+  const out = []
+  for (const { label, color } of [...least.values()].sort((a, b) => a.value - b.value)) {
+    const same = out.find(k => k.color === color)
+    if (same) same.label += ` or ${label.toLowerCase()}`
+    else out.push({ label, color })
+  }
   return out
 }
 
-// How high the curve gets under a label centered on `px`, so the label can sit clear of it.
-export function topNear(pts, px, reach = 20) {
-  const at = (x) => {
-    const i = pts.findIndex(p => p[0] >= x)
-    if (i <= 0) return pts[i === 0 ? 0 : pts.length - 1][1]
-    const [a, b] = [pts[i - 1], pts[i]]
-    return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1])
-  }
-  return Math.min(at(px - reach), at(px), at(px + reach), ...pts.filter(p => Math.abs(p[0] - px) < reach).map(p => p[1]))
+// How bad one hour of a hazard is, at the steps dayHazards (todayOutlook.js) names the day by:
+// [at least this, its name, its color], worst first. `calm` names the hours it isn't on for.
+const MILD = 'var(--level-mild)', MODERATE = 'var(--level-moderate)', SEVERE = 'var(--level-severe)'
+const HOUR_LEVELS = {
+  wind: { calm: 'Calmer', steps: [[58, 'Damaging', SEVERE], [45, 'Very windy', MODERATE], [-Infinity, 'Windy', MILD]] },
+  heat: { calm: 'Cooler', steps: [[105, 'Dangerous', SEVERE], [95, 'Very hot', MODERATE], [-Infinity, 'Hot', MILD]] },
+  uv:   { calm: 'Lower', steps: [[11, 'Extreme', SEVERE], [8, 'Very high', MODERATE], [-Infinity, 'High', MILD]] },
+  air:  { calm: 'Cleaner', steps: [[201, 'Very unhealthy', SEVERE], [151, 'Unhealthy', MODERATE], [-Infinity, 'Poor', MILD]] },
+  // Less is worse: up to this.
+  cold: { calm: 'Milder', low: true, steps: [[-15, 'Dangerous', SEVERE], [10, 'Bitter', MODERATE], [Infinity, 'Cold', MILD]] },
+  fog:  { calm: 'Clearer', low: true, steps: [[399, 'Dense fog', MODERATE], [Infinity, 'Fog', MILD]] },
+  // What falls keeps the color it has on the home page.
+  rain:  { calm: 'Less likely', steps: [[-Infinity, 'Rain', 'var(--fall-rain)']] },
+  snow:  { calm: 'Less likely', steps: [[-Infinity, 'Snow', 'var(--fall-snow)']] },
+  ice:   { calm: 'Less likely', steps: [[-Infinity, 'Freezing rain', 'var(--fall-ice)']] },
+  storm: { calm: 'Less likely', steps: [[-Infinity, 'Storms', 'var(--fall-storm)']] },
+}
+
+/** The hours of a hazard, each with its level's `label` and `color`. */
+export function levelRows(id, rows) {
+  const levels = HOUR_LEVELS[id]
+  if (!levels) return rows
+  return rows.map((r) => {
+    if (!r.on) return { ...r, label: levels.calm }
+    // Cold is judged by what it feels like, which its rows carry beside the temperature.
+    const v = id === 'cold' ? r.sub ?? r.value : r.value
+    const [, label, color] = levels.steps.find(([at]) => (levels.low ? v <= at : v >= at)) ?? levels.steps.at(-1)
+    return { ...r, label, color }
+  })
 }

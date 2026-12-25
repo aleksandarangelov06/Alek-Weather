@@ -1,4 +1,5 @@
 import { T, decodePixels, renderField, sourcesWithFallback } from './hrrrCore'
+import { storedTile, storeTile } from './tileStore'
 import { waitForTileHost, noteTileFailure, noteTileSuccess, tileWait } from './tileTrip'
 
 const SRC_CACHE_MAX = 192
@@ -66,7 +67,11 @@ function pump() {
     live.delete(job.id)
     try {
       const rec = renderField(job.geom, job.sources, job.W, job.H)
-      self.postMessage({ id: job.id, rec, complete: job.complete }, rec ? [rec.data.buffer] : [])
+      const send = () => self.postMessage({ id: job.id, rec, complete: job.complete }, rec ? [rec.data.buffer] : [])
+      // Sent once it is saved, as sending gives the picture away. Only with a real run time,
+      // which is what clears it out later.
+      if (job.complete && Number.isFinite(job.run)) storeTile(job.key, job.run, rec).then(send, send)
+      else send()
     } catch (err) {
       self.postMessage({ id: job.id, error: String(err?.message ?? err) })
     }
@@ -81,8 +86,15 @@ function schedule() {
   tick.port2.postMessage(null)
 }
 
-async function render({ id, layer, geom, want, W, H }) {
+async function render({ id, layer, key, run, geom, want, W, H }) {
   live.set(id, true)
+  const kept = await storedTile(key)
+  if (!live.has(id)) return // cancelled while it looked
+  if (kept !== undefined) {
+    live.delete(id)
+    self.postMessage({ id, rec: kept, complete: true }, kept ? [kept.data.buffer] : [])
+    return
+  }
   const got = await Promise.allSettled(
     want.map((w) => (w.url ? sourceTile(w.key, w.url) : Promise.resolve(null))),
   )
@@ -97,7 +109,7 @@ async function render({ id, layer, geom, want, W, H }) {
     return
   }
   const sources = want.map((w, i) => ({ tx: w.tx, ty: w.ty, data: data[i] }))
-  ready.push({ id, layer, geom, sources, complete, W, H })
+  ready.push({ id, layer, key, run, geom, sources, complete, W, H })
   schedule()
 }
 

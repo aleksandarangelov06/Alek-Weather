@@ -4,7 +4,8 @@ import { MRMS_BASE, MRMS_FRAMES, fetchLiveTimes, inLiveMrms, liveMrmsFrames, mrm
 import { HrrrLayer, RETRY_MS, setLayerOpacity } from '../utils/hrrrLayer'
 import { windowReach } from '../utils/windowReach'
 import { zoomLevels } from '../utils/zoomLevels'
-import { tileWait, noteTileFailure } from '../utils/tileTrip'
+import { scrubFrames } from '../utils/scrubFrames'
+import { waitForTileHost, noteTileFailure, noteTileSuccess } from '../utils/tileTrip'
 import { fetchWithin } from '../utils/fetchTimeout'
 import { drawnSrc, drawnTime, pairAutoFrames } from '../utils/radarPairing'
 
@@ -211,39 +212,87 @@ export function isMouseWheel(e) {
   return e.wheelDeltaY != null && Math.abs(e.wheelDeltaY) % 120 === 0 && Math.abs(e.deltaY) >= 100
 }
 
-export function retryTile({ tile }) {
-  const url = tile.src
-  noteTileFailure(url)
-  const attempt = tile._retries ?? 0
-  if (attempt >= RETRY_MS.length) return
-  tile._retries = attempt + 1
-  setTimeout(() => {
-    if (tile.isConnected) tile.src = url
-  }, Math.max(RETRY_MS[attempt], tileWait(url)))
+// RainViewer's tiles, by address, so any frame can be drawn at once (scrubFrames.js).
+const RV_KEPT_MAX = 240
+const rvImages = new Map() // url -> { img, loading }, img null until it is in
+
+function rvImage(url) {
+  let entry = rvImages.get(url)
+  if (entry) {
+    rvImages.delete(url)
+    rvImages.set(url, entry)
+    return entry
+  }
+  entry = { img: null, loading: null }
+  // Held back while the server is standing down (see tileTrip).
+  entry.loading = waitForTileHost(url).then(() => new Promise((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      noteTileSuccess(url)
+      entry.img = img
+      resolve(img)
+    }
+    img.onerror = () => {
+      noteTileFailure(url)
+      reject(new Error('Radar tile failed to load'))
+    }
+    img.src = url
+  }))
+  // A failure isn't remembered: the next to want it tries again.
+  entry.loading.catch(() => { if (rvImages.get(url) === entry) rvImages.delete(url) })
+  rvImages.set(url, entry)
+  if (rvImages.size > RV_KEPT_MAX) rvImages.delete(rvImages.keys().next().value)
+  return entry
 }
 
-export const RainViewerLayer = L.TileLayer.extend({
-  ...zoomLevels(L.TileLayer),
+export const RainViewerLayer = L.GridLayer.extend({
+  ...zoomLevels(L.GridLayer),
   ...windowReach,
+  ...scrubFrames,
+  _kind: 'rv',
 
   _updateOpacity: setLayerOpacity,
 
+  initialize(url, options) {
+    this._url = url
+    L.GridLayer.prototype.initialize.call(this, options)
+  },
+
+  _tileUrl({ x, y, z }) {
+    return L.Util.template(this._url, { x, y, z: z + this.options.zoomOffset })
+  },
+
+  _picture(coords) {
+    return rvImages.get(this._tileUrl(coords))?.img ?? undefined
+  },
+
+  _warmTile(coords) {
+    return rvImage(this._tileUrl(coords)).loading
+  },
+
+  _paint(tile, img) {
+    const ctx = tile.getContext('2d', { willReadFrequently: true })
+    ctx.clearRect(0, 0, tile.width, tile.height)
+    if (img) ctx.drawImage(img, 0, 0, tile.width, tile.height)
+  },
+
   createTile(coords, done) {
-    const tile = document.createElement('img')
-    L.DomEvent.on(tile, 'load', L.Util.bind(this._tileOnLoad, this, done, tile))
-    L.DomEvent.on(tile, 'error', L.Util.bind(this._tileOnError, this, done, tile))
-    if (this.options.crossOrigin || this.options.crossOrigin === '') {
-      tile.crossOrigin = this.options.crossOrigin === true ? '' : this.options.crossOrigin
+    const tile = L.DomUtil.create('canvas', 'leaflet-tile')
+    const size = this.getTileSize()
+    tile.width = size.x
+    tile.height = size.y
+    const load = (attempt) => {
+      this._warmTile(coords).then((img) => {
+        this._put(tile, coords, img)
+        done(null, tile)
+      }, (err) => {
+        done(err, tile)
+        if (attempt >= RETRY_MS.length) return
+        setTimeout(() => { if (tile.isConnected && this._map) load(attempt + 1) }, RETRY_MS[attempt])
+      })
     }
-    if (typeof this.options.referrerPolicy === 'string') tile.referrerPolicy = this.options.referrerPolicy
-    tile.alt = ''
-    const url = this.getTileUrl(coords)
-    const wait = tileWait(url)
-    if (wait > 0) {
-      setTimeout(() => { if (tile.isConnected) tile.src = url }, wait)
-    } else {
-      tile.src = url
-    }
+    load(0)
     return tile
   },
 })

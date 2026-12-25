@@ -2,12 +2,12 @@ import { memo, useEffect, useReducer, useRef, useState } from 'react'
 import { DetailCover } from './DetailCover'
 import { RainPage } from './startupParts'
 import { useCoverHistory } from '../utils/detailCover'
-import { waitSentence } from '../utils/rainSoon'
+import { PAGE_OUT_MS } from '../utils/growPage'
+import { barClass, waitSentence } from '../utils/rainSoon'
 import { localNow } from './web/webData'
 
 const BAR_MAX = 72
 const BAR_MIN = 4
-const PAGE_OUT_MS = 400
 const COUNT_MS = 15000
 
 /**
@@ -57,6 +57,7 @@ export const RainSoon = memo(function RainSoon({ info, hourly, timezone, units }
   )
 })
 
+// Without `onOpen` (the web Home) it's plain words and bars, with nothing to press.
 export function RainSoonCard({ info, timezone, onOpen }) {
   const { bars, starts, snow } = info
   // Counts down while the rain is on its way.
@@ -67,14 +68,13 @@ export function RainSoonCard({ info, timezone, onOpen }) {
     return () => clearInterval(id)
   }, [starts])
   const sentence = waitSentence(info, localNow(timezone))
+  const Tag = onOpen ? 'button' : 'div'
+  const press = onOpen && {
+    type: 'button', onClick: onOpen, 'aria-haspopup': 'dialog',
+    'aria-label': `${sentence} More about the ${snow ? 'snow' : 'rain'}`,
+  }
   return (
-    <button
-      type="button"
-      className={`card rain-soon${snow ? ' rain-soon--snow' : ''}`}
-      onClick={onOpen}
-      aria-haspopup="dialog"
-      aria-label={`${sentence} More about the ${snow ? 'snow' : 'rain'}`}
-    >
+    <Tag className={`card rain-soon${snow ? ' rain-soon--snow' : ''}`} {...press}>
       <span className="rain-soon-text">{sentence}</span>
       {/* Nothing to draw while every step is dry: the sentence says it all. */}
       {bars.some(b => b.level !== 'dry') && <>
@@ -82,7 +82,7 @@ export function RainSoonCard({ info, timezone, onOpen }) {
         {bars.map(b => (
           <span
             key={b.time}
-            className={`rain-soon-bar rain-soon-bar--${b.level}`}
+            className={barClass(b, snow)}
             style={{ height: b.level === 'dry' ? `${BAR_MIN}px` : `${Math.max(BAR_MIN + 2, Math.round(b.v * BAR_MAX))}px` }}
           />
         ))}
@@ -91,6 +91,6 @@ export function RainSoonCard({ info, timezone, onOpen }) {
         {bars.map(b => <span key={b.time}>{b.label}</span>)}
       </span>
       </>}
-    </button>
+    </Tag>
   )
 }

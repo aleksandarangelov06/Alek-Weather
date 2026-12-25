@@ -15,27 +15,28 @@ const isCloudScene = (scene) => scene === 'overcast' || scene === 'partly'
 const CFG = {
   // Three depths, as a camera sees rain: far drops a fine haze, the middle ones clear streaks,
   // and a few close to the lens, wide, fast and out of focus. A streak is about as long as the
-  // drop falls in two frames. `share` thins light rain out.
-  rain:     { color: [196, 212, 234], share: [0.75, 1], layers: [
+  // drop falls in two frames. `share` thins light rain out and
+  // `wide` makes its drops finer.
+  rain:     { color: [196, 212, 234], share: [0.75, 1], wide: [0.72, 1], layers: [
     { count: 110, alpha: 0.25, speed: [8, 12],  len: [14, 30],  width: 1.8 },
     { count: 40,  alpha: 0.43, speed: [14, 21], len: [34, 66],  width: 3.4 },
     { count: 9,   alpha: 0.21, speed: [26, 34], len: [90, 150], width: 9 },
   ] },
   downpour: { color: [196, 212, 234], layers: [
     { count: 170, alpha: 0.3, speed: [12, 16], len: [22, 34],   width: 1.8 },
-    { count: 72,  alpha: 0.47, speed: [21, 27], len: [50, 76],   width: 3 },
+    { count: 72,  alpha: 0.47, speed: [21, 27], len: [50, 76],   width: 4.2 },
     { count: 14,  alpha: 0.21, speed: [34, 42], len: [120, 180], width: 9 },
   ] },
   storm:    { color: [190, 204, 234], layers: [
     { count: 165, alpha: 0.3, speed: [12, 17], len: [22, 36],   width: 1.8 },
-    { count: 70,  alpha: 0.47, speed: [22, 28], len: [52, 80],   width: 3 },
+    { count: 70,  alpha: 0.47, speed: [22, 28], len: [52, 80],   width: 4.2 },
     { count: 14,  alpha: 0.21, speed: [35, 44], len: [120, 190], width: 9 },
   ] },
   // The low cloud the rain falls from, along the top of the sky.
   rainClouds: { count: LOW_END ? 3 : 5, alpha: [0.04, 0.08], speed: [0.05, 0.14], width: [460, 760], y: [-0.2, 0.08] },
-  // Soft and faint, as if out of focus: the forecast is read over it. `counts` are for
-  // light, moderate and heavy snow.
-  snow:  { counts: [24, 40, 64], color: [180, 210, 240], alpha: 0.45, speed: [0.5, 1.6] },
+  // Soft and faint, as if out of focus: the forecast is read over it. `counts` and
+  // `sizes` are for light, moderate and heavy snow.
+  snow:  { counts: [24, 40, 64], sizes: [[2.4, 5], [3.5, 8], [5, 11]], color: [180, 210, 240], alpha: 0.45, speed: [0.5, 1.6] },
   fog: {
     color: [232, 236, 240],
     layers: [
@@ -241,8 +242,10 @@ const quantFactor = (v) => Math.round(v * ALPHA_STEPS) / ALPHA_STEPS
 
 export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, hold = false }) {
   const scene = sceneFor(code)
-  const flakes = scene === 'snow' ? CFG.snow.counts[Math.min(3, Math.max(1, precipTier(code))) - 1] : 0
+  const snowTier = Math.min(3, Math.max(1, precipTier(code))) - 1
+  const flakes = scene === 'snow' ? CFG.snow.counts[snowTier] : 0
   const rainShare = CFG[scene]?.share?.[precipTier(code) > 1 ? 1 : 0] ?? 1
+  const rainWide = CFG[scene]?.wide?.[precipTier(code) > 1 ? 1 : 0] ?? 1
   const ref = useRef(null)
   const holdRef = useRef(hold)
   useEffect(() => { holdRef.current = hold }, [hold])
@@ -348,16 +351,17 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
           // Faster drops read as nearer, and answer a tilt sooner.
           lean: 0, follow: across(spd, [cfg.layers[0].speed[0], cfg.layers.at(-1).speed[1]], RAIN_FOLLOW),
           alpha: rand(0.45, 1) * layer.alpha,
-          width: layer.width * rand(0.75, 1.3),
+          width: layer.width * rainWide * rand(0.75, 1.3),
         }
       }))
     } else if (scene === 'snow') {
+      const [small, large] = cfg.sizes[cfg.counts.indexOf(flakes)]
       particles = Array.from({ length: flakes }, () => {
         const vy = rand(cfg.speed[0], cfg.speed[1])
         return {
           x: rand(0, W()), y: rand(0, H()),
           // The radius is out to the end of the blur.
-          r: rand(3.5, 8), vy,
+          r: rand(small, large), vy,
           drift: rand(0, Math.PI * 2), ds: rand(0.004, 0.012),
           push: 0, follow: across(vy, cfg.speed, SNOW_FOLLOW),
           alpha: quantFactor(rand(0.4, 1)) * cfg.alpha,
@@ -619,7 +623,7 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
       window.removeEventListener('scroll', remeasure)
       window.removeEventListener('resize', resize)
     }
-  }, [scene, flakes, rainShare])
+  }, [scene, flakes, rainShare, rainWide])
 
   if (!scene) return null
   return <canvas ref={ref} data-scene={scene} className={`weather-canvas${hold ? ' weather-canvas--held' : ''}`} />

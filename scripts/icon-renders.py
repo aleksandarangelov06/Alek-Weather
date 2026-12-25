@@ -26,6 +26,7 @@ def ring(p,n,off=0):  # folds the plane into one wedge
 Y=((232,140,24),(255,196,48),(255,226,112)); O=((222,92,30),(255,142,46),(255,180,86))
 W=((170,166,214),(232,231,246),(255,255,255)); B=((62,122,222),(112,184,250),(190,228,255))
 R=((176,30,62),(242,72,92),(255,142,146)); M=((214,134,44),(255,204,104),(255,238,178)); G=((140,134,176),(172,168,204),(206,204,228))
+H=((160,18,40),(230,44,60),(255,118,122))
 # each shape: list of (distance, colours). front=True lights from the viewer, so a turning part stays right.
 def stub_rays(p): q=ring(p,8,np.pi/8); return [(cap(q,(.77,0,-.05),(.86,0,-.05),.118,.098),O)]
 def stub_core(p): return [(ell(p,(0,0,0),(.59,.59,.52)),Y)]
@@ -46,7 +47,15 @@ def moon(p):
     d=sub(ell(p,(0,0,0),(.86,.86,.5)),cap(p,(-.42,.40,-1.),(-.42,.40,1.),.70),.2)
     for x,y,z,r in ((.36,-.46,.47,.17),(-.16,-.68,.36,.12),(.68,-.02,.41,.11)): d=sub(d,sph(p,(x,y,z),r),.1)
     return [(d*.6,M)]
-S={'sun-rays':(stub_rays,1,400),'sun-core':(stub_core,0,400),'snowflake':(flake,0,320),'flake':(flake_small,0,320),'fog-bar':(bar,0,320),'therm':(therm,0,320),'moon':(moon,0,320)}
+def santa_hat(p):
+    # a fat cone that flops over to the right, a fluffy band and a bobble
+    cone=many([cap(p,(-.08,-.42,0),(.0,.22,0),.5,.33),cap(p,(.0,.22,0),(.3,.48,.02),.33,.21),cap(p,(.3,.48,.02),(.62,.2,.06),.21,.12)],.14)
+    # cut flat under the band, which rings the head and dips toward the viewer
+    y=p[...,1]+.56+.16*p[...,2]
+    cone=np.maximum(cone,-y)
+    band=np.sqrt((np.sqrt((p[...,0]+.07)**2+p[...,2]**2)-.44)**2+y**2)-.2
+    return [(cone,H),(band,W),(sph(p,(.7,.0,.12),.2),W)]
+S={'santa-hat':(santa_hat,0,320),'sun-rays':(stub_rays,1,400),'sun-core':(stub_core,0,400),'snowflake':(flake,0,320),'flake':(flake_small,0,320),'fog-bar':(bar,0,320),'therm':(therm,0,320),'moon':(moon,0,320)}
 def render(name,ss=2):
     fn,front,size=S[name]; n=size*ss; g=((np.arange(n)+.5)/n*2-1).astype(f); X,Yy=np.meshgrid(g,-g)
     P=np.stack([X.ravel(),Yy.ravel(),np.full(n*n,.75,f)],1); dist=lambda q:np.minimum.reduce([d for d,_ in fn(q)])

@@ -36,7 +36,7 @@ function onSeen(entries) {
  * A weather icon in a list of days: it plays once, the first time it can really be seen,
  * then rests, so only the main icon keeps moving (`.lands` in 05-current.css).
  */
-export function LandingIcon({ id, className, title }) {
+export function LandingIcon({ id, className, title, hat }) {
   const ref = useRef(null)
   useEffect(() => {
     const el = ref.current
@@ -48,5 +48,5 @@ export function LandingIcon({ id, className, title }) {
       waiting = waiting.filter((w) => w !== el)
     }
   }, [])
-  return <span ref={ref} className={`${className} lands`} title={title}><WeatherIcon id={id} /></span>
+  return <span ref={ref} className={`${className} lands`} title={title}><WeatherIcon id={id} hat={hat} /></span>
 }

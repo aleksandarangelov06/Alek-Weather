@@ -29,12 +29,17 @@ const BEHIND = {
 }
 
 const DROP = 'M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z'
+// The pool a drop melts into where it lands.
+const POOL = 'M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0'
+// The droplets thrown up where a drop lands. They change with each one (wi-splash-vary).
+const SPLASH = 'M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0'
 const DROPS = {
   rainLight: [[12.6, 25.6], [19.6, 26.6]],
-  rain: [[9.4, 25.6], [16, 27], [22.6, 25.6]],
-  rainHeavy: [[7.3, 25.4], [13.1, 27.2], [18.9, 25.4], [24.7, 27.2]],
+  rain: [[6.6, 25.2], [11.3, 27.6], [16, 25.2], [20.7, 27.6], [25.4, 25.2]],
+  rainHeavy: [[6, 25.2], [10, 28.2], [14, 25.2], [18, 28.2], [22, 25.2], [26, 28.2]],
+  rainSteady: [[6.4, 24.6], [9.6, 27.8], [12.8, 24.6], [16, 27.8], [19.2, 24.6], [22.4, 27.8], [25.6, 24.6]],
   sunRain: [[10.6, 27], [16.6, 28.2], [22.6, 27]],
-  storm: [[5.8, 25.6], [10.2, 28], [22, 25.6], [26.2, 28]],
+  storm: [[4.4, 25.2], [7.8, 28.4], [11.2, 25.2], [20.8, 25.2], [24.2, 28.4], [27.6, 25.2]],
 }
 
 const FLAKE = 'M-0 -3L0 3M-2.6 -1.5L2.6 1.5M-2.6 1.5L2.6 -1.5'
@@ -47,13 +52,23 @@ function Cloud({ d = CLOUD, heavy = false }) {
   )
 }
 
-function Drops({ at }) {
+// How big the drops are: the harder it comes down, the bigger.
+const DROP_SIZE = { rainLight: 0.72, rainSteady: 0.72, sunRain: 0.76, rain: 0.9, rainHeavy: 1.04, storm: 0.92, stormStrong: 1.02 }
+
+function Drops({ id, at = DROPS[id] }) {
+  const place = ([x, y]) => `translate(${x} ${y}) scale(${DROP_SIZE[id]})`
   return (
-    <g className="wi-part wi-part--drops">
-      {at.map(([x, y]) => (
-        <g className="wi-mote" key={x}><path className="li-solid li-rain" d={DROP} transform={`translate(${x} ${y}) scale(0.86)`} /></g>
-      ))}
-    </g>
+    <>
+      <g className="wi-part wi-part--pools">
+        {at.map((spot) => <g className="wi-mote" key={spot[0]} opacity="0"><path className="li-solid li-rain" d={POOL} transform={place(spot)} /></g>)}
+      </g>
+      <g className="wi-part wi-part--drops">
+        {at.map((spot) => <g className="wi-mote" key={spot[0]}><path className="li-solid li-rain" d={DROP} transform={place(spot)} /></g>)}
+      </g>
+      <g className="wi-part wi-part--splashes">
+        {at.map((spot) => <g className="wi-mote" key={spot[0]} opacity="0"><path className="li-solid li-rain" d={SPLASH} transform={place(spot)} /></g>)}
+      </g>
+    </>
   )
 }
 
@@ -81,7 +96,7 @@ const Bolt = () => (
 
 const Storm = ({ strong }) => (
   <>
-    <Drops at={DROPS.storm.slice(strong ? 2 : 0)} />
+    <Drops id={strong ? 'stormStrong' : 'storm'} at={DROPS.storm.slice(strong ? 3 : 0)} />
     <Cloud heavy />
     <g className="wi-part wi-part--glow" opacity="0"><path className="li-lit" d={CLOUD} /></g>
     <Bolt />
@@ -92,6 +107,22 @@ const Storm = ({ strong }) => (
         </g>
       </g>
     )}
+  </>
+)
+
+const FLAKES = [[7.6, 25.6], [15.2, 27.8], [22.8, 25.6]]
+const MANY_FLAKES = [[5.6, 24.8], [9.7, 28.9], [13.8, 24.8], [17.9, 28.9], [22, 24.8], [26.1, 28.9]]
+
+const Snow = ({ size, heavy = false }) => (
+  <>
+    <Cloud heavy={heavy} />
+    <g className="wi-part wi-part--caps">
+      {(heavy ? MANY_FLAKES : FLAKES).map(([x, y]) => (
+        <g className="wi-mote" key={x}>
+          <g className="wi-sway"><path className="li-stroke li-fine li-snow" d={FLAKE} transform={`translate(${x} ${y}) scale(${size})`} /></g>
+        </g>
+      ))}
+    </g>
   </>
 )
 
@@ -109,7 +140,7 @@ const GLYPHS = {
   ),
   sunSmall: () => <SunBehind id="sunSmall" />,
   sunCloud: () => <SunBehind id="sunCloud" />,
-  sunRain: () => <><SunBehind id="sunRain" /><Drops at={DROPS.sunRain} /></>,
+  sunRain: () => <><SunBehind id="sunRain" /><Drops id="sunRain" /></>,
   cloud: () => <Cloud d={CLOUD_ALONE} />,
   fog: () => (
     <>
@@ -120,21 +151,13 @@ const GLYPHS = {
       </g>
     </>
   ),
-  rainLight: () => <><Cloud /><Drops at={DROPS.rainLight} /></>,
-  rain: () => <><Cloud /><Drops at={DROPS.rain} /></>,
-  rainHeavy: () => <><Cloud heavy /><Drops at={DROPS.rainHeavy} /></>,
-  snow: () => (
-    <>
-      <Cloud />
-      <g className="wi-part wi-part--caps">
-        {[[7.6, 25.4], [15.2, 27.6], [22.8, 25.4]].map(([x, y]) => (
-          <g className="wi-mote" key={x}>
-            <g className="wi-sway"><path className="li-stroke li-fine li-snow" d={FLAKE} transform={`translate(${x} ${y})`} /></g>
-          </g>
-        ))}
-      </g>
-    </>
-  ),
+  rainLight: () => <><Cloud /><Drops id="rainLight" /></>,
+  rain: () => <><Cloud /><Drops id="rain" /></>,
+  rainSteady: () => <><Cloud heavy /><Drops id="rainSteady" /></>,
+  rainHeavy: () => <><Cloud heavy /><Drops id="rainHeavy" /></>,
+  snowLight: () => <Snow size={0.8} />,
+  snow: () => <Snow size={1.12} />,
+  snowHeavy: () => <Snow size={0.92} heavy />,
   snowflake: () => (
     <g className="wi-part wi-part--body"><path className="li-stroke li-snow" d="M16.73 15.8L16.73 3.8M16.73 8.6L13.98 6.12M16.73 8.6L19.48 6.12M16.73 15.8L27.12 9.8M22.97 12.2L23.73 8.58M22.97 12.2L26.48 13.34M16.73 15.8L27.12 21.8M22.97 19.4L26.48 18.26M22.97 19.4L23.73 23.02M16.73 15.8L16.73 27.8M16.73 23L19.48 25.48M16.73 23L13.98 25.48M16.73 15.8L6.34 21.8M10.49 19.4L9.73 23.02M10.49 19.4L6.98 18.26M16.73 15.8L6.34 9.8M10.49 12.2L6.98 13.34M10.49 12.2L9.73 8.58" /></g>
   ),

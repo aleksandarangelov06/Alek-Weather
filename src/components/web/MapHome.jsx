@@ -13,10 +13,12 @@ import { HelpTip } from './HelpTip'
 import { ForecastOverlay } from './ForecastOverlay'
 import { useForecastOverlay } from './useForecastOverlay'
 import { DetailTiles, NowPanel } from './TodayPage'
+import { isChristmas } from '../../utils/christmas'
 import { buildBriefing, placeNow } from '../../utils/briefing'
 import { isSnowing } from '../../utils/conditions'
 import { resolveStyle } from '../../utils/alertStyle'
 import { getDayInfo, liveWeatherCode, tempInk, toTemp } from '../../utils/weatherCodes'
+import { rainEnds } from '../../utils/rainSoon'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import {
   OUTLOOK_LEVELS, alertsMapLayer, fetchAlertTypesIn, fetchAlertsAt, fetchOutlook, fetchRadarSites, outlookLayer,
@@ -467,9 +469,9 @@ function BriefLine({ weather, unit, liveCode }) {
     const { todayStr, hourStr } = placeNow(timezone)
     return buildBriefing({
       hourly, daily, current, todayStr, yesterday: weather.yesterday, nowHour: Number(hourStr),
-      day: 'today', liveCode, fmt: (f) => `${toTemp(f, unit)}°`,
+      day: 'today', liveCode, wetEnds: rainEnds(weather, liveCode), fmt: (f) => `${toTemp(f, unit)}°`,
     })
-  }, [hourly, daily, current, timezone, weather.yesterday, unit, liveCode])
+  }, [weather, hourly, daily, current, timezone, unit, liveCode])
   if (!brief) return <p className="wm-tile-text">The day ahead, in words.</p>
   return (
     <p className="wm-tile-text">
@@ -533,7 +535,7 @@ function DaysList({ weather, unit, colorCoding, onOpenDay }) {
                 aria-label={`${name}: ${info.label}, high ${toTemp(highs[i], unit)}°, low ${toTemp(lows[i], unit)}°, ${chance}% chance of rain. Open`}
               >
                 <span className="wm-day-name">{name}</span>
-                <span className="wm-day-icon"><WeatherIcon id={info.icon} alt="" /></span>
+                <span className="wm-day-icon"><WeatherIcon id={info.icon} alt="" hat={isChristmas(date)} /></span>
                 <span className="wm-day-plot" aria-hidden="true" />
                 <span className={`wm-day-chance${chance >= 10 ? '' : ' is-low'}`}>
                   <Droplets size={12} aria-hidden="true" />{chance}%

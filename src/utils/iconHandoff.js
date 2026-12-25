@@ -38,6 +38,8 @@ export function popHeroIcon() {
 
 const FLY_MS = 600 // a little longer than the page takes to come in, so it lands on something still
 const FLY_EASE = 'cubic-bezier(0.3, 0, 0.15, 1)'
+const BEND_MIN_MS = 300
+const BEND_EASE = 'cubic-bezier(0.3, 0, 0.3, 1)'
 const ARRIVE_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 
 const LAUNCH_HOLD_MS = 140 // a browser's launch screen is mostly gone before its icon sets off
@@ -160,24 +162,55 @@ function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
   const icon = document.querySelector(HERO_ICON)
   const to = icon?.getBoundingClientRect()
   if (!to?.width || to.bottom <= 0 || to.top >= window.innerHeight) return null
-  // The page is still sliding in: aim for where the icon comes to rest, not where it is now.
   const page = icon.closest('.weather-left, .weather-right')
-  const slide = page ? new DOMMatrix(getComputedStyle(page).transform) : new DOMMatrix()
-  const x = to.left - slide.m41 + to.width / 2 - (from.left + from.width / 2)
-  const y = to.top - slide.m42 + to.height / 2 - (from.top + from.height / 2)
+  // The page is still sliding in: aim for where the icon comes to rest, not where it is now.
+  const aim = (rect) => {
+    const slide = page ? new DOMMatrix(getComputedStyle(page).transform) : new DOMMatrix()
+    return {
+      x: rect.left - slide.m41 + rect.width / 2 - (from.left + from.width / 2),
+      y: rect.top - slide.m42 + rect.height / 2 - (from.top + from.height / 2),
+    }
+  }
+  const path = ({ x, y }) => [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) scale(${to.width / from.width})` }]
+  let goal = aim(to)
 
   // Its box, not the icon: that can be swapped for another while this one is in the air.
   const hidden = icon.parentElement.animate([{ opacity: 0 }, { opacity: 0 }], { duration: delay + FLY_MS, fill: 'forwards' })
   const flight = ghost.animate(
-    [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) scale(${to.width / from.width})` }],
+    path(goal),
     { duration: FLY_MS, delay, easing: FLY_EASE, fill: 'both' },
   )
+  // An alert arriving meanwhile pushes the forecast down: bend toward the icon's new place.
+  let bend = null
+  let start = goal // where the flight itself is headed
+  const follow = () => {
+    const rect = document.querySelector(HERO_ICON)?.getBoundingClientRect()
+    if (!rect?.width) return
+    const now = aim(rect)
+    if (Math.hypot(now.x - goal.x, now.y - goal.y) <= 0.5) return
+    const flown = (flight.currentTime ?? 0) - delay
+    goal = now
+    if (flown <= 0) { // not off yet
+      start = goal
+      flight.effect.setKeyframes(path(goal))
+      return
+    }
+    // `translate` adds to the flight's own transform, unscaled.
+    bend = ghost.animate(
+      [{ translate: `${goal.x - start.x}px ${goal.y - start.y}px` }],
+      { duration: Math.max(BEND_MIN_MS, FLY_MS - flown), easing: BEND_EASE, fill: 'forwards' },
+    )
+  }
+  const watch = page && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(follow) : null
+  watch?.observe(page)
   const resume = calmPage(ghost)
   if (gone) {
     flight.pause()
     gone.then(() => flight.play())
   }
   return flight.finished
+    .then(() => bend?.finished)
+    .finally(() => watch?.disconnect())
     .then(() => { resume(); return land(ghost, document.querySelector(HERO_ICON)) }, resume)
     .then((leaving) => {
       hidden.cancel()

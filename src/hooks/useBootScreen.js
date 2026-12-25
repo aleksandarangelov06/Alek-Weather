@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { liftNativeBoot, nativeBootGone, nativeBootSettled } from '../utils/bootStage'
 import { flyLaunchIcon } from '../utils/iconHandoff'
 import { preloadSettings } from '../components/settingsChunk'
+import { preloadExplore } from '../components/exploreChunk'
 import { preloadParts } from '../components/lazyPart'
 
 // Launch boot screen timing, in ms since page start. Kept short: when the forecast is slow
@@ -89,7 +90,7 @@ export function useBootScreen({ hasSavedCity, weather, error, settled = true }) 
     if (!bootGone) return
     const ric = window.requestIdleCallback
     // Everything split out of the startup code, so nothing waits when it's first opened.
-    const preload = () => { preloadSettings(); preloadParts() }
+    const preload = () => { preloadSettings(); preloadParts(); preloadExplore() }
     if (ric) {
       const id = ric(preload, { timeout: 3000 })
       return () => window.cancelIdleCallback?.(id)

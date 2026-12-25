@@ -34,6 +34,19 @@
   }
 }
 
+/* ── Text selection ── */
+
+/* The app's text can't be selected by holding it, except what's worth copying: a weather
+   alert's words, what's being typed, and a crash's details. */
+:root[data-native="android"] body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+:root[data-native="android"] :is(input, textarea, .alert-page-lead p, .alert-page-text, .alert-page-official, .alert-sheet-scroll, .eb-web-details pre) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* ── Page scrollbar ── */
 
 :root[data-shell="desktop"] {

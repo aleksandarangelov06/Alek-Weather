@@ -123,6 +123,8 @@ export function PullToRefresh({ enabled, contentRef, onRefresh }) {
     }
     const onMove = (e) => {
       if (!start) return
+      // A card has the finger (useCardArrange).
+      if (e.defaultPrevented && !pulling) { start = null; return }
       const t = e.touches[0]
       const dy = t.clientY - start.y
       if (!pulling) {

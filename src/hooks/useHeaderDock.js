@@ -30,12 +30,12 @@ const linkable = () => 'ScrollTimeline' in window && 'rangeStart' in Animation.p
 const clamp01 = (n) => Math.min(1, Math.max(0, n))
 
 /**
- * `placeInHeader` turns it on, `reordering` pauses it, and `headerRef` is the header it
+ * `placeInHeader` turns it on, and `headerRef` is the header it
  * docks under. Hand `setHeroTemp` to the hero's temperature as its ref, and the rest to
  * the header's parts: the pill (`now`), the copy that flies (`fly`), and the one that takes
  * over once it has landed (`rest`), which is never scaled and so stays sharp.
  */
-export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
+export function useHeaderDock({ placeInHeader, headerRef }) {
   const [heroTemp, setHeroTemp] = useState(null)
   const nowRef = useRef(null)
   const nowSpaceRef = useRef(null)
@@ -71,7 +71,7 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
     const rest = restRef.current
     const restIcon = restIconRef.current
     const restTemp = restTempRef.current
-    if (!placeInHeader || !heroTemp || reordering) return
+    if (!placeInHeader || !heroTemp) return
     if (!pill || !fly || !flyIcon || !flyTemp || !rest || !restIcon || !restTemp) return
     // The hero's icon sits beside the temperature, not with it: look in the whole hero.
     const heroIcon = (heroTemp.closest('.current-hero, .current-card') ?? heroTemp.parentElement)?.querySelector('.current-icon')
@@ -319,7 +319,7 @@ export function useHeaderDock({ placeInHeader, reordering, headerRef }) {
       pill.classList.remove('header-now--docked')
       pill.inert = true
     }
-  }, [placeInHeader, heroTemp, reordering, headerRef])
+  }, [placeInHeader, heroTemp, headerRef])
 
   return { setHeroTemp, nowRef, nowSpaceRef, flyRef, flyIconRef, flyTempRef, flyUnitRef, restRef, restIconRef, restTempRef }
 }

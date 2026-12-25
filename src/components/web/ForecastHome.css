@@ -90,11 +90,9 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.fh-home .fh-falling .section-label { font-size: 19px; font-weight: 600; letter-spacing: -0.2px; text-transform: none; color: var(--text-primary); }
-.fh-falling .nowcast-card svg path { fill-opacity: 1; stroke: none; }
-.fh-falling .nowcast-card svg path[fill="none"] { display: none; }
-/* The reading above already says that it's falling. */
-.fh-falling:has(> .fh-fall) .nowcast-now { display: none; }
+.fh-falling .card.rain-soon { cursor: auto; }
+.fh-falling .rain-soon-text { font-size: 19px; font-weight: 600; letter-spacing: -0.2px; }
+.fh-falling .rain-soon-times span { font-size: 13px; }
 
 /* How much is down, under the graph: rain and snow side by side. */
 .fh-fall {

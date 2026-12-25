@@ -7,9 +7,9 @@ const makeImpl = () => lazy(() => loadReorderList().then(m => ({ default: m.Reor
 let ReorderListImpl = makeImpl()
 const freshImpl = () => { ReorderListImpl = makeImpl() }
 
-function StaticRows({ blocks, removable = [], onRemove, meta, variant, View = ReorderRowView, viewProps }) {
+function StaticRows({ blocks, removable = [], onRemove, meta, variant }) {
   return blocks.map(id => (
-    <View key={id} {...viewProps?.(id)} id={id} meta={meta} variant={variant} onRemove={removable.includes(id) ? onRemove : null} />
+    <ReorderRowView key={id} id={id} meta={meta} variant={variant} onRemove={removable.includes(id) ? onRemove : null} />
   ))
 }
 

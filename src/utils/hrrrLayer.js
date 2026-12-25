@@ -1,6 +1,8 @@
 import L from 'leaflet'
 import { waitForTileHost, noteTileFailure, noteTileSuccess, tileWait } from './tileTrip'
 import { windowReach } from './windowReach'
+import { scrubFrames } from './scrubFrames'
+import { storedTile, storeTile } from './tileStore'
 import { fade, tilesInView, zoomLevels } from './zoomLevels'
 import { T, MIN_DBZ, RV_MIN, RV_RAMP, idxToDbz, decodePixels, gaussian, renderField, sourcesWithFallback } from './hrrrCore'
 
@@ -174,7 +176,8 @@ export const RETRY_MS = [2000, 6000, 15000]
 const TILE_RETRY_TAIL_MS = 30000
 const TILE_RETRY_MAX = 12
 
-const HELD_BYTES = 32 * 1024 * 1024
+// Room for every frame on the timeline, for scrubbing (scrubFrames.js).
+const HELD_BYTES = 128 * 1024 * 1024
 const HELD_MAX = 4000 // entries, so clear tiles (null, no bytes) are bounded too
 const held = new Map()
 let heldBytes = 0
@@ -201,56 +204,6 @@ function heldSet(key, rec) {
     heldBytes -= recBytes(held.get(oldest))
     held.delete(oldest)
   }
-}
-
-const STORE_DB = 'alek-weather-hrrr'
-const STORE = 'tiles'
-const STORE_KEEP_SEC = 4 * 3600
-let dbPromise = null
-
-function openStore() {
-  if (dbPromise) return dbPromise
-  dbPromise = new Promise((resolve) => {
-    let req
-    try { req = indexedDB.open(STORE_DB, 1) } catch { resolve(null); return }
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore(STORE).createIndex('run', 'run')
-    }
-    req.onsuccess = () => {
-      const db = req.result
-      try {
-        const cutoff = Date.now() / 1000 - STORE_KEEP_SEC
-        const tx = db.transaction(STORE, 'readwrite')
-        tx.objectStore(STORE).index('run').openCursor(IDBKeyRange.upperBound(cutoff)).onsuccess = (e) => {
-          const cursor = e.target.result
-          if (cursor) { cursor.delete(); cursor.continue() }
-        }
-      } catch { /* left for next time */ }
-      resolve(db)
-    }
-    req.onerror = () => resolve(null)
-    req.onblocked = () => resolve(null)
-  })
-  return dbPromise
-}
-
-async function storedTile(key) {
-  const db = await openStore()
-  if (!db) return undefined
-  return new Promise((resolve) => {
-    try {
-      const req = db.transaction(STORE).objectStore(STORE).get(key)
-      req.onsuccess = () => resolve(req.result ? req.result.rec : undefined)
-      req.onerror = () => resolve(undefined)
-    } catch { resolve(undefined) }
-  })
-}
-
-// Fire and forget: a tile that fails to store is only drawn again next time.
-async function storeTile(key, run, rec) {
-  const db = await openStore()
-  if (!db) return
-  try { db.transaction(STORE, 'readwrite').objectStore(STORE).put({ run, rec }, key) } catch { /* not kept */ }
 }
 
 function paint(tile, rec) {
@@ -280,6 +233,9 @@ export const fadeLayerIn = (layer) => fade(layer?.getContainer?.(), 0, 1)
 export const HrrrLayer = L.GridLayer.extend({
   ...zoomLevels(L.GridLayer),
   ...windowReach,
+  ...scrubFrames,
+  _kind: 'field',
+  _paint: paint,
 
   _updateOpacity: setLayerOpacity,
 
@@ -311,7 +267,7 @@ export const HrrrLayer = L.GridLayer.extend({
     const key = this._tileKey(coords, tile.width)
     const rec = heldGet(key)
     if (rec !== undefined) {
-      paint(tile, rec)
+      this._put(tile, coords, rec)
       // Leaflet only counts done() once createTile has returned.
       Promise.resolve().then(() => done(null, tile))
       return tile
@@ -347,19 +303,29 @@ export const HrrrLayer = L.GridLayer.extend({
   },
 
   _warmLevel(z, times) {
-    const { x: width, y: height } = this.getTileSize()
     const n = 2 ** z
-    this._warming ??= new Set()
-    for (const { x, y } of tilesInView(this, z, times)) {
-      const coords = { x: ((x % n) + n) % n, y, z }
-      const key = this._tileKey(coords, width)
-      if (held.has(key) || this._warming.has(key)) continue
-      this._warming.add(key)
+    for (const { x, y } of tilesInView(this, z, times)) this._warmTile({ x: ((x % n) + n) % n, y, z })
+  },
+
+  _picture(coords) {
+    return heldGet(this._tileKey(coords, this.getTileSize().x))
+  },
+
+  // Draws a tile into memory only. Works for a layer that isn't on the map too.
+  _warmTile(coords) {
+    const { x: width, y: height } = this.getTileSize()
+    const key = this._tileKey(coords, width)
+    if (held.has(key)) return undefined
+    this._warming ??= new Map()
+    let loading = this._warming.get(key)
+    if (!loading) {
       // Stands in for a tile: drawn, but on no canvas.
       const tile = { ahead: true, isConnected: true, width, height }
-      this._load(tile, coords, key).catch(() => { /* drawn when it's wanted */ })
+      loading = this._load(tile, coords, key).catch(() => { /* drawn when it's wanted */ })
         .finally(() => this._warming.delete(key))
+      this._warming.set(key, loading)
     }
+    return loading
   },
 
   // Everything a tile's ramp indices depend on (see "Finished tiles, kept").
@@ -368,10 +334,11 @@ export const HrrrLayer = L.GridLayer.extend({
   },
 
   async _load(tile, coords, key) {
-    const rec = await storedTile(key)
+    // The worker looks in the store itself.
+    const rec = getWorker() ? undefined : await storedTile(key)
     if (rec !== undefined) {
       heldSet(key, rec)
-      if (tile.isConnected && !tile.ahead) paint(tile, rec)
+      if (tile.isConnected && !tile.ahead) this._put(tile, coords, rec)
       return
     }
     await this._draw(tile, coords, key)
@@ -396,6 +363,7 @@ export const HrrrLayer = L.GridLayer.extend({
     const bw = Math.ceil(span) + 2 * m
     const bh = bw
 
+    const w = getWorker()
     const run = this.options.run
     const keep = (rec, complete) => {
       // A partial drawing only goes on a tile that has nothing yet. Over one
@@ -404,17 +372,16 @@ export const HrrrLayer = L.GridLayer.extend({
       // down), and painting it would wipe radar off the map: the hole would
       // grow with every retry instead of closing. Only a full drawing replaces.
       if (!tile.ahead && (complete || !tile._hrrrPainted)) {
-        paint(tile, rec)
+        this._put(tile, coords, rec)
         tile._hrrrPainted = true
       }
       if (!complete && tile.ahead) return
       if (!complete) { this._retry(tile, coords, key, attempt); return }
       heldSet(key, rec)
       // Only with a real run time, which is what clears it out later.
-      if (Number.isFinite(run)) storeTile(key, run, rec)
+      if (!w && Number.isFinite(run)) storeTile(key, run, rec)
     }
 
-    const w = getWorker()
     if (w) {
       const id = nextJob++
       tile._hrrrJob = id
@@ -429,7 +396,7 @@ export const HrrrLayer = L.GridLayer.extend({
       }
       try {
         const msg = await inWorker(w, {
-          type: 'render', id, layer: L.stamp(this),
+          type: 'render', id, layer: L.stamp(this), key, run,
           geom: { gx, gy, span, bx, by, bw, bh, kernel }, want: sources,
           W: tile.width, H: tile.height,
         })

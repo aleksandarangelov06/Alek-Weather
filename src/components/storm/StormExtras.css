@@ -1,0 +1,18 @@
+/* The nearest storm (StormNear.jsx). */
+.sc-near { display: flex; align-items: center; gap: 20px; }
+.sc-near svg { flex: none; width: 104px; height: 104px; }
+.sc-near p { margin-top: 3px; color: var(--text-secondary); }
+.sc-near-ring { fill: color-mix(in srgb, var(--text-primary) 5%, transparent); stroke: color-mix(in srgb, var(--text-primary) 24%, transparent); stroke-width: 1; }
+.sc-near-you { fill: var(--text-primary); }
+.sc-near-storm { fill: #ef8a3d; }
+
+/* A guess in four steps (RiskMeter.jsx). */
+.sc-risk { --level: #7fb2f0; margin-top: 12px; }
+.sc-risk[data-level="1"] { --level: #f2c14e; }
+.sc-risk[data-level="2"] { --level: #ef8a3d; }
+.sc-risk[data-level="3"] { --level: #e5484d; }
+.sc-risk p { color: var(--text-secondary); }
+.sc-risk .sc-risk-word { font-size: 17px; font-weight: 600; color: var(--text-primary); }
+.sc-risk-bar { display: flex; gap: 4px; margin: 8px 0 10px; }
+.sc-risk-bar i { flex: 1; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--text-primary) 14%, transparent); }
+.sc-risk-bar .on { background: var(--level); }

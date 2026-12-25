@@ -7,6 +7,7 @@ import './index.css'
 import App from './App.jsx'
 import { ErrorBoundary } from './components/ErrorBoundary.jsx'
 import { installPredictiveBack } from './utils/predictiveBack.js'
+import { watchOpeners } from './utils/growPage.js'
 import { IS_ANDROID_APP } from './utils/version.js'
 import { initialPlatformTheme } from './utils/platformTheme.js'
 import { loadWebShell } from './components/web/webShellChunk.js'
@@ -40,6 +41,7 @@ if (boot) {
 }
 
 installPredictiveBack()
+watchOpeners()
 
 if (IS_ANDROID_APP) {
   try {

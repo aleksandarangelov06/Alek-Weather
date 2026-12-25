@@ -7,8 +7,10 @@ import { searchSettings, settingsIndex } from '../utils/settingsSearch'
 import { pointAtSetting } from '../utils/pointAtSetting'
 import { colorsTemperatures } from '../utils/colorCoding'
 import { canChooseAppIcon } from '../utils/appIcons'
+import { setSchoolClosures, useSchoolClosures } from '../utils/schoolSetting'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { armPageTransition } from '../utils/pageTransition'
+import { useGrow } from '../hooks/useGrow'
 import { StudioMark } from './settings/StudioMark'
 import { InfoRow, SettingRow, SegmentedControl, Toggle } from './settings/controls'
 import {
@@ -16,15 +18,17 @@ import {
 } from './settings/sections'
 import {
   NotificationsView, DetailTilesView, ColorCodingView, ThemeView, UnitsView,
-  RadarSettingsView,
+  RadarSettingsView, IconStyleView,
 } from './settings/subViews'
 import { SettingsSearchField, SettingsResults } from './settings/SettingsSearch'
 import { SourcesView } from './settings/SourcesView'
+import { StormBackground } from './settings/StormView'
 import { WhatsNewView } from './settings/WhatsNewView'
 import { WebSettings } from './settings/WebSettings'
 import {
   themeViewProps, unitsViewProps, radarViewProps,
   isMobileDevice, radarSourceName, sourcesViewProps, SUB_VIEW_TITLES,
+  STORM_CENTER_OPTIONS, STORM_CENTER_DESC,
 } from './settings/settingsData'
 
 // Wide enough for the list of settings with the open one beside it.
@@ -46,7 +50,7 @@ function LinkRow({ label, value, current, onOpen }) {
 
 // `split`: the sub-page named by `current` is open beside this list, so its rows only link
 // there, without the controls that would show twice.
-function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onWhatsNewOpen, forecastSource, onEditLayout, platformTheme, haptics, onHapticsChange, installPrompt, onInstall, openTo, openToNote, openToOff, onOpenToChange, colorSettings, radarSource, radarOutsideUs, notifyEnabled, notifyPermission, detailTileOrder, detailTilesHidden, onSecret }) {
+function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, nowcastMode, onNowcastModeChange, stormCenter, onStormCenterChange, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onStormOpen, onWhatsNewOpen, forecastSource, platformTheme, haptics, onHapticsChange, installPrompt, onInstall, openTo, openToNote, openToOff, onOpenToChange, colorSettings, radarSource, radarOutsideUs, notifyEnabled, notifyPermission, detailTileOrder, detailTilesHidden, onSecret }) {
   return (
     <>
       <div className="settings-group-label">General</div>
@@ -135,8 +139,21 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
             ]}
           />
         </InfoRow>
-        {/* Closes Settings: the cards are moved on the forecast itself. */}
-        {onEditLayout && platformTheme !== 'web' && <LinkRow label="Forecast Layout" onOpen={onEditLayout} />}
+        {onStormOpen && (split ? (
+          <LinkRow label="Storm Center" value={STORM_CENTER_OPTIONS.find((o) => o.value === stormCenter)?.label} current={current === 'storm'} onOpen={onStormOpen} />
+        ) : (
+          <div className="settings-row settings-row--link" onClick={onStormOpen}>
+            <div className="settings-row-label">Storm Center</div>
+            <div className="settings-row-controls">
+              <div className="theme-seg-wrap" onClick={e => e.stopPropagation()}>
+                <SegmentedControl value={stormCenter} onChange={onStormCenterChange} options={STORM_CENTER_OPTIONS} />
+              </div>
+              <button className="theme-chevron-btn" onClick={(e) => { e.stopPropagation(); onStormOpen() }} aria-label="More Storm Center options">
+                <ChevronRight size={16} className="about-chevron" />
+              </button>
+            </div>
+          </div>
+        ))}
         {/* The Web style lays Details out as its own page, with no tiles to order. */}
         {onDetailTilesOpen && platformTheme !== 'web' && (
           <LinkRow
@@ -167,9 +184,35 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
   )
 }
 
+function StormView({ mode, onModeChange, location, animations }) {
+  const schools = useSchoolClosures()
+  return (
+    <>
+      <div className="card settings-card">
+        <InfoRow label="Show Storm Center" info={STORM_CENTER_DESC}>
+          <SegmentedControl value={mode} onChange={onModeChange} options={STORM_CENTER_OPTIONS} />
+        </InfoRow>
+        {mode !== 'off' && (
+          <InfoRow label="School Closures" info="Storm Center’s guess at whether schools will close.">
+            <Toggle id="toggle-schools" checked={schools} onChange={setSchoolClosures} />
+          </InfoRow>
+        )}
+      </div>
+      {mode !== 'off' && (
+        <>
+          <div className="settings-group-label">Background</div>
+          <div className="card settings-card">
+            <StormBackground location={location} animations={animations} />
+          </div>
+        </>
+      )}
+    </>
+  )
+}
+
 const onMainList = (subView) => !subView || subView === 'search'
 
-export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onWhatsNewOpen, onSearchOpen, onSubViewBack, ...bodyProps }) {
+export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onIconStyleOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onStormOpen, onWhatsNewOpen, onSearchOpen, onSubViewBack, ...bodyProps }) {
   const [peeking, setPeeking] = useState(false)
   useEffect(() => {
     if (!peeking) return
@@ -207,12 +250,14 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   if (subView !== prevSubView) {
     setPrevSubView(subView)
     // Searching happens on the main list itself: nothing slides.
-    if (!onMainList(prevSubView) || !onMainList(subView)) setNavDir(onMainList(subView) ? 'pop' : 'push')
+    const back = onMainList(subView) || (prevSubView === 'iconstyle' && subView === 'theme')
+    if (!onMainList(prevSubView) || !onMainList(subView)) setNavDir(back ? 'pop' : 'push')
   }
 
   const panelRef = useRef(null)
 
   useLayoutEffect(() => armPageTransition(panelRef.current), [])
+  useGrow(panelRef, !!closing, { open: !modal && !inline && !page })
 
   useEffect(() => {
     if (modal) panelRef.current?.focus()
@@ -253,23 +298,23 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
     coloring: bodyProps.colorSettings?.on,
     colorTemps: !!bodyProps.colorSettings && colorsTemperatures(bodyProps.colorSettings),
     sources: !!onSourcesOpen,
+    storm: !!onStormOpen,
+    stormOff: bodyProps.stormCenter === 'off',
     enhanced: bodyProps.radarEnhanced,
-    layout: !!bodyProps.onEditLayout && bodyProps.platformTheme !== 'web',
     tiles: !!onDetailTilesOpen && bodyProps.platformTheme !== 'web',
     updates: SHOW_UPDATE_SETTINGS,
     whatsNew: !!onWhatsNewOpen,
     help: !!bodyProps.onHelpOpen,
   })
   const pick = (entry) => {
-    if (entry.action === 'layout') { bodyProps.onEditLayout(); return }
     if (entry.action === 'help') { bodyProps.onHelpOpen(); return }
     picked.current = entry
     setPicks((n) => n + 1)
     // On a phone the main list is one step back; on a wide screen it's beside the search.
     if (entry.view === null) { if (!split) onSubViewBack(); return }
     const open = {
-      units: onUnitsOpen, theme: onThemeOpen, notifications: onNotificationsOpen, colorcoding: onColorCodingOpen,
-      sources: onSourcesOpen, radar: onRadarOpen, detailtiles: onDetailTilesOpen, whatsnew: onWhatsNewOpen,
+      units: onUnitsOpen, theme: onThemeOpen, iconstyle: onIconStyleOpen, notifications: onNotificationsOpen, colorcoding: onColorCodingOpen,
+      sources: onSourcesOpen, storm: onStormOpen, radar: onRadarOpen, detailtiles: onDetailTilesOpen, whatsnew: onWhatsNewOpen,
     }[entry.view]
     opener(entry.view, open)()
   }
@@ -292,13 +337,14 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
     <SettingsBody
       {...bodyProps}
       split={split}
-      current={split ? view : null}
+      current={!split ? null : view === 'iconstyle' ? 'theme' : view}
       onColorCodingOpen={opener('colorcoding', onColorCodingOpen)}
       onRadarOpen={opener('radar', onRadarOpen)}
       onUnitsOpen={opener('units', onUnitsOpen)}
       onThemeOpen={opener('theme', onThemeOpen)}
       onNotificationsOpen={opener('notifications', onNotificationsOpen)}
       onSourcesOpen={onSourcesOpen && opener('sources', onSourcesOpen)}
+      onStormOpen={onStormOpen && opener('storm', onStormOpen)}
       onWhatsNewOpen={onWhatsNewOpen && opener('whatsnew', onWhatsNewOpen)}
       onDetailTilesOpen={onDetailTilesOpen && opener('detailtiles', onDetailTilesOpen)}
     />
@@ -334,10 +380,14 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
     body = <WhatsNewView />
   } else if (view === 'sources') {
     body = <SourcesView {...sourcesViewProps(bodyProps)} />
+  } else if (view === 'storm') {
+    body = <StormView mode={bodyProps.stormCenter} onModeChange={bodyProps.onStormCenterChange} location={bodyProps.sourceLocation} animations={bodyProps.weatherAnimations} />
   } else if (view === 'colorcoding') {
     body = <ColorCodingView settings={bodyProps.colorSettings} onChange={bodyProps.onColorSettingChange} />
   } else if (view === 'theme') {
-    body = <ThemeView {...themeViewProps(bodyProps)} onPeekChange={setPeeking} />
+    body = <ThemeView {...themeViewProps(bodyProps)} onPeekChange={setPeeking} onIconStyleOpen={onIconStyleOpen && opener('iconstyle', onIconStyleOpen)} />
+  } else if (view === 'iconstyle') {
+    body = <IconStyleView {...themeViewProps(bodyProps)} />
   } else if (view === 'units') {
     body = <UnitsView {...unitsViewProps(bodyProps)} />
   } else if (view === 'radar') {
@@ -438,6 +488,12 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
       >
         {split && (
           <div className="settings-pane-head">
+            {/* Opened from Theme, so it goes back there. */}
+            {view === 'iconstyle' && (
+              <button className="header-icon-btn" onClick={() => setPane({ view: 'theme', dir: 'pop' })} aria-label="Back to Theme">
+                <ArrowLeft size={18} />
+              </button>
+            )}
             <h2 className="settings-pane-title">{SUB_VIEW_TITLES[view]}</h2>
           </div>
         )}

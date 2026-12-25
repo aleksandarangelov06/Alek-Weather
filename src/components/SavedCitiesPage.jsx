@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { ArrowLeft, Bookmark, Clock, House } from 'lucide-react'
 import { sameCity, placeRegion } from '../utils/location'
 import { armPageTransition } from '../utils/pageTransition'
+import { useGrow } from '../hooks/useGrow'
 import { PlaceRow, PlaceSection } from './PlaceRows'
 
 export function SavedCitiesPage({ cities, onSelect, onRemove, onBack, currentLocation, closing, recents = [], onRemoveRecent, home, onRemoveHome }) {
@@ -14,6 +15,7 @@ export function SavedCitiesPage({ cities, onSelect, onRemove, onBack, currentLoc
   // The open transition waits out the mount frame, as settings' does.
   const pageRef = useRef(null)
   useLayoutEffect(() => armPageTransition(pageRef.current), [])
+  useGrow(pageRef, closing)
 
   return (
     <div ref={pageRef} className={`settings-page saved-cities-page${closing ? ' closing' : ''}`}>

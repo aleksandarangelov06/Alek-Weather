@@ -1,12 +1,12 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { ClimateView } from './ClimateView'
 import { PieceIcon } from './ClothingPieces'
 import { afterSunset, buildBriefing, outfitPieces, outfitPlan, OUTFIT_SHORT, PIECE_LABELS, warmerDressed } from '../utils/briefing'
-import { FillFade, HourChart, WeekChart } from './ChipCharts'
-import { barTicks, chipLead, chipRows, chipWeek, dayParts, topNear } from '../utils/chipDetail'
-import { smoothPath, useBox, useMeasure } from './web/chartUtils'
+import { HourAxis, HourChart, HourLine, WeekChart } from './ChipCharts'
+import { barTicks, chipLead, chipRows, chipWeek, extremes, levelRows } from '../utils/chipDetail'
+import { useMeasure } from './web/chartUtils'
 import { hourLabel } from './web/webData'
-import { tempInk, toTemp } from '../utils/weatherCodes'
+import { tempInk, tempOnInk, toTemp } from '../utils/weatherCodes'
 import { formatPrecip, formatVisibility, formatWind, snowText, unitSuffix, unitText } from '../utils/units'
 import './ChipDetails.css'
 
@@ -48,79 +48,60 @@ function blockLabel(s, px) {
   return { icons: px >= 26 ? [icon] : [], text: null }
 }
 
-const CHART_LEAST = 158
-const CURVE_TOP = 34    // room for the temperatures over the curve
-const CURVE_FOOT = 76   // and for the clothes under it
+const WEAR_H = 118
+const WEAR_TOP = 28     // room for the highest temperature
+const WEAR_FOOT = 28    // and the lowest
 const MIN_SPAN = 15     // °F, so a steady day draws as a steady line
+const BLOCK_GAP = 4
 
-// The day as a chart: how it feels, hour by hour, over a block for each change of clothes.
+// The day as a chart: how it feels, hour by hour, over a flat block for each change of clothes.
 function WearChart({ plan, deg, ink, mono }) {
   const [ref, width] = useMeasure()
-  const [chartRef, { height }] = useBox()
-  const H = Math.max(CHART_LEAST, height)
-  const clipId = `wear-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const { stretches, hours, end, lo, hi } = plan
   const n = hours.length
   const x = (i) => (i / n) * width
   const span = Math.max(hi - lo, MIN_SPAN)
-  const y = (f) => CURVE_TOP + (((lo + hi + span) / 2 - f) / span) * (H - CURVE_FOOT - CURVE_TOP)
-  const pts = [...hours, end].map((h, i) => [x(i), y(h.feels)])
-  const line = smoothPath(pts)
+  const y = (f) => WEAR_TOP + (((lo + hi + span) / 2 - f) / span) * (WEAR_H - WEAR_FOOT - WEAR_TOP)
   const ticks = barTicks(plan)
-  const parts = dayParts(hours)
   const nameOf = (h) => (h.now ? 'Now' : hourLabel(h.time))
-  const side = (at) => (at === 0 ? 'start' : at === 100 ? 'end' : 'middle')
-  const blocks = stretches.map(s => ({ ...s, x: x(hours.findIndex(h => h.time === s.start)), w: x(s.count) }))
+  const blocks = stretches.map((s) => ({ ...s, from: hours.findIndex(h => h.time === s.start), w: x(s.count) }))
+  const { high, low } = extremes(hours.map(h => ({ value: h.feels })))
+  const mark = (i, under) => ({ key: under ? 'low' : 'high', x: x(i), y: y(hours[i].feels), text: deg(hours[i].feels), under })
 
   return (
     <div className="wear-chart-wrap" ref={ref}>
       {width > 0 && (
         <>
-          <div className="wear-parts" aria-hidden="true">
-            {parts.map(p => (
-              <span key={p.name} style={{ width: x(p.end - p.start) }}>{x(p.end - p.start) >= 62 ? p.name : ''}</span>
-            ))}
-          </div>
-          <div className="wear-chart" ref={chartRef}>
-            <svg
-              width={width} height={H} role="img"
-              aria-label={`How it feels by hour: ${ticks.map(t => `${deg(t.feels)} at ${nameOf(t)}`).join(', ')}`}
-            >
-              <defs><clipPath id={clipId}><path d={`${line} L ${width} ${H} L 0 ${H} Z`} /></clipPath><FillFade id={clipId} width={width} height={H} /></defs>
-              <g clipPath={`url(#${clipId})`} mask={`url(#${clipId}-fade)`}>
-                {blocks.map((b, i) => (
-                  <rect
-                    key={b.start} className={`wear-block-fill${mono ? ' wear-block-fill--plain' : ''}`} style={ink((b.lo + b.hi) / 2)}
-                    x={b.x + (i ? 1 : 0)} y="0" height={H}
-                    width={Math.max(0, b.w - (i ? 1 : 0) - (i < blocks.length - 1 ? 1 : 0))}
-                  />
-                ))}
-              </g>
-              {parts.slice(1).map(p => <line key={p.name} className="wear-part-line" x1={x(p.start)} x2={x(p.start)} y1="0" y2={H} />)}
-              <path className="wear-curve" d={line} />
-              {ticks.map(t => {
-                const px = (t.at / 100) * width
-                return <text key={t.at} className="wear-temp" x={px} y={topNear(pts, px) - 11} textAnchor={side(t.at)}>{deg(t.feels)}</text>
-              })}
-            </svg>
+          <svg
+            className="chip-plot" width={width} height={WEAR_H} role="img"
+            aria-label={`How it feels by hour: ${ticks.map(t => `${deg(t.feels)} at ${nameOf(t)}`).join(', ')}`}
+          >
+            <HourLine
+              pts={[...hours, end].map((h, i) => [x(i), y(h.feels)])}
+              runs={blocks.map(b => ({ start: b.from, count: b.count, color: mono ? null : tempInk((b.lo + b.hi) / 2) }))}
+              x={x} width={width} height={WEAR_H}
+              marks={deg(lo) === deg(hi) ? [mark(high)] : [mark(high), mark(low, true)]}
+            />
+          </svg>
+          {/* One block is what's drawn large above the chart. */}
+          {blocks.length > 1 && (
             <div className="wear-blocks" aria-hidden="true">
-              {blocks.map(b => {
-                // One block is what's drawn large above the chart.
-                const { icons, text } = blocks.length === 1 ? { icons: [], text: null } : blockLabel(b, b.w)
+              {blocks.map((b, i) => {
+                const gap = i < blocks.length - 1 ? BLOCK_GAP : 0
+                const { icons, text } = blockLabel(b, b.w - gap)
                 return (
-                  <div key={b.start} className="wear-block" style={{ width: b.w }}>
-                    {icons.map(id => <PieceIcon key={id} id={id} size={24} />)}
+                  <div
+                    key={b.start} className={`wear-block${mono ? ' wear-block--plain' : ''}`}
+                    style={{ width: b.w - gap, marginRight: gap, ...ink((b.lo + b.hi) / 2), '--wear-on': tempOnInk((b.lo + b.hi) / 2) }}
+                  >
+                    {icons.map(id => <PieceIcon key={id} id={id} size={22} />)}
                     {text && <span>{text}</span>}
                   </div>
                 )
               })}
             </div>
-          </div>
-          <div className="wear-hours" aria-hidden="true">
-            {ticks.map(t => (
-              <span key={t.at} className={`wear-hour wear-hour--${side(t.at)}`} style={{ left: `${t.at}%` }}>{nameOf(t)}</span>
-            ))}
-          </div>
+          )}
+          <HourAxis ticks={ticks} />
         </>
       )}
     </div>
@@ -178,7 +159,7 @@ function WearPage({ snap, unit, mono }) {
           </button>
         ))}
       </div>
-      <section className="chart-fill">
+      <section>
         <p className="wear-lead">{wearSentence(plan.stretches, whole)}</p>
         <p className="wear-note">
           {colder && `${live && plan.hours[0].feels <= outfit.feels ? `It feels like ${deg(outfit.feels)} now` : `It drops to ${deg(outfit.feels)} ${over}`}, so start with ${lowerFirst(listed(base))}. `}
@@ -225,11 +206,12 @@ export function ChipDetails({ snap, unit, units, mono = false }) {
     rain:  { title: 'Chance of rain', max: 100, format: pct, formatSub: (v) => formatPrecip(v, units), amounts: 'Rain each hour' },
     snow:  { title: 'Chance of snow', max: 100, format: pct, formatSub: (v) => snowText(v, units), amounts: 'Snow each hour' },
     wind:  { title: `Wind gusts (${unitSuffix('wind', units)})`, format: (v) => formatWind(v, units), short: (v) => unitText('wind', v, units) },
-    fog:   { title: `Visibility (${unitSuffix('visibility', units)})`, max: 16093, format: (v) => formatVisibility(v, units), short: (v) => unitText('visibility', v, units) },
+    fog:   { title: `Visibility (${unitSuffix('visibility', units)})`, max: 16093, worst: 'low', format: (v) => formatVisibility(v, units), short: (v) => unitText('visibility', v, units) },
     uv:    { title: 'UV index', max: 11, format: (v) => String(Math.round(v)) },
     air:   { title: 'Air quality index', format: (v) => String(Math.round(v)) },
   }
-  const { metric, rows, end } = chipRows(snap)
+  const { metric, rows: hours, end } = chipRows(snap)
+  const rows = kind === 'hazard' && !mono ? levelRows(item.id, hours) : hours
   const week = chipWeek(snap)
   const weekLooks = {
     high: { title: 'Highs this week', line: true, format: deg },
@@ -249,7 +231,6 @@ export function ChipDetails({ snap, unit, units, mono = false }) {
       {week && <WeekChart {...weekLooks[week.metric]} rows={week.rows} color={color} />}
       <HourChart
         {...looks[metric]} rows={rows} end={end} color={color} day={live ? 'Today' : 'Tomorrow'}
-        name={kind === 'hazard' ? item.label : null} Icon={snap.Icon}
       />
     </>
   )

@@ -3,7 +3,7 @@ import { searchSettings, settingsIndex, webSettingsIndex } from './settingsSearc
 
 const ALL = {
   app: true, notifying: true, nearby: true, tilt: true, effects: true, style: 'default', appIcon: true,
-  coloring: true, colorTemps: true, sources: true, enhanced: true, layout: true, tiles: true,
+  coloring: true, colorTemps: true, sources: true, storm: true, enhanced: true, tiles: true,
   updates: true, whatsNew: true, help: true,
 }
 const find = (query, on = ALL) => searchSettings(settingsIndex(on), query)

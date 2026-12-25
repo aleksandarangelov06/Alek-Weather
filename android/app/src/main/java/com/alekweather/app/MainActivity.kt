@@ -74,6 +74,9 @@ class MainActivity : AppCompatActivity() {
     /** Whether the page's status and navigation bar colors are light, as it last reported. */
     private var pageBars: Pair<Boolean?, Boolean?>? = null
 
+    /** A page is open over the forecast, as the page last reported (see [BackBridge]). */
+    private var pageOpen = false
+
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackStarted(backEvent: BackEventCompat) {
             val edge = if (backEvent.swipeEdge == BackEventCompat.EDGE_LEFT) "left" else "right"
@@ -91,7 +94,31 @@ class MainActivity : AppCompatActivity() {
 
         override fun handleOnBackPressed() {
             emitBack("""{"type":"commit"}""")
-            if (web.canGoBack()) web.goBack() else finish()
+            when {
+                // The page's own step back also reaches entries the WebView's skips.
+                pageOpen -> web.evaluateJavascript("history.back()", null)
+                web.canGoBack() -> web.goBack()
+                else -> finish()
+            }
+        }
+    }
+
+    private fun updateBack() {
+        backCallback.isEnabled = pageOpen || web.canGoBack()
+    }
+
+    /**
+     * Whether Back has a page to close. canGoBack alone leaves out history entries made without
+     * a touch, like an alert opened from a widget or notification.
+     */
+    inner class BackBridge {
+        @JavascriptInterface
+        fun setPageOpen(open: Boolean) {
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                pageOpen = open
+                updateBack()
+            }
         }
     }
 
@@ -215,6 +242,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         web.addJavascriptInterface(BarsBridge(), "AndroidBars")
+        web.addJavascriptInterface(BackBridge(), "AndroidBack")
         // The Play build has no updater; the page hides its update UI when this is missing.
         if (BuildConfig.SELF_UPDATE) web.addJavascriptInterface(Updater(), "AndroidUpdate")
         web.addJavascriptInterface(NotifyBridge(), "AndroidNotify")
@@ -275,7 +303,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                backCallback.isEnabled = view.canGoBack()
+                updateBack()
             }
         }
 
@@ -308,7 +336,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             web.loadUrl(START_URL)
         }
-        backCallback.isEnabled = web.canGoBack()
+        updateBack()
     }
 
     /** The page is about to be drawn for the first time: notes when that's over. */

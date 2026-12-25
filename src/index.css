@@ -269,7 +269,7 @@ body {
   color: var(--text-primary, #1a1a2e);
 }
 /* The alert map's area is dark in either theme. */
-.alert-map-wrap .chunk-error {
+.alert-map-overlay .chunk-error {
   --text-primary: #fff;
 }
 .chunk-error-actions {

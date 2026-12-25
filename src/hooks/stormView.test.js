@@ -28,6 +28,12 @@ describe('the web Storm Center opening by itself', () => {
     expect(show(closed, here(storm('live', 3)))).toBe(true)
   })
 
+  it('stays open with no storm when it is always there', () => {
+    const open = { key: 'here', rank: 0, level: 0, open: true }
+    expect(settleStormChoice(open, { ...here(null), always: true })).toBe(open)
+    expect(show(open, { ...here(null), always: true })).toBe(true)
+  })
+
   it('forgets being open once the storm is gone', () => {
     expect(settleStormChoice({ key: 'here', rank: 1, level: 1, open: true }, here(null))).toBe(null)
   })

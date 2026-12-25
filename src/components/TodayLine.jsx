@@ -6,11 +6,11 @@ import { hourlyAsNow } from '../utils/weatherCodes'
 import { todayWindow, dayHazards } from '../utils/todayOutlook'
 import { buildBriefing, placeNow } from '../utils/briefing'
 import { useCoverHistory } from '../utils/detailCover'
+import { PAGE_OUT_MS } from '../utils/growPage'
 
 // A hazard's icon sits in a spot colored by how bad it is, on the Details tiles' own scale (22-redesign.css).
 const LEVEL_LOOK = { severe: 'severe', warning: 'moderate' }
 const HAZARDS_MAX = 2
-const PAGE_OUT_MS = 400
 
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : '')
 

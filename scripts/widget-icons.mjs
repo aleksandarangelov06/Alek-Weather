@@ -51,7 +51,8 @@ for (const m of text.matchAll(re)) {
 // stormStrong: the storm cloud plus WeatherIcon's second bolt.
 const bolt = fs.readFileSync(BOLT, 'utf8').match(/const STORM_BOLT = '([^']+)'/)?.[1]
 if (!bolt || !svgs.storm) throw new Error('storm glyph or STORM_BOLT not found')
-svgs.stormStrong = svgs.storm +
+// Its drops are bigger, as in 05-current.css.
+svgs.stormStrong = svgs.storm.replaceAll('scale(1.08)', 'scale(1.23)') +
   '<g transform="translate(-5.4 4.4) scale(0.82)"><defs><linearGradient id="u-bolt2" x1="16.0347" y1="12.6133" x2="16.0347" y2="25.8114" gradientUnits="userSpaceOnUse">' +
   '<stop offset="0.3542" stop-color="#FF9B49"/><stop offset="1" stop-color="#FF4E4B"/></linearGradient></defs>' +
   `<path d="${bolt}" fill="url(#u-bolt2)"/></g>`

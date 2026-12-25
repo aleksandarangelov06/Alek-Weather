@@ -15,12 +15,12 @@ export function getAQIInfo(aqi) {
 }
 
 export function getWindInfo(speed) {
-  if (speed < 5)  return { color: 'var(--cond-green)',  size: 13 }
-  if (speed < 15) return { color: 'var(--cond-lime)',   size: 15 }
-  if (speed < 25) return { color: 'var(--cond-yellow)', size: 17 }
-  if (speed < 35) return { color: 'var(--cond-orange)', size: 19 }
-  if (speed < 45) return { color: 'var(--cond-red)',    size: 21 }
-  return               { color: 'var(--cond-purple)',   size: 23 }
+  if (speed < 5)  return { color: 'var(--cond-green)',  size: 13, label: 'Calm' }
+  if (speed < 15) return { color: 'var(--cond-lime)',   size: 15, label: 'Light' }
+  if (speed < 25) return { color: 'var(--cond-yellow)', size: 17, label: 'Breezy' }
+  if (speed < 35) return { color: 'var(--cond-orange)', size: 19, label: 'Windy' }
+  if (speed < 45) return { color: 'var(--cond-red)',    size: 21, label: 'Strong' }
+  return               { color: 'var(--cond-purple)',   size: 23, label: 'Very strong' }
 }
 
 /** Dew point (°F) from the air temperature (°F) and relative humidity, by the Magnus formula. */

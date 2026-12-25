@@ -171,7 +171,11 @@ object SettledForecast {
     /** The code whose icon stands for a whole day: plain rain adding up to a lot gets the heavy
         cloud. A port of getDayInfo in weatherCodes.js. */
     fun dayIconCode(code: Int, inches: Double?): Int =
-        if (isRain(code) && tier(code) < 3 && inches != null && inches >= WET_DAY) 65 else code
+        if (!isRain(code) || tier(code) >= 3 || inches == null || inches < WET_DAY) code
+        else if (tier(code) < 2) STEADY_RAIN else 65
+
+    /** Not a forecast code: light rain that adds up over a day, many small drops. For icons only. */
+    const val STEADY_RAIN = 60
 
     private const val WET_DAY = 0.39
 

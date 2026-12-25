@@ -130,6 +130,16 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             NotifyStore(applicationContext).notifyPlaceName?.let { put("name", it) }
         }
 
+    /** The alert for its notification to carry, so a tap can show it at once; no outline if that's a long one. */
+    private fun carried(alert: JSONObject): JSONObject {
+        val outline = alert.optJSONObject("geometry")?.takeIf { it.toString().length <= MAX_OUTLINE_CHARS }
+        return JSONObject()
+            .put("type", "Feature")
+            .put("id", alert.optString("id"))
+            .put("properties", alert.optJSONObject("properties") ?: JSONObject())
+            .put("geometry", outline ?: JSONObject.NULL)
+    }
+
     private fun checkAlerts(store: NotifyStore, lat: Double, lon: Double) {
         val point = "%.4f,%.4f".format(Locale.US, lat, lon)
         // status=actual leaves out NWS test and exercise messages.
@@ -237,7 +247,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
                 event,
                 body,
                 alertIcon(event),
-                open = openTarget("alert", lat, lon).put("id", id).put("event", event),
+                open = openTarget("alert", lat, lon).put("id", id).put("event", event).put("alert", carried(alert)),
                 endsAt = endsAt,
                 silent = !news,
                 place = store.notifyPlaceName,
@@ -846,6 +856,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         private const val AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
         private const val FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
         private const val MM_PER_INCH = 25.4
+        private const val MAX_OUTLINE_CHARS = 40_000
         /** Prefix that turns a CAP identifier into the id the alerts feed uses. */
         private const val NOAA_ALERTS_BASE = "https://api.weather.gov/alerts/"
         internal const val NWS_USER_AGENT =

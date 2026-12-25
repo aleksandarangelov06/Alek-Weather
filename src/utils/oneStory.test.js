@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PrecipTotals } from '../components/PrecipTotals'
 import { buildBriefing } from './briefing'
-import { rainSoon } from './rainSoon'
+import { rainEnds, rainSoon } from './rainSoon'
 import { stormBrief } from './stormBrief'
 import { stormCardWords } from './stormCardWords'
 import { stormCenterState } from './stormCenter'
@@ -80,5 +80,31 @@ describe('one storm, one story', () => {
   it('leaves an ordinary thunderstorm days away out of the Storm Center', () => {
     const calm = { ...hourly, weather_code: row({ 80: 95, 81: 95 }, 3), precipitation_probability: row({ 80: 60, 81: 60 }, 0), snowfall: row({}, 0) }
     expect(stormCenterState({ weather: { ...weather, hourly: calm }, alerts: [], liveCode: 3, start: START })).toBeNull()
+  })
+})
+
+describe('snow about to end', () => {
+  // Bel Air, Maryland, 3:45 AM on December 25, 2026: the hours had it until 5, the quarter hours until 4.
+  const night = (codes, pops) => {
+    const h = {
+      time: Array.from({ length: 24 }, (_, i) => `2026-12-25T${String(i).padStart(2, '0')}:00`),
+      weather_code: Array.from({ length: 24 }, (_, i) => codes[i] ?? 3),
+      precipitation_probability: Array.from({ length: 24 }, (_, i) => pops[i] ?? 0),
+      temperature_2m: Array(24).fill(35), apparent_temperature: Array(24).fill(28),
+    }
+    const now = { time: '2026-12-25T03:45', temperature_2m: 36, weather_code: 71 }
+    const time = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2026, 11, 25, 3, 45 + i * 15)).toISOString().slice(0, 16))
+    const w = { hourly: h, current: now, minutely_15: { time, precipitation: Array(12).fill(0) } }
+    const said = buildBriefing({ hourly: h, current: now, todayStr: '2026-12-25', nowHour: 3, day: 'today', liveCode: 71, wetEnds: rainEnds(w, 71) })
+    return [plain(said.headline), rainSoon({ minutely: w.minutely_15, hourly: h, current: now, liveCode: 71 }).sentence]
+  }
+  it('ends at the same time in the headline and on the rain card', () => {
+    const [head, card] = night({ 3: 71, 4: 71 }, { 3: 80, 4: 70, 5: 37 })
+    expect(card).toBe('Snow now, ending around 4 AM.')
+    expect(head).toMatch(/^Snow until 4 AM/)
+  })
+  it('keeps to the hours when they have more later', () => {
+    const [head] = night({ 3: 71, 4: 71, 8: 71, 9: 71 }, { 3: 80, 4: 70, 8: 70, 9: 70 })
+    expect(head).toMatch(/until 10 AM/)
   })
 })

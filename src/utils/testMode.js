@@ -2,6 +2,7 @@
 // storms laid over the real forecast, so every sky and Storm Center scene can be looked at
 // on any day. Nothing here is saved, and the real forecast is left untouched.
 import { currentHourIndex } from '../components/web/webData'
+import { STORM_BACKGROUNDS } from './stormBackground'
 import { precipTier } from './weatherCodes'
 
 const HOUR_MS = 3600000
@@ -59,14 +60,7 @@ export const TEST_STORMS = [
 ]
 
 // The country the Storm Center's scene is set in, in place of the location's own.
-export const TEST_SCENERY = [
-  { id: 'city',       label: 'City',            place: { kind: 'city' } },
-  { id: 'peaks',      label: 'Mountain city',   place: { kind: 'city', peaks: true } },
-  { id: 'coast',      label: 'Tropical coast',  place: { kind: 'coast', palms: true } },
-  { id: 'lighthouse', label: 'Lighthouse',      place: { kind: 'coast' } },
-  { id: 'mountains',  label: 'Mountains',       place: { kind: 'mountains', peaks: true } },
-  { id: 'wind',       label: 'Wind farm',       place: { kind: 'wind' } },
-]
+export const TEST_SCENERY = STORM_BACKGROUNDS
 
 // 1 by day, 0 by night, for the Storm Center's light.
 const DAYLIGHT = { day: 1, dusk: 0.5, night: 0 }

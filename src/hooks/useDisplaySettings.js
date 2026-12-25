@@ -17,6 +17,7 @@ const THEME_KEY = 'alek-weather-theme'
 const MATERIAL_COLOR_KEY = 'alek-weather-material-color' // seed hex for the Material You palette
 const CARD_TRANSPARENCY_KEY = 'alek-weather-card-transparency' // 0–90, percent of card fill removed
 const NOWCAST_MODE_KEY = 'alek-weather-nowcast-mode'
+const STORM_MODE_KEY = 'alek-weather-storm-center-mode'
 const COLOR_CODING_KEY = 'alek-weather-color-coding'
 const ICON_MOTION_KEY = 'alek-weather-icon-motion'
 const WEB_HOME_KEY = 'alek-weather-web-home' // the Web style's Home: 'forecast' | 'map'
@@ -39,6 +40,8 @@ export function useDisplaySettings() {
     return Number.isFinite(saved) ? Math.min(MAX_CARD_TRANSPARENCY, Math.max(0, saved)) : 0
   })
   const [nowcastMode, changeNowcastMode] = usePersistentSetting(NOWCAST_MODE_KEY, orDefault('auto'))
+  // 'on', 'off', or 'auto': only while a storm is on or near.
+  const [stormCenter, changeStormCenter] = usePersistentSetting(STORM_MODE_KEY, (raw) => (raw === 'on' || raw === 'off' ? raw : 'auto'))
   const [webHome, changeWebHome] = usePersistentSetting(WEB_HOME_KEY, (raw) => (raw === 'map' ? 'map' : 'forecast'))
   const [weatherAnimations, changeWeatherAnimations] = usePersistentSetting('alek-weather-animations', onByDefault)
   const [gyroscope, storeGyroscope] = usePersistentSetting('alek-weather-gyroscope', onByDefault)
@@ -95,6 +98,7 @@ export function useDisplaySettings() {
     materialColor, changeMaterialColor,
     cardTransparency, changeCardTransparency,
     nowcastMode, changeNowcastMode,
+    stormCenter, changeStormCenter,
     webHome, changeWebHome,
     weatherAnimations, changeWeatherAnimations,
     gyroscope, changeGyroscope,

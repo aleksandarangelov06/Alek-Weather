@@ -341,7 +341,7 @@
 .li-fine  { stroke-width: 1.5; }
 .li-lit   { fill: #fff; }
 .weather-icon-line {
-  --wi-drop: li-drop; /* the cloud is see-through, so drops start under it, not behind it */
+  --wi-rise: -4.8px; /* the cloud is see-through, so drops start under it, not behind it */
   --wi-flake: li-flake;
   --wi-snow: 3s;
   --wi-from: -3.4px;
@@ -355,6 +355,10 @@
 .weather-icon-line .li-snow  { color: var(--li-snow); }
 .weather-icon-line .li-bolt  { color: var(--li-storm); }
 .weather-icon-line .li-therm { color: var(--li-therm); }
+/* The Christmas hat is drawn at half scale and covers the outline it sits on. */
+.weather-icon-line :is(.li-hat, .li-hat-fur) { stroke-width: 3.6; fill-opacity: 1; }
+.weather-icon-line .li-hat { color: #e8455a; }
+.weather-icon-line .li-hat-fur { fill: #fff; color: #c9d3e6; }
 
 .app.sky-active .current-icon .weather-icon-line {
   filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.22));
@@ -434,12 +438,6 @@
 }
 
 @keyframes li-shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@keyframes li-drop {
-  0%   { transform: translateY(-3.4px); opacity: 0; animation-timing-function: cubic-bezier(0.35, 0.15, 0.8, 0.65); }
-  18%  { opacity: 1; }
-  80%  { opacity: 1; }
-  100% { transform: translateY(2.6px); opacity: 0; }
-}
 @keyframes li-flake {
   0%   { transform: translateY(-2.4px); opacity: 0; }
   20%  { opacity: 1; }
@@ -460,15 +458,94 @@
 .settings-card .icon-set-preview + :is(.ws-row, .settings-row) { border-top: 1px solid var(--border); }
 .icon-set-preview-cell { display: flex; align-items: center; justify-content: center; }
 
+/* Settings > Theme > Icon Style: every icon, by name. */
+.icon-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 8px;
+  padding: 22px 12px 24px;
+  border-top: 1px solid var(--border);
+}
+.icon-gallery-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+.icon-gallery .icon-set-preview-cell {
+  font-size: 64px;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
 /* Rain drops out from behind the cloud, solid and one size, gaining speed all the way down. */
+/* A raindrop swells out from under the cloud, stretches as it picks up speed, and lands clear of
+   it, melting down into a small pool (wi-pool). It scales from its foot, where the pool is. */
 @keyframes wi-drop {
-  0%   { transform: translateY(-11px); opacity: 0; animation-timing-function: cubic-bezier(0.35, 0.15, 0.8, 0.65); }
-  8%   { opacity: 1; }
-  84%  { opacity: 1; }
-  100% { transform: translateY(2.5px); opacity: 0; }
+  0%   { transform: translateY(var(--wi-rise, -7.4px)) scale(0.3); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.7); }
+  22%  { transform: translateY(calc(var(--wi-rise, -7.4px) * 0.7)) scale(0.94, 0.98); animation-timing-function: cubic-bezier(0.4, 0.3, 0.8, 0.75); }
+  64%  { transform: translateY(3.6px) scale(0.86, 1.12); animation-timing-function: cubic-bezier(0.2, 0.5, 0.6, 1); }
+  72%  { opacity: 1; }
+  82%, 100% { transform: translateY(3.6px) scale(0.78, 0.14); opacity: 0; }
+}
+/* The pool is a faint trace of where it landed, gone soon after. Its 0% is the drop's 62%. */
+@keyframes wi-pool {
+  0%   { transform: translateY(3.6px) scale(0.35, 0.6); opacity: 0; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  14%  { opacity: 0.6; animation-timing-function: ease-in-out; }
+  48%, 100% { transform: translateY(3.6px) scale(1.15, 0.85); opacity: 0; }
+}
+/* A few droplets hop off as it lands. Its 0% is the drop's 64%. */
+@keyframes wi-splash {
+  0%   { transform: translateY(3.8px) scale(0.3, 0.7); opacity: 0; animation-timing-function: cubic-bezier(0.15, 0.7, 0.5, 1); }
+  5%   { opacity: 0.9; }
+  22%  { transform: translateY(1.2px) scale(0.92, 1); animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.7); }
+  28%  { opacity: 0.9; }
+  48%, 100% { transform: translateY(3.8px) scale(1.15, 0.8); opacity: 0; }
+}
+/* No two splashes in a row are the same: each drop goes through these twelve, one a fall. */
+@keyframes wi-splash-vary {
+  0% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0"); }
+  8.3333% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-3.55 2a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0M-0.05 0.2a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0M1.8 2.4a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0"); }
+  16.6667% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-2.75 0.9a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0"); }
+  25% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M0.9 0.1a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.2 1.4a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M3 2.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0"); }
+  33.3333% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-3.45 1.9a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0M-2.1 0.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M0.75 0.2a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0M2.5 1.8a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"); }
+  41.6667% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-3.8 2.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.6 2.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0"); }
+  50% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-0.5 -0.9a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0M-2.85 2.1a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0"); }
+  58.3333% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-3.8 1.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M-2.65 -0.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0"); }
+  66.6667% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-2.75 1.2a0.35 0.35 0 1 0 0.7 0a0.35 0.35 0 1 0 -0.7 0M-1.2 0.1a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0M0.65 0.8a0.35 0.35 0 1 0 0.7 0a0.35 0.35 0 1 0 -0.7 0M2 1.9a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0M2.9 0.7a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0"); }
+  75% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M1.2 0.4a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0"); }
+  83.3333% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-3.25 0.6a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0M1.2 2.2a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0"); }
+  91.6667% { --wi-droplets: path("M-4 3.1h0M4 3.1h0M-1.55 -0.4a0.45 0.45 0 1 0 0.9 0a0.45 0.45 0 1 0 -0.9 0M1.05 0.9a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0M-3.6 2.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0"); }
+}
+.wi-part--splashes path { d: var(--wi-droplets); }
+.wi-mote:nth-child(1) { --wi-turn: 0; }
+.wi-mote:nth-child(2) { --wi-turn: 7; }
+.wi-mote:nth-child(3) { --wi-turn: 3; }
+.wi-mote:nth-child(4) { --wi-turn: 10; }
+.wi-mote:nth-child(5) { --wi-turn: 5; }
+.wi-mote:nth-child(6) { --wi-turn: 1; }
+.wi-mote:nth-child(7) { --wi-turn: 8; }
+/* No two falls in a row are alike: each drop or flake shifts sideways, lands a little sooner or
+   later, and is a little bigger or smaller. A set round of eleven rather than chance, so they
+   never bunch up; with the twelve splashes it takes 132 falls to repeat. */
+@keyframes wi-stray {
+  0% { translate: 0px 0px; scale: calc(var(--wi-size, 1) * 1); }
+  9.0909% { translate: 0.9px -0.7px; scale: calc(var(--wi-size, 1) * 0.9); }
+  18.1818% { translate: -0.6px 0.5px; scale: calc(var(--wi-size, 1) * 1.1); }
+  27.2727% { translate: 0.4px 0.9px; scale: calc(var(--wi-size, 1) * 0.94); }
+  36.3636% { translate: -1px -0.3px; scale: calc(var(--wi-size, 1) * 1.04); }
+  45.4545% { translate: 0.7px 0.3px; scale: calc(var(--wi-size, 1) * 1.12); }
+  54.5455% { translate: -0.3px -0.9px; scale: calc(var(--wi-size, 1) * 0.88); }
+  63.6364% { translate: 1.1px 0.1px; scale: calc(var(--wi-size, 1) * 0.97); }
+  72.7273% { translate: -0.8px 0.8px; scale: calc(var(--wi-size, 1) * 1.08); }
+  81.8182% { translate: 0.2px -0.5px; scale: calc(var(--wi-size, 1) * 1.02); }
+  90.9091% { translate: -1.1px 0.4px; scale: calc(var(--wi-size, 1) * 0.92); }
 }
 @keyframes wi-flake {
-  0%   { transform: translateY(-9px); opacity: 0; }
+  0%   { transform: translateY(var(--wi-flake-from, -9px)); opacity: 0; }
   22%  { opacity: 1; }
   78%  { opacity: 1; }
   100% { transform: translateY(1.8px); opacity: 0; }
@@ -580,12 +657,24 @@
 .wi-mote:nth-child(3)  { --wi-mote-lag: 0.68; }
 .wi-mote:nth-child(4)  { --wi-mote-lag: 0.19; }
 /* Drops share one speed and take turns, evenly spaced, so they never bunch up. */
-.wi-part--drops .wi-mote:nth-child(2) { --wi-mote-lag: 0.62; }
-.wi-part--drops .wi-mote:nth-child(3) { --wi-mote-lag: 0.3; }
+:is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote:nth-child(2) { --wi-mote-lag: 0.62; }
+:is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote:nth-child(3) { --wi-mote-lag: 0.3; }
+.weather-icon--rain .wi-mote:nth-child(2) { --wi-mote-lag: 0.6; }
+.weather-icon--rain .wi-mote:nth-child(3) { --wi-mote-lag: 0.2; }
+.weather-icon--rain .wi-mote:nth-child(4) { --wi-mote-lag: 0.8; }
+.weather-icon--rain .wi-mote:nth-child(5) { --wi-mote-lag: 0.4; }
 .weather-icon--rainLight .wi-mote:nth-child(2) { --wi-mote-lag: 0.5; }
+.weather-icon--rainSteady .wi-mote:nth-child(2) { --wi-mote-lag: 0.57; }
+.weather-icon--rainSteady .wi-mote:nth-child(3) { --wi-mote-lag: 0.14; }
+.weather-icon--rainSteady .wi-mote:nth-child(4) { --wi-mote-lag: 0.71; }
+.weather-icon--rainSteady .wi-mote:nth-child(5) { --wi-mote-lag: 0.29; }
+.weather-icon--rainSteady .wi-mote:nth-child(6) { --wi-mote-lag: 0.86; }
+.weather-icon--rainSteady .wi-mote:nth-child(7) { --wi-mote-lag: 0.43; }
 :is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(2) { --wi-mote-lag: 0.5; }
-:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(3) { --wi-mote-lag: 0.25; }
-:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(4) { --wi-mote-lag: 0.75; }
+:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(3) { --wi-mote-lag: 0.17; }
+:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(4) { --wi-mote-lag: 0.67; }
+:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(5) { --wi-mote-lag: 0.33; }
+:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(6) { --wi-mote-lag: 0.83; }
 
 :is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon {
   overflow: visible;
@@ -593,21 +682,66 @@
 :is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .wi-part--drops .wi-mote {
   --wi-fall: 1.1s;
   transform-box: fill-box;
-  transform-origin: center;
-  animation: var(--wi-drop, wi-drop) var(--wi-fall) linear infinite;
-  animation-delay: calc(0s - var(--wi-row-delay, 0s) - var(--wi-fall) * var(--wi-mote-lag, 0));
+  transform-origin: 50% 100%;
+  --wi-start: calc(0s - var(--wi-row-delay, 0s) - var(--wi-fall) * var(--wi-mote-lag, 0));
+  animation: wi-drop var(--wi-fall) linear infinite, wi-stray calc(var(--wi-fall) * 11) step-end infinite;
+  animation-delay: var(--wi-start), calc(var(--wi-start) - var(--wi-fall) * var(--wi-turn, 0));
 }
-:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--rainLight .wi-mote { --wi-fall: 1.4s; }
-:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sunRain .wi-mote { --wi-fall: 1.2s; }
-:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon--rainHeavy, .weather-icon--storm) .wi-mote { --wi-fall: 0.85s; }
-:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--stormStrong .wi-mote { --wi-fall: 0.75s; }
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .wi-part--pools .wi-mote {
+  --wi-fall: 1.1s;
+  transform-box: fill-box;
+  transform-origin: center;
+  --wi-start: calc(0s - var(--wi-row-delay, 0s) - var(--wi-fall) * (var(--wi-mote-lag, 0) + 0.38));
+  animation: wi-pool var(--wi-fall) linear infinite, wi-stray calc(var(--wi-fall) * 11) step-end infinite;
+  /* It starts during its drop's fall, so it's a turn ahead: 10 is one back in a round of 11. */
+  animation-delay: var(--wi-start), calc(var(--wi-start) - var(--wi-fall) * (var(--wi-turn, 0) + 10));
+}
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .wi-part--splashes .wi-mote {
+  --wi-fall: 1.1s;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  --wi-start: calc(0s - var(--wi-row-delay, 0s) - var(--wi-fall) * (var(--wi-mote-lag, 0) + 0.36));
+  animation: wi-splash var(--wi-fall) linear infinite, wi-splash-vary calc(var(--wi-fall) * 12) step-end infinite,
+    wi-stray calc(var(--wi-fall) * 11) step-end infinite;
+  animation-delay: var(--wi-start), calc(var(--wi-start) - var(--wi-fall) * var(--wi-turn, 0)),
+    calc(var(--wi-start) - var(--wi-fall) * (var(--wi-turn, 0) + 10));
+}
+/* The lower row has further to come. */
+:is(
+  .weather-icon--rain:not(.weather-icon--rainLight) .wi-mote:nth-child(2n),
+  .weather-icon--storm .wi-mote:nth-child(3n+2), .weather-icon--stormStrong .wi-mote:nth-child(3n+2)
+) { --wi-rise: -10.2px; }
+:is(
+  .weather-icon-line.weather-icon--rain:not(.weather-icon--rainLight) .wi-mote:nth-child(2n),
+  .weather-icon-line.weather-icon--storm .wi-mote:nth-child(3n+2), .weather-icon-line.weather-icon--stormStrong .wi-mote:nth-child(3n+2)
+) { --wi-rise: -7.6px; }
+.weather-icon--stormStrong:not(.weather-icon-line) :is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote { --wi-size: 1.14; scale: 1.14; transform-box: fill-box; transform-origin: 50% 100%; }
+/* The harder it rains, the more drops there are and the bigger and faster they are. */
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--rain .wi-mote { --wi-fall: 0.95s; }
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--rainLight .wi-mote { --wi-fall: 1.5s; }
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--rainSteady .wi-mote { --wi-fall: 1.15s; }
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--sunRain .wi-mote { --wi-fall: 1.35s; }
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) :is(.weather-icon--rainHeavy, .weather-icon--storm) .wi-mote { --wi-fall: 0.75s; }
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--stormStrong .wi-mote { --wi-fall: 0.66s; }
 
 /* Snow drifts down while each flake sways and turns on its own. */
 :is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--snow .wi-mote {
   --wi-fall: var(--wi-snow, 4.6s);
-  animation: var(--wi-flake, wi-flake) var(--wi-fall) linear infinite;
-  animation-delay: calc(0s - var(--wi-row-delay, 0s) - var(--wi-fall) * var(--wi-mote-lag, 0));
+  --wi-start: calc(0s - var(--wi-row-delay, 0s) - var(--wi-fall) * var(--wi-mote-lag, 0));
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: var(--wi-flake, wi-flake) var(--wi-fall) linear infinite, wi-stray calc(var(--wi-fall) * 11) step-end infinite;
+  animation-delay: var(--wi-start), calc(var(--wi-start) - var(--wi-fall) * var(--wi-turn, 0));
 }
+/* Heavy snow comes thicker and faster, and the upper row starts nearer the cloud's edge. */
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--snowHeavy:not(.weather-icon-line) .wi-mote { --wi-fall: 3s; }
+:is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon-line.weather-icon--snowHeavy .wi-mote { --wi-fall: 2.2s; }
+.weather-icon--snowHeavy .wi-mote:nth-child(odd) { --wi-flake-from: -6.6px; }
+.weather-icon--snowHeavy .wi-mote:nth-child(2) { --wi-mote-lag: 0.5; }
+.weather-icon--snowHeavy .wi-mote:nth-child(3) { --wi-mote-lag: 0.17; }
+.weather-icon--snowHeavy .wi-mote:nth-child(4) { --wi-mote-lag: 0.67; }
+.weather-icon--snowHeavy .wi-mote:nth-child(5) { --wi-mote-lag: 0.33; }
+.weather-icon--snowHeavy .wi-mote:nth-child(6) { --wi-mote-lag: 0.83; }
 :is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .wi-sway {
   transform-box: fill-box;
   transform-origin: center;
@@ -717,7 +851,7 @@
 
 /* The days' icons (LandingIcon.jsx): each plays once when it comes into view, then rests, so
    only the main icon keeps moving. Clouds and suns settle firmly, with hardly any bounce; rain
-   falls twice behind them and stops where it's drawn. Held at the start until then. */
+   falls a few times behind them and stops where it's drawn. Held at the start until then. */
 .lands {
   --land-ms: 520ms;
   --land: linear(0.000, 0.048, 0.158, 0.294, 0.432, 0.559, 0.668, 0.759, 0.831, 0.886, 0.926, 0.956, 0.976, 0.989, 0.998, 1.003, 1.005, 1.006, 1.006, 1.006, 1);
@@ -733,12 +867,28 @@
   animation-name: wi-land-drop;
   animation-delay: calc(var(--land-at) + var(--wi-mote-lag, 0) * 260ms);
 }
-.lands .wi-part--drops .wi-mote {
-  --fall-at: calc(var(--land-at) + 160ms + var(--wi-mote-lag, 0) * 800ms);
+.lands :is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  --fall-ms: 0.8s;
+  --falls: 2;
+  --fall-at: calc(var(--land-at) + 160ms + var(--wi-mote-lag, 0) * var(--fall-ms));
   animation:
-    var(--wi-drop, wi-drop) 0.8s linear var(--fall-at) 2 backwards,
-    wi-land-drop var(--land-ms) var(--land) calc(var(--fall-at) + 1.6s);
+    wi-drop var(--fall-ms) linear var(--fall-at) var(--falls) backwards,
+    wi-land-drop var(--land-ms) var(--land) calc(var(--fall-at) + var(--fall-ms) * var(--falls));
 }
+.lands .wi-part--pools .wi-mote {
+  transform-origin: center;
+  animation: wi-pool var(--fall-ms) linear calc(var(--fall-at) + var(--fall-ms) * 0.62) var(--falls) backwards;
+}
+.lands .wi-part--splashes .wi-mote {
+  animation:
+    wi-splash var(--fall-ms) linear calc(var(--fall-at) + var(--fall-ms) * 0.64) var(--falls) backwards,
+    wi-splash-vary calc(var(--fall-ms) * 12) step-end calc(var(--fall-at) + var(--fall-ms) * (0.64 - var(--wi-turn, 0))) 2 backwards;
+}
+.lands .weather-icon--rain:not(.weather-icon--rainLight) .wi-mote { --fall-ms: 0.65s; --falls: 3; }
+.lands .weather-icon--rainSteady :is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote { --fall-ms: 0.8s; --falls: 2; }
+.lands :is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) :is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote { --fall-ms: 0.5s; --falls: 4; }
 .lands .wi-part--rays { animation-name: wi-land-rays; animation-duration: 1.1s; }
 .lands .wi-part--bars .wi-mote { animation-name: wi-land-bar; }
 .lands .wi-part--bars .wi-mote:nth-child(2) { --land-from: 5px; }

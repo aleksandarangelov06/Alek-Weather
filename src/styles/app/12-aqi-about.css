@@ -467,12 +467,6 @@ button.reorder-row-action:focus-visible {
 .reorder-row-action--add    { background: #22c55e; }
 .reorder-row-action--none   { visibility: hidden; }
 
-.weather-right--reordering {
-  grid-column: 1 / -1;
-  width: 100%;
-  max-width: 560px;
-  justify-self: center;
-}
 .reorder-row-icon {
   flex-shrink: 0;
   color: var(--accent);
@@ -497,116 +491,65 @@ button.reorder-row-action:focus-visible {
   from { opacity: 0; transform: translateY(6px); }
 }
 
-/* Editing the layout on the forecast itself: each card as it is, held still, with a bar over
-   it to move or remove it (EditBlock.jsx). */
-.weather-left[inert] { opacity: 0.45; }
-/* Search and Settings wait until it's done. */
-.app-header > :is(.header-icon-btn, .settings-btn):disabled { opacity: 0.35; pointer-events: none; }
-.weather-right--reordering {
-  padding-bottom: 88px;
-  /* The cards slide when they trade places; the page doesn't scroll to follow one. */
-  overflow-anchor: none;
-}
-.edit-block {
-  position: relative;
-  margin: 0 8px 12px;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
-}
-/* Over the card it passes, and otherwise no different: a change of color here flashes. */
-.edit-block[data-moving] { z-index: 10; }
-/* Blurs what's under it, so its words stay readable without going dark. */
-.edit-block--dragging {
-  z-index: 10;
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
-}
-.edit-block-bar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 48px;
-  padding: 0 6px 0 12px;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
-  color: var(--text-primary);
+/* Holding a card on the forecast (useCardArrange.js): its menu, then dragging it. */
+.weather-right > .sortable-block {
+  -webkit-touch-callout: none;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
-.edit-block-name {
-  flex: 1;
-  min-width: 0;
-  margin-left: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font);
-  font-size: 15px;
-  font-weight: 600;
+.weather-right[data-arranging] {
+  z-index: 5;
+  position: relative;
+  /* The cards trade places; the page doesn't scroll to follow one. */
+  overflow-anchor: none;
 }
-.edit-block-btn {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+.weather-right > .sortable-block { border-radius: 22px; transition: background 0.2s ease; }
+.weather-right[data-arranging] > .sortable-block:not(:empty) {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
 }
-.edit-block-btn:disabled { opacity: 0.3; cursor: default; }
-.edit-block-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.edit-block-grip { cursor: grab; touch-action: none; }
-.edit-block--dragging .edit-block-grip { cursor: grabbing; }
-/* White over any sky, as the cards' own words are. */
-:root[data-shell="mobile"] .app.sky-active .edit-block { --text-primary: #fff; --text-secondary: rgb(255 255 255 / 0.85); }
-/* Its edges stay where they are on the page, less the frame's own margin. */
-.edit-block-card { width: calc(100% + 16px); margin-inline: -8px; }
-/* A card with nothing to show now gets a made-up one, marked as such. */
-.edit-block-tag {
-  display: none;
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
-  font-size: 12px;
-  font-weight: 500;
+/* Blurs what it passes over, so both stay readable. */
+.weather-right[data-arranging] > .sortable-block[data-held] {
+  z-index: 10;
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
 }
-.edit-block-sample { display: none; }
-.edit-block-real:empty + .edit-block-sample { display: block; }
-.edit-block:has(.edit-block-real:empty) .edit-block-tag { display: inline-block; }
 
-/* Always in reach, however long the page is. */
-.edit-done {
+.card-menu {
   position: fixed;
-  z-index: 60;
-  bottom: calc(20px + var(--sa-bottom, 0px));
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 50px;
-  padding: 0 28px;
-  border: 0;
-  border-radius: 25px;
-  background: #fff;
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
-  font: inherit;
-  font-family: var(--font);
-  font-size: 16px;
-  font-weight: 600;
-  color: #1a1a2e;
-  translate: -50% 0;
-  cursor: pointer;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
-.edit-done:active { opacity: 0.85; }
-.edit-done:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.card-menu .splash-menu { position: fixed; }
+/* The same surface as the card it belongs to. */
+:root[data-shell="mobile"][data-platform] .card-menu > .splash-menu.splash-menu {
+  --splash-menu-bg: color-mix(in srgb, var(--text-primary) 10%, var(--card-bg));
+  --splash-menu-text: var(--text-primary);
+  --splash-menu-icon: var(--text-secondary);
+  --splash-menu-rule: transparent;
+  --splash-menu-press: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  border-radius: 22px;
+  -webkit-backdrop-filter: blur(32px) brightness(0.8);
+  backdrop-filter: blur(32px) brightness(0.8);
+  box-shadow: none;
+}
+:root[data-shell="mobile"][data-platform]:has(.app.sky-active) .card-menu > .splash-menu.splash-menu {
+  --splash-menu-bg: rgb(170 198 228 / 0.2);
+  --splash-menu-text: #fff;
+  --splash-menu-icon: rgb(255 255 255 / 0.8);
+  --splash-menu-press: rgb(255 255 255 / 0.12);
+}
+.card-menu-light {
+  position: absolute;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.5);
+  animation: splash-menu-fade 0.18s ease both;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .card.reorder-row { animation: none; }

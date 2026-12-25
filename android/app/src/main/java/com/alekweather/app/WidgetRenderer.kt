@@ -18,6 +18,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -106,7 +108,9 @@ object WidgetRenderer {
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val w = o.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val h = o.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-        return if (w > 0 && h > 0) Size(w, h) else kind.designSize()
+        if (w <= 0 || h <= 0) return kind.designSize()
+        // The Weather icon only scales; the rest fill their height to the last dp.
+        return Size(w, if (kind == WidgetKind.ICON) h else h - SPARE_DP)
     }
 
     fun updateAll(context: Context) {
@@ -184,6 +188,15 @@ object WidgetRenderer {
                 v.text(context, R.id.hilo, range, pal.sub)
                 val lines = pen.lines(say, 15.5f, size.width - SIDES_DP)
                 v.show(R.id.hilo, alert == null && size.height >= COMPACT_CHROME_DP + (COMPACT_TEXT_DP + SAY_LINE_DP * lines) * fs)
+                // Short: the feels line and the arrow go before the words do.
+                val name = alert?.let { pen.wrap(it.event, 14f, size.width - SIDES_DP - BADGE_DP, 3) }
+                val under = size.height - COMPACT_PADDING_DP - READING_DP * fs
+                val need = if (name != null) maxOf(BADGE_DP.toFloat(), ALERT_LINE_DP * name * fs) else SAY_LINE_DP * lines * fs
+                val feels = under >= COMPACT_ROW_DP + need
+                v.show(R.id.feels_row, feels)
+                val left = under - if (feels) COMPACT_ROW_DP else 0
+                v.setInt(R.id.alert_name, "setMaxLines", (left / (ALERT_LINE_DP * fs)).toInt().coerceIn(1, 3))
+                v.setInt(R.id.say, "setMaxLines", (left / (SAY_LINE_DP * fs)).toInt().coerceIn(1, 2))
                 snap.feelsF?.takeIf { pen.lines("Feels like ${fmt.temp(it)}", 14f, size.width - COMPACT_FEELS_DP) > 1 }?.let {
                     v.setTextViewText(R.id.feels, "Feels ${fmt.temp(it)}")
                 }
@@ -201,6 +214,16 @@ object WidgetRenderer {
                 // Large text or a short widget: the words matter more than the picture.
                 val words = NOW3_TEXT_DP + SAY_LINE_DP * pen.lines(say, 15.5f, NOW3_SAY_DP)
                 if (size.height < NOW3_CHROME_DP + words * fs) v.show(R.id.icon, false)
+                // Shorter still: the feels line goes too, then the words' second line.
+                val line = if (alert != null) ALERT_LINE_DP else SAY_LINE_DP
+                val need = line * (if (alert != null) pen.wrap(alert.event, 13.5f, NOW3_SAY_DP, 3) else pen.lines(say, 15.5f, NOW3_SAY_DP)) * fs
+                val under = size.height - SIDES_DP - READING_DP * fs
+                val feelsDp = NOW3_FEELS_GAP_DP + FEELS_DP * fs
+                val feels = under >= feelsDp + need
+                v.show(R.id.feels, feels)
+                val fit = ((under - if (feels) feelsDp else 0f) / (line * fs)).toInt()
+                v.setInt(R.id.alert_name, "setMaxLines", fit.coerceIn(1, 3))
+                v.setInt(R.id.say, "setMaxLines", fit.coerceIn(1, 2))
                 hero(
                     context, v, look, fmt.temp(snap.tempF), size.height / (kind.designHeight * fs), tempSp = 54f, iconDp = 44f,
                     // The icon sits above the reading here, not beside it.
@@ -219,7 +242,9 @@ object WidgetRenderer {
                 val days = room >= dayText(fs, wet = true, iconDp = 24)
                 // Not tall enough for them: the line gets the room.
                 val spare = if (days || !bands) 0 else (room + DAYS_GAP_DP).toInt().coerceIn(0, MAX_STRETCH_DP)
-                pen.hours(v, snap, points, size.width - SIDES_DP, HOURLY_CHART_DP + spare, bands)
+                // Too short for the full chart: it flattens, then goes.
+                val chart = minOf(HOURLY_CHART_DP + spare, (size.height - HOURLY_CHROME_DP - text).toInt())
+                pen.hours(v, snap, if (chart >= MIN_CHART_DP) points else 0, size.width - SIDES_DP, chart, bands)
                 v.show(R.id.days, days)
                 if (days) pen.days(v, snap, columns(size.width), room, iconDp = 24)
             }
@@ -251,12 +276,17 @@ object WidgetRenderer {
                     v.text(context, R.id.alert_until, until(alert, snap.now), pal.sub)
                 }
                 val chart = if (alert != null) ALERT_CHART_DP else CHART_DP
-                val above = COMBO_CHROME_DP + (if (alert != null) ALERT_DP else 0) + heroHeight(fs) +
-                    chart + growth(fs) + TIMES_DP * fs + CHART_CHROME_DP
-                // A short grid gives up the bands so the days aren't cut.
-                val bands = size.height - above - BANDS_DP >= dayText(fs, wet = true, iconDp = 24) - DAY_SLACK_DP
-                pen.hours(v, snap, points(size.width, fs), size.width - SIDES_DP, chart, bands)
-                pen.days(v, snap, columns(size.width), size.height - above - (if (bands) BANDS_DP else 0), iconDp = 24)
+                val top = COMBO_CHROME_DP + (if (alert != null) ALERT_DP else 0) + heroHeight(fs)
+                val hoursDp = chart + growth(fs) + TIMES_DP * fs + CHART_CHROME_DP
+                val room = size.height - top
+                // A short grid gives up the bands so the days aren't cut, then the hours, or the days if only the hours fit.
+                val bands = room - hoursDp - BANDS_DP >= dayText(fs, wet = true, iconDp = 24) - DAY_SLACK_DP
+                val least = dayText(fs, wet = false, iconDp = 24) - DAY_SLACK_DP
+                val hours = room - hoursDp >= least || room < least
+                val days = room >= least
+                pen.hours(v, snap, if (hours) points(size.width, fs) else 0, size.width - SIDES_DP, chart, bands)
+                v.show(R.id.days, days)
+                if (days) pen.days(v, snap, columns(size.width), room - (if (hours) hoursDp else 0f) - (if (bands) BANDS_DP else 0), iconDp = 24)
             }
             WidgetKind.ICON -> Unit // built by buildIcon, above
         }
@@ -536,12 +566,15 @@ object WidgetRenderer {
         /** One line or two, for [text] in [dp] of width. */
         fun lines(text: String, sp: Float, dp: Int): Int = if (textWidth(text, sp) > dp) 2 else 1
 
-        private fun textWidth(text: String, sp: Float): Float {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
-            }
-            return paint.measureText(text) / density
+        /** How many lines [text] wraps to in [dp] of width, up to [max]. */
+        fun wrap(text: String, sp: Float, dp: Int, max: Int): Int =
+            StaticLayout.Builder.obtain(text, 0, text.length, textPaint(sp), px(dp.toFloat()).coerceAtLeast(1)).build().lineCount.coerceAtMost(max)
+
+        private fun textWidth(text: String, sp: Float): Float = textPaint(sp).measureText(text) / density
+
+        private fun textPaint(sp: Float) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
         }
 
         /** The first [count] days from today, in columns [height] dp tall. The bars go when there is no room. */
@@ -551,13 +584,18 @@ object WidgetRenderer {
             if (days.isEmpty()) return
             val min = days.minOf { it.loF }
             val max = days.maxOf { it.hiF }
-            val wet = days.any { pop(it.pop).isNotEmpty() }
+            // Short: the chance of rain goes first, then the picture shrinks, so the low is never cut.
+            val wet = days.any { pop(it.pop).isNotEmpty() } && height >= dayText(fs, wet = true, iconDp) - DAY_SLACK_DP
+            val resizes = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            val picture = minOf(iconDp, (height - dayText(fs, wet, 0) + DAY_SLACK_DP).toInt())
+            val pictured = picture >= if (resizes) MIN_DAY_ICON_DP else iconDp
             val track = height - dayText(fs, wet, iconDp)
             for ((i, d) in days.withIndex()) {
                 val c = RemoteViews(context.packageName, R.layout.cell_day_col)
                 c.text(context, R.id.day, d.label, pal.text)
                 c.setImageViewResource(R.id.icon, WeatherCodes.icon(d.code, true, pal.lightSurface))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) c.square(R.id.icon, iconDp.toFloat())
+                c.show(R.id.icon, pictured)
+                if (pictured && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) c.square(R.id.icon, picture.toFloat())
                 c.text(context, R.id.pop, pop(d.pop), pal.rain)
                 c.show(R.id.pop, wet)
                 c.setImageViewBitmap(R.id.hi, number(context, look, fmt.temp(d.hiF), 17f, medium = true))
@@ -779,6 +817,8 @@ object WidgetRenderer {
 
     // How a widget spends its room (see build). In dp, matching the layouts; TEXT, TIMES and
     // NUMBER heights grow with the system font size.
+    /** Kept free: launchers can give a widget a dp or two less than they say, and text heights round up. */
+    internal const val SPARE_DP = 3
     /** The 16dp either side. */
     private const val SIDES_DP = 32
     private const val HOUR_DP = 44
@@ -790,11 +830,13 @@ object WidgetRenderer {
     private const val CHART_DP = 46
     private const val HOURLY_CHART_DP = 48
     private const val ALERT_CHART_DP = 40
+    /** The flattest the hour chart gets. */
+    private const val MIN_CHART_DP = 34
     private const val NUMBER_DP = 16
     private const val DOT_DP = 11f
     /** From the bottom of a number's row to the middle of its dot. */
     private const val DOT_DROP_DP = 9.5f
-    private const val TIMES_DP = 14
+    private const val TIMES_DP = 15
     private const val CHART_CHROME_DP = 11
     private const val BANDS_DP = 26
     /** Around a band's name: its padding, picture and gap, and a little air. */
@@ -815,6 +857,7 @@ object WidgetRenderer {
     private const val DAY_POP_DP = 16
     /** The margin that goes with the bar when a day column has no room for one. */
     private const val DAY_SLACK_DP = 6
+    private const val MIN_DAY_ICON_DP = 16
     private const val TRACK_DP = 12f
     private const val MIN_TRACK_DP = 16f
 
@@ -829,8 +872,17 @@ object WidgetRenderer {
     private const val COMPACT_CHROME_DP = 78
     private const val COMPACT_TEXT_DP = 55
     private const val COMPACT_FEELS_DP = 60
-    /** One line of what comes next. */
+    private const val COMPACT_PADDING_DP = 34
+    private const val COMPACT_ROW_DP = 40
+    /** An alert's badge and the gap after it. */
+    private const val BADGE_DP = 35
+    /** One line of what comes next, and of an alert's name. */
     private const val SAY_LINE_DP = 18.5f
+    private const val ALERT_LINE_DP = 17f
+    /** The big temperature at its design size, and the feels line. */
+    private const val READING_DP = 39
+    private const val FEELS_DP = 17
+    private const val NOW3_FEELS_GAP_DP = 9
 
     private const val HERO_CHROME_DP = 37
     private const val HERO_TEXT_DP = 40

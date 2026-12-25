@@ -1,12 +1,15 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { loadedExplorePage, loadExplorePage } from './exploreChunk'
 import { ChunkBoundary, RetryButton } from './ChunkBoundary'
 
-const makeImpl = () => lazy(() => import('./ExplorePage').then((m) => ({ default: m.ExplorePage })))
+const makeImpl = () => lazy(() => loadExplorePage().then((m) => ({ default: m.ExplorePage })))
 let ExplorePageImpl = makeImpl()
 // A lazy component remembers a rejection forever, so a retry needs a new one.
 const freshImpl = () => { ExplorePageImpl = makeImpl() }
 
 export function ExplorePage(props) {
+  // Already in: no empty first step, which showed as a flash before the page grew in.
+  const [Ready] = useState(loadedExplorePage)
   const fallback = (retry, attempts) => (
     // Inline styles: the page's own stylesheet is in the chunk that failed.
     <div
@@ -23,6 +26,7 @@ export function ExplorePage(props) {
       </div>
     </div>
   )
+  if (Ready) return <Ready {...props} />
   return (
     <ChunkBoundary fallback={fallback} onRetry={freshImpl}>
       <Suspense fallback={null}>

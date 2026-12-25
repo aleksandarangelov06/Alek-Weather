@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { barTicks, chipLead, chipRows, chipWeek, dayParts, onRuns, opensAverages } from './chipDetail'
+import { barTicks, chipLead, chipRows, chipWeek, extremes, levelRows, onRuns, opensAverages, rowKey } from './chipDetail'
 import { outfitWords, outfitPlan } from './briefing'
 import { dayHazards, tomorrowWindow } from './todayOutlook'
 
@@ -125,6 +125,20 @@ describe('the hour chart', () => {
     expect(barTicks({ hours: rows, end }).at(-1).time).toBe(end.time)
   })
 
+  it('colors each hour by its own strength, with a key from calm up', () => {
+    const gusts = [22, 34, 47, 60, 41]
+    const rows = levelRows('wind', gusts.map((value) => ({ on: value >= 30, value })))
+    expect(rows.map(r => r.label)).toEqual(['Calmer', 'Windy', 'Very windy', 'Damaging', 'Windy'])
+    expect(rows[0].color).toBeUndefined()
+    expect(rowKey(rows).map(k => k.label)).toEqual(['Calmer', 'Windy', 'Very windy', 'Damaging'])
+    expect(extremes(rows)).toEqual({ high: 3, low: 0 })
+  })
+
+  it('takes less as worse for fog, and cold by what it feels like', () => {
+    expect(levelRows('fog', [{ on: true, value: 200 }, { on: true, value: 900 }]).map(r => r.label)).toEqual(['Dense fog', 'Fog'])
+    expect(levelRows('cold', [{ on: true, value: 12, sub: -18 }, { on: true, value: 30, sub: 24 }]).map(r => r.label)).toEqual(['Dangerous', 'Cold'])
+  })
+
   it('breaks where the level changes', () => {
     const at = (label) => ({ on: true, label, color: label })
     expect(onRuns([at('Low'), at('Low'), at('High'), at('Low')]).map(r => [r.label, r.start, r.count]))
@@ -132,10 +146,7 @@ describe('the hour chart', () => {
   })
 
   it('still ends where the forecast does', () => {
-    const { rows, end } = chipRows({ kind: 'heads', item: { id: 'cold-week' }, hourly: hourly(() => 40), dateStr: TOMORROW })
+    const { end } = chipRows({ kind: 'heads', item: { id: 'cold-week' }, hourly: hourly(() => 40), dateStr: TOMORROW })
     expect(end).toEqual({ time: `${TOMORROW}T23:00`, value: 40 })
-    expect(dayParts(rows).map(p => [p.name, p.start, p.end])).toEqual([
-      ['Overnight', 0, 6], ['Morning', 6, 12], ['Afternoon', 12, 18], ['Evening', 18, 24],
-    ])
   })
 })

@@ -15,15 +15,15 @@ const codes = {
   65: { label: 'Heavy Rain',             icon: 'rainHeavy'                         },
   66: { label: 'Light Freezing Rain',    icon: 'rain'                              },
   67: { label: 'Freezing Rain',          icon: 'rain'                              },
-  71: { label: 'Light Snow',             icon: 'snow'                              },
-  73: { label: 'Moderate Snow',          icon: 'snowflake'                         },
-  75: { label: 'Heavy Snow',             icon: 'snowflake'                         },
-  77: { label: 'Snow Grains',            icon: 'snow'                              },
+  71: { label: 'Light Snow',             icon: 'snowLight'                         },
+  73: { label: 'Moderate Snow',          icon: 'snow'                              },
+  75: { label: 'Heavy Snow',             icon: 'snowHeavy'                         },
+  77: { label: 'Snow Grains',            icon: 'snowLight'                         },
   80: { label: 'Light Showers',          icon: 'sunRain',   nightIcon: 'rain'     },
   81: { label: 'Moderate Showers',       icon: 'rain'                              },
   82: { label: 'Violent Showers',        icon: 'storm'                             },
-  85: { label: 'Light Snow Showers',     icon: 'snow'                              },
-  86: { label: 'Heavy Snow Showers',     icon: 'snowflake'                         },
+  85: { label: 'Light Snow Showers',     icon: 'snowLight'                         },
+  86: { label: 'Heavy Snow Showers',     icon: 'snowHeavy'                         },
   95: { label: 'Thunderstorm',           icon: 'storm'                             },
   96: { label: 'Heavy Thunderstorm',     icon: 'stormStrong'                       },
   99: { label: 'Severe Thunderstorm',    icon: 'stormStrong'                       },
@@ -68,7 +68,7 @@ const SHOWERS = new Set([80, 81, 82])
 const VIOLENT = 2
 
 // Inches (10 mm) from which a whole day of plain rain gets the heavy cloud, though no one hour
-// is heavy. Keep in step with WET_DAY in SettledForecast.kt.
+// is heavy. Light rain keeps its small drops under it. Keep in step with WET_DAY in SettledForecast.kt.
 const WET_DAY = 0.39
 
 /** A day's name and icon. The name goes by its hardest hour; `inches`, how much falls in all, can
@@ -76,7 +76,8 @@ const WET_DAY = 0.39
 export function getDayInfo(code, inches = null) {
   const info = getWeatherInfo(code)
   const plain = PLAIN_RAIN.has(code) || SHOWERS.has(code)
-  return plain && precipTier(code) < 3 && inches >= WET_DAY ? { ...info, icon: 'rainHeavy' } : info
+  if (!plain || precipTier(code) >= 3 || !(inches >= WET_DAY)) return info
+  return { ...info, icon: precipTier(code) < 2 ? 'rainSteady' : 'rainHeavy' }
 }
 
 /** A plain rain or shower code, raised to suit `rate` (in/h). Never lowered; ice, snow and thunder stay. */
@@ -228,6 +229,10 @@ export function precipIsSnow(current) {
   if (tw != null) return tw <= SNOW_WET_BULB_C
   return current?.temperature_2m != null && current.temperature_2m <= SNOW_AIR_F
 }
+
+/** What the radar should look for here: snow where the weather already says so, though it's a
+    degree or two too warm by the thermometer. Snow's echo is far fainter than rain's. */
+export const radarForSnow = (current) => SNOW_CODES.has(current?.weather_code) || precipIsSnow(current)
 
 const RAIN_DBZ_STEPS = [30, 40]
 const SNOW_DBZ_STEPS = [20, 28]

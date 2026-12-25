@@ -937,3 +937,19 @@
 @media (prefers-reduced-motion: reduce) {
   .source-bars > li, .source-bar > span { transition: none; animation: none; }
 }
+
+/* Settings > Storm Center: the scene over the list of them, in about a phone's shape or a
+   computer's. */
+.storm-preview {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: #101a26;
+}
+.storm-preview--wide {
+  aspect-ratio: 16 / 9;
+  border-radius: 0;
+}

@@ -10,7 +10,7 @@ describe('readColorSettings', () => {
   it('keeps choices from an older save, with Details on becoming alerts', () => {
     const old = { hourly: false, daily: true, overview: true, details: true, glance: false, glow: false, frost: true }
     expect(readColorSettings(old)).toEqual({
-      on: true, hourly: false, daily: true, glance: false, details: 'alerts', glow: true,
+      on: true, hourly: false, daily: true, sky: true, glance: false, details: 'alerts', glow: true,
     })
     expect(readColorSettings({ ...old, frost: false }).glow).toBe(false)
     expect(readColorSettings({ ...old, details: false }).details).toBe('off')
@@ -34,6 +34,9 @@ describe('activeColorCoding', () => {
   it('glows at both ends with the one switch', () => {
     expect(activeColorCoding({ ...DEFAULT_COLOR_SETTINGS, glow: false })).toMatchObject({ glow: false, frost: false })
     expect(activeColorCoding(DEFAULT_COLOR_SETTINGS)).toMatchObject({ glow: true, frost: true })
+  })
+  it('has a switch of its own for the hourly blocks', () => {
+    expect(activeColorCoding(readColorSettings({ ...DEFAULT_COLOR_SETTINGS, sky: false }))).toMatchObject({ sky: false, hourly: true })
   })
   it('gives false for Details when it is off', () => {
     expect(activeColorCoding({ ...DEFAULT_COLOR_SETTINGS, details: 'off' }).details).toBe(false)

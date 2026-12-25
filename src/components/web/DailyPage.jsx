@@ -4,6 +4,7 @@ import {
   ArrowDown, ArrowUp, Car, ChevronDown, ChevronLeft, ChevronRight, Droplets, Equal, Footprints, Sunrise, Sunset, Sun,
   TreePine, Umbrella, Wind,
 } from 'lucide-react'
+import { isChristmas } from '../../utils/christmas'
 import { detailColor } from '../../utils/colorCoding'
 import { dayWindow, direction, rateActivities, scoreColor, scoreLabel } from '../../utils/todayOutlook'
 import { WeatherIcon } from '../WeatherIcon'
@@ -252,7 +253,7 @@ function WeekBoard({ daily, timezone, unit, colorCoding, selected, onSelect, gro
             >
               <span className="web-board-weekday">{weekdayLabel(date, timezone)}</span>
               <span className="web-board-date">{shortDate(date)}</span>
-              <span className="web-day-icon web-board-icon"><WeatherIcon id={info.icon} alt="" /></span>
+              <span className="web-day-icon web-board-icon"><WeatherIcon id={info.icon} alt="" hat={isChristmas(date)} /></span>
               <span className={chanceClass('web-board-chance', chance)}>
                 <Droplets size={12} aria-hidden="true" />
                 {chance}%
@@ -521,7 +522,7 @@ function DayView({ weather, i, onSelect, unit, units, colorCoding, airQuality, g
       aria-labelledby={`web-board-tab-${i}`}
     >
       <div className="web-dayview-head">
-        <span className="web-day-icon web-dayview-icon"><WeatherIcon id={info.icon} alt="" /></span>
+        <span className="web-day-icon web-dayview-icon"><WeatherIcon id={info.icon} alt="" hat={isChristmas(date)} /></span>
         <div className="web-dayview-title">
           <h3>{title}</h3>
           <span className="web-dayview-sub">{sub} · {info.label}</span>
@@ -660,7 +661,7 @@ export function DailyPage({ weather, unit, units, colorCoding, airQuality = null
                   <span className="web-day-weekday">{weekdayLabel(date, timezone)}</span>
                   <span className="web-day-date">{shortDate(date)}</span>
                 </span>
-                <span className="web-day-icon"><WeatherIcon id={info.icon} alt="" /></span>
+                <span className="web-day-icon"><WeatherIcon id={info.icon} alt="" hat={isChristmas(date)} /></span>
                 <span className="web-day-cond">{info.label}</span>
                 <span className={chanceClass('web-day-chance', chance)}>
                   {chance}%

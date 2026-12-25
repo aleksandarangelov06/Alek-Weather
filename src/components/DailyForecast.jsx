@@ -7,11 +7,13 @@ import { LandingIcon } from './LandingIcon'
 import { WeatherIcon } from './WeatherIcon'
 import { useMediaQuery } from './web/useMediaQuery'
 import { useCoverHistory } from '../utils/detailCover'
+import { PAGE_OUT_MS } from '../utils/growPage'
 import { DetailCover } from './DetailCover'
 import { HourMetricChips, HourTimeline } from './HourTimeline'
 import { hourMetrics } from '../utils/hourTimeline'
 import { dayEvent, dayNote, wetAmount, wetLine, wetSpan } from '../utils/dayPage'
 import { placeNow } from '../utils/briefing'
+import { isChristmas } from '../utils/christmas'
 import { dayWindow } from '../utils/todayOutlook'
 
 // A day mentions its rain or snow from this chance up.
@@ -20,7 +22,6 @@ const PRECIP_SHOW_AT = 20
 const TIMED_DAYS = 10
 
 const COVER_IN_MS = 380
-const COVER_OUT_MS = 400
 
 function clockText(iso) {
   const m = /T(\d{2}):(\d{2})/.exec(iso ?? '')
@@ -71,7 +72,7 @@ const LIGHT_RAIN = new Set([51, 61, 80])
 const OVERCAST = 3
 const TABLET_MQ = '(min-width: 600px)'
 
-export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDate = null, snowWords = null, timezone, unit, units, colorCoding = true, pageColors = true, glow = true, frost = true, current, minutely, radarClear = null }) {
+export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDate = null, snowWords = null, timezone, unit, units, colorCoding = true, pageColors = true, skyColors = true, glow = true, frost = true, current, minutely, radarClear = null }) {
   const [expanded, setExpanded] = useState(null)
   const tablet = useMediaQuery(TABLET_MQ)
   const shown = DAYS_SHOWN
@@ -88,9 +89,9 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
   const closeDay = () => {
     setClosing(true)
     clearTimeout(hoursTimer.current)
-    setHoursReady(false)
     clearTimeout(closeTimer.current)
-    closeTimer.current = setTimeout(() => { setExpanded(null); setClosing(false) }, COVER_OUT_MS)
+    // The hours stay on the page as it shrinks, or it would empty before it moves.
+    closeTimer.current = setTimeout(() => { setExpanded(null); setClosing(false); setHoursReady(false) }, PAGE_OUT_MS)
   }
 
   const dismissDay = useCoverHistory(expanded !== null && !closing, closeDay)
@@ -232,7 +233,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
             <span className="daily-precip-badge"><Icon size="1em" strokeWidth={2.4} aria-hidden="true" />{wet}</span>
           )}
         </span>
-        <LandingIcon className="daily-icon" id={infos[i].icon} />
+        <LandingIcon className="daily-icon" id={infos[i].icon} hat={isChristmas(date)} />
         <span className="daily-lo">{toTemp(low, unit)}°</span>
         <span className="daily-bar">
           <span className="daily-bar-span" style={{ '--at': (low - weekMin) / range, '--len': (high - low) / range }}>
@@ -272,7 +273,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
         <span className="daily-day">
           {today ? name : <>{name.slice(0, 3)}<span className="daily-date">{Number(date.slice(8))}</span></>}
         </span>
-        <LandingIcon className="daily-icon" id={info.icon} />
+        <LandingIcon className="daily-icon" id={info.icon} hat={isChristmas(date)} />
         <span className="daily-event">{dayEvent(codes[i])}</span>
         {anyWet && (
           <span className="daily-precip-badge">
@@ -405,7 +406,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
           barAside={(
             <div className="day-hero">
               <span className="day-hero-sky">
-                <span className="day-hero-icon"><WeatherIcon id={openInfo.icon} alt={openInfo.label} /></span>
+                <span className="day-hero-icon"><WeatherIcon id={openInfo.icon} alt={openInfo.label} hat={isChristmas(daily.time[di])} /></span>
                 {showPop && (
                   <span className="day-hero-pop" role="img" aria-label={`${Math.round(openPop)}% chance of precipitation`}>
                     {Math.round(openPop)}%
@@ -433,7 +434,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
               {note && <p className="day-note" aria-live="polite">{note}</p>}
               <HourTimeline
                 hourly={hourly} start={first} count={count} step={step} live={!!ahead} metric={metric}
-                unit={unit} units={units} colorCoding={pageColors} glow={glow} frost={frost}
+                unit={unit} units={units} colorCoding={pageColors} skyColors={skyColors} glow={glow} frost={frost}
                 current={current} minutely={minutely} radarClear={radarClear}
               />
               {sunrise && sunset && (

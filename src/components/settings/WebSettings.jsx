@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Info, Layers, ScrollText, LifeBuoy, CircleHelp, Palette, CloudRain, Radar as RadarIcon, Bell, RefreshCw, Search, Trash2,
+  Info, Layers, ScrollText, LifeBuoy, CircleHelp, Palette, CloudLightning, CloudRain, Radar as RadarIcon, Bell, RefreshCw, Search, Trash2,
 } from 'lucide-react'
 import { SHOW_APP_SETTINGS, SHOW_UPDATE_SETTINGS } from '../../utils/devShell'
 import { APP_VERSION_LABEL, ANDROID_VERSION_LABEL } from '../../utils/version'
@@ -10,17 +10,19 @@ import { UNIT_GROUPS, UNIT_GROUP_KEYS } from '../../utils/units'
 import { colorsTemperatures } from '../../utils/colorCoding'
 import { searchSettings, webSettingsIndex } from '../../utils/settingsSearch'
 import { pointAtSetting } from '../../utils/pointAtSetting'
+import { setSchoolClosures, useSchoolClosures } from '../../utils/schoolSetting'
 import { HELP_TOPICS } from '../../utils/helpTips'
 import { SegmentedControl, Toggle, UnitSystemControl } from './controls'
 import { SettingsSearchField, SettingsResults } from './SettingsSearch'
 import { SourcesView } from './SourcesView'
+import { StormBackground } from './StormView'
 import { WhatsNewView } from './WhatsNewView'
 import { StudioMark } from './StudioMark'
 import { ApkSection, UpdateSection } from './sections'
 import { RadarReadout, NotificationsView, IconSetPreview, RadarCoverageNote, RadarSourceList, ColorKey } from './subViews'
 import {
   useClearStorage, ABOUT_DESC, ABOUT_SOURCES, RADAR_SENSITIVITY_OPTIONS, sensitivityNote,
-  sourcesViewProps, ICON_SET_OPTIONS,
+  sourcesViewProps, ICON_SET_OPTIONS, STORM_CENTER_OPTIONS, STORM_CENTER_DESC,
   COLOR_TEMP_DESC, COLOR_TEMP_ROWS, COLOR_CONDITIONS_DESC, DETAIL_COLOR_OPTIONS,
 } from './settingsData'
 
@@ -137,10 +139,19 @@ function WebColorSettings({ settings, onChange }) {
   )
 }
 
+function SchoolsRow() {
+  const on = useSchoolClosures()
+  return (
+    <WebRow label="School closures" desc="Storm Center’s guess at whether schools will close." toggle="ws-schools">
+      <Toggle id="ws-schools" checked={on} onChange={setSchoolClosures} />
+    </WebRow>
+  )
+}
+
 export function WebSettings({
   darkMode, onDarkModeChange, platformTheme, onPlatformThemeChange,
   unit, onUnitChange, units, onUnitGroupChange,
-  nowcastMode, onNowcastModeChange, webHome, onWebHomeChange,
+  nowcastMode, onNowcastModeChange, stormCenter, onStormCenterChange, webHome, onWebHomeChange,
   radarSource, onRadarSourceChange, radarEnhanced, onRadarEnhancedChange,
   radarSensitivity, onRadarSensitivityChange, radarReading, radarPlace,
   radarOutsideUs, onRadarHelpOpen,
@@ -154,6 +165,7 @@ export function WebSettings({
     { id: 'forecast', label: 'Units & Forecast', Icon: CloudRain, desc: 'How the forecast reads, and where it opens.' },
     { id: 'sources', label: 'Forecast Source', Icon: Layers, desc: 'Whose forecast the app shows, and what each one says for this place.' },
     { id: 'radar', label: 'Radar', Icon: RadarIcon, desc: 'Where the radar gets its data, and how it helps the forecast.' },
+    { id: 'storm', label: 'Storm Center', Icon: CloudLightning, desc: 'When it shows, and the scene behind it.' },
     ...(SHOW_APP_SETTINGS ? [{ id: 'notifications', label: 'Notifications', Icon: Bell, desc: 'Rain on the way, weather alerts and tomorrow’s outlook.' }] : []),
     { id: 'about', label: 'App & About', Icon: Info, desc: 'Help, your data, and where the weather comes from.' },
     { id: 'whatsnew', label: 'What’s New', Icon: ScrollText, desc: 'The main changes in each version.' },
@@ -187,6 +199,7 @@ export function WebSettings({
     coloring: colorSettings.on,
     colorTemps: colorsTemperatures(colorSettings),
     enhanced: radarEnhanced,
+    stormOff: stormCenter === 'off',
     updates: SHOW_UPDATE_SETTINGS,
     help: !!onHelpOpen,
     guides: !!onHelpTipOpen,
@@ -361,6 +374,25 @@ export function WebSettings({
               {radarReading && <RadarReadout reading={radarReading} place={radarPlace} />}
             </WebGroup>
           }
+        />
+      )
+      break
+    case 'storm':
+      content = (
+        <WebColumns
+          left={
+            <WebGroup title="Display">
+              <WebRow label="Show Storm Center" desc={STORM_CENTER_DESC}>
+                <SegmentedControl value={stormCenter} onChange={onStormCenterChange} options={STORM_CENTER_OPTIONS} />
+              </WebRow>
+              {stormCenter !== 'off' && <SchoolsRow />}
+            </WebGroup>
+          }
+          right={stormCenter !== 'off' && (
+            <WebGroup title="Background">
+              <StormBackground location={rest.sourceLocation} animations={weatherAnimations} wide />
+            </WebGroup>
+          )}
         />
       )
       break

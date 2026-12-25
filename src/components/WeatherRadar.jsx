@@ -6,7 +6,7 @@ import { inMrmsDomain } from '../utils/mrms'
 import { HrrrLayer, fadeLayerIn, focusHrrrLayer } from '../utils/hrrrLayer'
 import { primeLayer, swapLayers, whenPainted } from '../utils/frameSwap'
 import { reachWindow, tilesOnMap } from '../utils/windowReach'
-import { noteTileSuccess } from '../utils/tileTrip'
+import { nearestLeft } from '../utils/scrubFrames'
 import { addBasemap } from '../utils/basemap'
 import { RadarRain } from './RadarRain'
 import { RadarRing } from './RadarRing'
@@ -16,16 +16,23 @@ import { RadarLoadingCard, RadarLoadingFill } from './RadarLoadingCard'
 import { RadarPlacePick } from './RadarPlacePick'
 import { ForecastGap, RadarSwitch } from './RadarSwitch'
 import { RadarPicker } from './RadarPicker'
+import { warmGlass } from '../utils/warmGlass'
 import { autoRadar, frameAt, nearestSite, nextFrame } from '../utils/radarCoverage'
 
 // The longest the loading backdrop waits on the base map.
 const BACKDROP_MAX_MS = 6000
 // The controls' blur and shadows freeze the screen for about 0.2 s the first time the phone
-// draws them after the app starts. So the first opening goes without until the map has rested.
+// draws them after the app starts. warmGlass.js gets that over with on the home screen. Opened
+// before it could, the radar goes without them until the map has rested.
 const EFFECTS_AFTER_MS = 500
 let effectsDrawn = false
 // How long the map rests before the wider view is fetched.
 const WARM_AFTER_MS = 400
+// The timeline's other frames, ready for scrubbing: how long the map rests before they are
+// fetched, how many at a time, and how many while a finger is on the timeline.
+const FRAMES_AFTER_MS = 1200
+const FRAMES_AT_ONCE = 2
+const FRAMES_AT_ONCE_HELD = 3
 // The radar sheet's way out (RadarPicker.css).
 const PICKER_OUT_MS = 220
 
@@ -33,7 +40,7 @@ const PICKER_OUT_MS = 220
 const RADAR_RANK = { rv: 0, mrms: 1, nexrad: 2, auto: 2 }
 import { fetchWithin } from '../utils/fetchTimeout'
 import { releasePress, springFrom } from '../utils/tactilePress'
-import { RADAR_LIST_TIMEOUT_MS, FRAMES_URL, MRMS_SRC_MAX_ZOOM, MrmsLayer, fetchMrmsFrames, NEXRAD_SRC_MAX_ZOOM, AUTO_HD_ZOOM, fetchNexradFrames, pairAutoFrames, drawnSrc, drawnTime, layerKey, HRRR_META_URL, HRRR_TILE_URL, HRRR_STEP_MIN, HRRR_MAX_MIN, HRRR_HORIZON_SEC, inHrrrDomain, MAP_MIN_ZOOM, MAP_MAX_ZOOM, RADAR_NATIVE_MAX, HOME_ZOOM, RADAR_OPACITY, RADAR_WINDOW, SCRUB_SETTLE_MS, ZOOM_SETTLE_MS, feedCache, feedKey, cachedFeed, RADAR_LEGEND, RADAR_RAMP, TICK_W, TAP_SLOP, WIDE_TRACK_MQ, clampIdx, useMediaQuery, idxAcrossTrack, WHEEL_PX_MOUSE, WHEEL_PX_TRACKPAD, isMouseWheel, retryTile, RainViewerLayer, fmtTime, fmtHour, fmtRelative, WINDOW_IN_MS, WINDOW_IN_LEAD_MS, WINDOW_OUT_MS, CHROME_IN_MS, CHROME_OUT_MS, IRIS_OUT_MS, WINDOW_IN_EASE, WINDOW_OUT_EASE, FADE_FRAMES, SETTLE_MAX_MS, homeAlready, irisGeometry, growFrames, pausePageAnimations, snapshot, revealAnimates } from './radarSources'
+import { RADAR_LIST_TIMEOUT_MS, FRAMES_URL, MRMS_SRC_MAX_ZOOM, MrmsLayer, fetchMrmsFrames, NEXRAD_SRC_MAX_ZOOM, AUTO_HD_ZOOM, fetchNexradFrames, pairAutoFrames, drawnSrc, drawnTime, layerKey, HRRR_META_URL, HRRR_TILE_URL, HRRR_STEP_MIN, HRRR_MAX_MIN, HRRR_HORIZON_SEC, inHrrrDomain, MAP_MIN_ZOOM, MAP_MAX_ZOOM, RADAR_NATIVE_MAX, HOME_ZOOM, RADAR_OPACITY, RADAR_WINDOW, SCRUB_SETTLE_MS, ZOOM_SETTLE_MS, feedCache, feedKey, cachedFeed, RADAR_LEGEND, RADAR_RAMP, TICK_W, TAP_SLOP, WIDE_TRACK_MQ, clampIdx, useMediaQuery, idxAcrossTrack, WHEEL_PX_MOUSE, WHEEL_PX_TRACKPAD, isMouseWheel, RainViewerLayer, fmtTime, fmtHour, fmtRelative, WINDOW_IN_MS, WINDOW_IN_LEAD_MS, WINDOW_OUT_MS, CHROME_IN_MS, CHROME_OUT_MS, IRIS_OUT_MS, WINDOW_IN_EASE, WINDOW_OUT_EASE, FADE_FRAMES, SETTLE_MAX_MS, homeAlready, irisGeometry, growFrames, pausePageAnimations, snapshot, revealAnimates } from './radarSources'
 import { fetchRadarSites } from '../utils/mapLayers'
 import { IrisShell } from './RadarIrisShell'
 import { nearbyRain, nearbyRainText } from '../utils/nearbyRain'
@@ -516,42 +523,46 @@ export function WeatherRadar({
     }
   }, [mapReady])
 
+  // A frame's layer, made the first time it is asked for.
+  const layerFor = useCallback((frame) => {
+    const key = layerKey(frame, hd)
+    let layer = layerCache.current.get(key)
+    if (!layer) {
+      const src = drawnSrc(frame, hd)
+      const opts = {
+        opacity: 0, zIndex: 200, maxZoom: MAP_MAX_ZOOM, crossOrigin: true, className: 'radar-tiles', pane: 'radar',
+        updateWhenZooming: false, // zoomLevels.js picks the level during a zoom
+      }
+      if (src === 'mrms') {
+        layer = new MrmsLayer('', {
+          ...opts, timeRange: frame.range, run: Number(frame.range.split(',')[1]) / 1000,
+          srcMaxZoom: MRMS_SRC_MAX_ZOOM,
+        })
+      } else if (src === 'nexrad') {
+        layer = new HrrrLayer(frame.url, {
+          ...opts, run: frame.time, srcMaxZoom: NEXRAD_SRC_MAX_ZOOM,
+        })
+      } else if (src === 'hrrr') {
+        layer = new HrrrLayer(frame.url, { ...opts, run: frame.run })
+      } else {
+        layer = new RainViewerLayer(frame.url, {
+          ...opts, tileSize: 512, zoomOffset: -1, maxNativeZoom: RADAR_NATIVE_MAX + 1,
+        })
+      }
+      layer.on('loading', () => { layer._radarLoaded = false }) // more to come, after a pan
+      layer.on('load', () => { layer._radarLoaded = true })
+      layer.on('tileloadstart tileload tileunload load', syncTiles)
+      layerCache.current.set(key, layer)
+    }
+    return layer
+  }, [hd, syncTiles])
+
   useEffect(() => {
     const map = mapInst.current
     if (!map || !mapReady || frames.length === 0) return
 
     const getLayer = (frame, attach) => {
-      const key = layerKey(frame, hd)
-      let layer = layerCache.current.get(key)
-      if (!layer) {
-        const src = drawnSrc(frame, hd)
-        const opts = {
-          opacity: 0, zIndex: 200, maxZoom: MAP_MAX_ZOOM, crossOrigin: true, className: 'radar-tiles', pane: 'radar',
-          updateWhenZooming: false, // zoomLevels.js picks the level during a zoom
-        }
-        if (src === 'mrms') {
-          layer = new MrmsLayer('', {
-            ...opts, timeRange: frame.range, run: Number(frame.range.split(',')[1]) / 1000,
-            srcMaxZoom: MRMS_SRC_MAX_ZOOM,
-          })
-        } else if (src === 'nexrad') {
-          layer = new HrrrLayer(frame.url, {
-            ...opts, run: frame.time, srcMaxZoom: NEXRAD_SRC_MAX_ZOOM,
-          })
-        } else if (src === 'hrrr') {
-          layer = new HrrrLayer(frame.url, { ...opts, run: frame.run })
-        } else {
-          layer = new RainViewerLayer(frame.url, {
-            ...opts, tileSize: 512, zoomOffset: -1, maxNativeZoom: RADAR_NATIVE_MAX + 1,
-          })
-          layer.on('tileerror', retryTile)
-          layer.on('tileload', ({ tile }) => noteTileSuccess(tile.src))
-        }
-        layer.on('loading', () => { layer._radarLoaded = false }) // more to come, after a pan
-        layer.on('load', () => { layer._radarLoaded = true })
-        layer.on('tileloadstart tileload tileunload load', syncTiles)
-        layerCache.current.set(key, layer)
-      }
+      const layer = layerFor(frame)
       if (attach && !map.hasLayer(layer)) layer.addTo(map)
       return layer
     }
@@ -593,6 +604,7 @@ export function WeatherRadar({
           // Its tiles are for where a zoom ends, and don't reach the edges before that.
           if (zoomMoving.current) { map.once('zoomend', () => show(waited)); return }
           swapLayers(layer, prevLayer)
+          prevLayer.showAs(prevLayer) // out of sight now, its own frame again
           activeKey.current = key
           if (grows) reachWindow(layer)
         })
@@ -610,6 +622,15 @@ export function WeatherRadar({
       if (layer._radarLoaded) show(false)
       else layer.once('load', () => show(true))
       syncTiles()
+    }
+
+    // Moved along by hand, the layer on screen draws the frame at once if it is in memory
+    // (scrubFrames.js). Its own layer waits for the finger to lift.
+    const onScreen = layerCache.current.get(activeKey.current)
+    const drawn = !playing && !!onScreen && map.hasLayer(onScreen) && onScreen.showAs(layer)
+    if (dragging && drawn) {
+      syncTiles()
+      return
     }
 
     if (dragging && !layer._radarLoaded) {
@@ -632,7 +653,7 @@ export function WeatherRadar({
     }
     if (d <= win) handle = idle(next, { timeout: 300 })
     return () => cancelIdle(handle)
-  }, [mapReady, frames, idx, playing, hd, dragging, windowMoving, zooming, forecastHere, syncTiles, fill])
+  }, [mapReady, frames, idx, playing, hd, dragging, windowMoving, zooming, forecastHere, syncTiles, fill, layerFor])
 
   useEffect(() => {
     if (!playing || frames.length === 0) return
@@ -653,6 +674,48 @@ export function WeatherRadar({
     const t = setTimeout(() => layerCache.current.get(activeKey.current)?.warmWider?.(), WARM_AFTER_MS)
     return () => clearTimeout(t)
   }, [mapResting, firstIn, idx, hd, frames])
+
+  // Every frame's picture of the view is fetched ahead, nearest the one showing first, so
+  // scrubbing has them all at hand. The small card waits until its timeline is touched.
+  // Gently, unless a finger is waiting on them: all at once, it held up the map as it opened.
+  const warming = firstIn && active && !windowMoving && !zooming && !playing && (dragging || expanded || fill)
+  useEffect(() => {
+    if (!warming || !rainMap) return
+    let round = 0
+    let timer = 0
+    const start = () => {
+      const mine = ++round
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const left = new Set(frames.keys())
+        if (!forecastHere) frames.forEach((f, i) => { if (f.src === 'hrrr') left.delete(i) })
+        const fetchNext = async () => {
+          while (mine === round && left.size) {
+            if (!dragging) await new Promise((r) => { (window.requestIdleCallback ?? setTimeout)(r, { timeout: 500 }) })
+            if (mine !== round) return
+            const shown = layerCache.current.get(activeKey.current)
+            if (!shown) return
+            const i = nearestLeft(left, liveCtl.current.idx)
+            left.delete(i)
+            await layerFor(frames[i]).warmAs(shown)
+          }
+        }
+        for (let k = 0; k < (dragging ? FRAMES_AT_ONCE_HELD : FRAMES_AT_ONCE); k++) fetchNext()
+      }, dragging ? 0 : FRAMES_AFTER_MS)
+    }
+    const stop = () => {
+      round++
+      clearTimeout(timer)
+    }
+    start()
+    rainMap.on('movestart', stop)
+    rainMap.on('moveend', start)
+    return () => {
+      stop()
+      rainMap.off('movestart', stop)
+      rainMap.off('moveend', start)
+    }
+  }, [warming, rainMap, frames, forecastHere, layerFor, dragging])
 
   const expand = () => {
     // Everything read from the page comes before anything that changes it, so it is laid out once.
@@ -855,6 +918,12 @@ export function WeatherRadar({
     const t = setTimeout(() => { effectsDrawn = true; setPlain(false) }, EFFECTS_AFTER_MS)
     return () => clearTimeout(t)
   }, [plain, expanded, phase])
+
+  const cardReady = frames.length > 0 && !fill
+  useEffect(() => {
+    if (!plain || expanded || !cardReady || !revealAnimates()) return
+    return warmGlass(() => { effectsDrawn = true; setPlain(false) })
+  }, [plain, expanded, cardReady])
 
   // For the styles outside the radar that depend on it.
   useLayoutEffect(() => {

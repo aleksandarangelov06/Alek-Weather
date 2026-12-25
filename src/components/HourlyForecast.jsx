@@ -6,7 +6,7 @@ const HOURS = 24
 const STEP = 2
 const METRIC_KEY = 'alek-weather-hourly-metric'
 
-export const HourlyForecast = memo(function HourlyForecast({ hourly, timezone, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null }) {
+export const HourlyForecast = memo(function HourlyForecast({ hourly, timezone, unit, units, colorCoding = true, skyColors = true, glow = true, frost = true, current, minutely, radarClear = null }) {
   const [picked, setPicked] = useState(() => {
     try { return localStorage.getItem(METRIC_KEY) ?? 'temp' } catch { return 'temp' }
   })
@@ -30,7 +30,7 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, timezone, u
       <div className="section-label">Hourly forecast</div>
       <HourTimeline
         hourly={hourly} start={start} count={HOURS} step={STEP} live metric={metric}
-        unit={unit} units={units} colorCoding={colorCoding} glow={glow} frost={frost}
+        unit={unit} units={units} colorCoding={colorCoding} skyColors={skyColors} glow={glow} frost={frost}
         current={current} minutely={minutely} radarClear={radarClear}
       />
       {available.length > 1 && (

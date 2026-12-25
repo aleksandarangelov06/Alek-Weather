@@ -12,6 +12,7 @@ import {
 import { detailColor } from '../utils/colorCoding'
 import { formatPrecip, formatPressure, formatUnitDelta, formatVisibility, formatWind, unitSuffix, unitText, visibilityNow } from '../utils/units'
 import { leaveCover, useCoverHistory } from '../utils/detailCover'
+import { PAGE_OUT_MS } from '../utils/growPage'
 import { DetailCover } from './DetailCover'
 import { HourChart, LevelWeek } from './ChipCharts'
 import { ChipDetails } from './startupParts'
@@ -225,7 +226,6 @@ const STORM_ROW_LABEL = {
   thunder: 'Thunderstorm risk', rain: 'Rainstorm risk', snow: 'Snowstorm risk', wind: 'Windstorm risk',
 }
 
-const COVER_OUT_MS = 400
 
 // `colorCoding` is false, 'alerts' (color only what's worth a look) or 'all'; the opened pages
 // have a switch of their own, `pageColors`. `order` is the tiles' order, set in Settings > Detail tiles (see utils/detailTiles).
@@ -240,7 +240,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const closeDetail = () => {
     setClosing(true)
     clearTimeout(closeTimer.current)
-    closeTimer.current = setTimeout(() => { setExpanded(null); setClosing(false) }, COVER_OUT_MS)
+    closeTimer.current = setTimeout(() => { setExpanded(null); setClosing(false) }, PAGE_OUT_MS)
   }
 
   const dismissDetail = useCoverHistory(expanded !== null && !closing, closeDetail)
@@ -694,7 +694,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
               key={open?.date ?? 'next'}
               title={!open ? 'Next 24 hours' : open.date === todayStr ? 'Rest of today' : longDay(open.date)}
               rows={shown.map(stormRow)} end={next ? stormRow(next) : null} day=""
-              max={100} format={v => stormLevel(v).label} short={null} formatSub={v => v} runIcon={stormIconOf}
+              max={100} format={v => stormLevel(v).label} short={null} formatSub={v => v}
             />
             {stormWeek.length > 1 && (
               <LevelWeek
@@ -758,7 +758,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
             <HourChart
               title={`Wind (${unitSuffix('wind', units)})`} format={v => formatWind(v, units)} short={v => unitText('wind', v, units)}
               max={Math.max(25, current.wind_speed_10m, ...sliceNext(hourly?.wind_speed_10m, 25).filter(Number.isFinite))}
-              {...hours(hourly?.wind_speed_10m, v => ({ color: getWindInfo(v).color }), i => (i === hStart ? current.wind_direction_10m : null) ?? hourly?.wind_direction_10m?.[i], current.wind_speed_10m)}
+              {...hours(hourly?.wind_speed_10m, getWindInfo, i => (i === hStart ? current.wind_direction_10m : null) ?? hourly?.wind_direction_10m?.[i], current.wind_speed_10m)}
               formatSub={getWindDirection}
               mark={r => r.sub != null && (
                 <>
@@ -798,7 +798,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
           <>
             <Lead text={`${visibilityNow(current, units) ?? '-'} ${unitSuffix('visibility', units)} right now.`} note={getVisibilityNote(visMi)} />
             <HourChart
-              title={`Visibility (${unitSuffix('visibility', units)})`} max={10 * METERS_PER_MILE}
+              title={`Visibility (${unitSuffix('visibility', units)})`} max={10 * METERS_PER_MILE} worst="low"
               format={v => formatVisibility(v, units)} short={v => unitText('visibility', v, units)}
               {...hours(hourly?.visibility, v => getVisibilityInfo(v / METERS_PER_MILE), null, current.visibility)}
             />

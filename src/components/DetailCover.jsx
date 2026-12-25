@@ -1,14 +1,19 @@
+import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft } from 'lucide-react'
+import { growPage, shrinkPage } from '../utils/growPage'
 
-// A full page over the app. barTitle, { name, sub }, puts its title in the top bar in place
+// A full page over the app, growing out of the card that opened it. barTitle, { name, sub }, puts its title in the top bar in place
 // of the large one; barAside goes at the far end of that bar.
 export function DetailCover({
   closing, title, barTitle, barAside, icon, iconStyle, onClose, bodyClass = '', variant, children,
 }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => { (closing ? shrinkPage : growPage)(ref.current) }, [closing])
   const host = document.querySelector('.app') ?? document.body
   return createPortal(
     <div
+      ref={ref}
       className={`detail-page detail-page--${variant}${closing ? ' detail-page--closing closing' : ' detail-page--open'}`}
       role="dialog"
       aria-modal="true"

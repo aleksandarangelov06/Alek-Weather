@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2x2: right now, then what the sky does next. Colors, backgrounds and text are set in WidgetRenderer. -->
+<!-- 2x2: right now, then what the sky does next. The icon reaches into the top padding, so nothing here clips to it. Colors, backgrounds and text are set in WidgetRenderer. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_sky_clear_night"
     android:clipToOutline="true"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:paddingTop="18dp"
     android:paddingBottom="16dp">
 
@@ -53,6 +55,7 @@
         </LinearLayout>
 
         <FrameLayout
+            android:id="@+id/feels_row"
             android:layout_width="match_parent"
             android:layout_height="40dp">
 

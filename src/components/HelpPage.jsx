@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { ArrowLeft, X, ChevronRight, LifeBuoy } from 'lucide-react'
+import { useGrow } from '../hooks/useGrow'
 import { openMeteoBlockedUntil } from '../utils/openMeteoQuota'
 
 const NARROW = '(max-width: 899px)'
@@ -287,21 +289,24 @@ const HELP_ARTICLES = [
   },
 ]
 
-export function HelpPage({ article, onSelect, onClose }) {
+export function HelpPage({ article, closing = false, onSelect, onBack, onClose }) {
+  const ref = useRef(null)
+  useGrow(ref, closing)
   const open = HELP_ARTICLES.find(a => a.id === article) ?? null
   // Wide screens always have an article showing beside the list.
   const shown = open ?? HELP_ARTICLES[0]
   const Body = shown.Body
 
-  const back = () => {
-    if (open && window.matchMedia(NARROW).matches) onSelect(null)
-    else onClose()
+  // On a narrow screen an article takes the list's place, so Back has a step to return to it.
+  const select = (id) => {
+    if (window.matchMedia(NARROW).matches) history.pushState({ overlay: 'help-article', article: id }, '')
+    onSelect(id)
   }
 
   return (
-    <div className={`help-page${open ? ' help-page--article' : ''}`} role="dialog" aria-modal="true" aria-label="Help">
+    <div ref={ref} className={`help-page${open ? ' help-page--article' : ''}${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label="Help">
       <header className="help-page-header">
-        <button className="back-btn help-back" onClick={back} aria-label="Back">
+        <button className="back-btn help-back" onClick={onBack} aria-label="Back">
           <ArrowLeft size={18} />
           <span>Back</span>
         </button>
@@ -321,7 +326,7 @@ export function HelpPage({ article, onSelect, onClose }) {
               key={a.id}
               className={`help-list-item${a.id === shown.id ? ' help-list-item--active' : ''}`}
               aria-current={a.id === shown.id ? 'page' : undefined}
-              onClick={() => onSelect(a.id)}
+              onClick={() => select(a.id)}
             >
               <span className="help-list-text">
                 <span className="help-list-title">{a.title}</span>

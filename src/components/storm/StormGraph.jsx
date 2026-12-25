@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { clock, dayWord, holdUnits, isWindKind } from '../../utils/stormBrief'
 import { bandNames, hourWords, intensity } from '../../utils/stormScene'
@@ -9,6 +9,7 @@ import { PlotLines, PlotScale } from './PlotScale'
 const RUN_MS = 80000 // the whole storm, played through
 const GUSTY = 25 // mph, from where gusts are worth a word
 const MAX_STEP_MS = 1800 // slow enough to read each hour
+const SLOP_PX = 8 // how far a finger goes before it's a drag or a scroll
 
 function Reading({ title, what, rest, sizer = false }) {
   return (
@@ -56,13 +57,40 @@ export function StormGraph({ brief: b, units, picked, onPick, onNow = null, sky,
     setPlaying(!playing)
   }
   const pick = (k) => { setPlaying(false); onPick(hours[Math.max(0, Math.min(n - 1, k))].time) }
-  const point = (e) => {
-    if (e.type === 'pointermove' && !e.buttons) return
-    // A drag carries on when the pointer strays off the graph.
-    if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId)
+  const pickAt = (e) => {
     const r = e.currentTarget.getBoundingClientRect()
     pick(Math.floor(((e.clientX - r.left) / r.width) * n))
   }
+  // A finger here may be scrolling the page: it picks an hour once it goes sideways, or on a tap.
+  const press = useRef(null) // { id, x, y, dragging }
+  const onDown = (e) => {
+    if (!e.isPrimary) return
+    const mouse = e.pointerType === 'mouse'
+    press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: mouse }
+    if (!mouse) return
+    // A drag carries on when the pointer strays off the graph.
+    e.currentTarget.setPointerCapture(e.pointerId)
+    pickAt(e)
+  }
+  const onMove = (e) => {
+    const p = press.current
+    if (p?.id !== e.pointerId) return
+    if (!p.dragging) {
+      const dx = Math.abs(e.clientX - p.x)
+      const dy = Math.abs(e.clientY - p.y)
+      if (Math.max(dx, dy) < SLOP_PX) return
+      if (dy >= dx) { press.current = null; return }
+      p.dragging = true
+    }
+    pickAt(e)
+  }
+  const onUp = (e) => {
+    const p = press.current
+    if (p?.id !== e.pointerId) return
+    press.current = null
+    if (!p.dragging) pickAt(e)
+  }
+  const onCancel = () => { press.current = null }
 
   // What an hour says; `now` when it's the present and not one picked.
   const read = (k, now) => {
@@ -108,7 +136,7 @@ export function StormGraph({ brief: b, units, picked, onPick, onNow = null, sky,
       </div>
       <div className="sc-panel">
         <PlotScale names={names} reached={(k) => peak > k}>
-          <div className="sc-plot" onPointerDown={point} onPointerMove={point}>
+          <div className="sc-plot" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
             <PlotLines names={names} />
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               <defs>

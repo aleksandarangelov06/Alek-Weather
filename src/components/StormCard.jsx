@@ -1,12 +1,11 @@
-import { memo, useState } from 'react'
-import { sampleStorm } from '../utils/samplePrecip'
+import { memo } from 'react'
 import { clock, dayWord } from '../utils/stormBrief'
+import { useStormChange } from '../hooks/useStormChange'
 import { readStorm } from '../utils/stormReading'
 import { stormSpan } from '../utils/stormSpan'
 import { stormCardWords } from '../utils/stormCardWords'
 import { amountWords } from '../utils/stormSentence'
 import { preloadStormCenter } from './stormCenterChunk'
-import { localNow } from './web/webData'
 
 const BAR_MAX = 64
 const BAR_MIN = 6
@@ -53,11 +52,16 @@ function StormBars({ span, kind, nowIso }) {
 
 /** The phone's way into the Storm Center: only there while a storm is on or near. One of
     the forecast's movable cards, so never above the current weather. `event` is the storm it's there for, `now` the minute clock.
+    With `always` (Settings) it's there on a calm day too, and `event` can be null.
     Running totals are left to the Storm Center: they take some reading at a glance. */
-export const StormCard = memo(function StormCard({ event, weather, alerts, liveCode, now, units, onOpen }) {
+export const StormCard = memo(function StormCard({ event, weather, alerts, liveCode, now, units, onOpen, place = null, always = false }) {
   const { nowIso, brief } = readStorm({ weather, alerts, liveCode, now })
+  // Notes the forecast while the storm is on Home, for the Storm Center to say what has changed.
+  useStormChange({ brief, place, now, nowIso, source: weather.current?.forecast_source, units })
   // A storm just gone is kept a while, so the card doesn't come and go with each reading.
-  if (!brief && event.mode !== 'live') return null
+  if (!brief && event?.mode !== 'live') {
+    return always ? <StormCardView say="No storms right now" more="" span={null} onOpen={onOpen} /> : null
+  }
   const span = brief && stormSpan(brief)
   const { say, more } = brief ? stormCardWords(brief, span, nowIso) : { say: 'The storm is winding down', more: '' }
   // Still ahead: how much. The bars show when it's hardest. Under way: when it lets up.
@@ -73,10 +77,4 @@ function StormCardView({ say, more, span, kind, nowIso, onOpen }) {
       <span className="storm-card-opens">Open Storm Center</span>
     </button>
   )
-}
-
-/** The card with a made-up storm in it, for editing the layout on a calm day. */
-export function SampleStorm({ timezone }) {
-  const [storm] = useState(() => sampleStorm(localNow(timezone)))
-  return <StormCardView {...storm} />
 }

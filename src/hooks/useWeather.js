@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { nowcastHourlyCode, precipTier, livePrecipRate, precipIsSnow, matchRainCodes, reconcileDryCodes, skyCode, SNOW_CODES, startOfHourCodes } from '../utils/weatherCodes'
+import { nowcastHourlyCode, precipTier, livePrecipRate, radarForSnow, matchRainCodes, reconcileDryCodes, skyCode, SNOW_CODES, startOfHourCodes } from '../utils/weatherCodes'
 import { gridHourly, gridHourlySpans, localHourKey } from '../utils/nwsGrid'
 import { layNwsAmounts } from '../utils/nwsAmounts'
 import { sampleRadar, radarVerdict } from './useRadarPrecip'
@@ -1163,7 +1163,7 @@ export function applyRadar(data, obs) {
   const foggy = cur?.sky_code === 45 || cur?.weather_code === 45 || cur?.weather_code === 48
   const forecastPrecip = !!cur && precipTier(cur.weather_code ?? -1) > 0 && source !== 'warning'
     && (source !== 'station' || (foggy && LIGHT_RAIN.has(cur.weather_code)))
-  const v = radarVerdict(obs, { snowy: precipIsSnow(cur), forecastPrecip, stationDry: !!cur?.station_dry, foggy })
+  const v = radarVerdict(obs, { snowy: radarForSnow(cur), forecastPrecip, stationDry: !!cur?.station_dry, foggy })
   data.radar = obs ?? data.radar ?? null
   data.radarClear = v.clear
   if (cur) {

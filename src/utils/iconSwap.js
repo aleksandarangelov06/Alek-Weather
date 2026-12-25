@@ -4,7 +4,7 @@
 
 export const SWAP_MS = 380
 
-const SAME_CLOUD = new Set(['fog', 'rain', 'rainLight', 'rainHeavy', 'snow', 'storm', 'stormStrong'])
+const SAME_CLOUD = new Set(['fog', 'rain', 'rainLight', 'rainHeavy', 'rainSteady', 'snow', 'snowLight', 'snowHeavy', 'storm', 'stormStrong'])
 
 /** Whether two icons share the big cloud in the same place. */
 export const sharesCloud = (a, b) => SAME_CLOUD.has(a) && SAME_CLOUD.has(b)

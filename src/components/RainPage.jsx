@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { usePrecipSpell } from '../hooks/usePrecipSpell'
 import { hourBars, spellNote, stepScale, stepText } from '../utils/rainPage'
+import { barClass } from '../utils/rainSoon'
 import { currentHourIndex, hourLabel } from './web/webData'
 import './ChipDetails.css'
 import './RainPage.css'
@@ -63,7 +64,7 @@ export function RainPage({ snap, units }) {
           >
             {bars.map((b, i) => (
               <span key={b.time} className={`rain-steps-col${i === picked ? ' is-picked' : ''}`}>
-                <span className={`rain-soon-bar rain-soon-bar--${b.level}`} style={{ height: `max(4px, ${heights[i] * 100}%)` }} />
+                <span className={barClass(b, snow)} style={{ height: `max(4px, ${heights[i] * 100}%)` }} />
               </span>
             ))}
           </div>

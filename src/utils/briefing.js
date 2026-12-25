@@ -1,7 +1,7 @@
 // The Briefing card's words: which day it covers, a headline about what's different, what
 // to wear, and the morning, afternoon and evening. Pure, so it can be tested
 // (briefing.test.js); BriefingCard.jsx draws it.
-import { hourlyAsNow, RAIN_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
+import { hourlyAsNow, nowcastEnd, RAIN_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 
 const FREEZING_CODES = new Set([56, 57, 66, 67])
 const FOG_CODES = new Set([45, 48])
@@ -263,6 +263,12 @@ function hourLabel(iso) {
   return `${h % 12} ${h < 12 ? 'AM' : 'PM'}`
 }
 
+/** An hour's label, with the minutes when it isn't on the hour: "4:15 AM". */
+function timeLabel(iso) {
+  const m = iso.slice(14, 16), h = Number(iso.slice(11, 13))
+  return m === '00' ? hourLabel(iso) : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`
+}
+
 /** The hour after index i, as a label ("until 11 AM" means wet through 10). */
 function hourAfter(times, i) {
   if (times[i + 1]) return hourLabel(times[i + 1])
@@ -298,8 +304,9 @@ function changeStory(hourly, [a, b], start, end, slack = 1) {
 /** When precipitation comes and goes, in one sentence; null on a dry day. `wholeDay` when it
     covers a day from its start, so a dry morning is worth naming. `slack`: how many hours in it
     can start and still count as falling now; 0 when the first hour is known, not forecast.
-    `startSaid`: the rain card above already says when it starts. */
-function precipStory(hourly, idx, partList, day, underway, throughout = underway ? 'for the rest of the day' : 'most of the day', wholeDay = false, slack = 1, startSaid = false) {
+    `startSaid`: the rain card above already says when it starts. `wetEnds`: when what's falling
+    now stops, by the 15-minute forecast. */
+function precipStory(hourly, idx, partList, day, underway, throughout = underway ? 'for the rest of the day' : 'most of the day', wholeDay = false, slack = 1, startSaid = false, wetEnds = null) {
   const times = hourly.time
   const wet = idx.map(i => ({ i, w: hourWet(hourly, i) }))
   const sure = wet.filter(x => x.w?.sure)
@@ -322,6 +329,11 @@ function precipStory(hourly, idx, partList, day, underway, throughout = underway
     if (stormy(first)) while (stormy(first - 1)) first--
     if (stormy(last)) while (stormy(last + 1)) last++
     const span = last - first + 1
+    // Over within two hours: to the quarter hour, as the rain card has it. Not when the hours
+    // have more on the way after those two.
+    if (wetEnds && first <= start + slack && times[last] < nowcastEnd(times[start])) {
+      return `${noun} until ${timeLabel(wetEnds)}${wet.some(x => x.w && x.i > last) ? '' : ', then dry'}.`
+    }
     const scattered = span >= 4 && sure.length < span * 0.6
     const lead = scattered ? `${noun} on and off` : noun
     if (sure.length >= idx.length * 0.8) {
@@ -618,10 +630,11 @@ export function nightAhead({ hourly, todayStr, nowHour }) {
  * @param heads   dayHeadsUp() for the same day: when a chip says how unusual the temperature
  *                is, the headline leaves out how it compares
  * @param liveCode the weather now, where it's known: it speaks for the hour under way
+ * @param wetEnds when what's falling now stops, if that's within two hours (rainEnds in rainSoon.js)
  * @param startSaid whether the rain card is showing above, which says when rain starts
  */
 export function buildBriefing({
-  hourly: forecast, daily, yesterday, current, todayStr, nowHour, day, hazards = [], heads = [], liveCode = null, startSaid = false,
+  hourly: forecast, daily, yesterday, current, todayStr, nowHour, day, hazards = [], heads = [], liveCode = null, startSaid = false, wetEnds = null,
   fmt = (f) => `${Math.round(f)}°`,
 }) {
   if (!forecast?.time?.length || !todayStr) return null
@@ -650,7 +663,7 @@ export function buildBriefing({
     : nowHour >= PARTS[2].from ? [...indicesFor(hourly, dateStr, nowHour, 24), ...indicesFor(hourly, addDays(dateStr, 1), 0, PARTS[0].from)]
     : idx
   const wetLine = precipStory(hourly, wetIdx, partList, day, live && nowHour > PARTS[0].from,
-    live && nowHour >= PARTS[2].from ? 'tonight' : undefined, !live || nowHour < PARTS[0].from, live && liveCode != null ? 0 : 1, startSaid)
+    live && nowHour >= PARTS[2].from ? 'tonight' : undefined, !live || nowHour < PARTS[0].from, live && liveCode != null ? 0 : 1, startSaid, live ? wetEnds : null)
   const highD = dayIdx === -1 ? null : daily.temperature_2m_max?.[dayIdx]
   const refHigh = live ? yesterday?.max : dayIdx > 0 ? daily.temperature_2m_max?.[dayIdx - 1] : null
   const diffF = highD != null && refHigh != null ? highD - refHigh : null

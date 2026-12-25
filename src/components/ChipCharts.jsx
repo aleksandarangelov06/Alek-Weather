@@ -1,35 +1,23 @@
 import { useId, useState } from 'react'
-import { barTicks, dayParts, onRuns, topNear } from '../utils/chipDetail'
-import { smoothPath, useBox, useMeasure } from './web/chartUtils'
+import { barTicks, extremes, onRuns, rowKey } from '../utils/chipDetail'
+import { smoothPath, useMeasure } from './web/chartUtils'
 import { hourLabel } from './web/webData'
 import './ChipDetails.css'
 
-const CHART_LEAST = 172
-const CURVE_TOP = 34     // room for the readings over the curve
-const BAND_H = 48        // under the curve's zero, for the names of the stretches
+const CHART_H = 150
+const CHART_TOP = 28     // room for a reading over the highest hour
+const LINE_FOOT = 26     // and under the lowest, for a line
+const LEAST_BAR = 3
 const WEEK_SPAN = 15     // °F, so a steady week draws as a steady line
 const AMOUNT_H = 78
 const AMOUNT_TOP = 22
 
 const side = (at) => (at === 0 ? 'start' : at === 100 ? 'end' : 'middle')
 const nameOf = (r) => (r.now ? 'Now' : hourLabel(r.time))
+const barGap = (n) => (n <= 12 ? 6 : n <= 18 ? 4 : 3)
 
-/** Full color at the top of a chart's fill, easing off to where its names are. */
-export function FillFade({ id, width, height }) {
-  return (
-    <>
-      <linearGradient id={`${id}-ease`} x1="0" x2="0" y1="0" y2="1">
-        <stop offset="0.15" stopColor="#fff" />
-        <stop offset="1" stopColor="#fff" stopOpacity="0.42" />
-      </linearGradient>
-      <mask id={`${id}-fade`} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
-        <rect width={width} height={height} fill={`url(#${id}-ease)`} />
-      </mask>
-    </>
-  )
-}
-
-function HourAxis({ ticks }) {
+/** The hours under a chart, evenly spaced. */
+export function HourAxis({ ticks }) {
   return (
     <div className="wear-hours" aria-hidden="true">
       {ticks.map(t => (
@@ -39,57 +27,95 @@ function HourAxis({ ticks }) {
   )
 }
 
+/** What the colors mean: { label, color }, mildest first. */
+function Key({ items }) {
+  return (
+    <ul className="chip-key" aria-hidden="true">
+      {items.map(l => <li key={l.label}><i style={l.color && { '--chip-c': l.color }} className={l.color ? 'on' : undefined} />{l.label}</li>)}
+    </ul>
+  )
+}
+
 /**
- * The hours behind a chip as one chart: the reading as a curve, with the hours the hazard is
- * on for filled in its color, and what falls each hour as bars on the same hours. Dragging
- * along it reads out an hour at the top right.
- * A Details page's rows each have a level instead (`label` and `color`), and a block is one
- * stretch at the same level. `span` is the least range to draw, for a reading with no zero to
- * grow from; `mark` draws something for every third hour in the band under the curve.
+ * The hours of a line, each stretch in its own color, with a dot and a reading at each of
+ * `marks`. `pts` runs one past the hours, to where the last one ends.
  */
-export function HourChart({ title, rows: allRows, end: rawEnd, day, name, Icon, runIcon, color, span, max, format, short = format, formatSub, amounts, mark }) {
+export function HourLine({ pts, runs, x, width, height, marks }) {
+  const id = `line-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const d = smoothPath(pts)
+  return (
+    <>
+      {runs.map(r => (
+        <g key={r.start}>
+          <clipPath id={`${id}-${r.start}`}>
+            <rect x={r.start ? x(r.start) : -4} y="0" height={height} width={x(r.count) + (r.start ? 0 : 4) + (r.start + r.count >= pts.length - 1 ? 4 : 0)} />
+          </clipPath>
+          <path className={`chip-line${r.color ? ' on' : ''}`} style={r.color && { '--chip-c': r.color }} d={d} clipPath={`url(#${id}-${r.start})`} />
+        </g>
+      ))}
+      {marks.map(m => {
+        const px = Math.min(width - 6, Math.max(6, m.x))
+        return (
+          <g key={m.key}>
+            <circle className="chip-dot" cx={px} cy={m.y} r="4.5" />
+            <text className="chip-value" x={Math.min(width - 16, Math.max(16, m.x))} y={m.under ? m.y + 21 : m.y - 12} textAnchor="middle">{m.text}</text>
+          </g>
+        )
+      })}
+    </>
+  )
+}
+
+/**
+ * The hours behind a chip or a Details row: a flat bar for each, in the color of its own level,
+ * with the one that matters labeled and a key under them. Dragging along reads out an hour at
+ * the top right. `span` is for a reading with no zero to grow from, like a temperature: that's
+ * a line instead, over at least that range. `worst` is 'low' where less is worse (visibility).
+ * A row is { key, time, now, on, value, sub, label, color }: with no color of its own it takes
+ * `color`, or gray when it isn't `on`. `mark` draws something under every third hour.
+ */
+export function HourChart({ title, rows: allRows, end: rawEnd, day, color, span, max, worst = 'high', format, short = format, formatSub, amounts, mark }) {
   const [ref, width] = useMeasure()
-  const [chartRef, { height }] = useBox()
-  const H = Math.max(CHART_LEAST, height)
-  const bottom = H - BAND_H
-  const clipId = `chip-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const [picked, setPicked] = useState(null)
 
   // Only the hours the forecast covers.
   const has = (r) => Number.isFinite(r?.value)
   const last = allRows.findLastIndex(has)
   const rows = allRows.slice(Math.max(0, allRows.findIndex(has)), last + 1)
+    .map(r => ({ ...r, color: r.on ? r.color ?? color : null }))
   if (!rows.length) return null
   const whole = last === allRows.length - 1
   const end = whole && has(rawEnd) ? rawEnd : { time: (whole ? rawEnd : allRows[last + 1])?.time ?? rows.at(-1).time, value: rows.at(-1).value }
 
   const n = rows.length
-  const all = [...rows, end]
-  const values = all.filter(has).map(r => r.value)
   const x = (i) => (i / n) * width
+  const values = (span ? [...rows, end] : rows).filter(has).map(r => r.value)
   const lo = Math.min(...values), hi = Math.max(...values)
-  const [from, to] = span
-    ? [(lo + hi - Math.max(hi - lo, span)) / 2, (lo + hi + Math.max(hi - lo, span)) / 2]
-    : [0, max ?? Math.max(hi, 1)]
-  const y = (v) => bottom - Math.min(1, Math.max(0, (v - from) / (to - from))) * (bottom - CURVE_TOP)
-  const pts = all.flatMap((r, i) => (has(r) ? [[x(i), y(r.value)]] : []))
-  const line = smoothPath(pts)
+  const room = span ? Math.max(hi - lo, span) : 0
+  const [from, to] = span ? [(lo + hi - room) / 2, (lo + hi + room) / 2] : [0, max ?? Math.max(hi, 1)]
+  const foot = span ? CHART_H - LINE_FOOT : CHART_H
+  const y = (v) => foot - Math.min(1, Math.max(0, (v - from) / (to - from))) * (foot - CHART_TOP)
   const ticks = barTicks({ hours: rows, end })
-  const parts = dayParts(rows)
-  const runs = onRuns(rows)
-  // With color coding off the fill is the text's own color, so it stays faint enough to read on.
-  const plain = (c) => !!c?.includes('--text-primary')
+  // With color coding off everything is the text's own color, so it's fainter and has no key.
+  const plain = rows.some(r => r.color?.includes('--text-primary'))
+  const key = plain ? [] : rowKey(rows)
 
-  const nowAt = rows.findIndex(r => r.now)
-  const at = picked != null && picked < n ? picked : nowAt
-  const shown = rows[at]
+  const at = picked != null && picked < n ? picked : null
+  const shown = rows[at ?? rows.findIndex(r => r.now)]
   const read = shown
     ? [nameOf(shown), has(shown) ? format(shown.value) : '-', formatSub && shown.sub != null && formatSub(shown.sub)].filter(Boolean).join(' · ')
     : day
+  const { high, low } = extremes(rows)
+  const top = worst === 'low' ? low : high
 
+  const gap = barGap(n)
+  const barW = Math.max(1, (width - gap * (n - 1)) / n)
+  const barX = (i) => i * (barW + gap)
   const most = amounts ? Math.max(0, ...rows.map(r => r.sub ?? 0)) : 0
   const peak = rows.findIndex(r => r.sub === most)
-  const barH = (v) => (v / most) * (AMOUNT_H - AMOUNT_TOP)
+  const barH = (v) => Math.max(2, (v / most) * (AMOUNT_H - AMOUNT_TOP))
+  const inside = (px, room) => Math.min(width - room, Math.max(room, px))
+  const barClass = (r, i) => `chip-bar${r.color ? ' on' : ''}${at != null && at !== i ? ' dim' : ''}`
 
   const pick = (e) => {
     const box = e.currentTarget.getBoundingClientRect()
@@ -97,89 +123,69 @@ export function HourChart({ title, rows: allRows, end: rawEnd, day, name, Icon, 
   }
 
   return (
-    <section className="chart-fill chip-colors" style={{ '--chip-c': color }}>
+    <section className={`chip-colors${plain ? ' chip-colors--plain' : ''}`}>
       <h3 className="chip-head">{title}<span>{read}</span></h3>
       <div className="chip-hours" ref={ref} onPointerDown={pick} onPointerMove={pick}>
         {width > 0 && (
           <>
-            <div className="wear-parts" aria-hidden="true">
-              {parts.map(p => (
-                <span key={p.start} style={{ width: x(p.end - p.start) }}>{x(p.end - p.start) >= 66 ? p.name : ''}</span>
-              ))}
-            </div>
-            <div className="wear-chart" ref={chartRef}>
-              <svg
-                width={width} height={H} role="img"
-                aria-label={`${title} by hour: ${rows.filter(has).map(r => `${format(r.value)} at ${nameOf(r)}`).join(', ')}`}
-              >
-                <defs><clipPath id={clipId}><path d={`${line} L ${width} ${H} L 0 ${H} Z`} /></clipPath><FillFade id={clipId} width={width} height={H} /></defs>
-                <g clipPath={`url(#${clipId})`} mask={`url(#${clipId}-fade)`}>
-                  {runs.map((r, i) => (
+            <svg
+              className="chip-plot" width={width} height={CHART_H} role="img"
+              aria-label={`${title} by hour: ${rows.filter(has).map(r => `${format(r.value)} at ${nameOf(r)}`).join(', ')}`}
+            >
+              {span ? (
+                <>
+                  <HourLine
+                    pts={[...rows, end].flatMap((r, i) => (has(r) ? [[x(i), y(r.value)]] : []))}
+                    runs={onRuns(rows)} x={x} width={width} height={CHART_H}
+                    marks={at != null || !short ? [] : [
+                      { key: 'high', x: x(high), y: y(rows[high].value), text: short(rows[high].value) },
+                      ...(short(rows[low].value) === short(rows[high].value) ? []
+                        : [{ key: 'low', x: x(low), y: y(rows[low].value), text: short(rows[low].value), under: true }]),
+                    ]}
+                  />
+                  {at != null && has(rows[at]) && (
+                    <>
+                      <line className="chip-cursor" x1={x(at)} x2={x(at)} y1={CHART_TOP - 12} y2={CHART_H} />
+                      <circle className="chip-dot" cx={inside(x(at), 6)} cy={y(rows[at].value)} r="5.5" />
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  {rows.map((r, i) => has(r) && (
                     <rect
-                      key={r.start} className={`chip-block-fill${r.on ? ' chip-block-fill--on' : ''}${plain(r.color ?? color) ? ' chip-block-fill--plain' : ''}`}
-                      x={x(r.start) + (i ? 1 : 0)} y="0" height={H}
-                      width={Math.max(0, x(r.count) - (i ? 1 : 0) - (i < runs.length - 1 ? 1 : 0))}
-                      style={r.color ? { '--chip-c': r.color } : undefined}
+                      key={r.key} className={barClass(r, i)} style={r.color && { '--chip-c': r.color }}
+                      x={barX(i)} width={barW} rx={Math.min(4, barW / 2)}
+                      y={Math.min(y(r.value), CHART_H - LEAST_BAR)} height={Math.max(LEAST_BAR, CHART_H - y(r.value))}
                     />
                   ))}
-                </g>
-                {parts.slice(1).map(p => <line key={p.start} className="wear-part-line" x1={x(p.start)} x2={x(p.start)} y1="0" y2={H} />)}
-                <path className="wear-curve" d={line} />
-                {ticks.map(t => {
-                  if (!has(t) || !short) return null
-                  const px = (t.at / 100) * width
-                  return (
-                    <text key={t.at} className="wear-temp" x={px} y={topNear(pts, px) - 11} textAnchor={side(t.at)}>{short(t.value)}</text>
-                  )
-                })}
-                {at > 0 && has(shown) && (
-                  <>
-                    <line className="chip-cursor" x1={x(at)} x2={x(at)} y1={y(shown.value)} y2={H} />
-                    <circle className="wear-dot" cx={x(at)} cy={y(shown.value)} r="4.5" />
-                  </>
-                )}
-              </svg>
-              {mark ? (
-                <div className="wear-blocks chip-marks" aria-hidden="true">
-                  {rows.map((r, i) => i % 3 === 1 && <span key={r.key} style={{ left: x(i + 0.5) }}>{mark(r)}</span>)}
-                </div>
-              ) : (
-                <div className="wear-blocks chip-blocks" aria-hidden="true">
-                  {runs.map(r => {
-                    const w = x(r.count)
-                    const text = r.label ?? (r.on ? name : null)
-                    const RunIcon = runIcon ? runIcon(rows.slice(r.start, r.start + r.count)) : Icon
-                    return (
-                      <div key={r.start} className="wear-block" style={{ width: w }}>
-                        {text && RunIcon && w >= 26 && <RunIcon size={20} />}
-                        {text && text.length * 7.6 + (RunIcon ? 44 : 14) <= w && <span>{text}</span>}
-                      </div>
-                    )
-                  })}
-                </div>
+                  {at == null && short && rows[top].value > 0 && (
+                    <text className="chip-value" x={inside(barX(top) + barW / 2, 18)} y={Math.min(y(rows[top].value), CHART_H - LEAST_BAR) - 9} textAnchor="middle">{short(rows[top].value)}</text>
+                  )}
+                </>
               )}
-            </div>
+            </svg>
             <HourAxis ticks={ticks} />
+            {mark && (
+              <div className="chip-marks" aria-hidden="true">
+                {rows.map((r, i) => i % 3 === 1 && <span key={r.key} style={{ left: x(i + 0.5) }}>{mark(r)}</span>)}
+              </div>
+            )}
+            {key.length > 1 && <Key items={key} />}
             {most > 0 && (
               <>
                 <h3 className="chip-head chip-head--amounts">
                   {amounts}<span>{formatSub(rows.reduce((sum, r) => sum + (r.sub ?? 0), 0))} in all</span>
                 </h3>
-                <svg width={width} height={AMOUNT_H} style={{ display: 'block' }} aria-hidden="true">
+                <svg className="chip-plot" width={width} height={AMOUNT_H} aria-hidden="true">
                   {rows.map((r, i) => r.sub > 0 && (
                     <rect
-                      key={r.key} className={`chip-amount${i === picked ? ' chip-amount--picked' : r.on ? ' chip-amount--on' : ''}`}
-                      x={x(i) + x(1) * 0.14} width={Math.min(x(1) * 0.72, 40)} rx="3"
-                      y={AMOUNT_H - Math.max(2, barH(r.sub))} height={Math.max(2, barH(r.sub))}
+                      key={r.key} className={barClass(r, i)} style={r.color && { '--chip-c': r.color }}
+                      x={barX(i)} width={barW} rx={Math.min(4, barW / 2)} y={AMOUNT_H - barH(r.sub)} height={barH(r.sub)}
                     />
                   ))}
                   <line className="chip-base" x1="0" x2={width} y1={AMOUNT_H - 0.5} y2={AMOUNT_H - 0.5} />
-                  <text
-                    className="chip-amount-text" y={AMOUNT_TOP - 7} textAnchor="middle"
-                    x={Math.min(width - 28, Math.max(28, x(peak) + x(1) * 0.14 + Math.min(x(1) * 0.72, 40) / 2))}
-                  >
-                    {formatSub(most)}
-                  </text>
+                  <text className="chip-value" y={AMOUNT_TOP - 7} textAnchor="middle" x={inside(barX(peak) + barW / 2, 28)}>{formatSub(most)}</text>
                 </svg>
                 <HourAxis ticks={ticks} />
               </>
@@ -217,7 +223,7 @@ export function WeekChart({ title, rows, line, format, color }) {
         {width > 0 && (
           <svg width={width} height={WEEK_H} role="img" aria-label={`${title}: ${days.map(r => `${r.when} ${format(r.value)}`).join(', ')}`}>
             {line
-              ? <path className="wear-curve" d={smoothPath(days.map(r => [x(r.i), y(r.value)]))} />
+              ? <path className="chip-line" d={smoothPath(days.map(r => [x(r.i), y(r.value)]))} />
               : <line className="chip-base" x1="0" x2={width} y1={WEEK_BOTTOM} y2={WEEK_BOTTOM} />}
             {days.map(r => (
               <g key={r.key}>
@@ -264,9 +270,7 @@ export function LevelWeek({ title, days, picked, onPick }) {
           </button>
         ))}
       </div>
-      <ul className="wear-key chip-level-key" aria-hidden="true">
-        {levels.map(l => <li key={l.label}><i style={{ '--chip-c': l.color }} />{l.label}</li>)}
-      </ul>
+      <Key items={levels} />
     </section>
   )
 }

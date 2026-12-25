@@ -69,7 +69,7 @@ function partOfMonth(dateStr) {
  * reader turns it to tomorrow.
  * In the desktop dialog (`headSlot`) the day, score and switch go up in its header.
  */
-export const BriefingCard = memo(function BriefingCard({ hourly: forecast, liveCode = null, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true, className = '', headSlot = null, place = null }) {
+export const BriefingCard = memo(function BriefingCard({ hourly: forecast, liveCode = null, wetEnds = null, daily, current, yesterday, timezone, unit, units, airQuality, colorCode = true, className = '', headSlot = null, place = null }) {
   const mono = !colorCode
   const { todayStr, hourStr, nowIso } = placeNow(timezone)
   // The hour under way goes by the weather now, as the reading above the card does.
@@ -111,7 +111,7 @@ export const BriefingCard = memo(function BriefingCard({ hourly: forecast, liveC
     const isOver = (x) => x.tone === 'hot' || ((x.tone === 'wet' || x.tone === 'snow') && !wetTonight)
     const dHeads = sunDown && !tmr ? all.filter(x => !isOver(x)) : all
     const words = buildBriefing({
-      hourly, daily, yesterday, current, todayStr, nowHour: Number(hourStr), day: d, hazards: dHazards, heads: dHeads, fmt: fmtTemp, liveCode,
+      hourly, daily, yesterday, current, todayStr, nowHour: Number(hourStr), day: d, hazards: dHazards, heads: dHeads, fmt: fmtTemp, liveCode, wetEnds,
     })
     return { brief: words, heads: words ? dHeads : [], usual: all.length === 0, normals: words ? dNormals : null, dayIdx: words ? at : 0 }
   }

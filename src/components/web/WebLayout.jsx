@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from 'react'
+import { tapIconUnder } from '../../utils/iconTap'
 import { loadWeatherRadar } from '../radarChunk'
 import { ForecastHome } from './ForecastHome'
 import { MapHome } from './MapHome'
@@ -52,7 +53,7 @@ export function WebLayout(props) {
   }
 
   return (
-    <div className="web-shell">
+    <div className="web-shell" onClick={tapIconUnder}>
       <Panel
         id="today"
         active={!storm && !radar}

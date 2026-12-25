@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { PrecipNowcast } from '../PrecipNowcast'
+import { RainSoonCard } from '../RainSoon'
 import { SourceNote } from '../SourceNote'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { FallingNow } from './FallingNow'
@@ -12,6 +12,7 @@ import { useForecastOverlay } from './useForecastOverlay'
 import { buildBriefing, placeNow } from '../../utils/briefing'
 import { isSnowing } from '../../utils/conditions'
 import { getWeatherInfo, liveWeatherCode, precipTier, THUNDER_CODES, toTemp } from '../../utils/weatherCodes'
+import { rainEnds, rainShown, rainSoon } from '../../utils/rainSoon'
 import { localNow } from './webData'
 import './HomePage.css'
 import './MapHome.css'
@@ -30,9 +31,9 @@ function DayInWords({ weather, unit, units, words, radarClear, onOpen }) {
     const { todayStr, hourStr } = placeNow(timezone)
     return buildBriefing({
       hourly, daily, current, todayStr, yesterday, nowHour: Number(hourStr),
-      day: 'today', liveCode, fmt: (f) => `${toTemp(f, unit)}°`,
+      day: 'today', liveCode, wetEnds: rainEnds(weather, liveCode), fmt: (f) => `${toTemp(f, unit)}°`,
     })
-  }, [hourly, daily, current, timezone, yesterday, unit, liveCode])
+  }, [weather, hourly, daily, current, timezone, yesterday, unit, liveCode])
   // Only what the headline hasn't said: not its rain, nor a high it already gives.
   const said = brief?.headline ?? ''
   const rest = words.rest.replace(/^(?:Warming|Cooling) to (-?\d+°) by [^.]*\.\s*/, (all, t) => (said.includes(` ${t}`) ? '' : all))
@@ -64,6 +65,9 @@ export function ForecastHome(props) {
   const { current, timezone } = weather
   const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
   const nowIso = localNow(timezone)
+  const soon = useMemo(() => rainShown(rainSoon({
+    minutely: weather.minutely_15, hourly: weather.hourly, current, liveCode, radarClear, radarTrend,
+  }), nowcastMode), [weather, current, liveCode, radarClear, radarTrend, nowcastMode])
   const { overlay, closing, openOverlay, closeOverlay } = useForecastOverlay({ active, openRequest })
 
   return (
@@ -81,18 +85,10 @@ export function ForecastHome(props) {
 
         {/* Only while rain or snow is falling or on its way: hidden when empty. */}
         <section className="fh-sec fh-falling" aria-label="Rain and snow now">
-          <PrecipNowcast
-            minutely={weather.minutely_15}
-            currentTime={current.time}
-            mode={nowcastMode}
-            current={current}
-            radarClear={radarClear}
-            radarTrend={radarTrend}
-            title="Next hour"
-            wide
-          />
+          {/* As on the phone, so both say the same. */}
+          {soon && <RainSoonCard info={soon} timezone={timezone} />}
           {/* While it falls: how much is down. Until then the top card has the totals. */}
-          {precipTier(liveCode) > 0 && <FallingNow weather={weather} units={units} />}
+          {precipTier(liveCode) > 0 && <FallingNow weather={weather} units={units} endSaid={!!soon} />}
         </section>
 
         <HourStrip

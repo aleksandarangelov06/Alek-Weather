@@ -317,6 +317,39 @@
 .detail-page--closing {
   pointer-events: none;
 }
+/* Growing out of its card (growPage.js), the page moves as one: its content only fades in, and
+   growPage.js fades it on the way back. */
+[data-grows] {
+  animation: none !important;
+  --page-backdrop-in: none;
+  --page-content-in: pageFadeIn 0.2s cubic-bezier(0, 0, 0.2, 1) 0.05s backwards;
+  --page-content-out: none;
+  --page-backdrop-out: none;
+}
+/* The copy of the card that rides on it (growPage.js) holds still, whatever its icons do. */
+[data-card-ghost],
+[data-card-ghost] * {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
+}
+/* A page on its way out stays up a little after it can be seen: taps go to what's under it. */
+:root[data-shell="mobile"] :is(.settings-page, .search-overlay, .search-backdrop).closing { pointer-events: none; }
+/* A copy of the sky under the page's words, for the forecast not to show through it. */
+[data-sky-patch] {
+  position: fixed !important;
+  inset: 0;
+  overflow: hidden;
+  animation: none !important;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* The forecast is just there, behind the page, as it sets off. A fade of its own made its words
+   drop out for a frame on a phone as it ended. */
+html[data-page-shrinks] .app:has(> .detail-page.closing) > :not(.detail-page),
+html[data-page-shrinks] .app:has(> .search-overlay--main.closing) > :not(.search-overlay, .search-backdrop) {
+  animation: none !important;
+}
 
 .app:has(> .detail-page--open) > :not(.detail-page) {
   animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
@@ -393,34 +426,73 @@ html:has(.detail-page) {
   --hover-subtle: color-mix(in srgb, var(--text-primary) 7%, transparent);
 }
 
-.alert-page-tier {
-  color: color-mix(in oklab, var(--alert-color) calc(100% - 46% * var(--temp-light, 0)), var(--alert-ink));
-}
-.alert-page-severity {
+.detail-page-scroll > .alert-page-body { gap: 30px; }
+.detail-page--alert .detail-page-title { margin-bottom: 10px; }
+.alert-page-lead > p { margin: 0; }
+.alert-page-lead .alert-page-until {
+  font-size: 19px;
   font-weight: 500;
+  color: var(--text-primary);
+}
+.alert-page-lead .alert-page-where {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.45;
   color: var(--text-secondary);
 }
-
-.alert-page-actions {
+.alert-page-map {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  height: 210px;
+  margin-top: 18px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 18px;
+  background: var(--hover-subtle);
+  color: var(--text-secondary);
+  font: 400 14.5px var(--font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.alert-page-map-view {
+  position: absolute;
+  inset: 0;
+  background: none;
+  pointer-events: none;
+}
+.alert-page-map-view[hidden] { display: none; }
+.alert-page-map-open {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 1000;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--card-bg);
+  color: var(--text-primary);
 }
 .alert-page-action {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  min-width: 0;
+  width: 100%;
   min-height: 48px;
-  padding: 0 12px 0 14px;
+  margin-top: 10px;
+  padding: 0 14px;
   border: none;
   border-radius: 14px;
   background: var(--hover-subtle);
   color: var(--text-primary);
   font-family: var(--font);
-  font-size: 14.5px;
-  font-weight: 600;
-  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background 0.15s, transform 0.15s;
@@ -428,15 +500,43 @@ html:has(.detail-page) {
 .alert-page-action:active {
   transform: scale(0.98);
 }
-.alert-page-action-chevron {
-  margin-left: auto;
-  color: var(--text-tertiary);
+.alert-page-part,
+.alert-page-official {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-
-.alert-page-panel {
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: var(--hover-subtle);
+.alert-page-part h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.alert-page-full {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text-primary);
+  font: 500 15px var(--font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.alert-page-full svg { color: var(--text-secondary); transition: transform 0.2s; }
+.alert-page-full[aria-expanded="true"] svg { transform: rotate(180deg); }
+.alert-page-official { padding: 4px 0 14px; }
+.alert-page-source {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 .alert-page-headline {
   display: flex;
@@ -480,14 +580,12 @@ html:has(.detail-page) {
 }
 .alert-page-text {
   margin: 0;
-  font-size: 14.5px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.55;
   color: var(--text-secondary);
   overflow-wrap: break-word;
 }
-.alert-page-text--strong {
-  color: var(--text-primary);
-}
+.alert-page-official .alert-page-text { font-size: 14.5px; }
 
 /* ── A day's page: its name, sky, high and low in the bar, then its hours ── */
 .detail-page-bar-title {
