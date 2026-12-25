@@ -90,15 +90,15 @@
   --wi-E9E2FF: #D3CAF8;
   --wi-D1C8FF: #B2A5EA;
 }
-/* White clouds need a touch more color on the pale page. */
-[data-theme="light"] .app.no-effects .wi-cloud { filter: brightness(0.94) saturate(1.6); }
+/* White clouds need a deeper underside on the pale page. */
+[data-theme="light"] .app.no-effects .wi-cloud:not(.wi-cloud--dark) { filter: brightness(0.86) contrast(1.25) saturate(1.1); }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .app.no-effects {
     --text-primary: var(--calm-ink);
     --wi-E9E2FF: #D3CAF8;
     --wi-D1C8FF: #B2A5EA;
   }
-  :root:not([data-theme]) .app.no-effects .wi-cloud { filter: brightness(0.94) saturate(1.6); }
+  :root:not([data-theme]) .app.no-effects .wi-cloud:not(.wi-cloud--dark) { filter: brightness(0.86) contrast(1.25) saturate(1.1); }
 }
 
 /* Laid over the sky so words read on it. */
@@ -150,7 +150,7 @@
 .sky-overcast-night { --sky-ground: linear-gradient(180deg, #121a1d 0%, #1c2a30 55%, #243038 100%); }
 .sky-fog          { --sky-ground: linear-gradient(180deg, #90a4ae 0%, #b0bec5 55%, #cfd8dc 100%); }
 .sky-rain-day     { --sky-ground: linear-gradient(180deg, #263238 0%, #37474f 50%, #546e7a 100%); }
-.sky-rain-night   { --sky-ground: linear-gradient(180deg, #0d1418 0%, #161f24 55%, #1c272d 100%); }
+.sky-rain-night   { --sky-ground: linear-gradient(180deg, #1a2738 0%, #17222f 45%, #1d2b3b 100%); }
 .sky-snow-day     { --sky-ground: linear-gradient(180deg, #78909c 0%, #90a4ae 50%, #b0bec5 100%); }
 .sky-snow-night   { --sky-ground: linear-gradient(180deg, #1c2529 0%, #263238 55%, #2e3d44 100%); }
 .sky-storm        { --sky-ground: linear-gradient(180deg, #0a0c14 0%, #12172a 50%, #1a1f38 100%); }
@@ -159,14 +159,14 @@
 [data-theme="dark"] .sky-partly-day   { --sky-ground: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
 [data-theme="dark"] .sky-overcast-day { --sky-ground: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
 [data-theme="dark"] .sky-fog          { --sky-ground: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
-[data-theme="dark"] .sky-rain-day     { --sky-ground: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
+[data-theme="dark"] .sky-rain-day     { --sky-ground: linear-gradient(180deg, #1c2a38 0%, #20303f 50%, #2b3e4e 100%); }
 [data-theme="dark"] .sky-snow-day     { --sky-ground: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .sky-clear-day    { --sky-ground: linear-gradient(180deg, #081627 0%, #0d2b4e 45%, #174a7c 100%); }
   :root:not([data-theme="light"]) .sky-partly-day   { --sky-ground: linear-gradient(180deg, #0d1926 0%, #1b3346 50%, #2e4d63 100%); }
   :root:not([data-theme="light"]) .sky-overcast-day { --sky-ground: linear-gradient(180deg, #11181c 0%, #1e2b32 50%, #2d3e47 100%); }
   :root:not([data-theme="light"]) .sky-fog          { --sky-ground: linear-gradient(180deg, #222b30 0%, #364249 55%, #4a575f 100%); }
-  :root:not([data-theme="light"]) .sky-rain-day     { --sky-ground: linear-gradient(180deg, #0d1316 0%, #172228 50%, #23323b 100%); }
+  :root:not([data-theme="light"]) .sky-rain-day     { --sky-ground: linear-gradient(180deg, #1c2a38 0%, #20303f 50%, #2b3e4e 100%); }
   :root:not([data-theme="light"]) .sky-snow-day     { --sky-ground: linear-gradient(180deg, #161e23 0%, #232f37 50%, #32424b 100%); }
 }
 
@@ -265,7 +265,7 @@
   background: transparent;
 }
 
-.splash-bg--sky :is(.splash-hint, .splash-version, .splash-home-hint, .splash-recents .section-label) {
+.splash-bg--sky :is(.splash-hint, .splash-home-hint, .splash-recents .section-label) {
   color: #fff;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
@@ -277,63 +277,18 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-.splash-place {
-  position: fixed;
-  z-index: 5;
-  left: 50%;
-  transform: translateX(-50%);
-  margin-top: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--text-secondary);
-  background: var(--hover-medium);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: opacity 0.15s ease, background 0.15s ease, transform 0.15s ease;
-  animation: splash-scenery-in 0.32s ease backwards;
-}
-.splash-place:active { transform: translateX(-50%) scale(0.97); }
-.splash-place:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.splash-place--exit { opacity: 0; pointer-events: none; }
-:root[data-splash-sky] .splash-place {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.25);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-:root[data-splash-sky] .splash-place:active { background: rgba(255, 255, 255, 0.26); }
-
-.splash-bg:not(.splash-bg--web):has(.splash-wordmark) .splash-logo:not(.splash-logo--exit) .splash-logo-text {
-  font-size: clamp(1.5rem, 6.5vw, 2rem);
-  font-weight: 600;
-  letter-spacing: -0.3px;
-  line-height: 1.15;
-  white-space: normal;
-  text-wrap: balance;
-  text-align: center;
-  max-width: min(88vw, 420px);
-}
-
 .splash-bg:not(.splash-bg--web) .splash-wordmark {
   top: calc(var(--sa-top) + 36px);
   bottom: auto;
   transform: translate(-50%, -50%);
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 500;
   letter-spacing: -0.3px;
 }
 @media (min-width: 768px) {
   .splash-bg:not(.splash-bg--web) .splash-wordmark { top: calc(var(--sa-top) + 40px); }
 }
-@media (min-width: 1100px) {
+@media (min-width: 1100px), (min-width: 900px) and (min-device-height: 600px) {
   .splash-bg:not(.splash-bg--web) .splash-wordmark { top: calc(var(--sa-top) + 44px); }
 }
 
@@ -349,12 +304,6 @@
   line-height: 0;
 }
 
-.splash-logo-icon .weather-icon-line {
-  display: block;
-  width: 0.78em;
-  height: 0.78em;
-  margin-inline: auto;
-}
 :root[data-splash-sky="dark"] .splash-logo-icon {
   --li-sun: #ffd60a;
   --li-moon: #ffd970;
@@ -362,7 +311,7 @@
   --li-fog: #b8c2cf;
   --li-rain: #7cb7ff;
   --li-snow: #a9defb;
-  --li-storm: #b7a4ff;
+  --li-storm: #ffab3d;
   --li-therm: #ff8f70;
 }
 :root[data-splash-sky] .splash-logo-icon .weather-icon-line {
@@ -397,8 +346,7 @@ html.scroll-lock .alert-backdrop {
   touch-action: none;
 }
 html.splash-lock .splash-overlay,
-html.splash-lock .splash-mini,
-html.splash-lock .splash-mini-scrim {
+html.splash-lock .start {
   touch-action: none;
 }
 
@@ -481,18 +429,6 @@ html.splash-lock .splash-mini-scrim {
 
 .splash-logo-img-dark { display: none; }
 
-.splash-version {
-  position: absolute;
-  bottom: calc(var(--sa-bottom) + 20px);
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 13px;
-  color: var(--text-tertiary);
-  margin: 0;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
 .splash-bg--exit {
   animation: splash-bg-clear 0.4s ease 0.08s both;
 }
@@ -501,16 +437,11 @@ html.splash-lock .splash-mini-scrim {
   animation: splash-scenery-out 0.4s ease 0.08s both;
 }
 
-.splash-bg--exit .splash-version {
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
 .splash-bg--enter {
   animation: splash-bg-fill 0.32s ease both;
 }
 
-.splash-bg--enter :is(.splash-sky, .splash-clouds, .splash-stars, .splash-version, .splash-logo-img, .splash-wordmark) {
+.splash-bg--enter :is(.splash-sky, .splash-clouds, .splash-stars, .splash-logo-img, .splash-wordmark) {
   animation: splash-scenery-in 0.32s ease both;
 }
 
@@ -528,222 +459,6 @@ html.splash-lock .splash-mini-scrim {
 
 @keyframes splash-scenery-in {
   from { opacity: 0; }
-}
-
-.splash-mini {
-  --splash-mini-surface: rgba(255, 255, 255, 0.55);
-  --splash-mini-border: rgba(255, 255, 255, 0.6);
-  position: fixed;
-  z-index: 5;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--sa-bottom) + 52px);
-  width: min(420px, calc(100vw - 32px));
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.splash-mini-row {
-  display: flex;
-  gap: 10px;
-}
-
-.splash-mini-card.splash-mini-search {
-  flex: none;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 18px;
-  border-radius: 999px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.splash-mini-search svg {
-  flex-shrink: 0;
-  color: var(--text-secondary);
-}
-
-[data-theme="dark"] .splash-mini {
-  --splash-mini-surface: linear-gradient(var(--ios-frost-sheen, transparent), var(--ios-frost-sheen, transparent)), var(--ios-frost, rgba(255, 255, 255, 0.08));
-  --splash-mini-border: rgba(255, 255, 255, 0.12);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .splash-mini {
-    --splash-mini-surface: linear-gradient(var(--ios-frost-sheen, transparent), var(--ios-frost-sheen, transparent)), var(--ios-frost, rgba(255, 255, 255, 0.08));
-    --splash-mini-border: rgba(255, 255, 255, 0.12);
-  }
-}
-
-/* Over a light-tone sky in the light theme, the 55% glass picks up the sky's blue
-   and the dark text sinks into it: near-white glass, as the main screen's
-   light-sky cards use, keeps that text readable on any sky. */
-:root[data-theme="light"][data-splash-sky="light"]:not([data-platform="android"]) .splash-mini {
-  --splash-mini-surface: rgba(255, 255, 255, 0.86);
-  --splash-mini-border: rgba(255, 255, 255, 0.7);
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme])[data-splash-sky="light"]:not([data-platform="android"]) .splash-mini {
-    --splash-mini-surface: rgba(255, 255, 255, 0.86);
-    --splash-mini-border: rgba(255, 255, 255, 0.7);
-  }
-}
-
-/* Clears out ahead of the logo so the wordmark flies to the header alone. */
-.splash-mini--exit {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-
-.splash-mini--enter {
-  pointer-events: none;
-  animation: splash-scenery-in 0.32s ease backwards;
-}
-
-.splash-mini--busy {
-  pointer-events: none;
-}
-
-.splash-mini--busy .splash-mini-card:not(.splash-mini-card--opening) {
-  opacity: 0.5;
-  transition: opacity 0.2s ease;
-}
-
-.splash-mini-card {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 11px 13px 10px;
-  border-radius: 18px;
-  border: 1px solid var(--splash-mini-border);
-  background: var(--splash-mini-surface);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  font-family: var(--font);
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-  transition: transform 0.12s ease, opacity 0.2s ease, box-shadow 0.18s ease;
-}
-
-.splash-mini-card:active {
-  transform: scale(0.97);
-}
-
-.splash-mini-name {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.splash-mini-check {
-  flex-shrink: 0;
-  margin-left: auto;
-  color: var(--accent);
-}
-
-/* The names are the one part that can outgrow a half-width card. */
-.splash-mini-name-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.splash-mini-home {
-  flex-shrink: 0;
-  color: var(--accent);
-}
-
-.splash-mini-sub {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.splash-mini-now {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  margin-top: 5px;
-}
-
-.splash-mini-icon {
-  display: flex;
-  font-size: 22px;
-  line-height: 1;
-}
-
-.splash-mini-temp {
-  font-size: 24px;
-  font-weight: 300;
-  letter-spacing: -1px;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.splash-mini-temp--unknown {
-  opacity: 0.4;
-}
-
-.splash-mini-spinner {
-  width: 20px;
-  height: 20px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .splash-mini-card:active {
-    transform: none;
-  }
-}
-
-.splash-mini-slot {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-}
-
-.splash-mini-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: rgba(0, 0, 0, 0.22);
-  -webkit-tap-highlight-color: transparent;
-  animation: splash-menu-fade 0.18s ease both;
-}
-
-.splash-mini--menu {
-  z-index: 21;
-}
-
-.splash-mini--menu .splash-mini-slot:not(.splash-mini-slot--open),
-.splash-mini--menu .splash-mini-search {
-  opacity: 0.4;
-  pointer-events: none;
-  transition: opacity 0.18s ease;
-}
-
-.splash-mini-card--held,
-.splash-mini-card--held:active {
-  transform: scale(1.03);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
 .splash-menu {
@@ -858,10 +573,6 @@ html.splash-lock .splash-mini-scrim {
 @media (prefers-reduced-motion: reduce) {
   .splash-menu {
     animation-name: splash-menu-fade;
-  }
-  .splash-mini-card--held,
-  .splash-mini-card--held:active {
-    transform: none;
   }
 }
 

@@ -8,10 +8,9 @@ import { AUTO_SOURCE, FORECAST_SOURCES } from './forecastSource'
 import { cachedNwsPoint } from './nwsPoints'
 import { assertOpenMeteoQuota } from './openMeteoQuota'
 import { outvoted, WET_IN } from './rainCheck'
+import { archiveId, REPORTS_URL } from './sight'
 
 const PAST_URL = 'https://previous-runs-api.open-meteo.com/v1/forecast'
-// Iowa State's archive of airport reports: a station's month in tens of KB, where the NWS sends megabytes.
-const REPORTS_URL = 'https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py'
 const TEMP = 'temperature_2m_previous_day1'
 const RAIN = 'precipitation_previous_day1'
 const REPORTS_TIMEOUT_MS = 15000
@@ -35,9 +34,6 @@ const KEEP_MS = 3 * 24 * HOUR_MS // a few days hardly move it
 const MAX_PLACES = 5
 
 const MODELS = FORECAST_SOURCES.map(({ id, model }) => ({ id, model: model ?? NWS_STAND_IN }))
-
-// The archive drops the K from the ids of the lower 48.
-const archiveId = (id) => (/^K[A-Z0-9]{3}$/.test(id) ? id.slice(1) : id)
 
 /**
  * The archive's CSV as { [its station id]: { latitude, longitude, elevation, temps, rain } },

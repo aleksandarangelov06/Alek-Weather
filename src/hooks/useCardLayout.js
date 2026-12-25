@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react'
-import { usePersistentSetting, onByDefault } from './usePersistentSetting'
 import { loadJSON } from '../app/launch'
 import { loadHiddenTiles, loadTileOrder, saveHiddenTiles, saveTileOrder } from '../utils/detailTiles'
 
@@ -7,12 +6,11 @@ import { loadHiddenTiles, loadTileOrder, saveHiddenTiles, saveTileOrder } from '
 // order and visibility of the tiles inside Details.
 
 const BLOCK_ORDER_KEY = 'alek-weather-block-order'
-export const REMOVABLE_BLOCKS = ['today', 'totals']
-const HIDDEN_BLOCKS_KEY = 'alek-weather-hidden-blocks'
 // 'overview' was the Weather insight card, retired for the Briefing: dropped from saved layouts.
-const RETIRED_BLOCKS = ['overview']
-const DEFAULT_BLOCK_ORDER = ['today', 'storm', 'nowcast', 'totals', 'hourly', 'daily', 'radar', 'details']
-const SHOW_TODAY_KEY = 'alek-weather-show-today'
+// So is 'totals', the rain and snow amounts: the rain card and the Storm Center cover them.
+// The Briefing ('today') is now TodayLine, always right under the current weather, and a tile in Details.
+const RETIRED_BLOCKS = ['overview', 'totals', 'today']
+const DEFAULT_BLOCK_ORDER = ['hourly', 'storm', 'nowcast', 'daily', 'radar', 'details']
 
 // The radar used to sit last, under Details. It now comes first of the two. Once, move it
 // up in a saved layout that still has it below Details; after that, its place sticks.
@@ -30,19 +28,17 @@ const RADAR_UP_KEY = 'alek-weather-radar-up'
   } catch { /* storage off */ }
 })()
 
-// The 'today' block was At a Glance; it's now the Briefing card. Once, put it back on and
-// at the top, since a layout that hid or buried At a Glance says nothing about this card.
-// After that, hiding and reordering it stick as usual.
-const BRIEFING_MOVED_KEY = 'alek-weather-briefing-moved'
+// The hours come right after the current weather, so the first screen answers most checks.
+// Once, move them up in a saved layout too; after that, their place sticks.
+const HOURLY_UP_KEY = 'alek-weather-hourly-up'
 ;(() => {
   try {
-    if (localStorage.getItem(BRIEFING_MOVED_KEY)) return
+    if (localStorage.getItem(HOURLY_UP_KEY)) return
     const order = JSON.parse(localStorage.getItem(BLOCK_ORDER_KEY) ?? 'null')
     if (Array.isArray(order)) {
-      localStorage.setItem(BLOCK_ORDER_KEY, JSON.stringify(['today', ...order.filter(id => id !== 'today')]))
+      localStorage.setItem(BLOCK_ORDER_KEY, JSON.stringify(['hourly', ...order.filter(id => id !== 'hourly')]))
     }
-    localStorage.removeItem(SHOW_TODAY_KEY)
-    localStorage.setItem(BRIEFING_MOVED_KEY, '1')
+    localStorage.setItem(HOURLY_UP_KEY, '1')
   } catch { /* storage off */ }
 })()
 
@@ -68,30 +64,12 @@ function loadBlockOrder() {
 
 export function useCardLayout() {
   const [blockOrder, setBlockOrder] = useState(loadBlockOrder)
-  const [showToday, changeShowToday] = usePersistentSetting(SHOW_TODAY_KEY, onByDefault)
-  const [hiddenBlocks, setHiddenBlocks] = useState(() => {
-    const saved = loadJSON(HIDDEN_BLOCKS_KEY)
-    return Array.isArray(saved) ? saved : []
-  })
 
   // A row dropped onto another (see ReorderList).
   const moveBlock = (id, overId) => {
     setBlockOrder(prev => {
       const next = arrayMove(prev, prev.indexOf(id), prev.indexOf(overId))
       localStorage.setItem(BLOCK_ORDER_KEY, JSON.stringify(next))
-      return next
-    })
-  }
-
-  const isBlockShown = (id) => (!REMOVABLE_BLOCKS.includes(id) ? true
-    : id === 'today' ? showToday
-    : !hiddenBlocks.includes(id))
-
-  const setBlockShown = (id, shown) => {
-    if (id === 'today') { changeShowToday(shown); return }
-    setHiddenBlocks(prev => {
-      const next = shown ? prev.filter(b => b !== id) : [...prev.filter(b => b !== id), id]
-      localStorage.setItem(HIDDEN_BLOCKS_KEY, JSON.stringify(next))
       return next
     })
   }
@@ -110,7 +88,7 @@ export function useCardLayout() {
   const shownTiles = useMemo(() => tileOrder.filter((id) => !hiddenTiles.includes(id)), [tileOrder, hiddenTiles])
 
   return {
-    blockOrder, moveBlock, isBlockShown, setBlockShown,
+    blockOrder, moveBlock,
     tileOrder, changeTileOrder, hiddenTiles, changeHiddenTiles, shownTiles,
   }
 }

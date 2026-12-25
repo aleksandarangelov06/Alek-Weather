@@ -16,7 +16,7 @@ import { DetailTiles, NowPanel } from './TodayPage'
 import { buildBriefing, placeNow } from '../../utils/briefing'
 import { isSnowing } from '../../utils/conditions'
 import { resolveStyle } from '../../utils/alertStyle'
-import { getWeatherInfo, liveWeatherCode, tempInk, toTemp } from '../../utils/weatherCodes'
+import { getDayInfo, liveWeatherCode, tempInk, toTemp } from '../../utils/weatherCodes'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import {
   OUTLOOK_LEVELS, alertsMapLayer, fetchAlertTypesIn, fetchAlertsAt, fetchOutlook, fetchRadarSites, outlookLayer,
@@ -520,7 +520,7 @@ function DaysList({ weather, unit, colorCoding, onOpenDay }) {
     <div className="wm-days-wrap" ref={ref} style={{ '--wm-plot-h': `${DAYS_PLOT_H}px` }}>
       <ol className="wm-days">
         {daily.time.slice(0, n).map((date, i) => {
-          const info = getWeatherInfo(daily.weather_code[i], false)
+          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : daily.precipitation_sum?.[i])
           const chance = daily.precipitation_probability_max?.[i] ?? 0
           const name = i === 0 ? 'Today' : weekdayLabel(date, timezone)
           return (

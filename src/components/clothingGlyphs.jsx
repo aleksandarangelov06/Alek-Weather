@@ -17,14 +17,11 @@ function Glyph({ size = 24, children, ...rest }) {
   )
 }
 
-// Sleeveless: the shoulders are bare straps, which is the whole read at 18px.
+// Wide straps and cut-in armholes, which is the whole read at 18px.
 export function TankTop(props) {
   return (
     <Glyph {...props}>
-      <path d="M7 20V6c0-2.2 1.3-4 3-4" />
-      <path d="M17 20V6c0-2.2-1.3-4-3-4" />
-      <path d="M10 2c0 1.4.9 2.5 2 2.5S14 3.4 14 2" />
-      <path d="M7 20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2" />
+      <path d="M6.5 2H9v2.5a3 3 0 0 0 6 0V2h2.5v4c0 2 .7 3.5 2 4.5V20a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-9.5c1.3-1 2-2.5 2-4.5Z" />
     </Glyph>
   )
 }
@@ -42,19 +39,18 @@ export function Shorts(props) {
 export function LongSleeve(props) {
   return (
     <Glyph {...props}>
-      <path d="M9 2 5 4 3 14l3 1 1-3.5V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8.5l1 3.5 3-1-2-10-4-2Z" />
-      <path d="M9 2a3 3 0 0 0 6 0" />
+      <path d="M8.5 2.5 5.2 3.9a2 2 0 0 0-1.2 1.5L1.8 17l3.4.8L7 11v9a1.5 1.5 0 0 0 1.5 1.5h7A1.5 1.5 0 0 0 17 20v-9l1.8 6.8 3.4-.8L20 5.4a2 2 0 0 0-1.2-1.5l-3.3-1.4a3.5 3 0 0 1-7 0Z" />
     </Glyph>
   )
 }
 
+// Hood up, with drawstrings under it.
 export function Hoodie(props) {
   return (
     <Glyph {...props}>
-      <path d="M9 2 5 4 3 14l3 1 1-3.5V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8.5l1 3.5 3-1-2-10-4-2Z" />
-      <path d="M9 2c.7 2.6 5.3 2.6 6 0" />
-      <path d="M10.5 5.2v2.3M13.5 5.2v2.3" />
-      <path d="M9 16h6" />
+      <path d="M6.8 9 5.4 9.6a2 2 0 0 0-1.2 1.4L2 18.6l3.2.9L7 14.8V21a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-6.2l1.8 4.7 3.2-.9-2.2-7.6a2 2 0 0 0-1.2-1.4L17.2 9" />
+      <path d="M6.8 9C6 4.2 8.5 1.5 12 1.5S18 4.2 17.2 9L12 12.3Z" />
+      <path d="M10.5 14.8v2.7M13.5 14.8v2.7" />
     </Glyph>
   )
 }
@@ -62,20 +58,21 @@ export function Hoodie(props) {
 export function Jacket(props) {
   return (
     <Glyph {...props}>
-      <path d="M8 2 4 4l-1 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2L20 4l-4-2Z" />
-      <path d="M8 2l4 4 4-4" />
-      <path d="M12 6v16" />
+      <path d="M8.5 2.5 5.2 3.9a2 2 0 0 0-1.2 1.5L1.8 16l3.4.8L7 11v9a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-9l1.8 5.8 3.4-.8L20 5.4a2 2 0 0 0-1.2-1.5l-3.3-1.4Z" />
+      <path d="M8.5 2.5 12 6l3.5-3.5" />
+      <path d="M12 6v15" />
     </Glyph>
   )
 }
 
+// Longer than the jacket and flared, with lapels and buttons.
 export function Coat(props) {
   return (
     <Glyph {...props}>
-      <path d="M8 2 4 4l-1 17a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1L20 4l-4-2Z" />
-      <path d="M8 2l4 4 4-4" />
-      <path d="M12 6v16" />
-      <path d="M3.5 13h17" />
+      <path d="M8.5 1.5 5.4 2.9a2 2 0 0 0-1.2 1.4L2 14l3.2.8L7 9.5 5.5 22.5h13L17 9.5l1.8 5.3L22 14l-2.2-9.7a2 2 0 0 0-1.2-1.4l-3.1-1.4Z" />
+      <path d="M8.5 1.5 12 9l3.5-7.5" />
+      <path d="M12 9v13.5" />
+      <path d="M9.3 15.5v.01M14.7 15.5v.01" />
     </Glyph>
   )
 }
@@ -94,30 +91,31 @@ export function Parka(props) {
 export function Beanie(props) {
   return (
     <Glyph {...props}>
-      <path d="M4 16a8 8 0 0 1 16 0" />
-      <path d="M3 16h18v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
-      <circle cx="12" cy="4" r="1.6" />
+      <path d="M5 15v-1.5a7 7 0 0 1 14 0V15" />
+      <path d="M4.5 15h15a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V16a1 1 0 0 1 1-1Z" />
+      <path d="M9 15v5.5M15 15v5.5" />
+      <circle cx="12" cy="4" r="2" />
     </Glyph>
   )
 }
 
-export function Mitten(props) {
+export function Glove(props) {
   return (
     <Glyph {...props}>
-      <path d="M8 19.5v-8a4 4 0 0 1 8 0v8" />
-      <path d="M8 14.5v-2a2 2 0 0 0-4 0V15a6 6 0 0 0 3 5" />
-      <path d="M7 19.5h10V21a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z" />
+      <path d="M7.5 12.5V6a1.5 1.5 0 0 1 3 0v4M10.5 10V3.5a1.5 1.5 0 0 1 3 0V10M13.5 10V4.5a1.5 1.5 0 0 1 3 0V10.5M16.5 10.5V7.5a1.5 1.5 0 0 1 3 0V13c0 2-.8 3.5-2 4.5h-8L4.3 12.6a1.6 1.6 0 0 1 2.3-2.2l.9.9" />
+      <path d="M9 17.5h9V21a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1Z" />
     </Glyph>
   )
 }
 
-// Wrapped round the neck, one end hanging down with a fringe.
+// Looped round the neck, both ends hanging down.
 export function Scarf(props) {
   return (
     <Glyph {...props}>
-      <path d="M5 5c2.5 2 11.5 2 14 0v4.5c-2.5 2-11.5 2-14 0z" />
-      <path d="M13 11v9.5h4v-9" />
-      <path d="M14 20.5V22M16 20.5V22" />
+      <path d="M3.5 5.5C3.5 3.5 7.3 2 12 2s8.5 1.5 8.5 3.5S16.7 11 12 11 3.5 7.5 3.5 5.5Z" />
+      <path d="M7.5 5.8c2 1.3 7 1.3 9 0" />
+      <path d="M8.5 10.7 5.5 20.5l4.2 1.3L12 14" />
+      <path d="M12 11l1.5 11 4.3-.6-1.6-11.4" />
     </Glyph>
   )
 }
@@ -138,8 +136,9 @@ export function RainUmbrella({ className = '', ...props }) {
 export function Boot(props) {
   return (
     <Glyph {...props}>
-      <path d="M7 3h4v6.4c0 1.2.7 2.3 1.8 2.8l2.9 1.4A4.5 4.5 0 0 1 18 17.7V21H7Z" />
-      <path d="M7 16.5h4" />
+      <path d="M7 2h7v8.5c0 1 .6 1.8 1.5 2.1l2.3.8A3.3 3.3 0 0 1 20 16.5V18H7Z" />
+      <path d="M6 18h15v3a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1Z" />
+      <path d="M10.5 6H14M10.5 10H14" />
     </Glyph>
   )
 }

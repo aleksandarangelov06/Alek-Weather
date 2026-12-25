@@ -24,14 +24,14 @@ describe('stormCardWords', () => {
   })
 
   it('follows the storm through its worst to its end', () => {
-    expect(said(storm(), 21)).toEqual(['Worst around 11 PM', 'Easing by 12 AM'])
-    expect(said(storm(), 23)).toEqual(['At its worst now', 'Easing by 12 AM'])
-    expect(said(storm(), 25)).toEqual(['Easing now', 'Over by 3 AM'])
-    expect(said(storm(), 28)).toEqual(['Winding down', ''])
+    expect(said(storm(), 21)).toEqual(['Thunderstorms worst around 11 PM', 'Easing by 12 AM'])
+    expect(said(storm(), 23)).toEqual(['Thunderstorms at their worst now', 'Easing by 12 AM'])
+    expect(said(storm(), 25)).toEqual(['Thunderstorms easing now', 'Over by 3 AM'])
+    expect(said(storm(), 28)).toEqual(['Thunderstorms winding down', ''])
   })
 
   it('gives both ends of a long peak', () => {
-    expect(said(storm({}, 4), 21)[0]).toBe('Worst 10 PM to 2 AM')
+    expect(said(storm({}, 4), 21)[0]).toBe('Thunderstorms worst 10 PM to 2 AM')
   })
 
   it('names the hardest hour when the worst of it goes on and on', () => {
@@ -42,7 +42,7 @@ describe('stormCardWords', () => {
     const b = storm({ phase: 'ahead', kind: 'rain', onset: iso(17), end: iso(52), ease: iso(48), worst: { from: iso(22), to: iso(46) }, hours: wet, peak: wet[26] })
     expect(said(b, 11)).toEqual(['Heavy rain starts around 5 PM', 'Heaviest around 4 PM Tue'])
     const now = { ...b, phase: 'now' }
-    expect(said(now, 40)[0]).toBe('At its heaviest now')
+    expect(said(now, 40)[0]).toBe('Heavy rain at its heaviest now')
     // Past the hardest hour, with hours of it still to come.
     expect(said(now, 43)[0]).toBe('Heavy rain until about midnight')
   })

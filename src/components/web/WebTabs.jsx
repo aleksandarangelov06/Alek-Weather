@@ -126,6 +126,8 @@ export function WebTabs({
   }, [])
 
   const usable = tabs.filter((t) => !t.disabled)
+  // On a page with no tab of its own (Settings, Explore), Tab still reaches the row.
+  const focusId = usable.some((t) => t.id === active) ? active : usable[0]?.id
   const move = (delta) => {
     if (!usable.length) return
     const i = usable.findIndex((t) => t.id === active)
@@ -168,7 +170,7 @@ export function WebTabs({
               aria-selected={t.id === active}
               aria-controls={controls ?? `web-panel-${t.id}`}
               disabled={t.disabled}
-              tabIndex={t.id === active ? 0 : -1}
+              tabIndex={t.id === focusId ? 0 : -1}
               aria-keyshortcuts={shortcuts && digit ? String(digit) : undefined}
               onClick={() => onChange(t.id)}
             >

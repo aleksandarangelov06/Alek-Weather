@@ -1,4 +1,4 @@
-// Shared by GlanceDetails (TodayCard.jsx) and BriefingCard.jsx.
+// Shared by BriefingCard.jsx and TodayLine.jsx.
 import {
   CloudLightning, CloudHail, CloudSnow, CloudRain, CloudDrizzle, Wind, ThermometerSun,
   ThermometerSnowflake, CloudFog, Sun, Moon, CloudSun, Cloud, Haze,

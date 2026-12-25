@@ -1,7 +1,6 @@
 package com.alekweather.wear
 
 import android.app.Activity
-import android.net.Uri
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -38,13 +37,13 @@ class WearMainActivity : Activity() {
         render()
         // In case the place arrived while the listener wasn't running.
         try {
-            Wearable.getDataClient(this)
-                .getDataItems(Uri.parse("wear://*${PlaceListenerService.PATH}"))
-                .addOnSuccessListener { items ->
-                    items.forEach { PlaceListenerService.takePlace(applicationContext, it) }
-                    items.release()
-                    render()
-                }
+            // Both at once; the place goes first, since a reading only counts for it.
+            Wearable.getDataClient(this).dataItems.addOnSuccessListener { items ->
+                items.forEach { PlaceListenerService.takePlace(applicationContext, it) }
+                items.forEach { PlaceListenerService.takeReading(applicationContext, it) }
+                items.release()
+                render()
+            }
         } catch (e: Exception) {
             // No Play services: nothing to sync from.
         }

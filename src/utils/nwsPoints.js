@@ -34,11 +34,13 @@ export function rememberNwsPoint(key, point) {
   writeAll(all)
 }
 
-// The stations within range of the place, nearest first, as identifiers.
-export function rememberNwsStations(key, stations) {
+// The stations within range of the place, nearest first, as identifiers, and those farther out
+// that help tell the visibility (sight.js), as [id, km].
+export function rememberNwsStations(key, stations, around) {
   const all = readAll()
   if (!all[key]?.point) return
   all[key].stations = stations
+  all[key].around = around
   writeAll(all)
 }
 

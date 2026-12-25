@@ -45,6 +45,22 @@ enum class WidgetStyle { SKY, COLOR, FROST }
 /** [WidgetStyle.COLOR] only: follow the system, or stay light or dark. */
 enum class WidgetTheme { SYSTEM, LIGHT, DARK }
 
+/** What a Details tile can show. Four are picked on the setup screen. */
+enum class WidgetReading(val label: String) {
+    WIND("Wind"),
+    HUMIDITY("Humidity"),
+    UV("UV index"),
+    AIR("Air quality"),
+    RAIN("Chance of rain"),
+    PRESSURE("Pressure"),
+    DEW("Dew point");
+
+    companion object {
+        const val COUNT = 4
+        val DEFAULT = listOf(WIND, HUMIDITY, UV, AIR)
+    }
+}
+
 /** Each placed widget's look and style, chosen on the setup screen. Default and Sky until set. */
 object WidgetPrefs {
     private const val PREFS = "alek_widgets"
@@ -70,20 +86,31 @@ object WidgetPrefs {
         prefs(context).getString("theme_$id", null)
             ?.let { runCatching { WidgetTheme.valueOf(it) }.getOrNull() } ?: WidgetTheme.SYSTEM
 
-    fun save(context: Context, id: Int, look: WidgetLook, style: WidgetStyle, theme: WidgetTheme) {
-        prefs(context).edit().putString("look_$id", look.name).putString("style_$id", style.name).putString("theme_$id", theme.name).apply()
+    /** The Details widget's four tiles. */
+    fun readings(context: Context, id: Int): List<WidgetReading> =
+        prefs(context).getString("readings_$id", null)
+            ?.split(',')?.mapNotNull { name -> WidgetReading.values().firstOrNull { it.name == name } }
+            ?.takeIf { it.size == WidgetReading.COUNT } ?: WidgetReading.DEFAULT
+
+    fun save(
+        context: Context, id: Int, look: WidgetLook, style: WidgetStyle, theme: WidgetTheme, readings: List<WidgetReading>,
+    ) {
+        prefs(context).edit()
+            .putString("look_$id", look.name).putString("style_$id", style.name).putString("theme_$id", theme.name)
+            .putString("readings_$id", readings.joinToString(",") { it.name })
+            .apply()
     }
 
     fun remove(context: Context, ids: IntArray) {
         val edit = prefs(context).edit()
-        for (id in ids) edit.remove("look_$id").remove("style_$id").remove("theme_$id")
+        for (id in ids) edit.remove("look_$id").remove("style_$id").remove("theme_$id").remove("readings_$id")
         edit.apply()
     }
 }
 
 abstract class AlekWidgetProvider(private val kind: WidgetKind) : AppWidgetProvider() {
 
-    /** The refresh button on the place line (see [WidgetRenderer.refreshIntent]). */
+    /** The refresh button (see [WidgetRenderer.refreshIntent]). */
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_REFRESH) {
             WidgetRefresh.request(context)

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { barTicks, dayParts, onRuns } from '../utils/chipDetail'
+import { barTicks, dayParts, onRuns, topNear } from '../utils/chipDetail'
 import { smoothPath, useBox, useMeasure } from './web/chartUtils'
 import { hourLabel } from './web/webData'
 import './ChipDetails.css'
@@ -13,17 +13,6 @@ const AMOUNT_TOP = 22
 
 const side = (at) => (at === 0 ? 'start' : at === 100 ? 'end' : 'middle')
 const nameOf = (r) => (r.now ? 'Now' : hourLabel(r.time))
-
-// How high the curve gets under a label centered on `px`, so the label can sit clear of it.
-function topNear(pts, px, reach = 20) {
-  const at = (x) => {
-    const i = pts.findIndex(p => p[0] >= x)
-    if (i <= 0) return pts[i === 0 ? 0 : pts.length - 1][1]
-    const [a, b] = [pts[i - 1], pts[i]]
-    return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1])
-  }
-  return Math.min(at(px - reach), at(px), at(px + reach), ...pts.filter(p => Math.abs(p[0] - px) < reach).map(p => p[1]))
-}
 
 /** Full color at the top of a chart's fill, easing off to where its names are. */
 export function FillFade({ id, width, height }) {

@@ -15,11 +15,16 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
-/** Fetches a new reading about every 30 minutes, then redraws the tile and complications. */
+/** Fetches a new reading about every 30 minutes, unless the phone has just sent one, then redraws the tile and complications. */
 class RefreshWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
     override fun doWork(): Result {
-        if (WearStore(applicationContext).place == null) return Result.success()
+        val store = WearStore(applicationContext)
+        val place = store.place ?: return Result.success()
+        val held = store.weather
+        if (held != null && held.fromPhone && held.source == place.source &&
+            System.currentTimeMillis() - held.fetchedAt < PHONE_FRESH_MS
+        ) return Result.success()
         if (!Forecast.refresh(applicationContext)) return Result.retry()
         redraw(applicationContext)
         return Result.success()
@@ -31,6 +36,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) : Worker(context
 
         /** Readings older than this are refreshed when something is shown. */
         const val STALE_MS = 30 * 60 * 1000L
+
+        /** The phone's reading stands this long: just short of the next periodic run. */
+        private const val PHONE_FRESH_MS = 25 * 60 * 1000L
 
         private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 

@@ -5,6 +5,7 @@ import { StormBar } from './storm/StormBar'
 import { StormIntro } from './storm/StormIntro'
 import { stormIntroDue } from './storm/stormIntroOnce'
 import { StormSign } from './storm/StormSign'
+import { STORM_BOLT } from './stormBolt'
 import { stormUrgency } from '../utils/stormCenter'
 import './StormSheet.css'
 
@@ -30,7 +31,12 @@ export function StormDockButton({ event, tint, onOpen }) {
       onClick={onOpen}
       aria-label={stormWords(event)}
     >
-      <StormSign kind={event.sign} className="header-now-sign" />
+      {!event.sign || event.sign === 'thunder' ? (
+        // The mark's own bolt is thin and sharp for its 10px: here it's the weather icon's.
+        <svg className="header-now-sign" viewBox="8.95 13.55 14 14" fill="currentColor" aria-hidden="true">
+          <path d={STORM_BOLT} />
+        </svg>
+      ) : <StormSign kind={event.sign} className="header-now-sign" />}
     </button>
   )
 }

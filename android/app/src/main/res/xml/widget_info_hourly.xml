@@ -3,6 +3,7 @@
     android:configure="com.alekweather.app.WidgetConfigActivity"
     android:description="@string/widget_desc_hourly"
     android:initialLayout="@layout/widget_hourly"
+    android:previewImage="@drawable/widget_preview_hourly"
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:minResizeWidth="250dp"

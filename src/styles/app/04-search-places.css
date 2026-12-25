@@ -264,7 +264,7 @@
   margin-bottom: 0;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1100px), (min-width: 900px) and (min-device-height: 600px) {
   .search-overlay-bar,
   .search-overlay .saved-cities {
     max-width: none;

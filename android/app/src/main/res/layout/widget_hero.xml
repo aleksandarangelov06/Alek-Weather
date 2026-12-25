@@ -1,56 +1,107 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app's hero: the temperature on the left, the condition, the range and the icon on the
-     right. The temperature is drawn by WidgetRenderer, as a launcher can't load the app's font. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The temperature, how it feels and what comes next. The numbers are drawn by WidgetRenderer, as a launcher can't load the app's font. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
-
-    <ImageView
-        android:id="@+id/reading"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:importantForAccessibility="no"
-        android:src="@drawable/widget_reading_sample" />
+    android:layout_height="wrap_content">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:layout_weight="1"
-        android:gravity="end"
-        android:orientation="vertical">
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="48dp"
+        android:baselineAligned="false"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
-        <TextView
-            android:id="@+id/cond"
-            style="@style/WidgetText.Medium"
-            android:textSize="15sp"
-            android:text="Partly Cloudy" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:clipChildren="false">
 
-        <!-- In place of the condition while an alert is in effect. -->
-        <TextView
-            android:id="@+id/alert_name"
-            style="@style/WidgetText.Medium"
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:clipChildren="false">
+
+                <ImageView
+                    android:id="@+id/reading"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no" />
+
+                <ImageView
+                    android:id="@+id/icon"
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="7dp"
+                    android:layout_marginTop="-4dp"
+                    android:layout_marginBottom="-4dp"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/WidgetText"
+                android:id="@+id/feels"
+                android:textSize="14sp"
+                android:layout_marginTop="11dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
             android:gravity="end"
-            android:maxLines="2"
-            android:singleLine="false"
-            android:textSize="13.5sp"
-            android:visibility="gone" />
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/hilo"
-            style="@style/WidgetText"
-            android:layout_marginTop="3dp"
-            android:textSize="12.5sp"
-            android:text="H 57° · L 41°" />
+            <LinearLayout
+                android:id="@+id/alert"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:src="@drawable/widget_alert_badge"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    style="@style/WidgetText.Medium"
+                    android:id="@+id/alert_name"
+                    android:textSize="14.5sp"
+                    android:layout_marginStart="9dp"
+                    android:maxLines="2"
+                    android:singleLine="false" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/WidgetText.Medium"
+                android:id="@+id/say"
+                android:textSize="15sp"
+                android:maxLines="2"
+                android:singleLine="false"
+                android:lineSpacingMultiplier="1.05"
+                android:gravity="end" />
+
+            <TextView
+                style="@style/WidgetText"
+                android:id="@+id/hilo"
+                android:textSize="14sp"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
     </LinearLayout>
 
-    <ImageView
-        android:id="@+id/icon"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_marginStart="10dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/wx_sun_cloud" />
-</LinearLayout>
+    <include
+        layout="@layout/widget_refresh"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|end" />
+</FrameLayout>

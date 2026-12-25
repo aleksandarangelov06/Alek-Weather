@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { outlookWindow, tomorrowWindow, compareWithYesterday, compareTomorrowWithToday, rateActivities, dayHazards } from './todayOutlook'
+import { outlookWindow, tomorrowWindow, compareWithYesterday, compareTomorrowWithToday, rateActivities, dayHazards, activityWindow, bestTime } from './todayOutlook'
 
 function makeHourly(over = {}, days = ['2026-11-07', '2026-11-08']) {
   const time = []
@@ -94,6 +94,30 @@ describe('compareWithYesterday', () => {
   })
   it('returns null with nothing to compare', () => {
     expect(compareWithYesterday({ hourly: null, daily: null, yesterday: null, current: null, todayStr: '2026-11-08', hourStr: '09' })).toBeNull()
+  })
+})
+
+describe('bestTime', () => {
+  const DAY = '2026-11-07'
+  const h = (t) => Number(t.slice(11, 13))
+  const best = (over, nowHour = 8) => {
+    const hourly = makeHourly(over)
+    const win = activityWindow(hourly, { todayStr: DAY, nowHour })
+    const b = bestTime(rateActivities(hourly, win))
+    return { ...b, from: h(hourly.time[b.start]), to: h(hourly.time[b.end]) }
+  }
+  it('finds the dry hours of a wet day', () => {
+    const wet = (t) => h(t) < 14 || h(t) >= 17
+    expect(best({ weather_code: (t) => (wet(t) ? 63 : 1), precipitation_probability: (t) => (wet(t) ? 90 : 0) }))
+      .toMatchObject({ from: 14, to: 17, steady: false })
+  })
+  it('says when every hour is much the same', () => {
+    expect(best({ is_day: () => 1 })).toMatchObject({ from: 8, to: 22, steady: true })
+  })
+  it('has nothing for today once the day is over', () => {
+    const hourly = makeHourly()
+    expect(activityWindow(hourly, { todayStr: DAY, nowHour: 21 })).toBeNull()
+    expect(activityWindow(hourly, { todayStr: DAY, nowHour: 21, tomorrow: true })).toMatchObject({ start: 30, end: 46 })
   })
 })
 

@@ -22,6 +22,40 @@
   color: var(--text-secondary);
 }
 
+/* Activities: each one's score, and the button that draws its hours. */
+.act-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.act-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  border-radius: 16px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.act-pick[aria-pressed="true"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text-primary) 13%, transparent);
+}
+.act-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.act-pick-name { font-size: 13px; font-weight: 500; }
+.act-pick-score { font-size: 24px; font-weight: 600; line-height: 1.2; }
+.act-pick-why { font-size: 13px; line-height: 1.3; color: var(--text-secondary); }
+
 /* A page whose chart takes whatever height the rest leaves, down to its own least. */
 .detail-page-scroll:has(.chart-fill) {
   display: flex;
@@ -119,25 +153,32 @@
 .wear-hour--start { transform: none; }
 .wear-hour--end { transform: translateX(-100%); }
 
-/* What each icon is: every piece the day shown calls for. */
-.wear-key {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 14px 10px;
-  margin: 0;
-  padding: 18px 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
-  list-style: none;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-.wear-key > li {
+/* What to put on first, each piece drawn large and named. */
+.wear-pieces {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wear-pieces > li {
+  flex: 1 1 64px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 8px;
-  white-space: nowrap;
+  padding: 16px 6px 12px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--text-primary);
 }
-.wear-key svg { flex: none; color: var(--text-primary); }
+.wear-pieces svg { flex: none; color: var(--wear-c); stroke-width: 1.7; }
+.chip-head.wear-head { margin: 24px 0 0; }
+.wear-head + .wear-chart-wrap { margin-top: 12px; }
 
 /* ── A hazard or a heads-up: the clothing page's chart, over the hours or the week ── */
 /* Stronger than the readings' own colors, which are pastel on a dark sky. */

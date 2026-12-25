@@ -6,6 +6,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -40,7 +41,6 @@ internal class BootOverlay(
     private var look: BootLook,
     icon: Bitmap?,
     motion: BootMotion?,
-    private var art: List<BootArt.Drawn?>?,
 ) : FrameLayout(context) {
 
     companion object {
@@ -89,6 +89,8 @@ internal class BootOverlay(
     private var scene = Scene(context, look, icon, motion)
     @Volatile private var moving = motion != null
     private var lifting = false
+    /** The app's logo, for when the weather isn't known; scripts/logo.mjs draws it. */
+    private val logo: Bitmap? by lazy { BitmapFactory.decodeResource(resources, R.drawable.boot_logo) }
 
     /** Whether the status and navigation bars sit on something light, for their icons. */
     val topIsLight get() = ColorUtils.calculateLuminance(scene.topColor) > MainActivity.LIGHT_ICON_THRESHOLD
@@ -161,19 +163,12 @@ internal class BootOverlay(
         Thread({
             val icon = next.icon(context)
             val motion = if (ValueAnimator.areAnimatorsEnabled()) BootMotion.load(context, next) else null
-            val logo = if (icon != null) null else art ?: try {
-                BootArt.renderCached(context, density)
-            } catch (e: Exception) {
-                null
-            } catch (e: OutOfMemoryError) {
-                null
-            }
-            post { if (!lifting && look === next) crossfade(Scene(context, next, icon, motion), logo, motion != null) }
+            if (icon == null) logo // read here rather than while drawing
+            post { if (!lifting && look === next) crossfade(Scene(context, next, icon, motion), motion != null) }
         }, "BootLook").start()
     }
 
-    private fun crossfade(next: Scene, logo: List<BootArt.Drawn?>?, moves: Boolean) {
-        if (logo != null) art = logo
+    private fun crossfade(next: Scene, moves: Boolean) {
         val old = scene
         scene = next
         moving = moves
@@ -231,7 +226,7 @@ internal class BootOverlay(
             typeface = nameTypeface()
             letterSpacing = -0.4f / TEXT_SIZE_DP
             color = if (stops != null) Color.WHITE else if (dark) TEXT_DARK else TEXT_LIGHT
-            if (stops != null) setShadowLayer(px(SHADOW_RADIUS_DP), 0f, density, BootArt.rgb(0x000000, 0.18f))
+            if (stops != null) setShadowLayer(px(SHADOW_RADIUS_DP), 0f, density, Color.argb(46, 0, 0, 0))
         }
         private val studioPaint = TextPaint(textPaint).apply {
             textSize = px(STUDIO_SIZE_DP) * resources.configuration.fontScale
@@ -283,7 +278,8 @@ internal class BootOverlay(
             } else if (picture != null) {
                 canvas.drawBitmap(picture, null, box, bitmapPaint)
             } else {
-                drawLogo(canvas, iconX - px(ICON_DP) / 2f, iconY - px(ICON_DP) / 2f)
+                val half = px(ICON_DP) / 2f
+                logo?.let { canvas.drawBitmap(it, null, RectF(iconX - half, iconY - half, iconX + half, iconY + half), bitmapPaint) }
             }
         }
 
@@ -296,18 +292,6 @@ internal class BootOverlay(
             val font = studioPaint.fontMetrics
             val gap = studioPaint.textSize * STUDIO_LINE_HEIGHT - (font.descent - font.ascent)
             canvas.drawText(STUDIO, width / 2f, height - px(STUDIO_BOTTOM_DP) - gap / 2f - font.descent, studioPaint)
-        }
-
-        private fun drawLogo(canvas: Canvas, left: Float, top: Float) {
-            val drawn = art ?: return
-            canvas.save()
-            canvas.translate(left, top)
-            canvas.scale(ICON_DP / BootArt.STAGE_DP, ICON_DP / BootArt.STAGE_DP)
-            BootArt.LAYERS.forEachIndexed { i, layer ->
-                val d = drawn[i] ?: return@forEachIndexed
-                canvas.drawBitmap(d.bitmap, px(layer.left) + d.left, px(layer.top) + d.top, bitmapPaint)
-            }
-            canvas.restore()
         }
 
         private fun nameTypeface(): Typeface {

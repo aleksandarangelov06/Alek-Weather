@@ -43,7 +43,7 @@ function BittenApple() {
 }
 
 function AlekWeatherLogo() {
-  return <img className="sca sca-default" src={`${import.meta.env.BASE_URL}logo-transparent.svg`} alt="" />
+  return <img className="sca sca-default" src={`${import.meta.env.BASE_URL}logo.webp`} alt="" />
 }
 
 // Web: a laptop opens and the weather comes up on its screen.

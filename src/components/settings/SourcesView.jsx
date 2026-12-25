@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
-import { SHOW_APP_SETTINGS } from '../../utils/devShell'
 import { AUTO_SOURCE, compareSources, FORECAST_SOURCES, sourceDays, sourceInfo } from '../../utils/forecastSource'
 import { getWeatherInfo, liveWeatherCode, liveWeatherSource, toTemp } from '../../utils/weatherCodes'
 import { hasNwsAlerts } from '../../utils/worldAlerts'
@@ -191,16 +190,13 @@ export function SourcesView({ source, onSourceChange, state, weather, radarClear
       )}
     </div>
   )
-  const elsewhere = SHOW_APP_SETTINGS && source !== AUTO_SOURCE && (
-    <p className="color-coding-desc">Widgets, notifications and the watch still use Automatic.</p>
-  )
   const accuracy = <Accuracy scored={scored} checking={checking} source={source} unit={unit} />
 
   if (columns) {
     return (
       <div className="ws-cols">
         <div className="ws-col ws-legacy">{list}</div>
-        <div className="ws-col ws-legacy">{reading}{advice}{elsewhere}{accuracy}</div>
+        <div className="ws-col ws-legacy">{reading}{advice}{accuracy}</div>
       </div>
     )
   }
@@ -215,7 +211,6 @@ export function SourcesView({ source, onSourceChange, state, weather, radarClear
       {reading}
       {advice}
       {list}
-      {elsewhere}
       {accuracy}
     </>
   )

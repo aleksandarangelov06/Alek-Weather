@@ -15,6 +15,9 @@ android {
     namespace 'com.alekweather.wear'
     compileSdk 35
 
+    // The forecast itself, the same for the phone and the watch.
+    sourceSets.main.java.srcDir rootProject.file('shared/src/main/java')
+
     defaultConfig {
         // Must equal the phone app's applicationId (see WearSync.kt).
         applicationId "com.alekweather.app"

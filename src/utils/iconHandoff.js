@@ -3,6 +3,7 @@
 // screen (useBootScreen.js) and by LoadingScreen, which share one layout.
 
 import { launchClock } from './bootStage'
+import { SWAP_MS, sharesCloud } from './iconSwap'
 
 const POP_MS = 450
 const POP_DELAY_MS = 60     // a beat into the launch screen's fade, so the pop is seen
@@ -36,8 +37,8 @@ export function popHeroIcon() {
 }
 
 const FLY_MS = 600 // a little longer than the page takes to come in, so it lands on something still
-const SWAP_MS = 160
 const FLY_EASE = 'cubic-bezier(0.3, 0, 0.15, 1)'
+const ARRIVE_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 
 const LAUNCH_HOLD_MS = 140 // a browser's launch screen is mostly gone before its icon sets off
 const LAUNCH_ICON = 136, LAUNCH_BLOCK = 242 // the icon, and the icon with the text under it (.loading-cycle)
@@ -152,6 +153,8 @@ function calmPage(ghost) {
   return () => others.forEach((a) => { if (a.playState === 'paused') a.play() })
 }
 
+const iconId = (svg) => /weather-icon(?:-line)?--(\w+)/.exec(svg.getAttribute('class') ?? '')?.[1]
+
 // Resolves when it has landed; null when the forecast's icon isn't on screen to fly to.
 function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
   const icon = document.querySelector(HERO_ICON)
@@ -163,7 +166,8 @@ function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
   const x = to.left - slide.m41 + to.width / 2 - (from.left + from.width / 2)
   const y = to.top - slide.m42 + to.height / 2 - (from.top + from.height / 2)
 
-  const hidden = icon.animate([{ opacity: 0 }, { opacity: 0 }], { duration: delay + FLY_MS, fill: 'forwards' })
+  // Its box, not the icon: that can be swapped for another while this one is in the air.
+  const hidden = icon.parentElement.animate([{ opacity: 0 }, { opacity: 0 }], { duration: delay + FLY_MS, fill: 'forwards' })
   const flight = ghost.animate(
     [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) scale(${to.width / from.width})` }],
     { duration: FLY_MS, delay, easing: FLY_EASE, fill: 'both' },
@@ -173,21 +177,36 @@ function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
     flight.pause()
     gone.then(() => flight.play())
   }
-  return flight.finished.then(() => { resume(); land(ghost, icon) }, resume).finally(() => { hidden.cancel(); ghost.remove() })
+  return flight.finished
+    .then(() => { resume(); return land(ghost, document.querySelector(HERO_ICON)) }, resume)
+    .then((leaving) => {
+      hidden.cancel()
+      if (leaving) leaving.finished.catch(() => {}).finally(() => ghost.remove())
+      else ghost.remove()
+    })
 }
 
-// The forecast's icon takes over from the one that flew in, exactly where that is.
+// The forecast's icon takes over from the one that flew in, exactly where that is. Returns the
+// flown one's fade when the weather has changed meanwhile, and it's a different icon.
 function land(ghost, icon) {
-  if (!icon.isConnected) return
+  if (!icon) return null
   const flown = ghost.querySelector('svg')
   const [a, b] = [flown.getBoundingClientRect(), icon.getBoundingClientRect()]
   const x = a.left + a.width / 2 - (b.left + b.width / 2)
   const y = a.top + a.height / 2 - (b.top + b.height / 2)
   // Something above it may have changed the page's height meanwhile: glide the rest, don't jump.
-  if (Math.hypot(x, y) > 0.5) {
+  const glide = Math.hypot(x, y) > 0.5
+  if (glide) {
     icon.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
   }
-  // The radar or a station can change what the first word on the weather was.
-  if (flown.getAttribute('class') === icon.getAttribute('class')) resumeMotion(icon, motionTimes(flown))
-  else icon.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SWAP_MS })
+  const [from, to] = [iconId(flown), iconId(icon)]
+  if (from === to) {
+    resumeMotion(icon, motionTimes(flown))
+    return null
+  }
+  // As in ChangingIcon: the new one is there underneath while the old one fades off it.
+  if (!sharesCloud(from, to)) {
+    icon.animate([{ opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1 }], { duration: SWAP_MS, easing: ARRIVE_EASE })
+  }
+  return flown.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SWAP_MS, easing: 'ease-in-out', fill: 'forwards' })
 }

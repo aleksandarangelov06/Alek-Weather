@@ -3,22 +3,26 @@ import path from 'node:path'
 import sharp from 'sharp'
 
 const GLYPHS = 'src/components/weatherGlyphs.jsx'
-const ICON = 'src/components/WeatherIcon.jsx'
+const BOLT = 'src/components/stormBolt.js'
 // The phone's widgets and the watch app each keep a copy.
 const OUTS = ['android/app/src/main/res/drawable-nodpi', 'android/wear/src/main/res/drawable-nodpi']
 // 48dp at xxxhdpi. The largest widget icon is 44dp.
 const SIZE = 192
 
-// The rendered clouds, as PNG: the SVG renderer here may not read WebP.
-const CLOUDS = {}
-for (const [name, file] of Object.entries({ cloud: 'cloud', puff: 'puff', storm: 'storm', stormPuff: 'storm-puff', lit: 'lit' })) {
-  const png = await sharp(`src/assets/clouds/${file}.webp`).png().toBuffer()
-  CLOUDS[name] = `data:image/png;base64,${png.toString('base64')}`
+// The 3D renders the glyphs import, as PNG: the SVG renderer here may not read WebP.
+const ART = {}
+const asUrl = (png) => `data:image/png;base64,${png.toString('base64')}`
+for (const [, name, file] of fs.readFileSync(GLYPHS, 'utf8').matchAll(/^import (\w+) from '\.\.\/assets\/([\w/-]+\.webp)\?inline'/gm)) {
+  ART[name] = asUrl(await sharp(`src/assets/${file}`).png().toBuffer())
 }
+const fogBarShaded = asUrl(await sharp('src/assets/icons/fog-bar.webp').ensureAlpha().linear([0.74, 0.79, 0.93, 1], [0, 0, 0, 0]).png().toBuffer())
 
 function jsxToSvg(body) {
   return body
-    .replace(/<CloudArt name="(\w+)"/g, (_, name) => `<image preserveAspectRatio="none" href="${CLOUDS[name]}"`)
+    .replace(/<(?:Cloud)?Art name="(\w+)"/g, (_, name) => {
+      if (!ART[name]) throw new Error(`no picture for ${name}`)
+      return `<image preserveAspectRatio="none" href="${ART[name]}"`
+    })
     .replace(/\{`\$\{u\}-(\w+)`\}/g, '"u-$1"')
     .replace(/\{`url\(#\$\{u\}-(\w+)\)`\}/g, '"url(#u-$1)"')
     .replace(/var\(--[\w-]+,\s*(#[0-9A-Fa-f]+)\)/g, '$1')
@@ -45,15 +49,16 @@ for (const m of text.matchAll(re)) {
 }
 
 // stormStrong: the storm cloud plus WeatherIcon's second bolt.
-const bolt = fs.readFileSync(ICON, 'utf8').match(/const STORM_BOLT = '([^']+)'/)?.[1]
+const bolt = fs.readFileSync(BOLT, 'utf8').match(/const STORM_BOLT = '([^']+)'/)?.[1]
 if (!bolt || !svgs.storm) throw new Error('storm glyph or STORM_BOLT not found')
 svgs.stormStrong = svgs.storm +
-  '<g transform="translate(-6.4 1.5)"><defs><linearGradient id="u-bolt2" x1="16.0347" y1="12.6133" x2="16.0347" y2="25.8114" gradientUnits="userSpaceOnUse">' +
+  '<g transform="translate(-5.4 4.4) scale(0.82)"><defs><linearGradient id="u-bolt2" x1="16.0347" y1="12.6133" x2="16.0347" y2="25.8114" gradientUnits="userSpaceOnUse">' +
   '<stop offset="0.3542" stop-color="#FF9B49"/><stop offset="1" stop-color="#FF4E4B"/></linearGradient></defs>' +
-  `<path d="${bolt}" fill="url(#u-bolt2)" stroke="#FFE0B0" stroke-width="0.5" stroke-linejoin="round"/></g>`
+  `<path d="${bolt}" fill="url(#u-bolt2)"/></g>`
 
-// Brighter mist for dark surfaces.
-svgs.fogBright = svgs.fog.replace('#E6E5F4', '#FFFFFF').replace('#AEADCC', '#D3D2E8')
+// White mist for dark surfaces, a shaded one for the rest.
+svgs.fogBright = svgs.fog
+svgs.fog = svgs.fog.replaceAll(ART.fogBar, fogBarShaded)
 
 for (const out of OUTS) fs.mkdirSync(out, { recursive: true })
 for (const [name, body] of Object.entries(svgs)) {

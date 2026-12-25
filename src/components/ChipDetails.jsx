@@ -1,9 +1,9 @@
 import { useId, useState } from 'react'
 import { ClimateView } from './ClimateView'
 import { PieceIcon } from './ClothingPieces'
-import { afterSunset, buildBriefing, outfitPieces, outfitPlan, OUTFIT_SHORT, PIECE_LABELS } from '../utils/briefing'
+import { afterSunset, buildBriefing, outfitPieces, outfitPlan, OUTFIT_SHORT, PIECE_LABELS, warmerDressed } from '../utils/briefing'
 import { FillFade, HourChart, WeekChart } from './ChipCharts'
-import { barTicks, chipLead, chipRows, chipWeek, dayParts } from '../utils/chipDetail'
+import { barTicks, chipLead, chipRows, chipWeek, dayParts, topNear } from '../utils/chipDetail'
 import { smoothPath, useBox, useMeasure } from './web/chartUtils'
 import { hourLabel } from './web/webData'
 import { tempInk, toTemp } from '../utils/weatherCodes'
@@ -29,7 +29,6 @@ function wearSentence(stretches, whole) {
 }
 
 function wetSentence(wet, whole) {
-  if (!wet) return 'No rain or snow expected.'
   const when = wet.from && wet.to ? `from ${wet.from} to ${wet.to}`
     : wet.from ? `from ${wet.from}`
     : wet.to ? `until ${wet.to}` : whole
@@ -42,7 +41,7 @@ function wetSentence(wet, whole) {
 // What fits in a block this wide: every piece by name, the outer one, or its icon.
 function blockLabel(s, px) {
   const [short, icon] = OUTFIT_SHORT[s.item]
-  const fits = (text, icons) => text.length * 7.6 + icons * 24 + 20 <= px
+  const fits = (text, icons) => text.length * 7.6 + icons * 30 + 20 <= px
   const full = listed(s.pieces)
   if (fits(full, s.pieces.length)) return { icons: s.pieces, text: full }
   if (fits(short, 1)) return { icons: [icon], text: short }
@@ -55,18 +54,18 @@ const CURVE_FOOT = 76   // and for the clothes under it
 const MIN_SPAN = 15     // °F, so a steady day draws as a steady line
 
 // The day as a chart: how it feels, hour by hour, over a block for each change of clothes.
-function WearChart({ plan, whole, deg, ink, mono }) {
+function WearChart({ plan, deg, ink, mono }) {
   const [ref, width] = useMeasure()
   const [chartRef, { height }] = useBox()
   const H = Math.max(CHART_LEAST, height)
   const clipId = `wear-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const { stretches, hours, end, lo, hi } = plan
-  const extra = plan.wet ? [plan.wet.accessory] : []
   const n = hours.length
   const x = (i) => (i / n) * width
   const span = Math.max(hi - lo, MIN_SPAN)
   const y = (f) => CURVE_TOP + (((lo + hi + span) / 2 - f) / span) * (H - CURVE_FOOT - CURVE_TOP)
-  const line = smoothPath([...hours, end].map((h, i) => [x(i), y(h.feels)]))
+  const pts = [...hours, end].map((h, i) => [x(i), y(h.feels)])
+  const line = smoothPath(pts)
   const ticks = barTicks(plan)
   const parts = dayParts(hours)
   const nameOf = (h) => (h.now ? 'Now' : hourLabel(h.time))
@@ -101,23 +100,16 @@ function WearChart({ plan, whole, deg, ink, mono }) {
               <path className="wear-curve" d={line} />
               {ticks.map(t => {
                 const px = (t.at / 100) * width
-                return (
-                  <g key={t.at}>
-                    {t.at > 0 && t.at < 100 && <circle className="wear-dot" cx={px} cy={y(t.feels)} r="3.5" />}
-                    <text className="wear-temp" x={px} y={y(t.feels) - 11} textAnchor={side(t.at)}>{deg(t.feels)}</text>
-                  </g>
-                )
+                return <text key={t.at} className="wear-temp" x={px} y={topNear(pts, px) - 11} textAnchor={side(t.at)}>{deg(t.feels)}</text>
               })}
             </svg>
             <div className="wear-blocks" aria-hidden="true">
               {blocks.map(b => {
-                // One block needs no name, the sentence above has it: say how long it lasts.
-                const { icons, text } = blocks.length === 1
-                  ? { icons: [...b.pieces, ...extra], text: whole.charAt(0).toUpperCase() + whole.slice(1) }
-                  : blockLabel(b, b.w)
+                // One block is what's drawn large above the chart.
+                const { icons, text } = blocks.length === 1 ? { icons: [], text: null } : blockLabel(b, b.w)
                 return (
                   <div key={b.start} className="wear-block" style={{ width: b.w }}>
-                    {icons.map(id => <PieceIcon key={id} id={id} size={20} />)}
+                    {icons.map(id => <PieceIcon key={id} id={id} size={24} />)}
                     {text && <span>{text}</span>}
                   </div>
                 )
@@ -137,7 +129,7 @@ function WearChart({ plan, whole, deg, ink, mono }) {
 
 /**
  * Clothing: a day in a sentence and a chart, with a switch between today and tomorrow. It
- * opens on the day whose chip was tapped.
+ * opens on today.
  */
 function WearPage({ snap, unit, mono }) {
   const { hourly, daily, nowIso, fromHour } = snap
@@ -160,16 +152,18 @@ function WearPage({ snap, unit, mono }) {
   const plan = plans[day]
   const first = plan.stretches[0]
   if (!first) return null
+  const lowHigh = deg(plan.lo) === deg(plan.hi) ? deg(plan.lo) : `${deg(plan.lo)} to ${deg(plan.hi)}`
 
   // The chip dresses for the coldest of the next few hours, which can be more than the
   // first block calls for: say why.
   const outfit = buildBriefing({ hourly, daily, todayStr, nowHour: fromHour, day })?.outfit
   const base = outfit ? outfitPieces(outfit.item) : []
-  const colder = outfit && base.join() !== first.pieces.join() && outfit.feels < first.lo
+  const colder = outfit && warmerDressed(outfit.item, first.item)
   const over = outfit?.when === 'Now' ? 'within a few hours' : lowerFirst(outfit?.when)
   const span = !live ? 'all day' : evening ? 'tonight' : 'rest of the day'
   const whole = span === 'rest of the day' ? `for the ${span}` : span
-  const pieces = [...new Set([...plan.stretches.flatMap(s => s.pieces), ...(plan.wet ? [plan.wet.accessory] : [])])]
+  // What to put on first, as on the tile.
+  const pieces = outfit ? outfitPieces(outfit.item, outfit.accessory) : first.pieces
 
   return (
     <>
@@ -185,26 +179,26 @@ function WearPage({ snap, unit, mono }) {
         ))}
       </div>
       <section className="chart-fill">
-        {/* "Tonight" is on the switch already. */}
-        <p className="wear-lead">{wearSentence(plan.stretches, live && evening ? '' : whole)}</p>
+        <p className="wear-lead">{wearSentence(plan.stretches, whole)}</p>
         <p className="wear-note">
-          {colder && `It drops to ${deg(outfit.feels)} ${over}, so start with ${lowerFirst(listed(base))}. `}
-          {wetSentence(plan.wet, whole)}
+          {colder && `${live && plan.hours[0].feels <= outfit.feels ? `It feels like ${deg(outfit.feels)} now` : `It drops to ${deg(outfit.feels)} ${over}`}, so start with ${lowerFirst(listed(base))}. `}
+          {plan.wet.length ? plan.wet.map(w => wetSentence(w, whole)).join(' ') : 'No rain or snow expected.'}
         </p>
-        <WearChart plan={plan} whole={span} deg={deg} ink={ink} mono={mono} />
+        <ul className="wear-pieces" aria-label={live ? 'Wear now' : 'Wear in the morning'} style={outfit && ink(outfit.feels)}>
+          {pieces.map(id => (
+            <li key={id}><PieceIcon id={id} size={40} />{PIECE_LABELS[id]}</li>
+          ))}
+        </ul>
+        <h3 className="chip-head wear-head">Feels like<span>{lowHigh}</span></h3>
+        <WearChart plan={plan} deg={deg} ink={ink} mono={mono} />
       </section>
-      <ul className="wear-key" aria-label="What the icons mean">
-        {pieces.map(id => (
-          <li key={id}><PieceIcon id={id} size={20} />{PIECE_LABELS[id]}</li>
-        ))}
-      </ul>
     </>
   )
 }
 
 /**
- * The page a Briefing chip opens. `snap` is what the chip stood for when it was tapped
- * (BriefingCard's openChip), so a refresh behind the page can't change what it's about.
+ * The page a hazard chip or the clothing tile opens. `snap` is what the chip stood for when it was tapped
+ * (TodayLine's openPage, or the Details tile), so a refresh behind the page can't change what it's about.
  */
 export function ChipDetails({ snap, unit, units, mono = false }) {
   const { kind, item, dateStr, daily, hourly, place, timezone, live } = snap

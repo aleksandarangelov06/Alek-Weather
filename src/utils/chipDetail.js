@@ -135,3 +135,14 @@ export function dayParts(hours) {
   })
   return out
 }
+
+// How high the curve gets under a label centered on `px`, so the label can sit clear of it.
+export function topNear(pts, px, reach = 20) {
+  const at = (x) => {
+    const i = pts.findIndex(p => p[0] >= x)
+    if (i <= 0) return pts[i === 0 ? 0 : pts.length - 1][1]
+    const [a, b] = [pts[i - 1], pts[i]]
+    return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1])
+  }
+  return Math.min(at(px - reach), at(px), at(px + reach), ...pts.filter(p => Math.abs(p[0] - px) < reach).map(p => p[1]))
+}

@@ -27,6 +27,22 @@ describe('rainSoon', () => {
   it('says when rain falling now ends', () => {
     expect(run([0.03, 0.03, 0.02, 0, 0, 0, 0, 0, 0], 61).sentence).toBe('Rain now, ending around 8:45 AM.')
   })
+  it('never says it ends while the bars show more', () => {
+    expect(run([0.05, 0, 0, 0.02, 0, 0.02, 0.05, 0.04, 0], 61).sentence).toBe('Rain on and off for 2 hours.')
+    expect(run([0.03, 0, 0.03, 0, 0.03, 0, 0, 0, 0], 61).sentence).toBe('Rain on and off until 9:15 AM.')
+    // A later, heavier spell doesn't bring the end back.
+    expect(run([0.02, 0, 0.02, 0.1, 0, 0.02, 0, 0, 0], 61).sentence).toBe('Rain on and off until 9:30 AM.')
+    expect(run([0.03, 0, 0, 0, 0, 0.03, 0.03, 0, 0], 61).sentence).toBe('Rain now, stopping around 8:15 AM, more around 9:15 AM.')
+    // Still on its way: no "easing by" with more behind it.
+    expect(run([0, 0.04, 0, 0.03, 0, 0, 0, 0, 0]).sentence).toBe('Rain starts around 8:15 AM.')
+  })
+  it('says when it comes back, as the radar sees it letting up', () => {
+    const r = rainSoon({
+      minutely: { time: times, precipitation: [0.03, 0, 0, 0.03, 0, 0, 0, 0, 0] },
+      current: { time: NOW, temperature_2m: 56 }, liveCode: 61, radarTrend: 'ending',
+    })
+    expect(r.sentence).toBe('Rain letting up, more around 8:45 AM.')
+  })
   it('names it by the weather, not the temperature', () => {
     const kind = (liveCode, temperature_2m, due) => rainSoon({
       minutely: { time: times, precipitation: Array(9).fill(0.03) },

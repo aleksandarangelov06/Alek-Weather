@@ -36,6 +36,50 @@ export function metricText(id, v, unit, units) {
   }
 }
 
+// Fewer degrees than this between coldest and warmest don't fill the row, so a flat day looks flat.
+const TEMP_SPAN = 8
+
+/**
+ * Where each reading sits along its row, 0 to 1, by the number shown rather than the one behind
+ * it: two hours that both say 18° line up. `scale` is the reading's fixed ends, if it has any.
+ */
+export function pillPlaces(metric, values, unit, units, scale = null) {
+  const shown = (v) => Number.parseFloat(metricText(metric.id, v, unit, units))
+  const all = values.map(shown)
+  const ends = scale ? scale.map(shown) : all.filter(Number.isFinite)
+  let lo = Math.min(...ends)
+  let hi = Math.max(...ends)
+  const slack = metric.temp ? (TEMP_SPAN - (hi - lo)) / 2 : 0
+  if (slack > 0) { lo -= slack; hi += slack }
+  return all.map((v) => (!Number.isFinite(v) || !(hi > lo) ? 0.5 : Math.min(1, Math.max(0, (v - lo) / (hi - lo)))))
+}
+
+/**
+ * Each row's piece of the one line that runs down through the pills, in a 100 by 100 box. Rows
+ * meet halfway between their pills, so the pieces join into a smooth curve whatever their heights.
+ */
+export function threadPaths(places) {
+  const x = places.map((p) => Math.round(p * 1000) / 10)
+  const meet = (a, b) => Math.round((x[a] + x[b]) * 5) / 10
+  return x.map((at, i) => {
+    const from = i > 0 ? `${meet(i - 1, i)} 0` : `${at} 50`
+    const to = i < x.length - 1 ? `${meet(i, i + 1)} 100` : `${at} 50`
+    return `M ${from} Q ${at} 50 ${to}`
+  })
+}
+
+const CHANCE_FROM = 20 // as in the daily list
+
+/** Each row's chance of rain or snow, the highest in its hours, or null when it's too low to
+    mention. With `live` the first row is now: what's falling is known, so it has none. */
+export function rowChances(chances, count, step, live = false) {
+  return timelineRows(count, step, live).map((hour, row) => {
+    if (live && row === 0) return null
+    const top = Math.max(0, ...chances.slice(hour, Math.min(count, hour + step)).filter(Number.isFinite))
+    return top >= CHANCE_FROM ? Math.round(top) : null
+  })
+}
+
 /** The hours drawn as rows: every `step`th of `count`. With `live` the first is now, on its own,
     and the steps begin at the next hour, so what's about to start isn't skipped over. */
 export function timelineRows(count, step, live = false) {
@@ -85,10 +129,17 @@ export const BAND_WORDS = [...new Set(
 const DRY_TONES = new Set(['sunny', 'clear', 'mainly', 'partly', 'overcast', 'fog'])
 
 /** The sky in bands, one per stretch of the same weather: { tone, label, icon, start, end }, and
-    `tall`, a fuller name for a band with room for three lines. */
+    `tall`, a fuller name for a band with room for three lines. An hour with `maybe` ("Maybe rain")
+    is in a band of that name, whatever its code. */
 export function skyRuns(infos, isDay) {
   const runs = []
-  infos.forEach(({ code, label, icon }, i) => {
+  infos.forEach(({ code, label, icon, maybe }, i) => {
+    if (maybe) {
+      const prev = runs[runs.length - 1]
+      if (prev?.tone === 'maybe' && prev.label === maybe) prev.end = i + 1
+      else runs.push({ tone: 'maybe', label: maybe, icon, start: i, end: i + 1 })
+      return
+    }
     // Clear and mainly clear read as one stretch of sky: sunny by day, clear after dark.
     const sky = BAR_TONE[code] ?? 'clear'
     const isClear = sky === 'clear' || sky === 'mainly'
@@ -141,11 +192,11 @@ export function rowRuns(runs, count, step, live = false) {
   return out
 }
 
-// A band's height: its padding, icon and gaps, then its name at a line a word (px, as in
+// A band's height: its padding and gap, then its name at a line a word (px, as in
 // 22-redesign.css).
-const BAND_BASE = 47, BAND_LINE = 16
+const BAND_BASE = 20, BAND_LINE = 16
 
-/** The least height of each row (px), so every band has room for its icon and its whole name. */
+/** The least height of each row (px), so every band has room for its whole name. */
 export function rowHeights(runs) {
   return runs.flatMap(({ start, end, label, tall }) => {
     const name = (end - start >= 2 && tall) || label

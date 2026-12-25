@@ -107,6 +107,12 @@ export function formatUnit(group, canonical, units, fallback = '-') {
 export const formatWind       = (mph, units, fallback)    => formatUnit('wind', mph, units, fallback)
 export const formatPressure   = (hpa, units, fallback)    => formatUnit('pressure', hpa, units, fallback)
 export const formatVisibility = (metres, units, fallback) => formatUnit('visibility', metres, units, fallback)
+// The visibility now: "About 2 mi" when it's worked out from the stations around (sight.js).
+export function visibilityNow(current, units) {
+  const text = unitText('visibility', current?.visibility, units)
+  if (text == null) return null
+  return current.visibility_estimated ? `About ${text.replace(/\.0$/, '')}` : text
+}
 export const formatPrecip     = (inches, units, fallback) => formatUnit('precip', inches, units, fallback)
 
 export const snowText = (inches, units) =>

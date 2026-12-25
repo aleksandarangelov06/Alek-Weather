@@ -25,6 +25,7 @@ class NotifyStore(context: Context) {
         private const val KEY_RAIN_EVENT = "rain_event"
         private const val KEY_SOON_START = "soon_start"
         private const val KEY_RAIN_LEVEL = "rain_level"
+        private const val KEY_FORECAST_SOURCE = "forecast_source"
         private const val KEY_QUIET_ON = "quiet_on"
         private const val KEY_QUIET_START = "quiet_start"
         private const val KEY_QUIET_END = "quiet_end"
@@ -88,6 +89,13 @@ class NotifyStore(context: Context) {
         get() = prefs.getString(KEY_RAIN_LEVEL, null) ?: NotifyLogic.LEVEL_ANY
         set(value) {
             prefs.edit().putString(KEY_RAIN_LEVEL, value).apply()
+        }
+
+    /** Settings > Sources, which the widgets, notifications and watch follow (see [ForecastSource]). */
+    var forecastSource: String
+        get() = ForecastSource.valid(prefs.getString(KEY_FORECAST_SOURCE, null))
+        set(value) {
+            prefs.edit().putString(KEY_FORECAST_SOURCE, ForecastSource.valid(value)).apply()
         }
 
     /** When tomorrow's summary goes out, in minutes after midnight on the phone's clock. */

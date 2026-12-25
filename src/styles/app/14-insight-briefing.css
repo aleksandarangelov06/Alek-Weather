@@ -67,8 +67,9 @@
 }
 
 /* ── Briefing (BriefingCard.jsx): the day as three questions ──
-   How it feels, what to wear, what to watch for: stacked in a narrow card, side by
-   side once there's room (the web Today page and the desktop dialog). */
+   How it feels, what to wear, what to watch for, then what it's good for: stacked in a
+   narrow card. Once there's room (the web Today page and the desktop dialog) the
+   temperature takes the left, as tall as the rest stacked on the right. */
 .brief-card {
   position: relative;
   container-type: inline-size;
@@ -116,9 +117,11 @@
 }
 .brief-headline-rest { color: color-mix(in srgb, var(--text-primary) 50%, transparent); }
 
-.brief-qs {
+.brief-qs,
+.brief-side {
   display: grid;
   gap: 12px;
+  min-width: 0;
 }
 .brief-q {
   display: flex;
@@ -129,6 +132,9 @@
   border-radius: 18px;
   background: color-mix(in srgb, var(--text-primary) 5%, transparent);
 }
+/* A stacked card taller than what's in it keeps the room even above and below. */
+.brief-side .brief-q > :last-child { margin-block: auto; }
+.brief-side .brief-goodfor { flex: 1; justify-content: space-evenly; }
 .brief-q-title,
 .brief-wear-when {
   margin: 0;
@@ -219,12 +225,25 @@
   line-height: 1.25;
   color: var(--text-primary);
 }
+/* The words beside the pieces, or above them where they don't both fit. */
+.brief-wear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.brief-wear-words {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 6px;
+  text-wrap: balance;
+}
 .brief-wear-steps {
   display: flex;
-  flex-direction: column;
-  justify-content: space-evenly;
-  gap: 14px;
-  flex: 1;
+  flex-wrap: wrap;
+  gap: 14px 24px;
 }
 .brief-wear-now,
 .brief-wear-later {
@@ -268,9 +287,9 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px 20px;
 }
 .brief-watch-item {
   display: flex;
@@ -312,21 +331,16 @@
   color: var(--text-secondary);
 }
 .brief-q-fact {
-  margin: auto 0 0;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  margin: 0;
   font-size: 12.5px;
   color: color-mix(in srgb, var(--text-primary) 55%, transparent);
 }
 
-/* Good for: the three activities, at the foot of what to watch for. */
+/* Good for: the three activities. */
 .brief-goodfor {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
   font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);
@@ -353,9 +367,9 @@
   color: var(--text-secondary);
 }
 
-/* Wide: the three questions side by side. */
+/* Wide: the temperature on the left, the rest stacked on the right. */
 @container (min-width: 760px) {
-  .brief-qs { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr) minmax(0, 1fr); }
+  .brief-qs { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   .brief-q { padding: 18px 20px; }
   .brief-headline { font-size: 26px; }
   .brief-temp-hi { font-size: 56px; }

@@ -20,6 +20,8 @@ class WidgetConfigActivity : AppCompatActivity() {
     private var look = WidgetLook.DEFAULT
     private var style = WidgetStyle.SKY
     private var theme = WidgetTheme.SYSTEM
+    /** The Details widget's tiles, in the order they are listed. Fewer than four while choosing. */
+    private var picked = WidgetReading.DEFAULT
     private var snapshot: WidgetSnapshot? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +39,7 @@ class WidgetConfigActivity : AppCompatActivity() {
         look = WidgetPrefs.look(this, widgetId)
         style = WidgetPrefs.style(this, widgetId)
         theme = WidgetPrefs.theme(this, widgetId)
+        picked = WidgetPrefs.readings(this, widgetId)
         snapshot = WidgetSnapshot.from(WidgetData.cache(this)) ?: WidgetRenderer.sample(this)
 
         setContentView(R.layout.activity_widget_config)
@@ -45,6 +48,11 @@ class WidgetConfigActivity : AppCompatActivity() {
         options().forEach { (s, row) -> row.setOnClickListener { style = s; refresh() } }
         looks().forEach { (l, seg) -> seg.setOnClickListener { look = l; refresh() } }
         themes().forEach { (t, seg) -> seg.setOnClickListener { theme = t; refresh() } }
+
+        if (kind == WidgetKind.DETAILS) {
+            findViewById<View>(R.id.readings_section).visibility = View.VISIBLE
+            readings().forEach { (r, chip) -> chip.text = r.label; chip.setOnClickListener { toggle(r) } }
+        }
 
         val store = NotifyStore(this)
         findViewById<TextView>(R.id.home_title).text =
@@ -82,6 +90,25 @@ class WidgetConfigActivity : AppCompatActivity() {
         WidgetTheme.DARK to findViewById<TextView>(R.id.theme_dark),
     )
 
+    private fun readings() = listOf(
+        WidgetReading.WIND to findViewById<TextView>(R.id.reading_wind),
+        WidgetReading.HUMIDITY to findViewById<TextView>(R.id.reading_humidity),
+        WidgetReading.UV to findViewById<TextView>(R.id.reading_uv),
+        WidgetReading.AIR to findViewById<TextView>(R.id.reading_air),
+        WidgetReading.RAIN to findViewById<TextView>(R.id.reading_rain),
+        WidgetReading.PRESSURE to findViewById<TextView>(R.id.reading_pressure),
+        WidgetReading.DEW to findViewById<TextView>(R.id.reading_dew),
+    )
+
+    private fun toggle(r: WidgetReading) {
+        picked = when {
+            r in picked -> picked - r
+            picked.size < WidgetReading.COUNT -> WidgetReading.values().filter { it in picked || it == r }
+            else -> return // full: one has to go first, as the line above them says
+        }
+        refresh()
+    }
+
     private fun refresh() {
         val radios = radios()
         for ((s, row) in options()) {
@@ -104,7 +131,25 @@ class WidgetConfigActivity : AppCompatActivity() {
         }
         findViewById<ImageView>(R.id.color_swatch)
             .setImageResource(if (android) R.drawable.cfg_swatch_material else R.drawable.cfg_swatch_navy)
+        if (kind == WidgetKind.DETAILS) showReadings()
         showPreview()
+    }
+
+    private fun showReadings() {
+        val left = WidgetReading.COUNT - picked.size
+        for ((r, chip) in readings()) {
+            val on = r in picked
+            mark(chip, on)
+            if (!on) chip.setBackgroundResource(R.drawable.cfg_segment)
+            chip.isEnabled = on || left > 0
+            chip.alpha = if (on || left > 0) 1f else 0.5f
+        }
+        findViewById<TextView>(R.id.readings_desc).text =
+            if (left == 0) "Turn one off to choose another" else "Choose $left more"
+        findViewById<View>(R.id.save).apply {
+            isEnabled = left == 0
+            alpha = if (left == 0) 1f else 0.5f
+        }
     }
 
     private fun mark(seg: TextView, on: Boolean) {
@@ -117,7 +162,7 @@ class WidgetConfigActivity : AppCompatActivity() {
     private fun showPreview() {
         val host = findViewById<FrameLayout>(R.id.preview)
         host.removeAllViews()
-        val views = WidgetRenderer.build(this, kind, look, style, theme, snapshot, clickable = false)
+        val views = WidgetRenderer.build(this, kind, look, style, theme, snapshot, clickable = false, picked = picked)
         val widget = views.apply(applicationContext, host)
 
         val density = resources.displayMetrics.density
@@ -142,7 +187,7 @@ class WidgetConfigActivity : AppCompatActivity() {
     }
 
     private fun save() {
-        WidgetPrefs.save(this, widgetId, look, style, theme)
+        WidgetPrefs.save(this, widgetId, look, style, theme, picked)
         WidgetRenderer.update(this, kind, widgetId)
         WidgetRefreshWorker.schedule(this)
         if (WidgetData.cache(this) == null) WidgetRefreshWorker.refreshNow(this)

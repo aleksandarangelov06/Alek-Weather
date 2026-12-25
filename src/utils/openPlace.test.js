@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { distanceKm, nearestSavedPlace, chooseOpenPlace, followedPlace, parseFix, MAX_FIX_AGE_MS } from './openPlace'
+import { distanceKm, nearestSavedPlace, chooseOpenPlace, followedPlace, openToDesc, parseFix, MAX_FIX_AGE_MS } from './openPlace'
 
 const BEL_AIR = { name: 'Bel Air', latitude: 39.536, longitude: -76.348 }
 const COLLEGE_PARK = { name: 'College Park', latitude: 38.981, longitude: -76.937 }
@@ -71,6 +71,15 @@ describe('followedPlace', () => {
 
   it('does nothing when set to Home', () => {
     expect(followedPlace({ openTo: 'home', autoPlace: COLLEGE_PARK, home: BEL_AIR, cities: [COLLEGE_PARK] })).toBeNull()
+  })
+})
+
+describe('openToDesc', () => {
+  it('says why it can\'t work before what it does', () => {
+    expect(openToDesc('home', { refused: true, places: 3, app: true })).toContain('your phone’s settings')
+    expect(openToDesc('home', { places: 1 })).toContain('Save another place')
+    expect(openToDesc('home', { places: 2 })).toMatch(/instead of Home\.$/)
+    expect(openToDesc('nearest', { places: 2, app: true })).toContain('widgets')
   })
 })
 

@@ -25,29 +25,10 @@
   letter-spacing: -0.04em;
 }
 
-/* The place name at the top shares the hero temperature's face. */
-:root[data-style="default"][data-shell="mobile"] .app-place-name {
-  font-family: var(--font-hero);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-/* The radar's big time shares it too. */
+/* The radar's big time shares the temperature's face. The page's labels don't: at their size,
+   beside Inter ones, it looks like a mistake. */
 :root[data-style="default"] .radar-big-time {
   font-family: var(--font-hero);
-}
-
-/* Weather alerts lead with it: the alert's name in the list and on its sheet, and the
-   NWS headline at the top of the message. */
-:root[data-style="default"] :is(.alert-row-event, .alert-sheet-event, .alert-sheet-headline) {
-  font-family: var(--font-hero);
-  letter-spacing: -0.01em;
-}
-
-/* The current condition ("Light rain") under the hero's icon. */
-:root[data-style="default"] .current-condition {
-  font-family: var(--font-hero);
-  letter-spacing: -0.01em;
 }
 
 /* ── Palette, light ── */

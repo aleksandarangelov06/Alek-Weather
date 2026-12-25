@@ -1,26 +1,21 @@
 import { useMemo } from 'react'
-import { Droplets } from 'lucide-react'
 import { PrecipNowcast } from '../PrecipNowcast'
 import { SourceNote } from '../SourceNote'
-import { WeatherIcon } from '../WeatherIcon'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { FallingNow } from './FallingNow'
 import { ForecastOverlay } from './ForecastOverlay'
-import { HourGraph } from './HomeHours'
-import { RainAhead } from './RainAhead'
+import { HourStrip } from './HourStrip'
 import { DetailTiles, NowPanel } from './TodayPage'
+import { WeekList } from './WeekList'
+import { rainAhead } from './rainAhead'
 import { useForecastOverlay } from './useForecastOverlay'
 import { buildBriefing, placeNow } from '../../utils/briefing'
 import { isSnowing } from '../../utils/conditions'
-import { dayChange } from '../../utils/dayChange'
-import { getWeatherInfo, liveWeatherCode, precipTier, tempInk, tempStyle, THUNDER_CODES, toTemp } from '../../utils/weatherCodes'
-import { currentHourIndex, dayRange, localNow, weekdayLabel } from './webData'
+import { getWeatherInfo, liveWeatherCode, precipTier, THUNDER_CODES, toTemp } from '../../utils/weatherCodes'
+import { localNow } from './webData'
 import './HomePage.css'
 import './MapHome.css'
 import './ForecastHome.css'
-
-const DAYS = 7
-const GRAPH_HOURS = 25 // the same hour tomorrow closes it
 
 // A headline that already covers the rain or snow.
 const SAYS_WET = /rain|shower|drizzle|storm|snow/i
@@ -44,104 +39,23 @@ function DayInWords({ weather, unit, units, words, radarClear, onOpen }) {
   // Storms in the headline, under a reading of plain rain: say how the two fit.
   const calmer = /storms/i.test(said) && precipTier(liveCode) > 0 && !THUNDER_CODES.has(liveCode)
   const forNow = calmer && `${sentence(getWeatherInfo(liveCode, !current.is_day).label)} for now.`
-  const line = [forNow, !SAYS_WET.test(said) && words.wet, rest].filter(Boolean).join(' ')
+  const wet = !SAYS_WET.test(said) && words.wet
+  // While it falls, FallingNow has how much.
+  const amounts = precipTier(liveCode) > 0 ? '' : rainAhead(weather, units, radarClear, `${said} ${wet || ''}`)
+  const line = [forNow, wet, rest, amounts].filter(Boolean).join(' ')
 
   return (
-    <div className="fh-day-ahead">
-      <div className="fh-words">
-        <h2 className="fh-lead">{brief?.headline ?? line}</h2>
-        {brief && line && <p className="fh-line">{line}</p>}
-        {/* The words themselves open the briefing. */}
-        <button type="button" className="fh-words-open" onClick={onOpen} aria-label="Open the full briefing" title="Full briefing" />
-      </div>
-      <RainAhead weather={weather} unit={unit} units={units} radarClear={radarClear} />
+    <div className="fh-words">
+      <h2 className="fh-lead">{brief?.headline ?? line}</h2>
+      {brief && line && <p className="fh-line">{line}</p>}
+      {/* The words themselves open the briefing. */}
+      <button type="button" className="fh-words-open" onClick={onOpen} aria-label="Open the full briefing" title="Full briefing" />
     </div>
   )
 }
 
-// What's left of today once the sun is down: the hours to 6 AM, not the day that's over.
-function tonight({ hourly, current, timezone }, liveCode) {
-  const start = currentHourIndex(hourly, timezone)
-  let code = liveCode
-  let low = current.temperature_2m
-  let chance = 0
-  for (let i = start; i < hourly.time.length; i++) {
-    if (i > start && +hourly.time[i].slice(11, 13) === 6) break
-    if (precipTier(hourly.weather_code[i]) > precipTier(code)) code = hourly.weather_code[i]
-    low = Math.min(low ?? Infinity, hourly.temperature_2m[i])
-    chance = Math.max(chance, hourly.precipitation_probability?.[i] ?? 0)
-  }
-  return { code, low, chance }
-}
-
-function WeekList({ weather, unit, colorCoding, liveCode, nowIso, onOpenDay, onOpenAll }) {
-  const { daily, timezone } = weather
-  const n = Math.min(DAYS, daily.time.length)
-  const night = daily.sunset?.[0] && nowIso > daily.sunset[0] ? tonight(weather, liveCode) : null
-  const days = daily.time.slice(0, n).map((date, i) => {
-    if (i === 0 && night) {
-      return { date, name: 'Tonight', info: getWeatherInfo(night.code, true), lo: night.low, hi: null, chance: night.chance }
-    }
-    const { lo, hi } = dayRange(weather, i)
-    return {
-      date, lo, hi,
-      name: i === 0 ? 'Today' : weekdayLabel(date, timezone),
-      info: getWeatherInfo(daily.weather_code[i], false),
-      // A day that goes from rain to snow says both.
-      sky: dayChange(weather.hourly, date, i === 0 ? nowIso.slice(0, 13) : ''),
-      chance: daily.precipitation_probability_max?.[i] ?? 0,
-    }
-  })
-  const temps = days.flatMap((d) => [d.lo, d.hi]).filter(Number.isFinite)
-  const min = Math.min(...temps)
-  const span = Math.max(...temps) - min || 1
-  const pos = (f) => ((f - min) / span) * 100
-  const cc = colorCoding.daily
-
-  return (
-    <section className="card wh-panel fh-week" aria-labelledby="fh-week-title">
-      <div className="wh-head">
-        <h2 id="fh-week-title" className="wh-title">{n}-day forecast</h2>
-        <button type="button" className="wh-link" onClick={onOpenAll}>
-          More days
-        </button>
-      </div>
-      <ol className="fh-days">
-        {days.map((d, i) => (
-          <li key={d.date}>
-            <button
-              type="button"
-              className="fh-day"
-              onClick={() => onOpenDay(i)}
-              aria-label={`${d.name}: ${d.sky ?? d.info.label}, ${d.hi != null ? `high ${toTemp(d.hi, unit)}°, ` : ''}low ${toTemp(d.lo, unit)}°, ${d.chance}% chance of precipitation. Open`}
-            >
-              <span className="fh-day-name">{d.name}</span>
-              <span className="wh-day-icon"><WeatherIcon id={d.info.icon} alt="" /></span>
-              <span className="fh-day-sky">{d.sky ?? d.info.label}</span>
-              <span className={`fh-day-chance${d.chance >= 10 ? '' : ' is-low'}`}><Droplets size={12} aria-hidden="true" />{d.chance}%</span>
-              <span className="fh-day-lo" style={tempStyle(d.lo, cc, 0.35, colorCoding.glow, colorCoding.frost)}>{toTemp(d.lo, unit)}°</span>
-              <span className="fh-day-track">
-                {d.hi != null && (
-                  <span style={{
-                    left: `${pos(d.lo)}%`,
-                    width: `${Math.max(pos(d.hi) - pos(d.lo), 4)}%`,
-                    background: cc ? `linear-gradient(90deg, ${tempInk(d.lo)}, ${tempInk(d.hi)})` : 'var(--graph-line)',
-                  }} />
-                )}
-              </span>
-              <span className="fh-day-hi" style={d.hi != null ? tempStyle(d.hi, cc, 0.35, colorCoding.glow, colorCoding.frost) : undefined}>
-                {d.hi != null ? `${toTemp(d.hi, unit)}°` : ''}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
 // Home in the Forecast layout: the answer first, then the hours, then the week beside a small
-// radar. The full map is the Radar tab, and the alerts are beside the logo (WebAlertPill).
+// radar, on the page itself: only the radar has a card. The full map is the Radar tab, and the alerts are beside the logo (WebAlertPill).
 export function ForecastHome(props) {
   const {
     weather, location, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
@@ -154,7 +68,7 @@ export function ForecastHome(props) {
 
   return (
     <>
-      <div className="web-page wh fh">
+      <div className="web-page wh fh fh-home">
         <NowPanel
           weather={weather} unit={unit} units={units} colorCoding={colorCoding} liveCode={liveCode} hours={false}
           aside={(words) => (
@@ -165,8 +79,8 @@ export function ForecastHome(props) {
           )}
         />
 
-        {/* One card, only while rain or snow is falling or on its way: hidden when empty. */}
-        <section className="card wh-panel fh-falling" aria-label="Rain and snow now">
+        {/* Only while rain or snow is falling or on its way: hidden when empty. */}
+        <section className="fh-sec fh-falling" aria-label="Rain and snow now">
           <PrecipNowcast
             minutely={weather.minutely_15}
             currentTime={current.time}
@@ -181,24 +95,14 @@ export function ForecastHome(props) {
           {precipTier(liveCode) > 0 && <FallingNow weather={weather} units={units} />}
         </section>
 
-        <section className="card wh-panel wh-hours" aria-labelledby="fh-hours-title">
-          <div className="wh-head">
-            <h2 id="fh-hours-title" className="wh-title">Next 24 hours</h2>
-            <div className="wh-legend" aria-hidden="true">
-              <span><i className="wh-legend-line" />Temperature</span>
-              <span><i className="wh-legend-bar" />Chance of precipitation</span>
-              <span className="wh-legend-night"><i />Night</span>
-            </div>
-            <button type="button" className="wh-link" onClick={() => openOverlay('hours')}>
-              48 hours
-            </button>
-          </div>
-          <HourGraph weather={weather} unit={unit} units={units} colorCoding={colorCoding} radarClear={radarClear} limit={GRAPH_HOURS} icons />
-        </section>
+        <HourStrip
+          weather={weather} unit={unit} units={units} colorCoding={colorCoding} radarClear={radarClear}
+          onOpenAll={() => openOverlay('hours')}
+        />
 
         <div className="fh-split">
           <WeekList
-            weather={weather} unit={unit} colorCoding={colorCoding} liveCode={liveCode} nowIso={nowIso}
+            weather={weather} unit={unit} colorCoding={colorCoding} radarClear={radarClear} nowIso={nowIso}
             onOpenDay={(day) => openOverlay('daily', { day })}
             onOpenAll={() => openOverlay('daily')}
           />
@@ -209,13 +113,14 @@ export function ForecastHome(props) {
               source={radarSource}
               rainFx={weatherAnimations}
               snow={isSnowing(current)}
+              dry={precipTier(liveCode) === 0}
               onOpen={() => onNavigate('radar')}
             />
           </section>
         </div>
 
         <DetailTiles
-          weather={weather} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding} nowIso={nowIso}
+          weather={weather} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding} nowIso={nowIso} short
           onOpenDetail={(id) => openOverlay(`detail:${id}`)}
         />
 

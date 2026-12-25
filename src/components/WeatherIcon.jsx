@@ -3,7 +3,9 @@ import {
   SunGlyph, MoonGlyph, SunSmallGlyph, SunCloudGlyph, CloudGlyph,
   SunRainGlyph, RainGlyph, RainLightGlyph, RainHeavyGlyph, SnowGlyph, SnowflakeGlyph, StormGlyph, ThermGlyph, FogGlyph,
 } from './weatherGlyphs'
-import { LINE_ICON_FOR_ID, useIconSet } from '../utils/iconSet'
+import { STORM_BOLT } from './stormBolt'
+import { LineGlyph } from './lineGlyphs'
+import { useIconSet } from '../utils/iconSet'
 
 const GLYPHS = {
   sun: SunGlyph,
@@ -22,22 +24,19 @@ const GLYPHS = {
   fog: FogGlyph,
 }
 
-const STORM_BOLT = 'M19.5424 19.6248L14.6898 26.9037C14.4703 27.233 13.957 27.0776 13.957 26.6818L13.9569 21.4029C13.9569 21.182 13.7778 21.0029 13.5569 21.0029H12.6787C12.3645 21.0029 12.173 20.6573 12.3395 20.3909L16.2178 14.1856C16.4308 13.8448 16.957 13.9957 16.957 14.3976V18.6029C16.957 18.8238 17.1361 19.0029 17.357 19.0029H19.2096C19.5291 19.0029 19.7196 19.3589 19.5424 19.6248Z'
-
 function SecondBolt({ u }) {
   return (
-    <g transform="translate(-6.4 1.5)">
+    <g transform="translate(-5.4 4.4) scale(0.82)">
       <defs>
         <linearGradient id={`${u}-bolt2`} x1="16.0347" y1="12.6133" x2="16.0347" y2="25.8114" gradientUnits="userSpaceOnUse">
           <stop offset="0.3542" stopColor="#FF9B49" />
           <stop offset="1" stopColor="#FF4E4B" />
         </linearGradient>
       </defs>
-      <g className="wi-part wi-part--bolt">
-        <path
-          d={STORM_BOLT} fill={`url(#${u}-bolt2)`}
-          stroke="#FFE0B0" strokeWidth="0.5" strokeLinejoin="round"
-        />
+      <g className="wi-part wi-part--hang wi-part--hang-second">
+        <g className="wi-part wi-part--bolt">
+          <path d={STORM_BOLT} fill={`url(#${u}-bolt2)`} />
+        </g>
       </g>
     </g>
   )
@@ -47,35 +46,23 @@ function SecondBolt({ u }) {
 // and motion apply to them too.
 const FAMILY = { rainLight: 'rain', rainHeavy: 'rain' }
 
-export function WeatherIcon({ id, alt = '' }) {
+export function WeatherIcon({ id, alt = '', className = '' }) {
   const u = useId().replace(/:/g, '')
   const iconSet = useIconSet()
+  const extra = className && ` ${className}`
 
-  if (iconSet === 'line') {
-    const Line = LINE_ICON_FOR_ID[id]
-    if (!Line) return null
-    return (
-      <Line
-        className={`weather-icon weather-icon-line weather-icon-line--${id}${FAMILY[id] ? ` weather-icon-line--${FAMILY[id]}` : ''}`}
-        size="1em" strokeWidth={1.75}
-        role="img" aria-label={alt || undefined} aria-hidden={alt ? undefined : true}
-        style={{ verticalAlign: 'middle' }}
-      />
-    )
-  }
-
+  const line = iconSet === 'line'
   const strong = id === 'stormStrong'
   const Glyph = GLYPHS[strong ? 'storm' : id]
   if (!Glyph) return null
 
   return (
     <svg
-      className={`weather-icon weather-icon--${id}${FAMILY[id] ? ` weather-icon--${FAMILY[id]}` : ''}`} viewBox="0 0 32 32" fill="none"
+      className={`weather-icon${line ? ' weather-icon-line' : ''} weather-icon--${id}${FAMILY[id] ? ` weather-icon--${FAMILY[id]}` : ''}${extra}`} viewBox="0 0 32 32" fill="none"
       role="img" aria-label={alt || undefined} aria-hidden={alt ? undefined : true}
       style={{ width: '1em', height: '1em', verticalAlign: 'middle' }}
     >
-      <Glyph u={u} />
-      {strong && <SecondBolt u={u} />}
+      {line ? <LineGlyph id={id} /> : <><Glyph u={u} />{strong && <SecondBolt u={u} />}</>}
     </svg>
   )
 }

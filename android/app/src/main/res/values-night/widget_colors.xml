@@ -4,13 +4,8 @@
     <color name="ws_surface">@color/wd_surface</color>
     <color name="ws_text">@color/wd_text</color>
     <color name="ws_sub">@color/wd_sub</color>
-    <color name="ws_line">@color/wd_line</color>
     <color name="ws_rain">@color/wd_rain</color>
-    <color name="ws_good">@color/wd_good</color>
-    <color name="ws_warn">@color/wd_warn</color>
     <color name="ws_bad">@color/wd_bad</color>
-    <color name="ws_alert_bg">@color/wd_alert_bg</color>
-    <color name="ws_alert_text">@color/wd_alert_text</color>
 
     <color name="cfg_bg">#0a1028</color>
     <color name="cfg_card">#141c3c</color>
@@ -26,11 +21,6 @@
     <color name="ns_bottom">@color/nd_bottom</color>
     <color name="ns_text">@color/nd_text</color>
     <color name="ns_sub">@color/nd_sub</color>
-    <color name="ns_line">@color/nd_line</color>
     <color name="ns_rain">@color/nd_rain</color>
-    <color name="ns_good">@color/nd_good</color>
-    <color name="ns_warn">@color/nd_warn</color>
     <color name="ns_bad">@color/nd_bad</color>
-    <color name="ns_alert_bg">@color/nd_alert_bg</color>
-    <color name="ns_alert_text">@color/nd_alert_text</color>
 </resources>

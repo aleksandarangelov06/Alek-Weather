@@ -136,7 +136,7 @@ export function testNotificationSound(kind) {
   return TEST_RESULTS[result] ?? TEST_RESULTS.blocked
 }
 
-export function syncNotificationSettings({ enabled, types, location, unit, units, summaryAt, rainLevel, notifyPlace, quiet }) {
+export function syncNotificationSettings({ enabled, types, location, unit, units, summaryAt, rainLevel, notifyPlace, quiet, forecastSource }) {
   const b = bridge()
   if (!b) return
   try {
@@ -151,10 +151,26 @@ export function syncNotificationSettings({ enabled, types, location, unit, units
       summaryAt: Number.isFinite(summaryAt) ? summaryAt : null,
       rainLevel: rainLevel ?? null,
       quiet: quiet ?? null,
+      forecastSource: forecastSource ?? null, // the widgets, notifications and watch follow it
       // Only when notifications are about somewhere other than `location`.
       notifyPlace: notifyPlace
         ? { latitude: notifyPlace.latitude, longitude: notifyPlace.longitude, name: notifyPlace.name ?? null }
         : null,
     }))
   } catch { /* older shell without the method */ }
+}
+
+const lastReadings = {} // by place
+
+/** Gives the widgets, notifications and watch the page's own reading (widgetReading.js), when it says something new. */
+export function syncWidgets(reading) {
+  const b = bridge()
+  if (!b || typeof b.syncForecast !== 'function' || !reading) return
+  const json = JSON.stringify(reading)
+  const place = `${reading.lat},${reading.lon}`
+  if (json === lastReadings[place]) return
+  try {
+    b.syncForecast(json)
+    lastReadings[place] = json
+  } catch { /* the phone makes its own */ }
 }

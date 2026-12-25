@@ -4,6 +4,8 @@
 // whole map, and every layer draws that same view.
 
 const GLIDE_MS = 250
+// Zooming out waits this long to move, so the tiles past the map's edges are up by then.
+const OUT_LEAD_MS = 40
 
 const easeOut = (t) => 1 - (1 - t) ** 3
 
@@ -34,7 +36,7 @@ export function glideZoom(map) {
   }
 
   const step = () => {
-    const t = Math.min(1, (performance.now() - glide.start) / GLIDE_MS)
+    const t = Math.min(1, Math.max(0, performance.now() - glide.start) / GLIDE_MS)
     if (t >= 1) { settle(glide.center, glide.zoom); return }
     const { from, to, zoom0, zoom } = glide
     const z = zoom0 + (zoom - zoom0) * easeOut(t)
@@ -51,9 +53,10 @@ export function glideZoom(map) {
     const center0 = map.getCenter()
     const level = Math.round(zoom)
     const announce = glide?.level !== level
+    const lead = !glide && !moving && zoom < zoom0 ? OUT_LEAD_MS : 0
     glide = {
       from: map.project(center0, zoom0), to: map.project(center, zoom0),
-      zoom0, zoom, center, start: performance.now(), frame: 0, level,
+      zoom0, zoom, center, start: performance.now() + lead, frame: 0, level,
     }
     if (announce) {
       // Has the layers start on the tiles they'll need. It also puts them at the end of the

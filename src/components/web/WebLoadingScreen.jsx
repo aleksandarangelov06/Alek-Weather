@@ -23,8 +23,8 @@ function Curve({ className }) {
 // crossing them all: along the day's curve, then down the week.
 function TodaySkeleton() {
   return (
-    <div className="web-page wh fh wh-skeleton" aria-hidden="true">
-      <div className="card wh-panel wh-now wl-now">
+    <div className="web-page wh fh fh-home wh-skeleton" aria-hidden="true">
+      <div className="wl-now">
         <Shape className="wl-icon" at={0} />
         <Shape className="wl-temp" at={0.12} />
         <div className="wl-words">
@@ -33,8 +33,9 @@ function TodaySkeleton() {
         </div>
       </div>
 
-      <div className="card wh-panel">
+      <div className="fh-sec">
         <Shape className="wl-label" at={0.3} />
+        <Shape className="wl-band" at={0.4} />
         <div className="wl-graph">
           <Curve />
           <div className="wl-beam"><Curve className="wl-lit" /></div>
@@ -42,7 +43,7 @@ function TodaySkeleton() {
       </div>
 
       <div className="fh-split">
-        <div className="card wh-panel fh-week">
+        <div className="fh-sec fh-week">
           <Shape className="wl-label" at={0.6} />
           {DAYS.map(([left, width], k) => (
             <div key={left} className="wl-day" style={{ '--k': k }}>

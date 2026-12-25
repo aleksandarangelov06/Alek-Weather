@@ -7,18 +7,19 @@ import { BriefingCard } from '../BriefingCard'
 import { PrecipNowcast } from '../PrecipNowcast'
 import { PrecipTotals } from '../PrecipTotals'
 import { WeatherAlerts } from '../WeatherAlerts'
+import { ChangingIcon } from '../ChangingIcon'
 import { WeatherIcon } from '../WeatherIcon'
 import { SourceNote } from '../SourceNote'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { HourGraph } from './HomeHours'
-import { hourWet } from '../../utils/briefing'
+import { hourWet, nightAhead } from '../../utils/briefing'
 import { detailColor } from '../../utils/colorCoding'
 import { isSnowing, dewPointF, getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
 import {
   getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, nowcastHourlyCode, precipTier,
   SNOW_CODES, SUN_ORANGE, tempInk, tempStyle, toTemp,
 } from '../../utils/weatherCodes'
-import { formatPrecip, formatVisibility, formatWind } from '../../utils/units'
+import { formatPrecip, formatWind, unitSuffix, visibilityNow } from '../../utils/units'
 import { formatMinutes, isoMinutes } from '../../utils/sunTimes'
 import { placeName, sameCity } from '../../utils/location'
 import {
@@ -186,6 +187,9 @@ export function NowPanel({ weather, unit, units, colorCoding, liveCode, aside = 
   const { current, hourly, timezone } = weather
   const info = getWeatherInfo(liveCode, !current.is_day, current.severe_storm)
   const { lo, hi } = dayRange(weather, 0)
+  // From the evening on, today's high is behind us: the low still to come.
+  const now = localNow(timezone)
+  const night = nightAhead({ hourly, todayStr: now.slice(0, 10), nowHour: +now.slice(11, 13) })
   const dayTemp = (f) => (
     <b style={tempStyle(f, colorCoding.current, 0.3, colorCoding.glow, colorCoding.frost)}>{toTemp(f, unit)}°</b>
   )
@@ -195,7 +199,7 @@ export function NowPanel({ weather, unit, units, colorCoding, liveCode, aside = 
   const main = (
     <>
       <div className="wh-reading">
-        <span className="wh-reading-icon"><WeatherIcon id={info.icon} alt="" /></span>
+        <span className="wh-reading-icon"><ChangingIcon id={info.icon} /></span>
         <span
           className="wh-reading-temp"
           style={tempStyle(current.temperature_2m, colorCoding.current, 1, colorCoding.glow, colorCoding.frost)}
@@ -206,7 +210,9 @@ export function NowPanel({ weather, unit, units, colorCoding, liveCode, aside = 
       <p className="wh-cond">{info.label}</p>
       <p className="wh-temps">
         <span>Feels like {dayTemp(current.apparent_temperature)}</span>
-        {hi != null && lo != null && (
+        {night ? (
+          <span>Low tonight {dayTemp(Math.min(night.low, current.temperature_2m ?? night.low))}</span>
+        ) : hi != null && lo != null && (
           <span>High {dayTemp(hi)} · Low {dayTemp(lo)}</span>
         )}
       </p>
@@ -279,7 +285,7 @@ function NextHours({ weather, liveCode, unit, colorCoding }) {
   )
 }
 
-function RadarPanel({ location, weather, radarSource, weatherAnimations, onNavigate }) {
+function RadarPanel({ location, weather, liveCode, radarSource, weatherAnimations, onNavigate }) {
   return (
     <section className="card wh-panel wh-radar" aria-label="Radar">
       <WeatherRadar
@@ -288,6 +294,7 @@ function RadarPanel({ location, weather, radarSource, weatherAnimations, onNavig
         source={radarSource}
         rainFx={weatherAnimations}
         snow={isSnowing(weather.current)}
+        dry={precipTier(liveCode) === 0}
         onOpen={() => onNavigate('today')}
       />
     </section>
@@ -392,7 +399,7 @@ function Tile({ icon: Icon, label, value, sub, color, meter, visual, onOpen }) {
   )
 }
 
-export function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, onOpenDetail }) {
+export function DetailTiles({ weather, unit, units, airQuality, colorCoding, nowIso, onOpenDetail, short = false }) {
   const { current, daily } = weather
   const tint = (c) => detailColor(colorCoding.details, c)
   const open = (id) => () => onOpenDetail(id)
@@ -479,7 +486,7 @@ export function DetailTiles({ weather, unit, units, airQuality, colorCoding, now
         <Tile
           icon={Eye}
           label="Visibility"
-          value={formatVisibility(current.visibility, units)}
+          value={`${visibilityNow(current, units) ?? '-'} ${unitSuffix('visibility', units)}`}
           sub={visMi != null ? getVisibilityInfo(visMi).label : null}
           color={tint(visMi != null ? getVisibilityInfo(visMi).color : null)}
           meter={visMi != null ? (visMi / 10) * 100 : null}
@@ -491,7 +498,7 @@ export function DetailTiles({ weather, unit, units, airQuality, colorCoding, now
         label={nextSun ? (nextSun.kind === 'rise' ? 'Sunrise' : 'Sunset') : 'Daylight'}
         value={nextSun ? formatMinutes(isoMinutes(nextSun.iso)) : (daylight ?? '-')}
         sub={nextSun
-          ? `in ${untilText(naiveMinutes(nextSun.iso) - naiveMinutes(nowIso))}${daylight ? ` · ${daylight} of daylight` : ''}`
+          ? `in ${untilText(naiveMinutes(nextSun.iso) - naiveMinutes(nowIso))}${daylight && !short ? ` · ${daylight} of daylight` : ''}`
           : 'Today'}
         color={tint(SUN_ORANGE)}
         meter={dayFrac}
@@ -519,7 +526,7 @@ export function TodayPage(props) {
 
       <div className="wh-hero">
         <NowPanel weather={weather} unit={unit} units={units} colorCoding={colorCoding} liveCode={liveCode} />
-        <RadarPanel {...props} />
+        <RadarPanel liveCode={liveCode} {...props} />
       </div>
 
       <BriefingCard

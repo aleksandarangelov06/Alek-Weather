@@ -3,7 +3,7 @@
     android:configure="com.alekweather.app.WidgetConfigActivity"
     android:description="@string/widget_desc_compact"
     android:initialLayout="@layout/widget_compact"
-    android:previewLayout="@layout/widget_compact"
+    android:previewImage="@drawable/widget_preview_compact"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"

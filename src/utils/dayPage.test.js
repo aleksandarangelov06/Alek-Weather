@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { dayEvent, dayNote, wetAmount, wetWhen } from './dayPage'
-import { hourText, rowHeights, rowRuns, skyRuns, timelineRows } from './hourTimeline'
+import { dayEvent, dayNote, wetAmount, wetLine, wetSpan, wetWhen } from './dayPage'
+import { METRICS, hourText, pillPlaces, rowChances, rowHeights, rowRuns, skyRuns, threadPaths, timelineRows } from './hourTimeline'
 import { WEATHER_LABELS } from './weatherCodes'
 
 const DAY = '2026-12-22', NEXT = '2026-12-23'
@@ -41,6 +41,18 @@ describe('wetWhen', () => {
     expect(wetWhen(at([0, 40]), DAY, 9, true)).toBe('All day')
     expect(wetWhen(at([0, 40]), DAY, 21, true)).toBe('All night')
     expect(wetWhen(at([14, 15], [20, 22]), DAY, 14, true)).toBe('On and off')
+  })
+  it('says when rain turns to snow, tonight or after midnight', () => {
+    const turns = (at, end) => makeHourly((h, i) => (i >= 10 && i < end ? { pop: 90, code: i < at ? 61 : 71 } : {}))
+    expect(wetSpan(turns(26, 29), DAY, 15, true)).toEqual({ when: 'Until 2 AM, then snow', to: 26, turn: 'snow' })
+    expect(wetWhen(turns(20, 22), DAY, 15, true)).toBe('Until 8 PM, then snow')
+    // All rain: over when it stops, past midnight too.
+    expect(wetSpan(at([10, 29]), DAY, 15, true)).toEqual({ when: 'Until 5 AM', to: 29, turn: null })
+  })
+  it('puts the amount beside what it counts', () => {
+    expect(wetLine({ event: 'Light Rain', when: 'Until 2 AM, then snow', amount: '14 mm', turn: 'snow' })).toBe('Light Rain, 14 mm until 2 AM, then snow')
+    expect(wetLine({ event: 'Light Snow', when: 'Early', amount: '5 to 8 cm' })).toBe('Light Snow, early, 5 to 8 cm')
+    expect(wetLine({ event: 'Overcast', when: null, amount: null })).toBe('Overcast')
   })
   it('goes by what is really falling this hour', () => {
     expect(wetWhen(at(), DAY, 14, true)).toBe('Now')
@@ -144,12 +156,12 @@ describe('rowRuns', () => {
 })
 
 describe('rowHeights', () => {
-  it('gives a short band room for its icon and name, and spreads it over a longer one', () => {
+  it('gives a short band room for its name, and spreads it over a longer one', () => {
     expect(rowHeights([
       { start: 0, end: 1, label: 'Overcast' },
       { start: 1, end: 2, label: 'Light Showers' },
       { start: 2, end: 6, label: 'Stormy' },
-    ])).toEqual([63, 79, 16, 16, 16, 16])
+    ])).toEqual([36, 52, 9, 9, 9, 9])
   })
 })
 
@@ -160,5 +172,35 @@ describe('wetAmount', () => {
     expect(wetAmount({ precip: 0.5, snow: 0 }, {})).toMatch(/^0\.50? in$/)
     expect(wetAmount({ precip: 0.004, snow: 0 }, mm)).toBeNull()
     expect(wetAmount({ precip: null, snow: null }, mm)).toBeNull()
+  })
+})
+
+describe('pillPlaces', () => {
+  const temp = METRICS.find((m) => m.id === 'temp')
+  it('puts hours that show the same number in the same place', () => {
+    const [warm, a, b, cool] = pillPlaces(temp, [68, 65.1, 63.6, 59], 'C')
+    expect(a).toBe(b)
+    expect(warm).toBeGreaterThan(a)
+    expect(cool).toBeLessThan(a)
+  })
+  it('keeps numbers one apart from sharing a place, and a flat day from filling the row', () => {
+    const [low, high] = pillPlaces(temp, [59, 61], 'C')
+    expect(high).toBeGreaterThan(low)
+    expect(high - low).toBeLessThan(0.2)
+  })
+  it('holds a reading with fixed ends to them', () => {
+    expect(pillPlaces(METRICS.find((m) => m.id === 'humidity'), [0, 50, 100], 'C', {}, [0, 100])).toEqual([0, 0.5, 1])
+  })
+})
+
+describe('threadPaths', () => {
+  it('starts and ends at a pill, and each row picks up where the last left off', () => {
+    expect(threadPaths([0, 0.5, 1])).toEqual(['M 0 50 Q 0 50 25 100', 'M 25 0 Q 50 50 75 100', 'M 75 0 Q 100 50 100 50'])
+  })
+})
+
+describe('rowChances', () => {
+  it('gives a row the highest chance in its hours, none for now or when low', () => {
+    expect(rowChances([90, 40, 80, 10, 15], 5, 2, true)).toEqual([null, 80, null])
   })
 })

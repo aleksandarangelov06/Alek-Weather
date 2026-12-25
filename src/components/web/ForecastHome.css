@@ -1,6 +1,6 @@
 /* ── Web Home, Forecast layout (ForecastHome) ──
-   Built from the Home page's panels (HomePage.css): the reading and the day in words,
-   the next 24 hours, the week beside a small radar, and the conditions on one strip. */
+   The reading and the day in words, the next 24 hours as one bar and a line, the week beside a
+   small radar, and the conditions in a row. */
 
 .web-page.wh.fh {
   --wh-radius: 26px; /* the tab bar's own curve */
@@ -36,22 +36,63 @@
 /* Home shows the reading itself, so the place card doesn't repeat it. */
 .app:has(.web-panel:not([hidden]) > .fh) .wp-now { display: none; }
 
-/* ── Rain or snow falling now: how hard, and the hour ahead, on one card ── */
+/* ── Home itself: no cards but the radar's. The parts are on the page, set apart by space. ── */
+
+.web-page.wh.fh-home { gap: clamp(32px, 4.4vh, 46px); padding-top: 14px; }
+/* On a sky, what's on the page is on the sky itself, so it goes white. */
+:is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .fh-home {
+  --text-primary: #fff;
+  --temp-light: 0;
+  --text-secondary: rgba(255, 255, 255, 0.86);
+  --text-tertiary: rgba(255, 255, 255, 0.76);
+  color: #fff;
+}
+/* On a pale sky, the rain's blue and the overcast gray would sink into it. */
+:root[data-theme="light"] .sky-active.sky-tone-light:is(.sky-lvl-slight, .sky-lvl-medium) .fh-home { --web-precip: #b9dbff; }
+:root[data-theme="light"] .sky-active.sky-tone-light.sky-lvl-slight .fh-home { --fh-gray: #46525c; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .sky-active.sky-tone-light:is(.sky-lvl-slight, .sky-lvl-medium) .fh-home { --web-precip: #b9dbff; }
+  :root:not([data-theme]) .sky-active.sky-tone-light.sky-lvl-slight .fh-home { --fh-gray: #46525c; }
+}
+.fh-sec { min-width: 0; }
+.fh-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+}
+.fh-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.2px;
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+.fh-home .wh-link { margin: 0; }
+
+/* ── Rain or snow falling now: the hour ahead, then how much is down ── */
 
 .fh-falling {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px clamp(28px, 3vw, 48px);
+  gap: 20px clamp(28px, 3vw, 48px);
 }
 .fh-falling:not(:has(> *)) { display: none; }
-.web-page.wh.fh .fh-falling > .card {
+.app .web-page.wh.fh-home .fh-falling > .card:not(.card .card) {
   margin: 0;
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+.fh-home .fh-falling .section-label { font-size: 19px; font-weight: 600; letter-spacing: -0.2px; text-transform: none; color: var(--text-primary); }
+.fh-falling .nowcast-card svg path { fill-opacity: 1; stroke: none; }
+.fh-falling .nowcast-card svg path[fill="none"] { display: none; }
 /* The reading above already says that it's falling. */
 .fh-falling:has(> .fh-fall) .nowcast-now { display: none; }
 
@@ -95,43 +136,33 @@
 
 /* ── The reading, and the day in words ── */
 
-.fh .wh-now { padding: 22px 28px; }
+.app .web-page.wh.fh-home .wh-now.card:not(.card .card) {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .fh .wh-now-top {
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 20px clamp(28px, 4vw, 64px);
+  gap: 20px clamp(28px, 4.4vw, 72px);
   align-items: center;
 }
 .fh .wh-now-main {
   display: grid;
   grid-template-columns: auto auto;
-  column-gap: 22px;
+  column-gap: 24px;
   align-items: center;
 }
 .fh .wh-reading { grid-row: 1 / span 2; }
+.fh .wh-reading-icon { font-size: clamp(76px, 7vw, 104px); }
+.fh .wh-reading-temp { font-size: clamp(72px, 7vw, 104px); }
 .fh .wh-cond { margin: 0; align-self: end; }
 .fh .wh-temps { flex-direction: column; align-self: start; margin-top: 4px; }
 .fh .wh-now-aside { justify-self: stretch; width: auto; padding-top: 0; }
 
-/* Beside the rain graph there's height to fill: a larger reading, midway down it. */
-@media (min-width: 861px) {
-  .fh .wh-now-top:has(.fh-rain) .wh-now-main { grid-template-columns: auto; }
-  .fh .wh-now-top:has(.fh-rain) .wh-reading { grid-row: auto; }
-  .fh .wh-now-top:has(.fh-rain) .wh-reading-icon { font-size: clamp(84px, 7.2vw, 112px); }
-  .fh .wh-now-top:has(.fh-rain) .wh-reading-temp { font-size: clamp(84px, 7.6vw, 118px); }
-  .fh .wh-now-top:has(.fh-rain) .wh-cond { margin-top: 14px; font-size: 26px; }
-  .fh .wh-now-top:has(.fh-rain) .wh-temps { font-size: 16px; }
-}
-
-.fh-day-ahead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 22px clamp(28px, 3vw, 52px);
-}
-.fh-words { position: relative; z-index: 0; flex: 1 1 380px; min-width: 0; }
-/* The words over the graph, each the full width: side by side, the short one leaves a hole. */
-.fh-day-ahead:has(.fh-rain) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 18px; }
-.fh-day-ahead:has(.fh-rain) > * { flex: none; }
+.fh-words { position: relative; z-index: 0; min-width: 0; }
 .fh-words-open {
   position: absolute;
   inset: -12px -16px;
@@ -144,137 +175,168 @@
 }
 .fh-words-open:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
 .fh-words-open:focus-visible { outline: 2px solid var(--accent); }
-
-/* How much falls each hour, across the rest of the card. */
-.fh-rain {
-  --rain: var(--web-precip);
-  --snow: color-mix(in oklab, #5f9fd6 calc(var(--temp-light, 0) * 100%), #d3ecff);
-  flex: 1.4 1 420px;
-  min-width: 0;
-  margin: 0;
-}
-.fh-rain-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 20px;
-  margin-bottom: 10px;
-}
-.fh-rain-title { font-size: 15px; font-weight: 650; color: var(--text-primary); }
-.fh-rain-totals { display: flex; gap: 16px; }
-.fh-rain-total {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-}
-/* What the totals count, once for both. */
-.fh-rain-rest { margin-left: -10px; font-size: 15px; color: var(--text-secondary); }
-.fh-rain-total svg { color: var(--rain); }
-.fh-rain-total.is-snow svg { color: var(--snow); }
-.fh-rain-plot { height: 192px; }
-.fh-rain-plot svg { display: block; }
-.fh-rain-base, .fh-rain-midnight { stroke: var(--web-line); }
-.fh-rain-bar { fill: var(--rain); opacity: 0.65; }
-.fh-rain-bar.is-snow { fill: var(--snow); }
-.fh-rain-bar.is-peak { opacity: 1; }
-.fh-rain-bar.is-slight { opacity: 0.3; }
-.fh-rain-hour { font-size: 12.5px; font-variant-numeric: tabular-nums; fill: var(--text-secondary); }
-.fh-rain-temp, .fh-rain-most { font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; fill: var(--text-primary); }
-
 .fh-lead {
   margin: 0;
   font-family: var(--font-display), var(--font);
-  font-size: clamp(22px, 2vw, 28px);
-  font-weight: 650;
-  line-height: 1.2;
-  letter-spacing: -0.3px;
+  font-size: clamp(25px, 2.6vw, 38px);
+  font-weight: 600;
+  line-height: 1.17;
+  letter-spacing: -0.5px;
   color: var(--text-primary);
   text-wrap: balance;
 }
 .fh-line {
-  margin: 6px 0 0;
-  font-size: 16px;
-  line-height: 1.5;
+  margin: 8px 0 0;
+  font-size: 17px;
+  line-height: 1.45;
   color: var(--text-secondary);
 }
 
-/* ── The hours ── */
+/* ── The hours: the weather as one bar, and a line under it ── */
 
-.fh .wh-hours .wh-legend { margin-left: auto; }
-.fh .wh-graph-temp { font-size: 13.5px; fill: var(--text-primary); }
-.fh .wh-graph-hour { font-size: 12.5px; fill: var(--text-secondary); }
-.wh-graph-pop { font-size: 11.5px; font-weight: 600; fill: var(--web-precip); }
+.fh-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.fh-tab {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.fh-tab:hover { color: var(--text-primary); }
+.fh-tab[aria-pressed="true"] { background: color-mix(in srgb, var(--text-primary) 15%, transparent); color: var(--text-primary); }
+.fh-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.fh-band {
+  display: flex;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.fh-band--day { height: 36px; border-radius: 11px; font-size: 14px; }
+.fh-band-run {
+  --band: var(--fh-gray, #66727c);
+  --on: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--band);
+  color: var(--on);
+}
+.fh-band-run.is-sunny      { --band: #f6cf63; --on: #2a1e00; }
+.fh-band-run.is-clear      { --band: #2b3b69; --on: #e4eaff; }
+.fh-band-run.is-partly     { --band: #b9c7d1; --on: #131a1f; }
+.fh-band-run.is-fog        { --band: #98a29f; --on: #131a1f; }
+.fh-band-run.is-maybe      { --band: #44688f; --on: #fff; }
+.fh-band-run.is-rain-light { --band: #7db9ff; --on: #06182c; }
+.fh-band-run.is-rain       { --band: #2a72d4; --on: #fff; }
+.fh-band-run.is-rain-heavy { --band: #1a4a9c; --on: #fff; }
+.fh-band-run.is-ice        { --band: #7fd3dd; --on: #06282d; }
+.fh-band-run.is-snow-light { --band: #e3eef9; --on: #12283c; }
+.fh-band-run.is-snow       { --band: #c3dcf4; --on: #0b2238; }
+.fh-band-run.is-snow-heavy { --band: #97c0ea; --on: #0b2238; }
+.fh-band-run.is-storm      { --band: #6a4fb3; --on: #fff; }
+
+.fh-line-chart { position: relative; margin-top: 6px; border-radius: 8px; cursor: crosshair; touch-action: pan-y; outline: none; }
+.fh-line-chart:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.fh-line-chart svg { display: block; overflow: visible; }
+.fh-line-chart text { font-family: var(--font); font-variant-numeric: tabular-nums; }
+.fh-area { opacity: 0.16; }
+.fh-curve { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.fh-base { stroke: var(--web-line); }
+.fh-pop-bar { fill: var(--web-precip); }
+.fh-freeze { stroke: #8cc4ff; stroke-width: 1.5; stroke-dasharray: 5 6; }
+.fh-freeze-label { font-size: 13px; font-weight: 600; fill: #8cc4ff; }
+.fh-value { font-size: 16px; font-weight: 700; fill: var(--text-primary); }
+.fh-hour { font-size: 14px; fill: var(--text-secondary); }
+.fh-none { font-size: 15px; fill: var(--text-secondary); }
+.fh-hour.is-now { font-weight: 700; fill: var(--text-primary); }
+.fh-dot { stroke: #fff; stroke-width: 2.5; }
+/* Light theme with no sky behind: the freezing line's pale blue would vanish. */
+[data-theme="light"] .app--no-sky .fh-freeze { stroke: #1f6fbf; }
+[data-theme="light"] .app--no-sky .fh-freeze-label { fill: #1f6fbf; }
 
 /* ── The week, beside the radar ── */
 
 .fh-split {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--wh-gap);
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 32px clamp(28px, 3.4vw, 52px);
 }
-.fh-week { padding-bottom: 12px; }
-.fh-week .wh-head { margin-bottom: 6px; }
+.fh-week .wh-link { margin-left: auto; }
 .fh-days {
   margin: 0 -10px;
   padding: 0;
   list-style: none;
 }
-.fh-days li + li { border-top: 1px solid var(--web-line); }
+/* The rows reach past the text for their hover; the rules between them don't. */
+.fh-days > li { position: relative; }
+.fh-days > li::before { content: ''; position: absolute; inset: 0 10px auto; height: 1px; background: var(--web-line); }
 .fh-day {
   display: grid;
-  grid-template-columns: 62px 32px minmax(0, 1fr) 54px 38px minmax(50px, 120px) 38px;
+  grid-template-columns: 70px 36px 46px minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
   width: 100%;
-  min-height: 50px;
+  min-height: 52px;
   padding: 6px 10px;
   border: 0;
   border-radius: 14px;
   background: none;
   color: var(--text-primary);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
   text-align: left;
   cursor: pointer;
 }
-.fh-day:hover { background: var(--web-sunken); }
+.fh-day:hover { background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
 .fh-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.fh-day .wh-day-icon { margin: 0; font-size: 30px; }
-.fh-day-name { font-weight: 650; }
-.fh-day-sky {
-  font-size: 14px;
-  line-height: 1.25;
-  color: var(--text-secondary);
+.fh-day-name { font-weight: 600; }
+.fh-day-icon { display: flex; font-size: 32px; }
+.fh-day-chance { font-size: 14.5px; font-weight: 600; color: var(--web-precip); }
+/* Room at both ends for the numbers beside the pill. */
+.fh-day-scale { position: relative; height: 24px; margin: 0 42px; line-height: 24px; }
+.fh-day-scale > span { position: absolute; top: 0; }
+.fh-day-pill { left: var(--lo); height: 100%; width: calc(var(--hi) - var(--lo)); min-width: 12px; border-radius: 12px; }
+.fh-day-lo { right: calc(100% - var(--lo) + 9px); color: var(--text-secondary); }
+.fh-day-hi { left: calc(max(var(--hi), var(--lo) + 12px) + 9px); font-weight: 700; }
+
+/* A day opened: its hours unfold under its row. */
+.fh-day-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.38s cubic-bezier(0.3, 1.15, 0.5, 1), opacity 0.22s;
 }
-.fh-day-chance {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--web-precip);
+.fh-day-fold.is-open { grid-template-rows: 1fr; opacity: 1; }
+.fh-day-fold > div { min-height: 0; overflow: hidden; }
+.fh-day-more { display: flex; flex-direction: column; gap: 10px; padding: 4px 10px 18px; }
+.fh-day-more .wh-link { align-self: center; margin: 4px 0 0; }
+.fh-day-figures {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.fh-day-chance.is-low { color: var(--text-secondary); font-weight: 500; }
-.fh-day-lo { text-align: right; color: var(--text-secondary); }
-.fh-day-hi { font-weight: 650; }
-.fh-day-track {
-  position: relative;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--web-sunken);
-}
-.fh-day-track span {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 3px;
+.fh-day-figures b { display: block; font-size: 16px; font-weight: 700; }
+.fh-day-figures span { font-size: 13.5px; color: var(--text-secondary); }
+@media (prefers-reduced-motion: reduce) {
+  .fh-day-fold, .fh-tab { transition: none; }
 }
 
 /* The way to the full map is always in sight here, not only on hover. */
@@ -285,27 +347,36 @@
 }
 
 
-/* ── Conditions: one strip, not six cards ── */
+/* ── Conditions: a row of figures ── */
 
-.fh .wh-tiles {
+.app .web-page.wh.fh-home .wh-tiles {
   gap: 0;
-  padding: 6px;
-  border: 1px solid var(--web-line);
-  border-radius: var(--wh-radius);
-  background: var(--wh-surface);
+  margin: 0 -14px;
+  padding: 14px 0 0;
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
+.fh-home .wh-tiles::before { content: ''; position: absolute; inset: 0 14px auto; height: 1px; background: var(--web-line); }
 .fh .wh-tile {
-  min-height: 112px;
+  min-height: 0;
+  gap: 4px;
+  padding: 10px 14px;
   border-color: transparent;
-  border-radius: 20px;
+  border-radius: 16px;
   background: none;
 }
 .fh .wh-tile:hover {
   border-color: transparent;
-  background: var(--web-sunken);
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
   box-shadow: none;
   translate: none;
 }
+.fh .wh-tile-value { font-size: 21px; font-weight: 600; }
+.fh .wh-tile-label, .fh .wh-tile-sub { font-size: 13.5px; font-weight: 500; }
+.fh :is(.wh-meter, .wh-compass) { display: none; }
 
 /* ── A card opened over the page ── */
 
@@ -384,11 +455,15 @@
 
 @media (max-width: 1000px) {
   .fh-split { grid-template-columns: minmax(0, 1fr); }
+  /* Its space is held while it loads. */
+  .fh .wh-radar { min-height: 424px; }
 }
-/* Beside the radar in a narrower window: a shorter bar, so the weather keeps its room. */
 @media (min-width: 1001px) and (max-width: 1280px) {
-  .fh-day { grid-template-columns: 50px 32px minmax(0, 1fr) 54px 34px 56px 34px; }
+  .fh-split { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
   .fh .wh-now-top { grid-template-columns: minmax(0, 1fr); }
+  .fh .wh-now-main { justify-content: start; }
+  .fh-tabs { width: 100%; margin-left: 0; }
+  .app .web-page.wh.fh-home .wh-radar.card { padding: 0; }
 }

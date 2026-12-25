@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import L from 'leaflet'
 import { MRMS_BASE, MRMS_FRAMES, fetchLiveTimes, inLiveMrms, liveMrmsFrames, mrmsImageUrl } from '../utils/mrms'
-import { HrrrLayer, RETRY_MS, setLayerOpacity, tileFade } from '../utils/hrrrLayer'
+import { HrrrLayer, RETRY_MS, setLayerOpacity } from '../utils/hrrrLayer'
+import { windowReach } from '../utils/windowReach'
+import { zoomLevels } from '../utils/zoomLevels'
 import { tileWait, noteTileFailure } from '../utils/tileTrip'
 import { fetchWithin } from '../utils/fetchTimeout'
 import { drawnSrc, drawnTime, pairAutoFrames } from '../utils/radarPairing'
@@ -221,7 +223,8 @@ export function retryTile({ tile }) {
 }
 
 export const RainViewerLayer = L.TileLayer.extend({
-  ...tileFade(L.TileLayer),
+  ...zoomLevels(L.TileLayer),
+  ...windowReach,
 
   _updateOpacity: setLayerOpacity,
 
@@ -248,11 +251,17 @@ export const RainViewerLayer = L.TileLayer.extend({
 delete L.Icon.Default.prototype._getIconUrl
 L.Icon.Default.mergeOptions({ iconUrl: '', shadowUrl: '' })
 
-export function fmtTime(unixSec, timezone) {
-  return new Date(unixSec * 1000).toLocaleTimeString('en-US', {
-    hour: 'numeric', minute: '2-digit', timeZone: timezone,
-  })
+// Making a formatter is slow, and the radar's labels are all made again as it opens.
+const clocks = new Map()
+function clock(timeZone, minute) {
+  const key = `${timeZone}|${minute}`
+  if (!clocks.has(key)) clocks.set(key, new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute, timeZone }))
+  return clocks.get(key)
 }
+
+export const fmtTime = (unixSec, timezone) => clock(timezone, '2-digit').format(unixSec * 1000)
+
+export const fmtHour = (unixSec, timezone) => clock(timezone, undefined).format(unixSec * 1000)
 
 export function fmtRelative(unixSec, nowSec) {
   const mins = Math.round((unixSec - nowSec) / 60)
@@ -264,7 +273,10 @@ export function fmtRelative(unixSec, nowSec) {
 }
 
 // The map grows out of the card, and shrinks back into it.
-export const WINDOW_IN_MS  = 400
+export const WINDOW_IN_MS  = 380
+
+// Held this long first, so the browser has the map ready before it moves.
+export const WINDOW_IN_LEAD_MS = 34
 
 export const WINDOW_OUT_MS = 280
 
@@ -276,14 +288,12 @@ export const CHROME_OUT_MS = 100
 // Teardown waits for both halves of the close.
 export const IRIS_OUT_MS = CHROME_OUT_MS + WINDOW_OUT_MS
 
-export const WINDOW_IN_EASE  = 'cubic-bezier(0.2, 0, 0, 1)'
+// Off the card gently: a sharper start covered half the way in its first few frames.
+export const WINDOW_IN_EASE  = 'cubic-bezier(0.35, 0, 0.15, 1)'
 
 export const WINDOW_OUT_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'
 
 export const FADE_FRAMES = [{ opacity: 0 }, { opacity: 1 }]
-
-// Kept short: the part under the card, where the map starts, has its tiles already.
-export const ARM_TILE_WAIT_MS = 60
 
 export const SETTLE_MAX_MS = 700
 
@@ -298,10 +308,20 @@ export function irisGeometry(box) {
   return { circle: size, inner: size }
 }
 
+// As good as gone, but still drawn: at 0 the browser leaves the map until it shows, and the
+// first frames of the opening waited for it. The same as .radar-iris--arm in 13-radar.css.
+const UNSEEN = 0.01
+
 // Keyframes for the full map (`full`) growing out of the card's (`card`), or shrinking back.
 // Both show the same spot at the same zoom, so a window the shape of the card's map opens to the
 // whole layer while the layer slides from the card's centre to its own: nothing is scaled,
 // and the map under the finger stays put. `layer` is the box being clipped.
+//
+// The window is two boxes the size of the layer, one in the other, each cutting off what is
+// outside it: slid apart, what they both still show is the card's shape. Its corners are square,
+// as round ones cost another full-screen pass each; the fade covers that. Only sliding is left to animate, which goes on smoothly while the page is busy. A
+// clip-path is redrawn by the page itself, so it froze and jumped, and blinked out on closing.
+// `clips` has the frames for each box, outermost first.
 export function growFrames({ layer, card, full, opening }) {
   const l = layer.getBoundingClientRect()
   const c = card.getBoundingClientRect()
@@ -310,19 +330,25 @@ export function growFrames({ layer, card, full, opening }) {
   // The card may still be springing back from the tap: its own size, about its centre.
   const w = card.offsetWidth, h = card.offsetHeight
   const cx = c.left + c.width / 2, cy = c.top + c.height / 2
-  const inset = [
-    cy - h / 2 - l.top, l.right - (cx + w / 2), l.bottom - (cy + h / 2), cx - w / 2 - l.left,
-  ].map((v) => `${v}px`).join(' ')
-  const radius = parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0
-  const slide = `translate(${cx - (f.left + f.width / 2)}px, ${cy - (f.top + f.height / 2)}px)`
-  const small = { clipPath: `inset(${inset} round ${radius}px)` }
-  const whole = { clipPath: 'inset(0px 0px 0px 0px round 0px)' }
-  const there = { transform: slide }
+  const top = cy - h / 2 - l.top, bottom = cy + h / 2 - l.bottom
+  const left = cx - w / 2 - l.left, right = cx + w / 2 - l.right
+  // Where each box goes, then the map itself, against the layer. Each rides on the one before.
+  const spots = [
+    [left, top], [right, bottom],
+    [cx - (f.left + f.width / 2), cy - (f.top + f.height / 2)],
+  ]
   const home = { transform: 'translate(0px, 0px)' }
+  const slides = spots.map(([x, y], i) => {
+    const [px, py] = spots[i - 1] ?? [0, 0]
+    const there = { transform: `translate(${x - px}px, ${y - py}px)` }
+    return opening ? [there, home] : [home, there]
+  })
+  const clips = slides.slice(0, -1)
+  const slide = slides.at(-1)
   // A short cross-fade at the card's end hides what differs there (its rain line).
   return opening
-    ? { window: [small, whole], slide: [there, home], fade: [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1 }] }
-    : { window: [whole, small], slide: [home, there], fade: [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }] }
+    ? { clips, slide, fade: [{ opacity: UNSEEN }, { opacity: 1, offset: 0.2 }, { opacity: 1 }] }
+    : { clips, slide, fade: [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }] }
 }
 
 // Holds the page's endless animations (the weather icons) while the map covers it: each frame
@@ -337,8 +363,21 @@ export function pausePageAnimations(card) {
 
 export function snapshot(el) {
   const clone = el.cloneNode(true)
-  const from = el.querySelectorAll('canvas')
-  clone.querySelectorAll('canvas').forEach((c, i) => {
+  const from = [...el.querySelectorAll('canvas')]
+  const to = [...clone.querySelectorAll('canvas')]
+  // The frames either side of the one showing are on the map too, unseen. Copying them would
+  // hold up the opening, which waits for this.
+  const unseen = [...clone.querySelectorAll('.radar-tiles')].filter((layer) => layer.style.opacity === '0')
+  unseen.forEach((layer) => layer.remove())
+  // Nor the tiles loaded beyond the card's edges (windowReach.js).
+  const box = el.getBoundingClientRect()
+  to.forEach((c, i) => {
+    if (!c.classList.contains('leaflet-tile')) return
+    const r = from[i].getBoundingClientRect()
+    if (r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) c.remove()
+  })
+  to.forEach((c, i) => {
+    if (!clone.contains(c)) return
     try { c.getContext('2d')?.drawImage(from[i], 0, 0) } catch { /* leave it blank */ }
   })
   clone.style.marginBottom = '0'

@@ -10,9 +10,6 @@ export const TABS = [
 // The full map, beside Home in the Forecast layout. In the Map layout, Home is the map.
 export const RADAR_TAB = { id: 'radar', label: 'Radar' }
 
-// Places by their weather: a page of its own (ExplorePage), with no address.
-export const EXPLORE_TAB = { id: 'explore', label: 'Explore' }
-
 // Not one of TABS: Home's other view, not a tab with an address of its own.
 export const STORM_TAB = 'storm'
 

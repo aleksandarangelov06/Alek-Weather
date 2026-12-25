@@ -87,7 +87,7 @@
 }
 
 /* The full-screen radar is fixed to the screen, which a moved page would take it off. */
-.weather-content:has(.radar-expanded) { transform: none !important; }
+:root[data-radar-open] .weather-content { transform: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .ptr--busy .ptr-ring { animation: ptr-pulse 1.6s ease-in-out infinite; }

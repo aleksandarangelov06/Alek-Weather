@@ -67,6 +67,18 @@ const SHOWERS = new Set([80, 81, 82])
 // "Violent Showers" is for more than a heavy hour, so showers stop at moderate short of this.
 const VIOLENT = 2
 
+// Inches (10 mm) from which a whole day of plain rain gets the heavy cloud, though no one hour
+// is heavy. Keep in step with WET_DAY in SettledForecast.kt.
+const WET_DAY = 0.39
+
+/** A day's name and icon. The name goes by its hardest hour; `inches`, how much falls in all, can
+    only make the cloud heavier. Leave it out for today, which goes by the hours still to come. */
+export function getDayInfo(code, inches = null) {
+  const info = getWeatherInfo(code)
+  const plain = PLAIN_RAIN.has(code) || SHOWERS.has(code)
+  return plain && precipTier(code) < 3 && inches >= WET_DAY ? { ...info, icon: 'rainHeavy' } : info
+}
+
 /** A plain rain or shower code, raised to suit `rate` (in/h). Never lowered; ice, snow and thunder stay. */
 function codeForRain(code, rate) {
   const showers = SHOWERS.has(code)
@@ -287,7 +299,11 @@ export function nowcastHourlyCode(code, minutely, slotTimeStr, current) {
 
 export function liveWeatherCode(current, minutely, radarClear = null) {
   const code = current?.weather_code
-  if (code == null || NO_RATE_OVERRIDE.has(code)) return code
+  if (code == null) return code
+  // Fog gives way only to rain the radar sees overhead, and fog a station reports only to
+  // more than light rain: the station would have said so.
+  if (NO_RATE_OVERRIDE.has(code)
+    && (radarClear !== false || (current.weather_code_confirmed && !(current.radar_dbz >= RAIN_DBZ_STEPS[0])))) return code
   if (radarClear === true && current.weather_code_source !== 'warning' && !radarCanMiss(current)) {
     return precipTier(code) > 0 ? drySky(current) : code
   }

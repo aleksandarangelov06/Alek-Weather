@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Also what shows from the moment a widget is placed until its first update. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/empty"
     style="@style/WidgetText.Medium"
+    android:id="@+id/empty"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:textSize="13sp"
     android:gravity="center"
     android:maxLines="4"
     android:singleLine="false"
-    android:textSize="13sp"
-    android:visibility="gone" />
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:text="@string/widget_loading" />

@@ -7,7 +7,7 @@ const RAD = Math.PI / 180
 const RECENTRE_S = 7      // how slowly the held angle follows
 const QUIET = 1.5         // degrees: a hand's tremble, eased out rather than cut off
 const GAIN = 1            // lean per degree of tilt, at first
-const MAX_LEAN = 34       // degrees, approached softly instead of stopped at
+const MAX_LEAN = 28       // degrees, approached softly instead of stopped at
 
 // A slightly loose spring: it gets going quickly, swings a little past and settles.
 const STIFFNESS = 8       // rad/s

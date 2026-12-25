@@ -164,9 +164,11 @@ async function drawIcon(source, px) {
   })
 }
 
+const DRAWING = 5 // up by one when the icons or their motion change, so saved ones are drawn again
+
 /** How saved art is drawn. Anything drawn another way, or by another version, is done again. */
 export const artKey = ({ effects, dark, motion }) => [
-  APP_VERSION, artPx(), effects ? 'sky' : 'plain', dark ? 'dark' : 'light', motion ? 'moving' : 'still',
+  APP_VERSION, DRAWING, artPx(), effects ? 'sky' : 'plain', dark ? 'dark' : 'light', motion ? 'moving' : 'still',
 ].join('|')
 
 /** The APK's launch screen can move its icon (BootMotion.kt); a browser's is a still picture. */

@@ -201,6 +201,45 @@ function hourCosts(h) {
   return out
 }
 
+/** What's rated, in the order it's shown. */
+export const ACTIVITIES = [
+  { id: 'outside', label: 'Outdoors' },
+  { id: 'driving', label: 'Driving' },
+  { id: 'exercise', label: 'Exercise' },
+]
+
+// The hours people are out and about, and the fewest worth looking through.
+const OUT_FROM = 6
+const OUT_TO = 22
+const OUT_LEAST = 2
+
+/** The hours of a day to go out in: what's left of today's from `nowHour`, or all of tomorrow's. */
+export function activityWindow(hourly, { todayStr, nowHour, tomorrow = false }) {
+  const times = hourly?.time ?? []
+  const date = tomorrow ? addDays(todayStr, 1) : todayStr
+  const at = (h) => times.indexOf(`${date}T${String(h).padStart(2, '0')}:00`)
+  const start = at(tomorrow ? OUT_FROM : Math.max(OUT_FROM, nowHour)), end = at(OUT_TO)
+  return start === -1 || end - start < OUT_LEAST ? null : { start, end, tomorrow }
+}
+
+/**
+ * The best hours to be outdoors in what rateActivities rated: the best two in a row, and
+ * those beside them that are nearly as good.
+ * @returns { start, end (indices, end not included), score, steady }; `steady` when that's all of them
+ */
+export function bestTime(ratings) {
+  const { hours } = ratings.outside
+  let at = 0
+  const pair = (i) => (hours[i] + (hours[i + 1] ?? hours[i])) / 2
+  for (let i = 1; i < hours.length - 1; i++) if (pair(i) > pair(at) + 0.01) at = i
+  const score = pair(at)
+  const close = (i) => hours[i] >= score - 1
+  let from = at, to = Math.min(hours.length, at + 2)
+  while (from > 0 && close(from - 1)) from--
+  while (to < hours.length && close(to)) to++
+  return { start: ratings.start + from, end: ratings.start + to, score, steady: to - from === hours.length }
+}
+
 const GOOD_REASON = { outside: 'Pleasant', driving: 'Clear roads', exercise: 'Good conditions' }
 
 export function rateActivities(hourly, win, aqHourly) {
@@ -229,7 +268,7 @@ export function rateActivities(hourly, win, aqHourly) {
     }
   }
   const hours = win.end - win.start
-  const result = {}
+  const result = { start: win.start }
   for (const a of acts) {
     const s = scores[a]
     const mean = s.reduce((x, y) => x + y, 0) / s.length
@@ -238,7 +277,7 @@ export function rateActivities(hourly, win, aqHourly) {
       .filter(([why, total]) => total / hours >= 0.4 || peaks[a].get(why) >= 1.5)
       .sort((x, y) => y[1] - x[1])[0]
     const reason = top ? (score >= 7 ? `${top[0]} at times` : top[0]) : score >= 7 ? GOOD_REASON[a] : 'Mixed conditions'
-    result[a] = { score, reason }
+    result[a] = { score, reason, hours: s }
   }
   result.overall = clampScore((result.outside.score + result.driving.score + result.exercise.score) / 3)
   return result

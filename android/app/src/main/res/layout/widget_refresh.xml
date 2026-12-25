@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The refresh button: an arrow in a 48dp touch target, with a spinner while it fetches.
-     It sits on the widget's root, not in the place line, because a parent as thin as that line
-     would cut the target down to its own height. -->
+<!-- The refresh button: a plain arrow in a 48dp touch target, with a spinner while it fetches. Its parents leave room for the whole target. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/refresh_button"
     android:layout_width="48dp"
@@ -10,17 +8,17 @@
 
     <ImageView
         android:id="@+id/refresh"
-        android:layout_width="18dp"
-        android:layout_height="18dp"
+        android:layout_width="19dp"
+        android:layout_height="19dp"
         android:layout_gravity="center"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_widget_refresh" />
+        android:src="@drawable/ic_widget_refresh"
+        android:importantForAccessibility="no" />
 
     <ProgressBar
-        android:id="@+id/refresh_spinner"
         style="@android:style/Widget.Material.ProgressBar.Small"
-        android:layout_width="18dp"
-        android:layout_height="18dp"
+        android:id="@+id/refresh_spinner"
+        android:layout_width="19dp"
+        android:layout_height="19dp"
         android:layout_gravity="center"
         android:indeterminate="true"
         android:visibility="gone" />

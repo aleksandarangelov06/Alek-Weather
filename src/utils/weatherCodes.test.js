@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { wetBulbC, precipIsSnow, codeForDbz, liveWeatherCode, liveWeatherSource, reconcileDryCodes, startOfHourCodes, tempInk, tempOnInk, tempRamp } from './weatherCodes'
+import { wetBulbC, precipIsSnow, codeForDbz, getDayInfo, liveWeatherCode, liveWeatherSource, reconcileDryCodes, startOfHourCodes, tempInk, tempOnInk, tempRamp } from './weatherCodes'
 
 describe('wet-bulb rain or snow', () => {
   it('matches a saturated wet-bulb to the air temperature', () => {
@@ -20,6 +20,20 @@ describe('wet-bulb rain or snow', () => {
   it('falls back to the air temperature without either', () => {
     expect(precipIsSnow({ temperature_2m: 33 })).toBe(true)
     expect(precipIsSnow({ temperature_2m: 34 })).toBe(false)
+  })
+})
+
+describe('getDayInfo', () => {
+  it('gives a day with a lot of rain the heavy cloud, and keeps its name', () => {
+    expect(getDayInfo(63, 0.4)).toEqual({ label: 'Moderate Rain', icon: 'rainHeavy' })
+    expect(getDayInfo(80, 0.4).icon).toBe('rainHeavy')
+    expect(getDayInfo(63, 0.2).icon).toBe('rain')
+    expect(getDayInfo(63).icon).toBe('rain')
+  })
+  it('leaves storms, snow, ice and dry skies alone', () => {
+    for (const [code, icon] of [[95, 'storm'], [73, 'snowflake'], [67, 'rain'], [82, 'storm'], [3, 'cloud']]) {
+      expect(getDayInfo(code, 2).icon).toBe(icon)
+    }
   })
 })
 

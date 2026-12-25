@@ -1,6 +1,7 @@
 // The next 48 hours as the Web style's hour graphs read them, and the helpers
 // those graphs share (HomeHours.jsx, HoursExplorer.jsx).
-import { liveWeatherCode, nowcastHourlyCode } from '../../utils/weatherCodes'
+import { getWeatherInfo, liveWeatherCode, nowcastHourlyCode, toTemp } from '../../utils/weatherCodes'
+import { formatWind } from '../../utils/units'
 import { currentHourIndex, hourLabel, weekdayLabel } from './webData'
 
 const HOURS = 48
@@ -58,3 +59,12 @@ export function whenLabel(h, timezone) {
   return h.k === 0 ? 'Now' : `${weekdayLabel(h.time.slice(0, 10), timezone)} ${hourLabel(h.time)}`
 }
 
+/** An hour in words, for a screen reader on the graphs. */
+export function describeHour(h, unit, units, timezone) {
+  return [
+    `${whenLabel(h, timezone)}: ${getWeatherInfo(h.code, h.night).label}, ${toTemp(h.temp, unit)}°`,
+    h.feels != null && `feels like ${toTemp(h.feels, unit)}°`,
+    `${h.pop}% chance of precipitation`,
+    h.wind != null && `wind ${formatWind(h.wind, units)}`,
+  ].filter(Boolean).join(', ')
+}

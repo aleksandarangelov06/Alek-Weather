@@ -1,47 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One day in the Now + 3-day widget's right-hand columns. -->
+<!-- One day: its sky, its chance of rain and its range on an upright bar. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="48dp"
+    android:layout_width="0dp"
     android:layout_height="match_parent"
+    android:layout_weight="1"
     android:gravity="center_horizontal"
     android:orientation="vertical">
 
     <TextView
-        android:id="@+id/day"
         style="@style/WidgetText.Medium"
+        android:id="@+id/day"
         android:textSize="13sp" />
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
 
     <ImageView
         android:id="@+id/icon"
-        android:layout_width="30dp"
-        android:layout_height="30dp"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginTop="4dp"
         android:importantForAccessibility="no" />
 
     <TextView
-        android:id="@+id/pop"
         style="@style/WidgetText.Medium"
-        android:layout_marginTop="2dp"
-        android:minHeight="15dp"
-        android:textSize="12sp" />
+        android:id="@+id/pop"
+        android:textSize="12sp"
+        android:layout_marginTop="2dp" />
 
-    <FrameLayout
+    <ImageView
+        android:id="@+id/hi"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:importantForAccessibility="no" />
+
+    <ImageView
+        android:id="@+id/bar"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:layout_marginTop="6dp"
+        android:scaleType="centerInside"
+        android:importantForAccessibility="no" />
 
-    <TextView
-        android:id="@+id/hi"
-        style="@style/WidgetText.Medium"
-        android:textSize="15sp" />
-
-    <TextView
+    <ImageView
         android:id="@+id/lo"
-        style="@style/WidgetText"
-        android:layout_marginTop="3dp"
-        android:textSize="13sp" />
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:importantForAccessibility="no" />
 </LinearLayout>

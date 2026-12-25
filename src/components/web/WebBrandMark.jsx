@@ -35,8 +35,8 @@ export function WebBrandMark({ onClick, disabled = false, night = null }) {
         title="Home"
       >
         <span key={spins} className={`wb-logo${spins ? ' is-spin' : ''}`} aria-hidden="true">
-          <img src={`${base}logo-light-header.svg`} alt="" className="wb-img wb-img--sun" />
-          <img src={`${base}logo-dark-header.svg`} alt="" className="wb-img wb-img--moon" />
+          <img src={`${base}logo.webp`} alt="" className="wb-img wb-img--sun" />
+          <img src={`${base}logo-night.webp`} alt="" className="wb-img wb-img--moon" />
         </span>
         <span className="wb-name" aria-hidden="true"><b>Alek</b> Weather</span>
       </button>

@@ -1,63 +1,108 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 4x3: right now, then the app's Details readings as a two-column list. -->
+<!-- 4x3: right now, four readings picked in setup, and the sun's day. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_sky_clear_day"
     android:clipToOutline="true"
-    android:clipToPadding="false"
-    android:padding="16dp">
+    android:paddingTop="9dp"
+    android:paddingBottom="14dp">
 
-    <include layout="@layout/widget_empty" />
+    <include
+        layout="@layout/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:clipChildren="false">
 
-        <include layout="@layout/widget_place" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <include
+            layout="@layout/widget_hero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
 
-        <include layout="@layout/widget_hero" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
-
-        <!-- The next hours, once the widget is tall enough (WidgetRenderer). -->
-        <LinearLayout
-            android:id="@+id/hours"
+        <include
+            layout="@layout/widget_hours"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal"
-            android:visibility="gone" />
+            android:layout_marginTop="10dp" />
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:minHeight="4dp" />
+            android:layout_weight="1" />
 
         <LinearLayout
+            android:id="@+id/row_1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/row_2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp" />
+
+        <LinearLayout
+            android:id="@+id/sun"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="16dp"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="14dp">
+
+                <ImageView
+                    android:id="@+id/sun_track"
+                    android:layout_width="match_parent"
+                    android:layout_height="6dp"
+                    android:layout_gravity="center_vertical"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_bar"
+                    android:importantForAccessibility="no" />
+
+                <ImageView
+                    android:id="@+id/sun_bar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:importantForAccessibility="no" />
+            </FrameLayout>
 
             <LinearLayout
-                android:id="@+id/rows_left"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical" />
+                android:layout_marginTop="3dp"
+                android:orientation="horizontal">
 
-            <LinearLayout
-                android:id="@+id/rows_right"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_weight="1"
-                android:orientation="vertical" />
+                <TextView
+                    style="@style/WidgetText"
+                    android:id="@+id/sunrise"
+                    android:layout_width="0dp"
+                    android:textSize="13sp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    style="@style/WidgetText"
+                    android:id="@+id/sunset"
+                    android:textSize="13sp" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
-
-    <include layout="@layout/widget_refresh" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="top|end" android:layout_marginTop="-14dp" android:layout_marginEnd="-14dp" />
 </FrameLayout>

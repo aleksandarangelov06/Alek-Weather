@@ -1,5 +1,4 @@
 import { memo, useState } from 'react'
-import { formatPrecip } from '../utils/units'
 import { hourMetrics } from '../utils/hourTimeline'
 import { HourMetricChips, HourTimeline } from './HourTimeline'
 
@@ -7,7 +6,7 @@ const HOURS = 24
 const STEP = 2
 const METRIC_KEY = 'alek-weather-hourly-metric'
 
-export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, timezone, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null }) {
+export const HourlyForecast = memo(function HourlyForecast({ hourly, timezone, unit, units, colorCoding = true, glow = true, frost = true, current, minutely, radarClear = null }) {
   const [picked, setPicked] = useState(() => {
     try { return localStorage.getItem(METRIC_KEY) ?? 'temp' } catch { return 'temp' }
   })
@@ -26,15 +25,6 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
   const available = hourMetrics(hourly, start, Math.min(HOURS, hourly.time.length - start), STEP)
   const metric = available.find(m => m.id === picked) ?? available[0]
 
-  // Under the chips: today's precipitation total. (The next sunrise or sunset is on the
-  // Sunrise row in Details, so it isn't repeated here.)
-  const di = daily?.time?.indexOf(todayStr) ?? -1
-  const precipToday = di >= 0 ? daily.precipitation_sum?.[di] : null
-  const snowToday = di >= 0 ? daily.snowfall_sum?.[di] : null
-  const precipLine = precipToday >= 0.01
-    ? `${snowToday > 0 ? 'Precipitation' : 'Rain'} today: ${formatPrecip(precipToday, units)}`
-    : null
-
   return (
     <div className="card">
       <div className="section-label">Hourly forecast</div>
@@ -45,11 +35,6 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, daily, time
       />
       {available.length > 1 && (
         <HourMetricChips metrics={available} metric={metric} onPick={pick} unit={unit} units={units} />
-      )}
-      {precipLine && (
-        <div className="hourly-tl-summary">
-          <p>{precipLine}</p>
-        </div>
       )}
     </div>
   )

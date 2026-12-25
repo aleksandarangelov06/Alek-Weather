@@ -1,5 +1,5 @@
 // What the phone's storm card says: when the storm is at its worst and when it lets up, the
-// two things the alerts above it don't. Times are the Storm Center's own (stormSpan.js).
+// two things the alerts above it don't. It has no title, so each line names the storm. Times are the Storm Center's own (stormSpan.js).
 import { briefHead, holdUnits, isWindKind, stormName, whenWords } from './stormBrief'
 import { soonWords } from './stormSentence'
 
@@ -8,6 +8,7 @@ const ms = (iso) => Date.parse(`${iso}:00Z`)
 
 const LONG_HOURS = 6 // a worst stretch longer than this says little, so its hardest hour is named
 
+const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1)
 const plusHours = (iso, n) => new Date(ms(iso) + n * HOUR_MS).toISOString().slice(0, 16)
 const hoursIn = ({ from, to }) => Math.round((ms(to) - ms(from)) / HOUR_MS)
 const worstName = (kind) => (isWindKind(kind) ? 'Strongest' : kind === 'thunder' ? 'Worst' : 'Heaviest')
@@ -33,13 +34,14 @@ function worstWords(b, span, nowIso) {
 export function stormCardWords(b, span, nowIso) {
   const words = (say, more = '') => ({ say: holdUnits(say), more: holdUnits(more) })
   const act = b.phase === 'act'
+  const [name, plural] = stormName(b)
 
   if (!b.onset) {
     // An alert is out, but the forecast has no storm in it to time.
     if (act) return words('Dangerous storm now')
     const likely = /watch/i.test(b.event) ? 'possible' : 'expected'
     const when = b.alertFrom > nowIso ? `from ${soonWords(b.alertFrom, nowIso)}` : `until ${soonWords(b.alertTo, nowIso)}`
-    return words(`${stormName(b)[0]} ${likely} ${when}`)
+    return words(`${name} ${likely} ${when}`)
   }
 
   const stretch = span?.phases.find((p) => p.worst)
@@ -51,11 +53,11 @@ export function stormCardWords(b, span, nowIso) {
   if (worst && nowIso < worst.to) {
     // After the one hardest hour of many there can be more to come, so that isn't its easing.
     const eases = !long && worst.to < span.to ? `Easing by ${soonWords(worst.to, nowIso)}` : over
-    return words(nowIso < worst.from ? worstWords(b, worst, nowIso) : `At its ${worstName(b.kind).toLowerCase()} now`, eases)
+    return words(`${name} ${nowIso < worst.from ? lowerFirst(worstWords(b, worst, nowIso)) : `at ${plural ? 'their' : 'its'} ${worstName(b.kind).toLowerCase()} now`}`, eases)
   }
   // Never "easing" under a warning for right here.
   if (act) return words('Dangerous storm now', over)
   if (long && nowIso < stretch.to) return words(briefHead(b, nowIso).join(' '), over)
-  if (worst) return over ? words('Easing now', over) : words('Winding down')
+  if (worst) return over ? words(`${name} easing now`, over) : words(`${name} winding down`)
   return words(briefHead(b, nowIso).join(' '))
 }

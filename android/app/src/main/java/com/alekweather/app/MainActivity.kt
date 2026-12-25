@@ -4,6 +4,7 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -125,6 +126,7 @@ class MainActivity : AppCompatActivity() {
 
         /** Opening the app refreshes the widgets unless their forecast is younger than this. */
         const val WIDGET_FRESH_MS = 10 * 60 * 1000L
+        const val WIDGET_WAIT_S = 20L
 
         const val BOOT_FALLBACK_MS = 10_000L
 
@@ -150,6 +152,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // First, so the forecast is on its way while the WebView starts up.
         LaunchPrefetch.start(this)
+        // The manifest holds the app upright, for phones. A tablet turns, and gets two columns.
+        if (resources.configuration.smallestScreenWidthDp >= 600) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
         applyEdgeToEdge()
         val bootLook = BootLook.load(this)
         // Its moving pieces are read while the WebView starts up.
@@ -158,8 +164,6 @@ class MainActivity : AppCompatActivity() {
         }
         Thread(bootMotion, "BootMotion").start()
         val bootIcon = bootLook.icon(this)
-        // Only the logo has to be drawn; the weather was saved ready to show.
-        val bootArt = if (bootIcon == null) BootArt.renderAsync(this, resources.displayMetrics.density) else null
         fadeSystemSplash()
         WeatherNotifier.ensureChannels(this)
         AppUpdater.ensureChannel(this)
@@ -177,15 +181,12 @@ class MainActivity : AppCompatActivity() {
         val root = FrameLayout(this)
         root.addView(web, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         boot = try {
-            val art = bootArt?.get()
-            if (bootIcon == null && art == null) null else {
-                val motion = if (bootIcon == null) null else try {
-                    bootMotion.get(BOOT_MOTION_WAIT_MS, TimeUnit.MILLISECONDS)
-                } catch (e: TimeoutException) {
-                    null
-                }
-                BootOverlay(this, bootLook, bootIcon, motion, art)
+            val motion = if (bootIcon == null) null else try {
+                bootMotion.get(BOOT_MOTION_WAIT_MS, TimeUnit.MILLISECONDS)
+            } catch (e: TimeoutException) {
+                null
             }
+            BootOverlay(this, bootLook, bootIcon, motion)
         } catch (e: Exception) {
             null
         }
@@ -674,7 +675,7 @@ class MainActivity : AppCompatActivity() {
             val lat = obj.optDouble("latitude").takeIf { !it.isNaN() } ?: store.latitude
             val lon = obj.optDouble("longitude").takeIf { !it.isNaN() } ?: store.longitude
 
-            val before = listOf(store.latitude, store.longitude, store.placeName, store.unit, store.units.wind, store.units.pressure)
+            val before = listOf(store.latitude, store.longitude, store.placeName, store.unit, store.units.wind, store.units.pressure, store.forecastSource)
             val placeBefore = store.notifyLatitude to store.notifyLongitude
             val units = obj.optJSONObject("units")
             store.saveSettings(
@@ -695,6 +696,7 @@ class MainActivity : AppCompatActivity() {
                 own?.optDouble("longitude")?.takeIf { !it.isNaN() },
                 own?.optString("name")?.takeIf { it.isNotEmpty() && it != "null" },
             )
+            obj.optString("forecastSource").takeIf { it.isNotEmpty() && it != "null" }?.let { store.forecastSource = it }
             obj.optString("rainLevel").takeIf { it.isNotEmpty() && it != "null" }?.let { store.rainLevel = it }
             obj.optJSONObject("quiet")?.let {
                 store.saveQuietHours(
@@ -705,14 +707,14 @@ class MainActivity : AppCompatActivity() {
             }
             WeatherCheckWorker.placeMaybeMoved(applicationContext, store, placeBefore)
 
-            val after = listOf(store.latitude, store.longitude, store.placeName, store.unit, store.units.wind, store.units.pressure)
+            val after = listOf(store.latitude, store.longitude, store.placeName, store.unit, store.units.wind, store.units.pressure, store.forecastSource)
             if (before != after) {
                 WidgetRenderer.updateAll(applicationContext)
                 WidgetRefreshWorker.refreshNow(applicationContext)
             }
             // The watch follows the same place. Sent every time, so a watch paired later
             // still gets it; the Data Layer drops puts that change nothing.
-            WearSync.push(applicationContext, store.latitude, store.longitude, store.placeName, store.unit)
+            WearSync.push(applicationContext, store.latitude, store.longitude, store.placeName, store.unit, store.forecastSource)
 
             if (enabled && lat != null && lon != null) {
                 WeatherCheckWorker.schedule(applicationContext, store)
@@ -722,6 +724,12 @@ class MainActivity : AppCompatActivity() {
             } else {
                 WeatherCheckWorker.cancel(applicationContext)
             }
+        }
+
+        /** The page's own reading, for the widgets, notifications and watch to say the same (widgetReading.js). */
+        @JavascriptInterface
+        fun syncForecast(json: String) {
+            if (WidgetData.fromApp(applicationContext, json)) WidgetRenderer.updateAll(applicationContext)
         }
 
         /** Alek Weather's page in system notification settings (channels, sounds, the master switch). */
@@ -901,9 +909,10 @@ class MainActivity : AppCompatActivity() {
         web.resumeTimers()
         web.onResume()
         if (NotifyStore(this).enabled) WeatherCheckWorker.checkNow(this)
-        // Same for the widgets, unless their forecast is only a few minutes old.
+        // Same for the widgets, unless their forecast is only a few minutes old. The page gives them
+        // its own reading once it loads, so this waits, and does nothing if that has come.
         val fetchedAt = WidgetData.cache(this)?.optLong("fetchedAt") ?: 0L
-        if (System.currentTimeMillis() - fetchedAt > WIDGET_FRESH_MS) WidgetRefreshWorker.refreshNow(this)
+        if (System.currentTimeMillis() - fetchedAt > WIDGET_FRESH_MS) WidgetRefreshWorker.refreshNow(this, delaySeconds = WIDGET_WAIT_S)
         if (AppUpdater.autoEnabled(this)) UpdateWorker.checkSoon(this)
     }
 

@@ -84,25 +84,23 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         if (wantRain || wantSoon || wantConditions || summaryDue) {
             try {
-                val data = JSONObject(httpGet(forecastUrl(lat, lon, minutely = wantSoon)))
-                val zone = zoneOf(data.optString("timezone"))
-                // A run for rain starting soon reads only the nowcast, which the NWS doesn't change.
-                if (!soonRun) {
-                    try {
-                        NwsForecast.overlay(data, lat, lon, zone) { url -> httpGet(url, nws = true) }
-                    } catch (e: Exception) {
-                        // Keep the Open-Meteo values.
-                    }
+                val held = WidgetData.recent(applicationContext, lat, lon)
+                val data = if (held == null && soonRun) {
+                    // Only the next hours matter here, and they come on their own.
+                    WidgetData.nowcast(applicationContext, lat, lon)
+                } else {
+                    (held ?: WidgetData.fetch(applicationContext, lat, lon).also { WidgetRenderer.updateAll(applicationContext) })
+                        .getJSONObject("forecast")
                 }
+                val zone = zoneOf(data.optString("timezone"))
+                stampNow(data, zone)
                 // Soon first: when it speaks for a spell, the hourly notice stays out of the way.
                 if (wantSoon) checkSoon(store, data, zone, lat, lon, fromSoonRun = soonRun)
                 if (wantRain) checkRain(store, data, zone, lat, lon)
                 if (wantConditions) checkConditions(store, data, zone, lat, lon)
                 if (summaryDue) checkTomorrow(store, data, lat, lon)
             } catch (e: OpenMeteoQuota.Blocked) {
-            } catch (e: HttpException) {
-                // A 429 has started the stand-down (in httpGet); don't retry into it.
-                if (e.code != 429) failed = true
+                // Standing down; don't retry into it.
             } catch (e: Exception) {
                 failed = true
             }
@@ -135,7 +133,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
     private fun checkAlerts(store: NotifyStore, lat: Double, lon: Double) {
         val point = "%.4f,%.4f".format(Locale.US, lat, lon)
         // status=actual leaves out NWS test and exercise messages.
-        val url = "$NOAA_ALERTS_URL?point=$point&status=actual"
+        val url = "${SettledForecast.NWS_ALERTS_URL}?point=$point&status=actual"
         val features = JSONObject(httpGet(url, nws = true)).optJSONArray("features") ?: return
         postAlerts(store, (0 until features.length()).mapNotNull { features.optJSONObject(it) }, lat, lon)
     }
@@ -279,6 +277,17 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             ref.optString("@id").ifEmpty { null }
                 ?: ref.optString("identifier").ifEmpty { null }?.let { "$NOAA_ALERTS_BASE$it" }
         }
+    }
+
+    /** What it is doing right now, as the app has it, is what this hour is doing. */
+    private fun stampNow(data: JSONObject, zone: ZoneId) {
+        val current = data.optJSONObject("current") ?: return
+        val hourly = data.optJSONObject("hourly") ?: return
+        val times = hourly.optJSONArray("time") ?: return
+        if (current.isNull("weather_code")) return
+        val hour = LocalDateTime.now(zone).toString().take(13)
+        val i = (0 until times.length()).firstOrNull { times.optString(it).startsWith(hour) } ?: return
+        hourly.optJSONArray("weather_code")?.put(i, current.optInt("weather_code"))
     }
 
     private fun checkRain(store: NotifyStore, data: JSONObject, zone: ZoneId, lat: Double, lon: Double) {
@@ -426,10 +435,22 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val times = minutely.optJSONArray("time") ?: return
         val precip = minutely.optJSONArray("precipitation") ?: return
         val codes = minutely.optJSONArray("weather_code")
+        val now = LocalDateTime.now(zone)
+        // The app's own reading has no code for each step: what the hour has falling.
+        val hourly = data.optJSONObject("hourly")
+        val hourCodes = hourly?.optJSONArray("weather_code")
+        val byHour = hourly?.optJSONArray("time")?.let { t -> (0 until t.length()).associate { t.optString(it).take(13) to (hourCodes?.optInt(it, -1) ?: -1) } }
+        val fallingNow = data.optJSONObject("current")?.let { PRECIP.containsKey(it.optInt("weather_code", -1)) } == true
+        var stepNow = true
         val slots = (0 until times.length()).mapNotNull { i ->
             val end = parseHour(times.optString(i)) ?: return@mapNotNull null
-            val mm = if (precip.isNull(i)) null else precip.optDouble(i).takeUnless { it.isNaN() }
-            val code = codes?.optInt(i, -1) ?: -1
+            var mm = if (precip.isNull(i)) null else precip.optDouble(i).takeUnless { it.isNaN() }?.times(MM_PER_INCH)
+            if (stepNow && end.isAfter(now)) {
+                stepNow = false
+                // The radar or a station sees it here already, so it isn't about to start.
+                if (fallingNow) mm = maxOf(mm ?: 0.0, NotifyLogic.SOON_WET_MM)
+            }
+            val code = codes?.optInt(i, -1) ?: byHour?.get(end.minusMinutes(15).toString().take(13)) ?: -1
             val kind = when {
                 THUNDER_CODES.contains(code) -> NotifyLogic.Kind.STORM
                 FREEZING_CODES.contains(code) -> NotifyLogic.Kind.ICE
@@ -438,7 +459,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             }
             NotifyLogic.Slot(end, mm, kind)
         }
-        val now = LocalDateTime.now(zone)
         val soon = NotifyLogic.soonRain(slots, now)
         if (soon == null) {
             if (NotifyLogic.soonFizzled(slots, now)) withdraw(store, SOON_TAG)
@@ -704,10 +724,14 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         // Wind only earns a mention when it is the thing you would have noticed.
         // The same bands as windWord in src/utils/briefing.js.
-        val wind = daily.optJSONArray("wind_speed_10m_max")?.optDouble(1, Double.NaN) ?: Double.NaN
-        val gust = daily.optJSONArray("wind_gusts_10m_max")?.optDouble(1, Double.NaN) ?: Double.NaN
-        val sustained = if (wind.isNaN()) 0.0 else wind
-        val gusts = if (gust.isNaN()) 0.0 else gust
+        // Each day's wind is its strongest hour's, as in the app.
+        val tomorrow = daily.optJSONArray("time")?.optString(1).orEmpty()
+        val strongest = { field: String ->
+            data.optJSONObject("hourly")?.let { hoursOf(it, field) }.orEmpty()
+                .filter { it.first.toLocalDate().toString() == tomorrow }.mapNotNull { it.second }.maxOrNull() ?: 0.0
+        }
+        val sustained = strongest("wind_speed_10m")
+        val gusts = strongest("wind_gusts_10m")
         val windNote = when {
             gusts >= 45 || sustained >= 30 -> ", very windy"
             gusts >= 30 || sustained >= 20 -> ", windy"
@@ -794,18 +818,6 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         ZoneId.systemDefault()
     }
 
-    private fun forecastUrl(lat: Double, lon: Double, minutely: Boolean): String = buildString {
-        append(FORECAST_URL)
-        append("?latitude=").append(lat)
-        append("&longitude=").append(lon)
-        append("&hourly=weather_code,precipitation_probability,temperature_2m,apparent_temperature,wind_gusts_10m")
-        append("&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max")
-        append("&temperature_unit=fahrenheit&wind_speed_unit=mph")
-        // Three hours of the 15-minute nowcast, plus the step just past (rain that just stopped).
-        if (minutely) append("&minutely_15=precipitation,weather_code&forecast_minutely_15=12&past_minutely_15=1")
-        append("&timezone=auto&forecast_days=7")
-    }
-
     /** Open-Meteo by default, minding its quota; [nws], or another service with its own [agent]. */
     private fun httpGet(url: String, nws: Boolean = false, agent: String? = if (nws) NWS_USER_AGENT else null): String {
         if (agent == null) OpenMeteoQuota.check(applicationContext)
@@ -833,7 +845,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         private const val AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
         private const val FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
-        internal const val NOAA_ALERTS_URL = "https://api.weather.gov/alerts/active"
+        private const val MM_PER_INCH = 25.4
         /** Prefix that turns a CAP identifier into the id the alerts feed uses. */
         private const val NOAA_ALERTS_BASE = "https://api.weather.gov/alerts/"
         internal const val NWS_USER_AGENT =
@@ -1005,6 +1017,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         fun checkNow(context: Context) {
             val request = OneTimeWorkRequestBuilder<WeatherCheckWorker>()
                 .setConstraints(online())
+                // The app is open: its own reading, radar included, is moments away.
+                .setInitialDelay(MainActivity.WIDGET_WAIT_S, TimeUnit.SECONDS)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 ONE_SHOT_WORK,

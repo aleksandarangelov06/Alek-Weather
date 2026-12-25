@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { DEV_DEVICE } from '../../utils/device'
-import { SHOW_APP_SETTINGS } from '../../utils/devShell'
 
 // Options, descriptions and helpers shared by the settings pages.
 
@@ -58,7 +57,7 @@ export const RADAR_SENSITIVITY_OPTIONS = [
   { value: 'strong',   label: 'Strong' },
 ]
 
-const RADAR_SENSITIVITY_DESC = {
+export const RADAR_SENSITIVITY_DESC = {
   light: 'Trusts the forecast unless the radar clearly shows rain, snow or clear skies.',
   balanced: 'Uses the radar for rain, even light rain, and for clear skies.',
   strong: 'Trusts the radar the most, even for light drizzle.',
@@ -66,20 +65,11 @@ const RADAR_SENSITIVITY_DESC = {
 
 export const ACCURACY_DESC = 'Checks your current conditions against the radar'
 
-const RADAR_SENSITIVITY_OUTSIDE_US = 'Sensitivity only works in the US.'
+export const RADAR_SENSITIVITY_OUTSIDE_US = 'Sensitivity only works in the US.'
 
 // The line under the Sensitivity switch, plus the outside-the-US caveat.
 export const sensitivityNote = (level, outsideUs) =>
   [RADAR_SENSITIVITY_DESC[level], outsideUs ? RADAR_SENSITIVITY_OUTSIDE_US : null].filter(Boolean).join(' ')
-
-export const OPEN_TO_OPTIONS = [{ value: 'home', label: 'Home' }, { value: 'nearest', label: 'Nearest' }]
-
-// Notifications and widgets only exist in the Android app, so only it mentions them.
-export function openToDesc(openTo) {
-  if (openTo !== 'nearest') return 'Nearest opens to whichever saved place you’re at.'
-  return 'Opens to a saved place within about 15 miles, or Home. ' +
-    (SHOW_APP_SETTINGS ? 'Notifications and widgets follow it.' : 'Your location is only compared with your saved places.')
-}
 
 // Color Coding. `needsTemps` rows only do something to a colored temperature.
 export const COLOR_TEMP_DESC = 'Blue for cold, red for hot. Glow marks the extremes.'
@@ -101,8 +91,8 @@ export const COLOR_KEY = [
 ]
 
 export const ICON_SET_OPTIONS = [
-  { value: 'color', label: 'Color' },
-  { value: 'line',  label: 'Line'  },
+  { value: 'color', label: '3D' },
+  { value: 'line',  label: '2D' },
 ]
 
 // The Theme page's props, out of the settings' own.
@@ -171,4 +161,4 @@ export function sourcesViewProps(bodyProps) {
   }
 }
 
-export const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', units: 'Units', theme: 'Theme', notifications: 'Notifications', detailtiles: 'Detail Tiles', sources: 'Sources', whatsnew: 'What’s New' }
+export const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', units: 'Units', theme: 'Theme', notifications: 'Notifications', detailtiles: 'Detail Tiles', sources: 'Sources', whatsnew: 'What’s New', search: 'Search' }

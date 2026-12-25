@@ -221,7 +221,10 @@ export function sweepVerdict(points, threshold, clearThreshold = threshold, shee
 // so (not a station or a warning). Then, at levels where overheadWins, what the
 // radar sees overhead beats it even when it can't make a full call: nothing
 // overhead is dry, and a faint echo is precipitation only as heavy as the echo.
-export function radarVerdict(obs, { snowy = false, sensitivity = radarSensitivity(), forecastPrecip = false, stationDry = false } = {}) {
+//
+// foggy: stations put fog here. Then only an echo that counts as rain anywhere else, and that
+// the radar card would call rain here too, takes its place: not a faint one or a sheet of them.
+export function radarVerdict(obs, { snowy = false, sensitivity = radarSensitivity(), forecastPrecip = false, stationDry = false, foggy = false } = {}) {
   const none = { clear: null, dbz: null, trend: null, reason: null }
   if (!obs) return none
   if (obs.source !== 'mrms') {
@@ -230,7 +233,8 @@ export function radarVerdict(obs, { snowy = false, sensitivity = radarSensitivit
   }
   const level = RADAR_SENSITIVITY[sensitivity] ?? RADAR_SENSITIVITY.balanced
   const threshold = snowy ? level.snow : level.rain
-  const sheet = Math.min(level.sheet, threshold)
+  const fogStands = foggy && !snowy
+  const sheet = fogStands ? Infinity : Math.min(level.sheet, threshold)
   const [newest, prev] = (obs.sweeps ?? []).map(s => sweepVerdict(s.points, threshold, threshold + level.clearGap, sheet))
   if (!newest) return none
 
@@ -255,7 +259,7 @@ export function radarVerdict(obs, { snowy = false, sensitivity = radarSensitivit
     const overhead = reason === 'ending' ? newest.reason : reason
     if (overhead === 'dry' || overhead === 'nearby') clear = true
     else if (overhead === 'faint') {
-      const floor = snowy && !stationDry ? SNOW_FAINT_FLOOR_DBZ : FAINT_FLOOR_DBZ
+      const floor = fogStands ? threshold : snowy && !stationDry ? SNOW_FAINT_FLOOR_DBZ : FAINT_FLOOR_DBZ
       if (newest.faintDbz < floor) clear = true
       else { clear = false; dbz = newest.faintDbz }
     }

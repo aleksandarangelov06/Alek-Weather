@@ -15,6 +15,8 @@ const SCALE_FLOOR = 0.05
 // it is falling now and the model has less.
 const STEP_MIN = 15
 const LIKELY_POP = 60
+// A dry gap of this many steps (an hour) is a break worth naming; a shorter one is on and off.
+const BREAK_STEPS = 4
 const dueNoun = (code) => (THUNDER_CODES.has(code) ? 'storms' : SNOW_CODES.has(code) ? 'snow' : 'rain')
 const TIER_RATE = { 1: 0.02, 2: 0.08, 3: 0.12, 4: 0.12 }
 
@@ -125,10 +127,21 @@ export function rainSoon({ minutely, hourly = null, current, liveCode, radarClea
     for (let i = Math.max(peak, start) + 1; i < n; i++) if (!wetAt[i]) { end = i; break }
     const peakNote = peak > start + 1 && steps[peak].p >= steps[start].p * 1.5
       ? `heaviest near ${spoken(steps[peak].time)}` : null
-    const endNote = end > 0 ? `easing by ${spoken(steps[end].time)}` : null
+    // It only ends if nothing follows in the bars: a gap with more behind it is not the end.
+    const last = wetAt.lastIndexOf(true)
+    const pause = wetAt.indexOf(false, start)
+    const back = pause > 0 ? wetAt.indexOf(true, pause) : -1
+    const endNote = end > last ? `easing by ${spoken(steps[end].time)}` : null
     let lead
     const underway = fallingNow || (start === 0 && radarTrend === 'ending')
-    if (underway) {
+    if (underway && back > 0) {
+      const letting = radarTrend === 'ending'
+      if (letting || back - pause >= BREAK_STEPS) {
+        lead = `${noun} ${letting ? 'letting up' : `now, stopping around ${spoken(steps[pause].time)}`}, more around ${spoken(steps[back].time)}`
+      } else {
+        lead = `${noun} on and off ${last + 1 < n ? `until ${spoken(steps[last + 1].time)}` : `for ${span}`}`
+      }
+    } else if (underway) {
       lead = radarTrend === 'ending' && end > 0 ? `${noun} letting up` : `${noun} now`
       if (!peakNote && end > 0) lead += `, ending around ${spoken(steps[end].time)}`
       else if (!peakNote && end < 0) lead = `${noun} for the next ${span}`
@@ -136,7 +149,7 @@ export function rainSoon({ minutely, hourly = null, current, liveCode, radarClea
       starts = steps[start].time
       lead = start === 0 ? `${noun} any minute now` : `${noun} starts around ${spoken(starts)}`
     }
-    if (peakNote) rest.push(peakNote)
+    if (peakNote && !(underway && back > 0)) rest.push(peakNote)
     if (endNote && (peakNote || !underway)) rest.push(endNote)
     sentence = `${[lead, ...rest].join(', ')}.`
   }

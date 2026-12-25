@@ -9,11 +9,12 @@
     <string name="widget_name_details">Details &amp; conditions</string>
     <string name="widget_name_combo">Big combo</string>
     <string name="widget_desc_compact">The weather right now at your Home place</string>
-    <string name="widget_desc_now3">Right now, then the next three days</string>
-    <string name="widget_desc_hourly">Right now and the next five hours, with when rain starts</string>
-    <string name="widget_desc_details">Feels like, wind, humidity, UV, air quality, rain, pressure and sunset</string>
-    <string name="widget_desc_combo">Alerts, right now, hourly and the next three days</string>
+    <string name="widget_desc_now3">Right now, today and the next three days</string>
+    <string name="widget_desc_hourly">Right now and the next 12 hours, with when rain starts</string>
+    <string name="widget_desc_details">Right now, four readings you pick, and sunrise to sunset</string>
+    <string name="widget_desc_combo">Alerts, right now, the next 12 hours and five days</string>
     <string name="widget_name_icon">Weather icon</string>
+    <string name="widget_loading">Updating weather</string>
     <string name="widget_refresh">Refresh</string>
     <string name="widget_desc_icon">An app icon that shows the weather right now</string>
 </resources>

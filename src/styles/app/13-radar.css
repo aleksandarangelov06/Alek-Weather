@@ -34,6 +34,8 @@
 .radar-settling :is(.radar-scrub-fill, .radar-scrub-thumb) {
   transition: none !important;
 }
+/* Full screen it is white: easing back to the card's color was a flash as the map closed. */
+.radar-settling .radar-play-circle.radar-play-circle.radar-play-circle { transition: none !important; }
 
 .radar-expanded {
   position: fixed;
@@ -51,6 +53,7 @@
 
 .radar-iris,
 .radar-iris-circle,
+.radar-iris-clip,
 .radar-iris-inner {
   display: contents;
 }
@@ -75,30 +78,38 @@
   will-change: opacity;
 }
 
-:root[data-shell="mobile"] .radar-iris--on .radar-iris-circle {
+/* These stay for as long as the map is open, not only while it moves: taking them away as it
+   settled had the browser draw the map again, and the rain blinked out for a frame or two. */
+:root[data-shell="mobile"] .radar-iris--framed :is(.radar-iris-circle, .radar-iris-clip, .radar-iris-inner) {
   display: block;
   position: absolute;
-  will-change: opacity, clip-path;
-}
-
-:root[data-shell="mobile"] .radar-iris--arm .radar-iris-circle {
-  opacity: 0;
-}
-
-:root[data-shell="mobile"] .radar-iris--on .radar-iris-inner {
-  display: block;
-  position: absolute;
+  inset: 0;
   will-change: transform;
 }
+:root[data-shell="mobile"] .radar-iris--framed :is(.radar-iris-circle, .radar-iris-clip) { overflow: hidden; }
+:root[data-shell="mobile"] .radar-iris--framed .radar-iris-circle { will-change: transform, opacity; }
 
-:root[data-shell="mobile"] .radar-iris--in .radar-expanded :is(.radar-controls, .radar-expand-btn--floating, .radar-zoom-btns) {
-  opacity: 0;
+/* Not 0: see UNSEEN in radarSources.js. */
+:root[data-shell="mobile"] .radar-iris--arm .radar-iris-circle {
+  opacity: 0.01;
+}
+
+/* Hidden, not see-through: at opacity 0 they are still drawn, which held up the map's first
+   frames on a cold start. */
+:root[data-shell="mobile"] :is(.radar-iris--arm, .radar-iris--in) .radar-expanded :is(.radar-controls, .radar-expand-btn--floating, .radar-zoom-btns) {
+  visibility: hidden;
 }
 :root[data-shell="mobile"] .radar-iris--chrome .radar-expanded :is(.radar-controls, .radar-expand-btn--floating, .radar-zoom-btns) {
   animation: radarChromeIn 0.26s cubic-bezier(0.2, 0, 0, 1) backwards;
 }
 :root[data-shell="mobile"] .radar-iris--out .radar-expanded :is(.radar-controls, .radar-expand-btn--floating, .radar-zoom-btns) {
   animation: radarChromeOut 0.1s cubic-bezier(0.3, 0, 1, 1) forwards;
+}
+/* The first opening after the app starts: see EFFECTS_AFTER_MS in WeatherRadar.jsx. */
+:root[data-shell="mobile"] .radar-iris--plain .radar-expanded :is(.radar-controls, .radar-controls *, .radar-expand-btn--floating, .radar-zoom-btns) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 @keyframes radarChromeIn  { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: none; } }
 @keyframes radarChromeOut { from { opacity: 1; } to { opacity: 0; } }
@@ -115,8 +126,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-shell="mobile"] :is(.radar-iris--framed, .radar-iris--on),
-  :root[data-shell="mobile"] .radar-iris--on .radar-iris-circle,
-  :root[data-shell="mobile"] .radar-iris--on .radar-iris-inner {
+  :root[data-shell="mobile"] .radar-iris--framed :is(.radar-iris-circle, .radar-iris-clip, .radar-iris-inner) {
     display: contents;
   }
   :root[data-shell="mobile"] .radar-iris--on .radar-iris-scrim {
@@ -239,10 +249,12 @@
   font-family: var(--font);
 }
 
-/* Between whole zooms a tile can end partway through a pixel. Two half-covered edges don't add
+/* A tile can end partway through a screen pixel, at any zoom. Two half-covered edges don't add
    up to a whole one, so the map showed through as a grid of thin lines. Leaflet has this rule
    for its image tiles, but not for ones drawn on a canvas. */
 .leaflet-container canvas.leaflet-tile { mix-blend-mode: plus-lighter; }
+/* Not while the map opens or closes, where it costs frames, unless it has been zoomed. */
+.radar-iris--on .leaflet-container:not(.radar-seams) canvas.leaflet-tile { mix-blend-mode: normal; }
 
 /* Smooth (not pixelated) scaling when radar tiles are upscaled past native zoom */
 .radar-tiles {

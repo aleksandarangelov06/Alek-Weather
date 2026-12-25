@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { barTicks, chipLead, chipRows, chipWeek, dayParts, onRuns, opensAverages } from './chipDetail'
-import { outfitChipText, outfitPlan } from './briefing'
+import { outfitWords, outfitPlan } from './briefing'
 import { dayHazards, tomorrowWindow } from './todayOutlook'
 
 const TODAY = '2026-12-21'
@@ -22,7 +22,7 @@ describe('outfitPlan', () => {
     expect(plan.stretches.map(s => s.pieces)).toEqual([['longsleeve', 'coat'], ['longsleeve'], ['jacket']])
     expect(plan.stretches.map(s => [s.start.slice(11, 13), s.to])).toEqual([['06', '11 AM'], ['11', '5 PM'], ['17', '10 PM']])
     expect(plan.stretches.map(s => s.count)).toEqual([5, 6, 5])
-    expect(plan.wet).toBe(null)
+    expect(plan.wet).toEqual([])
     expect(plan.end).toEqual({ time: `${TOMORROW}T22:00`, now: false, feels: 45 })
   })
 
@@ -41,17 +41,32 @@ describe('outfitPlan', () => {
     })
     expect(plan.stretches.map(s => [s.start.slice(11, 13), s.to])).toEqual([['14', '6 PM'], ['18', '10 PM']])
     expect(plan.hours[0].now).toBe(true)
-    expect(plan.wet).toEqual({ noun: 'Rain', sure: true, from: '6 PM', to: null, accessory: 'umbrella' })
+    expect(plan.wet).toEqual([{ noun: 'Rain', sure: true, from: '6 PM', to: null, accessory: 'umbrella' }])
+  })
+
+  it('keeps rain and the snow after it apart', () => {
+    const plan = outfitPlan({
+      hourly: hourly(() => 38, {
+        precipitation_probability: time.map(() => 90),
+        weather_code: time.map((t) => (t < `${TODAY}T20` ? 61 : 71)),
+      }),
+      dateStr: TODAY, fromHour: 16, live: true,
+    })
+    expect(plan.wet).toEqual([
+      { noun: 'Rain', sure: true, from: null, to: '8 PM', accessory: 'umbrella' },
+      { noun: 'Snow', sure: true, from: '8 PM', to: null, accessory: 'boots' },
+    ])
   })
 })
 
-describe('outfitChipText', () => {
+describe('outfitWords', () => {
   it('names every piece of a small outfit, and only the main ones of a big one', () => {
-    expect(outfitChipText('coat')).toBe('Long sleeves and coat')
-    expect(outfitChipText('coat', 'boots')).toBe('Coat and boots')
-    expect(outfitChipText('parka', 'boots')).toBe('Coat, hat and boots')
-    expect(outfitChipText('shorts', 'umbrella')).toBe('Shorts and umbrella')
-    expect(outfitChipText('mitten', 'boots')).toBe('Bundle up')
+    expect(outfitWords('longsleeve', 'umbrella')).toBe('Long sleeves and umbrella')
+    expect(outfitWords('coat')).toBe('Long sleeves and coat')
+    expect(outfitWords('coat', 'boots')).toBe('Coat and boots')
+    expect(outfitWords('parka', 'boots')).toBe('Coat, hat and boots')
+    expect(outfitWords('shorts', 'umbrella')).toBe('Shorts and umbrella')
+    expect(outfitWords('mitten', 'boots')).toBe('Bundle up')
   })
 })
 

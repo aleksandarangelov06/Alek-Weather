@@ -1,57 +1,126 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 4x2: right now, then the next five hours. -->
+<!-- 4x2: right now, then the next 12 hours, and the coming days once it is tall enough. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_sky_overcast_day"
     android:clipToOutline="true"
-    android:clipToPadding="false"
-    android:paddingStart="16dp"
-    android:paddingTop="14dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="12dp">
+    android:paddingTop="10dp"
+    android:paddingBottom="14dp">
 
-    <include layout="@layout/widget_empty" />
+    <include
+        layout="@layout/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:clipChildren="false">
 
-        <include layout="@layout/widget_place" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp">
 
-        <include layout="@layout/widget_hero" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="46dp">
+
+                <ImageView
+                    android:id="@+id/reading"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no" />
+
+                <ImageView
+                    android:id="@+id/icon"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="10dp"
+                    android:importantForAccessibility="no" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:gravity="end"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/alert"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:src="@drawable/widget_alert_badge"
+                            android:importantForAccessibility="no" />
+
+                        <TextView
+                            style="@style/WidgetText.Medium"
+                            android:id="@+id/alert_name"
+                            android:textSize="14.5sp"
+                            android:layout_marginStart="9dp"
+                            android:maxLines="2"
+                            android:singleLine="false" />
+                    </LinearLayout>
+
+                    <TextView
+                        style="@style/WidgetText.Medium"
+                        android:id="@+id/say"
+                        android:textSize="15.5sp"
+                        android:maxLines="2"
+                        android:singleLine="false"
+                        android:lineSpacingMultiplier="1.05"
+                        android:gravity="end" />
+
+                    <TextView
+                        style="@style/WidgetText"
+                        android:id="@+id/feels"
+                        android:textSize="14sp"
+                        android:layout_marginTop="3dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <include
+                layout="@layout/widget_refresh"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="end" />
+        </FrameLayout>
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <LinearLayout
-            android:id="@+id/hours"
+        <include
+            layout="@layout/widget_hours"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-
-        <!-- The coming days, once the widget is tall enough (WidgetRenderer). -->
-        <FrameLayout
-            android:id="@+id/divider"
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="6dp"
-            android:background="#29ffffff"
-            android:visibility="gone" />
+            android:layout_height="wrap_content" />
 
         <LinearLayout
             android:id="@+id/days"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
+            android:layout_height="0dp"
+            android:layout_weight="999"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
             android:visibility="gone" />
     </LinearLayout>
-
-    <include layout="@layout/widget_refresh" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="top|end" android:layout_marginTop="-14dp" android:layout_marginEnd="-14dp" />
 </FrameLayout>

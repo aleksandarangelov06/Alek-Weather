@@ -1,0 +1,352 @@
+/* The phone's start screen: the weather in the last place, the search bar and the other places,
+   in one column, so nothing can overlap on a short screen. */
+
+.start {
+  --start-ink: var(--text-primary);
+  --start-soft: var(--text-secondary);
+  --start-wash: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --start-wash-press: color-mix(in srgb, var(--text-primary) 15%, transparent);
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: calc(var(--sa-top) + 72px) 16px calc(var(--sa-bottom) + 24px);
+  color: var(--start-ink);
+  font-family: var(--font);
+  pointer-events: none;
+}
+
+/* See-through, straight on the sky, like the forecast's chips. */
+:root[data-splash-sky] .start {
+  --start-ink: #fff;
+  --start-soft: rgb(255 255 255 / 0.8);
+  --start-wash: rgb(255 255 255 / 0.12);
+  --start-wash-press: rgb(255 255 255 / 0.22);
+}
+/* A bright day sky pales toward the bottom, where a white wash would lose the white words. */
+:root[data-theme="light"][data-splash-sky="light"] .start {
+  --start-soft: rgb(255 255 255 / 0.92);
+  --start-wash: rgb(14 34 58 / 0.32);
+  --start-wash-press: rgb(14 34 58 / 0.46);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme])[data-splash-sky="light"] .start {
+    --start-soft: rgb(255 255 255 / 0.92);
+    --start-wash: rgb(14 34 58 / 0.32);
+    --start-wash-press: rgb(14 34 58 / 0.46);
+  }
+}
+
+:where(.start) button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.start--visible:not(.start--busy) :is(button, .start-scrim) { pointer-events: auto; }
+.start button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* The header's two buttons sit on the same sky. */
+:root[data-splash-sky][data-shell="mobile"][data-platform] .app.app--on-splash .app-header :is(.header-icon-btn, .settings-btn) {
+  color: #fff;
+  filter: none;
+}
+:root[data-splash-sky="light"][data-theme="light"][data-shell="mobile"][data-platform] .app.app--on-splash {
+  --icon-circle-bg: rgb(14 34 58 / 0.32);
+  --icon-circle-press: rgb(14 34 58 / 0.46);
+  --icon-circle-ring: transparent;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-splash-sky="light"]:not([data-theme])[data-shell="mobile"][data-platform] .app.app--on-splash {
+    --icon-circle-bg: rgb(14 34 58 / 0.32);
+    --icon-circle-press: rgb(14 34 58 / 0.46);
+    --icon-circle-ring: transparent;
+  }
+}
+
+/* ── The weather there now ── */
+.start-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.start-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 420px;
+  margin: 0;
+  padding: 0 16px 8px;
+  border: 0;
+  border-radius: 32px;
+  background: none;
+  text-align: center;
+  animation: start-in 0.45s cubic-bezier(0.34, 1.2, 0.64, 1) backwards;
+  transition: transform 0.25s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+button.start-hero:active { transform: scale(0.98); }
+.start-hero:active .start-open { background: var(--start-wash-press); }
+
+/* It gives up its height first when the screen is short. */
+.start .start-icon {
+  font-size: clamp(64px, calc(100cqh - 264px), 172px);
+}
+
+.start-headline {
+  margin: 8px 0 0;
+  font-family: var(--font);
+  font-size: clamp(30px, 9.6vw, 40px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -1.2px;
+  text-wrap: balance;
+}
+:root[data-splash-sky] .start-hero { text-shadow: 0 1px 12px rgb(0 0 0 / 0.22); }
+
+.start-temp {
+  margin-top: 10px;
+  /* The degree sign hangs past the digits, so the number itself sits in the middle. */
+  padding-left: 0.2em;
+  font-family: var(--font-display);
+  font-size: 68px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.start-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 142px;
+  min-height: 40px;
+  box-sizing: border-box;
+  margin-top: 14px;
+  padding: 0 20px;
+  border-radius: 20px;
+  background: var(--start-wash);
+  font-size: 15px;
+  font-weight: 500;
+  text-shadow: none;
+  transition: background 0.15s ease;
+}
+
+.start-hint {
+  margin: 14px 0 0;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--start-soft);
+}
+
+/* ── Search and the other places ── */
+.start-panel {
+  flex: none;
+  position: relative;
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.start .start-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 27px;
+  background: var(--start-wash);
+  font-size: 16px;
+  color: var(--start-soft);
+  text-align: left;
+  transition: background 0.15s ease;
+}
+.start .start-search:active { background: var(--start-wash-press); }
+.start-search svg { flex: none; }
+
+.start-locate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 26px;
+  background: none;
+}
+.start .start-locate { font-size: 16px; font-weight: 500; }
+.start-locate:active { background: var(--start-wash); }
+
+.start-places {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.start-place {
+  position: relative;
+  border-radius: 20px;
+  background: var(--start-wash);
+  transition: background 0.15s ease, opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.start-place:has(> .start-card:active) {
+  background: var(--start-wash-press);
+  transform: scale(0.98);
+}
+
+.start-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 106px;
+  box-sizing: border-box;
+  padding: 12px 14px 10px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  text-align: left;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.start-card-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 30px);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.start-card-name svg { flex: none; }
+.start-card-name > span,
+.start-card-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.start-card-sub {
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--start-soft);
+}
+
+.start-card-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-top: auto;
+}
+.start-card-icon {
+  display: flex;
+  font-size: 30px;
+  line-height: 1;
+}
+.start-card-temp {
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: -0.5px;
+}
+.start-card-temp--unknown { opacity: 0.5; }
+
+.start .start-more {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--start-soft);
+}
+.start-more:active { background: var(--start-wash); }
+
+.start-spinner {
+  width: 20px;
+  height: 20px;
+}
+
+/* ── A card's menu ── */
+.start-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.3);
+  -webkit-tap-highlight-color: transparent;
+  animation: splash-menu-fade 0.18s ease both;
+}
+.start--menu { z-index: 21; }
+.start--menu .start-place--open {
+  z-index: 1;
+  background: var(--start-wash-press);
+}
+.start--menu .start-search,
+.start--menu .start-place:not(.start-place--open) {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ── Opening a place, and coming back ── */
+.start--busy :is(.start-place:not(.start-place--opening), .start-search) { opacity: 0.5; }
+
+.start--exit .start-stage {
+  opacity: 0;
+  transform: translateY(-28px);
+  transition: opacity 0.24s ease, transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.start--exit .start-panel {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.start--enter { animation: splash-scenery-in 0.32s ease backwards; }
+.start--enter .start-hero { animation: none; }
+
+@keyframes start-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+/* Short phones keep the two latest places. */
+@media (max-height: 719px) {
+  .start-place:nth-child(n + 3) { display: none; }
+}
+
+/* On its side, the weather goes on the left and the places on the right. */
+@media (max-height: 540px) and (orientation: landscape) {
+  .start {
+    flex-direction: row;
+    gap: 24px;
+    padding-top: calc(var(--sa-top) + 64px);
+    padding-inline: max(24px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  }
+  .start-stage { align-self: stretch; }
+  .start-panel { flex: 1 1 0; }
+  .start .start-icon { display: none; }
+  .start-headline { font-size: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-hero { animation-name: splash-menu-fade; }
+  .start-hero:active, .start-place:has(> .start-card:active) { transform: none; }
+  .start--exit .start-stage { transform: none; }
+}

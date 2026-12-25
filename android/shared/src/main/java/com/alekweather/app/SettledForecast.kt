@@ -1,0 +1,330 @@
+package com.alekweather.app
+
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.atan
+import kotlin.math.pow
+import kotlin.math.sqrt
+
+/**
+ * The forecast as the app would show it, for the widgets, the notifications and the watch while
+ * the app is closed: from the source in Settings, with the NWS, its stations and the app's
+ * checks (useWeather.js, weatherCodes.js). Only the radar is missing.
+ */
+object SettledForecast {
+    const val NWS_ALERTS_URL = "https://api.weather.gov/alerts/active"
+    private const val URL = "https://api.open-meteo.com/v1/forecast"
+
+    private const val DRY_CODE = 3
+    private const val DRY_POP = 15
+    private const val DRY_POP_NOW = 5
+    /** The nowcast has the say this far ahead. */
+    private const val NOWCAST_HOURS = 2L
+
+    // Inches in 15 minutes: PRECIP_RATE in weatherCodes.js.
+    private const val TRACE = 0.004
+    private const val LIGHT = 0.02
+    private const val HEAVY = 0.08
+
+    private val PLAIN_RAIN = setOf(51, 53, 55, 61, 63, 65)
+    private val SHOWERS = setOf(80, 81, 82)
+    /** Light, moderate and heavy of each kind. */
+    private val FAMILIES = listOf(listOf(51, 53, 55), listOf(61, 63, 65), listOf(80, 81, 82), listOf(71, 73, 75))
+
+    private const val MINUTELY = "&minutely_15=precipitation,weather_code&past_minutely_15=4&forecast_minutely_15=12"
+
+    /**
+     * [alerts]: the NWS's active ones, null when they couldn't be had (light rain under an alert
+     * isn't questioned, so then none is). [grid]: also the NWS's own feels-like and gusts.
+     * Throws only if Open-Meteo can't be had.
+     */
+    fun fetch(
+        lat: Double, lon: Double, source: String, alerts: List<JSONObject>?, grid: Boolean,
+        openMeteo: (String) -> String, nws: (String) -> String,
+    ): JSONObject {
+        val data = withModel(url(lat, lon), source, openMeteo)
+        val hourly = data.optJSONObject("hourly")
+        if (hourly != null) ForecastSource.startOfHour(hourly)
+        val zone = zoneOf(data)
+        var nwsHourly = false
+        try {
+            nwsHourly = NwsForecast.overlay(
+                data, lat, lon, zone,
+                // A chosen model's forecast is its own; the NWS's is Automatic's.
+                forecasts = source == ForecastSource.AUTO, grid = grid,
+                checkHours = alerts?.let { active ->
+                    { hours, covered ->
+                        ForecastSource.checkLightRain(hours, LocalDateTime.now(zone), covered, spans(active, zone)) { query ->
+                            openMeteo("$URL?latitude=$lat&longitude=$lon&$query")
+                        }
+                    }
+                },
+                get = nws,
+            )
+        } catch (e: Exception) {
+            // Outside the US, or the NWS is down: Open-Meteo stands.
+        }
+        settle(data, LocalDateTime.now(zone), nwsHourly, alerts.orEmpty())
+        return data
+    }
+
+    /** Only the next hours in 15-minute steps, for a look at rain about to start. */
+    fun nowcast(lat: Double, lon: Double, source: String, openMeteo: (String) -> String): JSONObject =
+        withModel("$URL?latitude=$lat&longitude=$lon$MINUTELY&precipitation_unit=inch&timezone=auto", source, openMeteo)
+
+    private fun withModel(url: String, source: String, openMeteo: (String) -> String): JSONObject {
+        val data = JSONObject(openMeteo(url))
+        val model = ForecastSource.model(source) ?: return data
+        try {
+            ForecastSource.layModel(data, JSONObject(openMeteo("$url&models=$model")))
+        } catch (e: Exception) {
+            // The model didn't answer: Open-Meteo's usual forecast stands, as in the app.
+        }
+        return data
+    }
+
+    /** Throws when the NWS can't be reached or doesn't cover the place. */
+    fun nwsAlerts(lat: Double, lon: Double, nws: (String) -> String): List<JSONObject> {
+        val point = "%.4f,%.4f".format(Locale.US, lat, lon)
+        // status=actual leaves out NWS test and exercise messages.
+        val features = JSONObject(nws("$NWS_ALERTS_URL?point=$point&status=actual")).optJSONArray("features")
+        return (0 until (features?.length() ?: 0)).mapNotNull { features?.optJSONObject(it) }
+    }
+
+    fun zoneOf(data: JSONObject): ZoneId = try {
+        ZoneId.of(data.optString("timezone"))
+    } catch (e: Exception) {
+        ZoneId.systemDefault()
+    }
+
+    private fun url(lat: Double, lon: Double): String =
+        "$URL?latitude=$lat&longitude=$lon" +
+            "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,cloud_cover," +
+            "wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl" +
+            "&hourly=temperature_2m,apparent_temperature,weather_code,precipitation_probability,precipitation,snowfall," +
+            "is_day,pressure_msl,dew_point_2m,uv_index,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset" +
+            MINUTELY +
+            "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7"
+
+    // ---- The app's checks, in its order ----
+
+    fun settle(data: JSONObject, now: LocalDateTime, nwsHourly: Boolean, alerts: List<JSONObject>) {
+        dropUnlikely(data, now)
+        matchRain(data, now)
+        ForecastSource.dayRanges(data, now)
+        warnNow(data, now, alerts)
+        nowcastHours(data, now, nwsHourly)
+        nowcastNow(data)
+    }
+
+    /** Rain the forecast itself calls all but impossible is cloud (reconcileDryCodes). */
+    private fun dropUnlikely(data: JSONObject, now: LocalDateTime) {
+        fun fix(part: JSONObject?, chances: String, floor: (String) -> Int) {
+            val codes = part?.optJSONArray("weather_code") ?: return
+            val pops = part.optJSONArray(chances) ?: return
+            val times = part.optJSONArray("time") ?: return
+            for (i in 0 until codes.length()) {
+                val pop = number(pops, i) ?: continue
+                if (ForecastSource.isWet(codes.optInt(i)) && pop < floor(times.optString(i))) codes.put(i, DRY_CODE)
+            }
+        }
+        val soon = stamp(now.plusHours(NOWCAST_HOURS))
+        fix(data.optJSONObject("hourly"), "precipitation_probability") { if (it <= soon) DRY_POP_NOW else DRY_POP }
+        fix(data.optJSONObject("daily"), "precipitation_probability_max") { DRY_POP }
+    }
+
+    /** Names an hour's rain by how much falls in it, then the day by its hardest hour to come (matchRainCodes). */
+    private fun matchRain(data: JSONObject, now: LocalDateTime) {
+        val hourly = data.optJSONObject("hourly") ?: return
+        val times = hourly.optJSONArray("time") ?: return
+        val codes = hourly.optJSONArray("weather_code") ?: return
+        val rain = hourly.optJSONArray("precipitation")
+        val snow = hourly.optJSONArray("snowfall")
+        val thisHour = stamp(now).take(13)
+        val hardest = HashMap<String, Int>()
+        for (i in 0 until codes.length()) {
+            if (codes.isNull(i)) continue
+            // Amounts are stamped at the end of their hour. Snow counts in them too, melted.
+            val rate = (number(rain, i + 1) ?: 0.0) - (number(snow, i + 1) ?: 0.0) / 7
+            val code = codeForRain(codes.optInt(i), rate)
+            codes.put(i, code)
+            val time = times.optString(i)
+            if (time.take(13) < thisHour || !isRain(code)) continue
+            val day = time.take(10)
+            if (tier(code) > tier(hardest[day])) hardest[day] = code
+        }
+        val daily = data.optJSONObject("daily") ?: return
+        val dates = daily.optJSONArray("time") ?: return
+        val dayCodes = daily.optJSONArray("weather_code") ?: return
+        for (i in 0 until dayCodes.length()) {
+            val top = hardest[dates.optString(i)] ?: continue
+            if (isRain(dayCodes.optInt(i)) && tier(top) > tier(dayCodes.optInt(i))) dayCodes.put(i, top)
+        }
+    }
+
+    /** The code whose icon stands for a whole day: plain rain adding up to a lot gets the heavy
+        cloud. A port of getDayInfo in weatherCodes.js. */
+    fun dayIconCode(code: Int, inches: Double?): Int =
+        if (isRain(code) && tier(code) < 3 && inches != null && inches >= WET_DAY) 65 else code
+
+    private const val WET_DAY = 0.39
+
+    /** A plain rain or shower code raised to suit [rate] (inches an hour), never lowered. */
+    fun codeForRain(code: Int, rate: Double): Int {
+        if (!isRain(code)) return code
+        val showers = code in SHOWERS
+        val to = when {
+            rate >= 2 && showers -> 82
+            rate >= 0.3 -> if (showers) 81 else 65
+            rate >= 0.1 -> if (showers) 81 else 63
+            else -> return code
+        }
+        return if (tier(to) > tier(code)) to else code
+    }
+
+    /** Under a severe warning, what it warns of is here once anything falls (confirmCurrentCode). */
+    private fun warnNow(data: JSONObject, now: LocalDateTime, alerts: List<JSONObject>) {
+        val current = data.optJSONObject("current") ?: return
+        val at = Instant.now().toEpochMilli()
+        val event = alerts.mapNotNull { it.optJSONObject("properties") }.firstOrNull {
+            it.optString("severity") in setOf("Severe", "Extreme") &&
+                it.optString("event").contains("warning", ignoreCase = true) &&
+                !it.optString("messageType").equals("Cancel", ignoreCase = true) &&
+                (millis(it.optString("onset")) ?: 0L) <= at && (millis(it.optString("expires")) ?: Long.MAX_VALUE) > at
+        }?.optString("event")?.lowercase(Locale.US) ?: return
+        val hour = hourCode(data, now) ?: -1
+        val code = current.optInt("weather_code", -1)
+        val best = if (tier(hour) >= tier(code)) hour else code
+        val warned = when {
+            tier(best) > 0 -> best
+            (rateNow(data) ?: 0.0) < TRACE -> return
+            "thunderstorm" in event -> 95
+            "freezing rain" in event || "freezing drizzle" in event || "ice storm" in event -> 67
+            "snow" in event || "blizzard" in event || "winter" in event -> 75
+            else -> 65
+        }
+        current.put("weather_code", warned).put("weather_code_confirmed", true)
+    }
+
+    /** The model's rain in the next two hours, where the nowcast has none (nowcastHourlyCode). */
+    private fun nowcastHours(data: JSONObject, now: LocalDateTime, nwsHourly: Boolean) {
+        val current = data.optJSONObject("current") ?: return
+        if (nwsHourly) return
+        if (current.optBoolean("weather_code_confirmed") && ForecastSource.isWet(current.optInt("weather_code"))) return
+        val hourly = data.optJSONObject("hourly") ?: return
+        val times = hourly.optJSONArray("time") ?: return
+        val codes = hourly.optJSONArray("weather_code") ?: return
+        val steps = steps(data)
+        val from = stamp(now).take(13)
+        val until = stamp(now.plusHours(NOWCAST_HOURS))
+        for (i in 0 until times.length()) {
+            val time = times.optString(i)
+            if (time.take(13) < from || time > until || !ForecastSource.isWet(codes.optInt(i))) continue
+            val inHour = steps.filter { it.first.startsWith(time.take(13)) }
+            if (inHour.isNotEmpty() && inHour.all { it.second < TRACE }) codes.put(i, sky(current))
+        }
+    }
+
+    /** What falls right now goes by the nowcast, unless a station or a warning has said (liveWeatherCode). */
+    private fun nowcastNow(data: JSONObject) {
+        val current = data.optJSONObject("current") ?: return
+        if (current.isNull("weather_code") || current.optBoolean("weather_code_confirmed")) return
+        val rate = rateNow(data) ?: return
+        current.put("weather_code", codeForRate(current.optInt("weather_code"), rate, sky(current), isSnow(current)))
+    }
+
+    fun codeForRate(code: Int, rate: Double, sky: Int, snow: Boolean): Int {
+        val step = if (rate >= HEAVY) 2 else if (rate >= LIGHT) 1 else 0
+        if (code == 45 || code == 48) return code
+        if (code in 95..99) return if (rate < TRACE) sky else code
+        val family = FAMILIES.firstOrNull { code in it }
+        if (family != null) return if (rate < TRACE) sky else family[step]
+        return if (rate >= LIGHT) FAMILIES[if (snow) 3 else 1][step] else code
+    }
+
+    private fun steps(data: JSONObject): List<Pair<String, Double>> {
+        val minutely = data.optJSONObject("minutely_15") ?: return emptyList()
+        val times = minutely.optJSONArray("time") ?: return emptyList()
+        val amounts = minutely.optJSONArray("precipitation") ?: return emptyList()
+        return (0 until times.length()).map { times.optString(it) to (number(amounts, it) ?: 0.0) }
+    }
+
+    private fun rateNow(data: JSONObject): Double? {
+        val time = data.optJSONObject("current")?.optString("time")?.ifEmpty { null } ?: return null
+        val steps = steps(data)
+        return (steps.firstOrNull { it.first >= time } ?: steps.lastOrNull())?.second
+    }
+
+    private fun hourCode(data: JSONObject, now: LocalDateTime): Int? {
+        val hourly = data.optJSONObject("hourly") ?: return null
+        val times = hourly.optJSONArray("time") ?: return null
+        val codes = hourly.optJSONArray("weather_code") ?: return null
+        val hour = stamp(now).take(13)
+        return (0 until times.length()).firstOrNull { times.optString(it).startsWith(hour) }?.let { codes.optInt(it, -1) }
+    }
+
+    /** The sky when nothing falls, by its cloud. */
+    private fun sky(current: JSONObject): Int {
+        val cover = current.optDouble("cloud_cover")
+        return when {
+            cover.isNaN() || cover >= 85 -> 3
+            cover >= 40 -> 2
+            cover >= 15 -> 1
+            else -> 0
+        }
+    }
+
+    /** Whether what falls would be snow, by the wet-bulb temperature (precipIsSnow). */
+    private fun isSnow(current: JSONObject): Boolean {
+        val f = current.optDouble("temperature_2m")
+        val humidity = current.optDouble("relative_humidity_2m")
+        if (f.isNaN()) return false
+        if (humidity.isNaN()) return f <= 33
+        val t = (f - 32) / 1.8
+        val rh = humidity.coerceIn(5.0, 99.0)
+        val wetBulb = t * atan(0.151977 * sqrt(rh + 8.313659)) + atan(t + rh) - atan(rh - 1.676331) +
+            0.00391838 * rh.pow(1.5) * atan(0.023101 * rh) - 4.686035
+        return wetBulb <= 0.5
+    }
+
+    private fun isRain(code: Int) = code in PLAIN_RAIN || code in SHOWERS
+
+    /** 0 none, 1 light, 2 moderate, 3 heavy, 4 severe: precipTier in weatherCodes.js. */
+    private fun tier(code: Int?): Int = when (code) {
+        51, 56, 61, 66, 71, 77, 80, 85 -> 1
+        53, 55, 57, 63, 67, 73, 81 -> 2
+        65, 75, 86 -> 3
+        82, 95, 96, 99 -> 4
+        else -> 0
+    }
+
+    /** The alerts' hours on the place's clock. */
+    private fun spans(alerts: List<JSONObject>, zone: ZoneId): List<ForecastSource.Span> {
+        fun hour(ms: Long?) = ms?.let { stamp(LocalDateTime.ofInstant(Instant.ofEpochMilli(it), zone)).take(13) + ":00" }
+        return alerts.mapNotNull { it.optJSONObject("properties") }
+            .filter { !it.optString("messageType").equals("Cancel", ignoreCase = true) }
+            .map { p ->
+                ForecastSource.Span(
+                    hour(millis(p.optString("onset")) ?: millis(p.optString("effective"))),
+                    hour(millis(p.optString("ends")) ?: millis(p.optString("expires"))),
+                )
+            }
+    }
+
+    private fun millis(iso: String): Long? = try {
+        OffsetDateTime.parse(iso).toInstant().toEpochMilli()
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun stamp(at: LocalDateTime) = at.withSecond(0).withNano(0).toString().take(16)
+
+    private fun number(values: JSONArray?, i: Int): Double? =
+        if (values == null || values.isNull(i)) null else values.optDouble(i).takeIf { it.isFinite() }
+}

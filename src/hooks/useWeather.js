@@ -7,6 +7,8 @@ import { IS_ANDROID_APP } from '../utils/version'
 import { deadline, fetchWithin } from '../utils/fetchTimeout'
 import { assertOpenMeteoQuota, noteOpenMeteo429, clearOpenMeteoBlock } from '../utils/openMeteoQuota'
 import { STALE_MS } from './useStaleRefresh'
+import { DAMP_HUMIDITY, FOG_SIGHT_M, SIGHT_KM, checkSensor, roughSight, sensorIsBad, sightFrom } from '../utils/sight'
+import { freshReports, newerReport } from '../utils/freshReports'
 import { cachedNwsPoint, rememberNwsPoint, rememberNwsStations, forgetNwsPoint } from '../utils/nwsPoints'
 import { dayRange, dayStart, measuredYesterday, rememberYesterday } from '../utils/yesterday'
 import { AUTO_SOURCE, layModel, savedSource, sourceInfo } from '../utils/forecastSource'
@@ -277,20 +279,6 @@ function mergeNWSGridHourly(hourly, maps, horizons) {
   }
 }
 
-const NWS_DAY_START_HOUR = 6
-
-function nextDate(date) {
-  const d = new Date(`${date}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + 1)
-  return d.toISOString().slice(0, 10)
-}
-
-function inNWSForecastDay(slotTime, date) {
-  const hour = Number(slotTime.slice(11, 13))
-  if (slotTime.startsWith(date)) return hour >= NWS_DAY_START_HOUR
-  return hour < NWS_DAY_START_HOUR && slotTime.startsWith(nextDate(date))
-}
-
 // WMO code severity for finding the worst condition in a day, by what the code means
 // rather than its number. Keep in step with wmoSeverity in NwsForecast.kt.
 const WMO_SEVERITY = [
@@ -307,7 +295,10 @@ function wmoSeverity(code) {
   return WMO_SEVERITY.find(([, codes]) => codes.includes(code))?.[0] ?? 0
 }
 
-function alignDailyWithHourly(daily, hourly, minutely, current, timezone, nwsDailyMerged, codeHorizon) {
+// Names each day by its worst hour still to come, and gives it their highest chance. Midnight
+// to midnight, as its hours are listed and its rain added up: the NWS's night runs to 6 AM, so
+// by its periods snow before dawn would name the day before.
+export function alignDailyWithHourly(daily, hourly, minutely, current, timezone, codeHorizon) {
   const nowLocal = new Date().toLocaleString('sv', { timeZone: timezone })
   const currentSlot = `${nowLocal.slice(0, 10)}T${nowLocal.slice(11, 13)}:00`
 
@@ -319,7 +310,7 @@ function alignDailyWithHourly(daily, hourly, minutely, current, timezone, nwsDai
     let peakSev = -1
     for (let j = 0; j < hourly.time.length; j++) {
       const slotTime = hourly.time[j]
-      if (!inNWSForecastDay(slotTime, date)) continue
+      if (!slotTime.startsWith(date)) continue
       if (slotTime < currentSlot) continue  // skip past hours
 
       const rawCode = hourly.weather_code?.[j]
@@ -333,7 +324,7 @@ function alignDailyWithHourly(daily, hourly, minutely, current, timezone, nwsDai
       const sev = wmoSeverity(code)
       if (sev > peakSev) { peakSev = sev; peakCode = code }
     }
-    if (!nwsDailyMerged && maxProb != null) daily.precipitation_probability_max[i] = maxProb
+    if (maxProb != null && daily.precipitation_probability_max) daily.precipitation_probability_max[i] = maxProb
     if (peakCode != null) daily.weather_code[i] = peakCode
   }
 }
@@ -673,6 +664,43 @@ export function markFog(data) {
   return data
 }
 
+const CEILING = new Set(['BKN', 'OVC', 'VV'])
+
+// A station's report as sight.js reads it.
+function sightStation(obs, km) {
+  const bases = (obs.cloudLayers ?? [])
+    .filter((l) => CEILING.has(l?.amount) && Number.isFinite(l.base?.value))
+    .map((l) => l.base.value)
+  return {
+    km, seenM: obsValue(obs.visibility), humidity: obsValue(obs.relativeHumidity),
+    baseM: Math.min(...bases), bad: sensorIsBad(stationId(obs)),
+  }
+}
+
+// How far you can see in damp air, and whether that's fog. `around` is what the stations out to
+// SIGHT_KM report, as [{ obs, km }] nearest first. Runs after stampSky, which would call the
+// same sky overcast.
+export function stampFog(data, reports, around = []) {
+  const c = data.current
+  const nearest = c && readingStation(data, reports)
+  if (!nearest || !((obsValue(nearest.relativeHumidity) ?? 0) >= DAMP_HUMIDITY)) return
+  const usable = around.filter(({ obs }) => readingStation(data, [obs]))
+  const stations = (usable.length ? usable : [{ obs: nearest, km: 0 }]).map(({ obs, km }) => {
+    const station = sightStation(obs, km)
+    checkSensor(stationId(obs), station)
+    return station
+  })
+  const sight = sightFrom(stations)
+  if (!sight) return
+  if (sight.estimated) {
+    c.visibility = roughSight(sight.meters)
+    c.visibility_estimated = true
+  }
+  if (sight.meters > FOG_SIGHT_M) return
+  c.sky_code = 45
+  if (!c.weather_code_confirmed && c.weather_code != null && precipTier(c.weather_code) === 0) c.weather_code = 45
+}
+
 function stampCurrentFromNWS(data, maps) {
   if (!data.current) return
   const hourKey = currentHourKey(data.timezone)
@@ -698,6 +726,8 @@ function stampCurrentFromNWS(data, maps) {
 }
 
 const FORECAST_POP_FLOOR = 60
+const PLAIN_RAIN = new Set([51, 53, 55, 61, 63, 65, 80, 81, 82])
+const LIGHT_RAIN = new Set([51, 53, 61, 80])
 
 export function preferForecastHour(data) {
   const c = data.current
@@ -707,6 +737,8 @@ export function preferForecastHour(data) {
   if (code == null || precipTier(code) === 0) return
   if (precipTier(c.weather_code ?? -1) > 0) return   // model already says precip
   if ((c.forecast_hour_pop ?? 0) < FORECAST_POP_FLOOR) return
+  // Fog is seen, the rain only expected: it waits for the radar to see it too.
+  if (c.sky_code === 45 && PLAIN_RAIN.has(code)) return
   c.model_weather_code = c.weather_code
   c.weather_code = code
   c.weather_code_confirmed = true
@@ -818,38 +850,77 @@ async function startNwsChain(loc, key, nwsFetch, lite, forecasts = true) {
     if (cached && results.some((r) => r.value?.status === 404)) forgetNwsPoint(key)
     return results
   })
-  const obs = walkStations(loc, key, point, cached?.stations, nwsFetch)
-    .catch(() => ({ obs: null, dry: false, reports: [] }))
+  const obs = walkStations(loc, key, point, cached, nwsFetch)
+    .catch(() => ({ obs: null, dry: false, reports: [], around: [] }))
   return { forecasts: asked, obs }
 }
 
-async function walkStations(loc, key, point, known, nwsFetch) {
+// The stations around the place as { near: [id], around: [[id, km]] }, nearest first.
+async function findStations(loc, key, point, cached, nwsFetch) {
+  if (Array.isArray(cached?.stations) && Array.isArray(cached.around)) return { near: cached.stations, around: cached.around }
+  if (!point.observationStations) return null
+  const res = await nwsFetch(`${point.observationStations}?limit=8`)
+  if (!res.ok) return null
+  const around = []
+  for (const s of (await res.json()).features ?? []) {
+    const id = s.properties?.stationIdentifier
+    const [sLon, sLat] = s.geometry?.coordinates ?? []
+    if (!id || sLat == null || sLon == null) continue
+    const km = distanceKm(loc.latitude, loc.longitude, sLat, sLon)
+    if (km <= SIGHT_KM) around.push([id, Math.round(km * 10) / 10])
+  }
+  around.sort((a, b) => a[1] - b[1])
+  const near = around.filter(([, km]) => km <= MAX_STATION_KM).map(([id]) => id)
+  rememberNwsStations(key, near, around)
+  return { near, around }
+}
+
+const AROUND_WAIT_MS = 2000
+
+// What the stations farther out report, asked only when the air here is damp enough for fog.
+async function reportsAround(around, near, latest) {
+  let damp = false
+  for (const id of near) {
+    const obs = await latest(id)
+    const humidity = obs && obsIsFresh(obs) ? obsValue(obs.relativeHumidity) : null
+    if (humidity == null) continue
+    damp = humidity >= DAMP_HUMIDITY
+    break
+  }
+  if (!damp) return []
+  let timer = 0
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), AROUND_WAIT_MS) })
+  const read = await Promise.all(around.map(async ([id, km]) => ({ obs: await Promise.race([latest(id), late]), km })))
+  clearTimeout(timer)
+  return read.filter(({ obs }) => obs)
+}
+
+async function walkStations(loc, key, point, cached, nwsFetch) {
+  const stations = await findStations(loc, key, point, cached, nwsFetch)
+  if (!stations) return { obs: null, dry: false, reports: [], around: [] }
+  const fresh = freshReports(stations.around.map(([id]) => id))
+  const asked = new Map()
+  const latest = (id) => {
+    if (!asked.has(id)) {
+      const nws = nwsFetch(`https://api.weather.gov/stations/${id}/observations/latest`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d?.properties ?? null)
+        .catch(() => null)
+      asked.set(id, Promise.all([nws, fresh]).then(([report, all]) => newerReport(report, all[id])))
+    }
+    return asked.get(id)
+  }
+  const [walked, around] = await Promise.all([
+    walkReports(stations.near.map(latest)),
+    reportsAround(stations.around, stations.near, latest),
+  ])
+  return { ...walked, around }
+}
+
+async function walkReports(reports) {
   let dry = false
   let dryNow = false // a nearer station just said nothing is falling
   const read = [] // every report read on the way, nearest first
-  let ids = Array.isArray(known) ? known : null
-  if (!ids) {
-    const stationsUrl = point.observationStations
-    if (!stationsUrl) return { obs: null, dry, reports: read }
-    const sRes = await nwsFetch(`${stationsUrl}?limit=8`)
-    if (!sRes.ok) return { obs: null, dry, reports: read }
-    const stations = (await sRes.json()).features ?? []
-    ids = []
-    for (const s of stations) {
-      const id = s.properties?.stationIdentifier
-      if (!id) continue
-      const [sLon, sLat] = s.geometry?.coordinates ?? []
-      if (sLat == null || sLon == null) continue
-      if (distanceKm(loc.latitude, loc.longitude, sLat, sLon) > MAX_STATION_KM) continue
-      ids.push(id)
-    }
-    rememberNwsStations(key, ids)
-  }
-  const reports = ids.map((id) =>
-    nwsFetch(`https://api.weather.gov/stations/${id}/observations/latest`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d?.properties ?? null)
-      .catch(() => null))
   for (const report of reports) {
     const obs = await report
     if (!obs) continue // no answer: try the next station
@@ -1045,14 +1116,14 @@ async function overlayNws(data, nwsChain, alertsPromise, checkRain = null) {
       }
       if (data.daily && nwsHourlyMerged) {
         alignDailyWithHourly(data.daily, data.hourly, data.minutely_15, data.current,
-                             data.timezone, nwsDailyMerged, horizons?.weather_code)
+                             data.timezone, horizons?.weather_code)
       }
       if (data.daily && gridMaps) deriveDailyFromNWS(data.daily, data.hourly, amounts)
 
       // Credited in the source note under the phone forecast (SourceNote).
       if (data.current && (nwsHourlyMerged || nwsDailyMerged || gridMaps)) data.current.nws_forecast = true
 
-      const { obs, dry, reports: read } = await nws.obs
+      const { obs, dry, reports: read, around } = await nws.obs
       reports = read
       const obsCode = obsToWmoCode(obs)
       if (obsCode != null) {
@@ -1064,6 +1135,7 @@ async function overlayNws(data, nwsChain, alertsPromise, checkRain = null) {
       }
       stampStationReading(data, reports)
       stampSky(data, reports)
+      stampFog(data, reports, around)
       if (data.current && dry && obsCode == null) data.current.station_dry = true
 
       if (!dry) preferForecastHour(data)
@@ -1087,8 +1159,11 @@ export function applyRadar(data, obs) {
   // Precipitation that only a forecast vouches for: what the radar sees overhead
   // may overrule it even when it can't make a full call (radarVerdict).
   const source = cur?.weather_code_source
-  const forecastPrecip = !!cur && precipTier(cur.weather_code ?? -1) > 0 && source !== 'station' && source !== 'warning'
-  const v = radarVerdict(obs, { snowy: precipIsSnow(cur), forecastPrecip, stationDry: !!cur?.station_dry })
+  // In fog, a station's light rain some miles away is no better a guide than a forecast.
+  const foggy = cur?.sky_code === 45 || cur?.weather_code === 45 || cur?.weather_code === 48
+  const forecastPrecip = !!cur && precipTier(cur.weather_code ?? -1) > 0 && source !== 'warning'
+    && (source !== 'station' || (foggy && LIGHT_RAIN.has(cur.weather_code)))
+  const v = radarVerdict(obs, { snowy: precipIsSnow(cur), forecastPrecip, stationDry: !!cur?.station_dry, foggy })
   data.radar = obs ?? data.radar ?? null
   data.radarClear = v.clear
   if (cur) {
@@ -1122,9 +1197,9 @@ const SHARED_READINGS_KEY = 'alek-weather-readings'
 const LEGACY_READING_KEY = 'alek-weather-last-reading'
 const MAX_READINGS = 5
 const LAST_READING_MAX_AGE_MS = 24 * 60 * 60 * 1000
-// Raise this when the way a forecast's weather is named changes (matchRainCodes): the names are
+// Raise this when the way an hour or a day is named changes (matchRainCodes, alignDailyWithHourly): the names are
 // saved with the reading, so one from before is shown but counts as stale, and is fetched again.
-const READING_RULES = 2
+const READING_RULES = 4
 
 const readingKey = (loc) => `${loc.latitude.toFixed(2)},${loc.longitude.toFixed(2)}`
 

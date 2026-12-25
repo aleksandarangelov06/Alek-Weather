@@ -694,13 +694,6 @@
   overflow: hidden;
 }
 
-.app--web-radar .app-header--tabs .header-icon-btn,
-.app--web-radar .app-header--tabs .settings-btn {
-  background: var(--sky-card, var(--card-bg));
-  border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-}
-
 .radar-fill {
   --radar-gutter: clamp(14px, 3.4vw, 48px);
   --radar-glass: color-mix(in srgb, var(--sky-card, var(--card-bg)) 86%, transparent);

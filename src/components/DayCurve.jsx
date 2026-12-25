@@ -4,8 +4,9 @@ import { smoothPath } from './web/chartUtils'
 
 const W = 100, H = 100, PAD = 8
 
-/** A day's temperature from hour `from` to hour `to`, as one line that fills the room it's given. */
-export function DayCurve({ hourly, dateStr, from, to, ink }) {
+/** A day's temperature from hour `from` to hour `to` (past 24 for the next day), as one line that
+    fills the room it's given, split where each of `parts` starts. */
+export function DayCurve({ hourly, dateStr, from, to, ink, parts = PARTS }) {
   const id = useId().replace(/:/g, '')
   const first = hourly.time.indexOf(`${dateStr}T${String(from).padStart(2, '0')}:00`)
   const temps = first < 0 ? [] : hourly.temperature_2m.slice(first, first + to - from + 1)
@@ -15,7 +16,7 @@ export function DayCurve({ hourly, dateStr, from, to, ink }) {
   const span = Math.max(Math.max(...temps) - lo, 6) // a steady day stays a flat line
   const x = (k) => (k / (temps.length - 1)) * W
   const line = smoothPath(temps.map((t, k) => [x(k), H - PAD * 2 - ((t - lo) / span) * (H - PAD * 3)]))
-  const splits = PARTS.map((p) => p.from).filter((h) => h > from && h < to)
+  const splits = parts.map((p) => p.from).filter((h) => h > from && h < to)
 
   return (
     <svg className="brief-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">

@@ -71,18 +71,24 @@ export function outfitPieces(item, accessory = null) {
   return pieces
 }
 
-// What the chip names of an outfit with more pieces than it has room for.
-const CHIP_PIECES = { shorts: ['shorts'], coat: ['coat'], parka: ['coat', 'beanie'] }
+// What the Details tile names of an outfit with more pieces than need saying.
+const NAMED_PIECES = { shorts: ['shorts'], coat: ['coat'], parka: ['coat', 'beanie'] }
+
+/** Whether one outfit's item is for colder weather than another's, in different pieces. */
+export function warmerDressed(item, than) {
+  const rank = (id) => OUTFITS.findIndex(o => o.item === id)
+  return rank(item) > rank(than) && outfitPieces(item).join() !== outfitPieces(than).join()
+}
 
 /**
- * An outfit in few enough words for a chip on a small phone: every piece when there are
- * one or two, else the ones that matter most ("Coat and boots"), and "Bundle up" when
- * it's cold enough for all of them. The chip's icons show the rest.
+ * An outfit in a few words, for its Details tile: every piece when there are one or two, else
+ * the ones that matter most ("Coat and boots"), and "Bundle up" when it's cold enough for all
+ * of them. The tile's icons show the rest.
  */
-export function outfitChipText(item, accessory = null) {
+export function outfitWords(item, accessory = null) {
   if (item === 'beanie' || item === 'mitten') return 'Bundle up'
   const all = outfitPieces(item, accessory)
-  const ids = all.length <= 2 ? all : [...(CHIP_PIECES[item] ?? PIECES[item]), ...(accessory ? [accessory] : [])]
+  const ids = all.length <= 2 ? all : [...(NAMED_PIECES[item] ?? PIECES[item]), ...(accessory ? [accessory] : [])]
   const names = ids.map((id, i) => (i ? PIECE_LABELS[id].toLowerCase() : PIECE_LABELS[id]))
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? ''
 }
@@ -164,6 +170,22 @@ export function hourWet(hourly, i) {
 
 const worstKind = (wets) => wets.reduce((a, w) => (!a || KIND_RANK[w.kind] > KIND_RANK[a] ? w.kind : a), null)
 
+const accessoryFor = (kind) => (kind === 'snow' || kind === 'ice' ? 'boots' : 'umbrella')
+
+/**
+ * Boots or an umbrella for heading out now, from what's falling this hour, else in the next
+ * few. Rain later on is worth carrying an umbrella for, but snow tonight is no reason to put
+ * boots on this afternoon: the clothing page has when to.
+ * @param soon the next few hours, from the one under way; `all` runs to the end of the day
+ */
+function headingOut(hourly, soon, all) {
+  const wetAt = (list) => list.map(i => hourWet(hourly, i)).filter(Boolean)
+  const first = soon.length ? hourWet(hourly, soon[0]) : null
+  if (first?.sure) return [first]
+  const near = wetAt(soon)
+  return near.length ? near : wetAt(all).filter(w => accessoryFor(w.kind) === 'umbrella')
+}
+
 const feelsAt = (hourly, i) => hourly.apparent_temperature?.[i] ?? hourly.temperature_2m?.[i]
 
 function pick(values, how) {
@@ -200,7 +222,7 @@ function summarizePart(hourly, idx, part) {
   const temps = idx.map(i => hourly.temperature_2m?.[i])
   const feels = idx.map(i => feelsAt(hourly, i))
   // The number you'd plan by: the morning's chill, the afternoon's warmth, the evening's middle.
-  const how = part.id === 'morning' ? 'min' : part.id === 'afternoon' ? 'max' : 'mean'
+  const how = part.id === 'morning' || part.id === 'overnight' ? 'min' : part.id === 'afternoon' ? 'max' : 'mean'
   const wets = idx.map(i => hourWet(hourly, i)).filter(Boolean)
   const sure = wets.filter(w => w.sure)
   const sky = skyOf(hourly, idx)
@@ -328,7 +350,8 @@ function precipStory(hourly, idx, partList, day, underway, throughout = underway
     const name = parts[0].part.id
     return `A chance of ${noun} ${day === 'today' ? `this ${name}` : `in the ${name}`}.`
   }
-  if (!parts.length) return `A chance of ${noun} overnight.`
+  // After the evening's last hour: over by midnight, or on into the night.
+  if (!parts.length) return `A chance of ${noun} ${maybe.every(x => Number(times[x.i].slice(11, 13)) >= 22) ? 'before midnight' : 'overnight'}.`
   return `A chance of ${noun} at times.`
 }
 
@@ -480,12 +503,14 @@ export function unsaidWatch({ headline, hazards = [], heads = [] }) {
  * @returns { stretches: [{ start, to, item, pieces, count, lo, hi }], hours, end, lo, hi, wet };
  *          `to` is a label ("5 PM"), `count` its hours, `hours` each { time, now, feels },
  *          `end` the hour the last one runs up to,
- *          and `wet` what may fall: { noun, sure, from, to, accessory }, or null;
+ *          and `wet` what may fall, first to come first: { noun, sure, from, to, accessory },
+ *          one for the hours that want an umbrella and one for those that want boots;
  *          `from` and `to` are null where it runs to that end of the hours
  */
 export function outfitPlan({ hourly, dateStr, fromHour = 0, live = false }) {
   const from = live ? Math.max(fromHour, PARTS[0].from) : PARTS[0].from
-  const to = live && fromHour >= PARTS[2].to ? 24 : PARTS[2].to
+  // An evening runs on to midnight, or its last hours would be a chart of one or two.
+  const to = live && fromHour >= PARTS[2].from ? 24 : PARTS[2].to
   const rank = (o) => OUTFITS.indexOf(o)
   const same = (a, b) => outfitPieces(a.item).join() === outfitPieces(b.item).join()
 
@@ -528,19 +553,58 @@ export function outfitPlan({ hourly, dateStr, fromHour = 0, live = false }) {
   } : null
   const shown = end ? [...hours, end].map(h => h.feels) : []
   const wets = all.map(i => ({ i, w: hourWet(hourly, i) })).filter(x => x.w)
-  const sure = wets.filter(x => x.w.sure)
-  const counted = sure.length ? sure : wets
-  const kind = worstKind(counted.map(x => x.w))
+  // Whichever the first wet hour wants comes first.
+  const wet = [...new Set(wets.map(x => accessoryFor(x.w.kind)))].map(accessory => {
+    const group = wets.filter(x => accessoryFor(x.w.kind) === accessory)
+    const sure = group.filter(x => x.w.sure)
+    const counted = sure.length ? sure : group
+    return {
+      noun: WET_NOUN[worstKind(counted.map(x => x.w))], sure: sure.length > 0,
+      from: counted[0].i === all[0] ? null : hourLabel(hourly.time[counted[0].i]),
+      to: counted.at(-1).i === last ? null : hourAfter(hourly.time, counted.at(-1).i),
+      accessory,
+    }
+  })
   return {
     stretches, hours, end,
     lo: end ? Math.min(...shown) : null,
     hi: end ? Math.max(...shown) : null,
-    wet: kind ? {
-      noun: WET_NOUN[kind], sure: sure.length > 0,
-      from: counted[0].i === all[0] ? null : hourLabel(hourly.time[counted[0].i]),
-      to: counted.at(-1).i === last ? null : hourAfter(hourly.time, counted.at(-1).i),
-      accessory: kind === 'snow' || kind === 'ice' ? 'boots' : 'umbrella',
-    } : null,
+    wet,
+  }
+}
+
+// ── Tonight ──
+
+/** The parts of a night, in hours from the evening's own midnight: 30 is 6 AM the next day. */
+const NIGHT_PARTS = [
+  { id: 'evening',   label: 'Evening',   from: 18, to: 22 },
+  { id: 'overnight', label: 'Overnight', from: 22, to: 30 },
+  { id: 'morning',   label: 'Morning',   from: 30, to: 34 },
+]
+
+/**
+ * From this evening to tomorrow morning, for the Briefing once the day is over: an evening's
+ * last hours by themselves are too few to draw, and its high has passed.
+ * @returns null before 6 PM or without the hours, else { from, to, spans, parts, low, lowAt };
+ *          `from` and `to` count on past 24, `spans` are the parts with the hours each covers,
+ *          and `lowAt` is a label ("6 AM"), or null when it's coldest now
+ */
+export function nightAhead({ hourly, todayStr, nowHour }) {
+  if (nowHour < NIGHT_PARTS[0].from) return null
+  const first = hourly?.time?.indexOf(`${todayStr}T${String(nowHour).padStart(2, '0')}:00`) ?? -1
+  const to = NIGHT_PARTS.at(-1).to
+  if (first === -1 || first + to - nowHour >= hourly.time.length) return null
+  // An evening with an hour left is no part of its own.
+  const spans = NIGHT_PARTS.filter(p => p.to - nowHour >= 2)
+    .map((p, k) => ({ ...p, from: k ? p.from : nowHour }))
+  const range = (a, b) => Array.from({ length: b - a }, (_, k) => first + a - nowHour + k)
+  const temps = range(nowHour, to + 1).map(i => ({ i, t: hourly.temperature_2m?.[i] })).filter(x => x.t != null)
+  if (!temps.length) return null
+  const cold = temps.reduce((a, x) => (x.t < a.t ? x : a))
+  return {
+    from: nowHour, to, spans,
+    parts: spans.map(p => summarizePart(hourly, range(p.from, p.to), p)),
+    low: cold.t, lowAt: cold.i === first ? null : hourLabel(hourly.time[cold.i]),
   }
 }
 
@@ -626,6 +690,7 @@ export function buildBriefing({
     }
   }
   headline = keepTimes(headline)
+  const wet = wetLine ? keepTimes(wetLine) : null
 
   // ── What to wear ──
   // Dressed for heading out: the morning, or the next few hours once the day is under way.
@@ -649,13 +714,14 @@ export function buildBriefing({
     } else if (evening && colder && rank(colder) - rank(base) >= 2) {
       then = { when: 'evening', text: colder.text, item: colder.item }
     }
-    const wets = wetIdx.map(i => hourWet(hourly, i)).filter(Boolean)
+    // Up to midnight: rain before dawn is no reason to take an umbrella out tonight.
+    const wets = live ? headingOut(hourly, idx.slice(0, 4), wetIdx.filter(i => hourly.time[i].startsWith(dateStr))) : wetIdx.map(i => hourWet(hourly, i)).filter(Boolean)
     const sure = wets.filter(w => w.sure)
     const kind = worstKind(sure.length ? sure : wets)
     let accessory = null
     if (kind) {
-      const boots = kind === 'snow' || kind === 'ice'
-      accessory = boots ? 'boots' : 'umbrella'
+      accessory = accessoryFor(kind)
+      const boots = accessory === 'boots'
       text += boots
         ? (sure.length ? ', wear boots' : ', boots just in case')
         : (sure.length ? ', bring an umbrella' : ', an umbrella just in case')
@@ -680,7 +746,7 @@ export function buildBriefing({
     (dressFeels != null && dressFeels <= 20) || (afternoon?.feels != null && afternoon.feels >= 95)
 
   return {
-    day, dateStr, headline, outfit, parts, watch, notable,
+    day, dateStr, headline, wet, outfit, parts, watch, notable,
     // What colours the card: a serious hazard, else precipitation, else the day's warmth.
     tone: serious ? serious.level : sureWet ? 'wet' : 'temp',
     toneF: peakF,

@@ -375,10 +375,6 @@
   bottom: calc(100% - var(--splash-logo-y) + 1.9rem);
 }
 
-.splash-bg--web .splash-place {
-  margin-top: 8px;
-}
-
 .splash-bg--web .splash-logo-icon {
   font-size: var(--splash-icon);
 }

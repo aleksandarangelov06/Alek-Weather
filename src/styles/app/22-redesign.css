@@ -12,7 +12,7 @@
 }
 .current-hero {
   display: flex;
-  /* The bottom lines, "Updated" and the day's range, sit on one baseline. */
+  /* The bottom lines, "Feels like" and the day's range, sit on one baseline. */
   align-items: flex-end;
   align-items: last baseline;
   justify-content: space-between;
@@ -54,7 +54,7 @@
   transform: none;
 }
 /* The full-colour icons carry their own padding: a bigger box draws them the same size. */
-:root[data-shell="mobile"] .current-card .current-hero .current-icon:not(:has(.weather-icon-line)) {
+:root[data-shell="mobile"] .current-card .current-hero .current-icon {
   font-size: 84px;
   margin: -12px -8px -10px 0;
 }
@@ -65,6 +65,7 @@
 :root[data-shell="mobile"] .current-card .current-hero .current-condition {
   margin-top: 4px;
   font-size: 19px;
+  font-weight: 500;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -75,7 +76,7 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* The temperature with "Feels like" right under it, when the two differ. */
+/* The temperature with "Feels like" right under it. */
 .current-hero-main {
   display: flex;
   flex-direction: column;
@@ -94,14 +95,14 @@
   position: relative;
   top: 2px;
 }
-/* A third line on the left pushes the right side down: the icon goes up toward the number,
-   but stays close to the words under it. */
-.current-hero:has(.current-hero-feels) .current-icon {
+/* An old forecast's age makes a third line on the left, which pushes the right side down: the
+   icon goes up toward the number, but stays close to the words under it. */
+.current-hero:has(.current-updated) .current-icon {
   position: relative;
   top: -4px;
 }
 
-/* ── Briefing (phone): one sentence, then chips ── */
+/* ── Today's line (phone): what's coming in one sentence, then chips for hazards ── */
 .brief-card--lean .brief-lean-text {
   margin: 0;
   font-size: 18px;
@@ -109,13 +110,10 @@
   line-height: 1.45;
   color: var(--text-primary);
 }
-.brief-lean-day {
-  font-weight: 700;
-}
 .brief-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -123,45 +121,22 @@
 .brief-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 34px;
   box-sizing: border-box;
-  padding: 0 12px;
+  padding: 0 9px 0 12px;
   border: 0;
   border-radius: 17px;
   background: color-mix(in srgb, var(--text-primary) 10%, transparent);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
   color: color-mix(in srgb, var(--text-primary) 86%, transparent);
 }
 /* What's no trouble says warm or cool with its icon alone. The levels' colors are
    with the Details tiles', below. */
-.brief-chip--warm > svg { color: color-mix(in oklab, #b3512a calc(var(--temp-light, 0) * 100%), #ffb08a); }
-.brief-chip--cool > svg { color: color-mix(in oklab, #0083b8 calc(var(--temp-light, 0) * 100%), #38ccff); }
-/* No padding of its own, so on a row by itself it starts where the sentence and chips do. The
-   space beside a chip comes from the chip's side instead. */
-.brief-chips > li:has(+ .brief-chips-day) { margin-right: 6px; }
-.brief-chip--day {
-  position: relative;
-  min-height: 44px;
-  margin-block: -6px;
-  padding: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-/* The arrow's drawing starts 3px inside its box. */
-.brief-chip--day > svg:first-child { margin-left: -3px; }
-.brief-chip--day::after {
-  content: '';
-  position: absolute;
-  inset: 0 -12px 0 -6px;
-}
-.brief-chip--day:active { opacity: 0.6; }
-/* The rest open a page about what they say (ChipDetails.jsx). */
+/* They open a page about what they say (ChipDetails.jsx). */
 .brief-chip--open {
   position: relative;
   /* With large text a chip can still take two lines: keep them even, and off the edges. */
@@ -172,11 +147,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 .brief-chip--open > svg { flex: none; }
-.brief-chip-pieces {
-  display: inline-flex;
-  flex: none;
-  gap: 3px;
-}
 /* A taller touch target than the chip looks, up to the next row's. */
 .brief-chip--open::after {
   content: '';
@@ -186,40 +156,36 @@
 .brief-chip--open:active { opacity: 0.7; }
 /* They give under the finger as well (tactilePress.js), so the fade is only a hint. */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-shell="mobile"] :is(.brief-chip--day, .brief-chip--open, .alert-pill):active { opacity: 0.9; }
+  :root[data-shell="mobile"] :is(.brief-chip--open, .alert-pill):active { opacity: 0.9; }
 }
 .brief-chip--open:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.brief-chip--day:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 /* Straight on the sky, with the weather alerts: a plain chip is a light wash on the sky itself, as the
    sheet's opaque tile vanishes on a dark one. */
-:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content :is(.brief-chip:not(.brief-chip--day), .alert-row) {
+:root[data-shell="mobile"][data-platform] .app.sky-active .weather-content :is(.brief-chip, .alert-row) {
   background-color: rgb(255 255 255 / 0.11);
   text-shadow: none;
 }
-:root[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active .weather-content :is(.brief-chip:not(.brief-chip--day), .alert-row) {
+:root[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active .weather-content :is(.brief-chip, .alert-row) {
   background-color: var(--icon-circle-bg);
 }
-:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content :is(.brief-chip:not(.brief-chip--day), .alert-row) {
+:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content :is(.brief-chip, .alert-row) {
   --text-primary: #1a1a2e; --temp-light: 1;
 }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content :is(.brief-chip:not(.brief-chip--day), .alert-row) {
+  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content :is(.brief-chip, .alert-row) {
     --text-primary: #1a1a2e; --temp-light: 1;
   }
 }
 /* On light glass, the settings cards' own: denser here, straight on the sky, with their dark words. */
-:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content :is(.brief-chip:not(.brief-chip--day), .alert-row) {
+:root[data-theme="light"][data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content :is(.brief-chip, .alert-row) {
   background-color: color-mix(in srgb, var(--card-bg) calc(82% - 8% * var(--card-glass-t, 0)), transparent); --chip-rim: var(--ios-glass-rim); --chip-light: var(--ios-glass-highlight);
   color: var(--text-primary);
 }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content :is(.brief-chip:not(.brief-chip--day), .alert-row) {
+  :root:not([data-theme])[data-shell="mobile"][data-platform][data-platform="ios"] .app.sky-active.sky-tone-light .weather-content :is(.brief-chip, .alert-row) {
     background-color: color-mix(in srgb, var(--card-bg) calc(82% - 8% * var(--card-glass-t, 0)), transparent); --chip-rim: var(--ios-glass-rim); --chip-light: var(--ios-glass-highlight);
     color: var(--text-primary);
   }
@@ -227,10 +193,10 @@
 
 /* iOS: liquid glass, for the briefing's buttons and the hourly bands. Each lets a little of
    what's behind show through its color. The edge is drawn on a layer under the words. */
-:root[data-platform="ios"] :is(:is(.brief-chip:not(.brief-chip--day), .alert-row), .hourly-tl-run) {
+:root[data-platform="ios"] :is(:is(.brief-chip, .alert-row), .hourly-tl-run) {
   isolation: isolate;
 }
-:root[data-platform="ios"] :is(:is(.brief-chip:not(.brief-chip--day), .alert-row), .hourly-tl-run)::before {
+:root[data-platform="ios"] :is(:is(.brief-chip, .alert-row), .hourly-tl-run)::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -238,11 +204,11 @@
   pointer-events: none;
 }
 /* The buttons: the settings cards' rim, top light and soft shadow. */
-:root[data-platform="ios"] :is(.brief-chip:not(.brief-chip--day), .alert-row)::before {
+:root[data-platform="ios"] :is(.brief-chip, .alert-row)::before {
   border-radius: inherit;
   box-shadow: inset 0 0 0 0.5px var(--chip-rim, rgb(255 255 255 / 0.16)), inset 0 1px 0 var(--chip-light, rgb(255 255 255 / 0.12));
 }
-:root[data-platform="ios"] :is(.brief-chip:not(.brief-chip--day), .alert-row) { box-shadow: 0 2px 10px var(--ios-glass-shadow); }
+:root[data-platform="ios"] :is(.brief-chip, .alert-row) { box-shadow: 0 2px 10px var(--ios-glass-shadow); }
 /* A hazard's icon sits in a round spot of its level's color, like an icon in a settings row. */
 .brief-chip:is(.brief-chip--mild, .brief-chip--solid) > svg {
   box-sizing: content-box;
@@ -271,11 +237,11 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
 }
 /* The header buttons' own blur of the sky behind. Off while Settings covers the page. */
-:root[data-platform="ios"][data-shell="mobile"] .app.sky-active :is(:is(.brief-chip:not(.brief-chip--day), .alert-row), .hourly-tl-run) {
+:root[data-platform="ios"][data-shell="mobile"] .app.sky-active :is(:is(.brief-chip, .alert-row), .hourly-tl-run) {
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
   backdrop-filter: blur(20px) saturate(1.6);
 }
-:root[data-platform="ios"][data-shell="mobile"] .app.sky-active:has(.settings-page.settled) :is(:is(.brief-chip:not(.brief-chip--day), .alert-row), .hourly-tl-run) {
+:root[data-platform="ios"][data-shell="mobile"] .app.sky-active:has(.settings-page.settled) :is(:is(.brief-chip, .alert-row), .hourly-tl-run) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -308,19 +274,9 @@
   background-image: linear-gradient(var(--run-ground, var(--run-c)), var(--run-ground, var(--run-c)));
   color: var(--text-primary);
   text-shadow: none;
-  /* From the top: the icon, then the name. rowHeights in hourTimeline.js makes room for both. */
+  /* The name at the top. rowHeights in hourTimeline.js makes room for it. */
   display: flex;
   flex-direction: column;
-}
-.hourly-tl-run-icon {
-  flex: none;
-  display: flex;
-  padding: 7px 9px 0;
-}
-.hourly-tl-run-icon svg {
-  flex: none;
-  width: 25px;
-  height: 25px;
 }
 .hourly-tl-run--sunny      { --run-c: var(--hrl-sunny); }
 .hourly-tl-run--clear      { --run-c: var(--hrl-clear); }
@@ -337,10 +293,12 @@
 .hourly-tl-run--snow-heavy { --run-c: var(--hrl-snow-heavy); }
 .hourly-tl-run--storm      { --run-c: var(--hrl-storm); }
 /* Tinted with the weather's color, not filled: a whole day of one weather is otherwise a slab.
-   The deep colors take more of it, and the gray skies are faint already. */
+   The more falls, the more of it. */
 .hourly-tl-run { --run-ground: color-mix(in srgb, var(--run-c) var(--run-tint, 38%), transparent); }
-.hourly-tl-run:is(.hourly-tl-run--clear, .hourly-tl-run--rain, .hourly-tl-run--rain-heavy, .hourly-tl-run--storm) { --run-tint: 52%; }
-.hourly-tl-run:is(.hourly-tl-run--mainly, .hourly-tl-run--partly, .hourly-tl-run--overcast, .hourly-tl-run--fog) { --run-tint: 60%; }
+.hourly-tl-run:is(.hourly-tl-run--rain-light, .hourly-tl-run--snow-light) { --run-tint: 20%; }
+.hourly-tl-run:is(.hourly-tl-run--rain, .hourly-tl-run--snow, .hourly-tl-run--ice) { --run-tint: 30%; }
+.hourly-tl-run:is(.hourly-tl-run--rain-heavy, .hourly-tl-run--snow-heavy, .hourly-tl-run--storm) { --run-tint: 40%; }
+.hourly-tl-run:is(.hourly-tl-run--sunny, .hourly-tl-run--clear, .hourly-tl-run--mainly, .hourly-tl-run--partly, .hourly-tl-run--overcast, .hourly-tl-run--fog) { --run-tint: 60%; }
 /* Wraps between words, to two lines (three in a tall band): a band always has room for its longest word. */
 .hourly-tl-run-label {
   display: -webkit-box;
@@ -351,9 +309,9 @@
   box-sizing: border-box;
   width: 100%;
   flex: none;
-  padding: 3px 9px 0;
+  padding: 9px 10px 0;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
 }
 /* A three-word name, in a band at least two rows tall. */
@@ -380,11 +338,11 @@
 }
 .hourly-tl-row {
   height: auto;
-  gap: 12px;
+  gap: 8px;
 }
 .hourly-tl-time {
   width: auto;
-  min-width: 52px;
+  line-height: 18px;
   text-align: left;
 }
 /* The pill: the reading's color as a tint and a rim, the number itself in the text ink,
@@ -397,6 +355,11 @@
   background: linear-gradient(var(--pill-tint), var(--pill-tint)), var(--pill-glass, transparent);
   box-shadow: inset 0 0 0 1px var(--pill-rim-c), var(--pill-lift, 0 0 0 transparent);
   text-shadow: none;
+}
+/* Now: a size up from the hours after it. */
+.hourly-tl-row--now .hourly-tl-pill {
+  padding: 5px 13px;
+  font-size: 18px;
 }
 .hourly-tl-pill--ink {
   --pill-fill: 20%;
@@ -491,7 +454,7 @@
       they follow it through every style, theme and sky ── */
 .details-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--detail-cols, 2), minmax(0, 1fr));
   gap: 8px;
 }
 .detail-row {
@@ -530,9 +493,15 @@
 :root[data-shell="mobile"][data-platform] .app.sky-active .weather-content .detail-row .detail-row-value[style] {
   text-shadow: 0 1px 1px rgb(0 0 0 / calc(0.35 * (1 - var(--temp-light, 0))));
 }
-.detail-row-value[style] { font-weight: 700; }
+.detail-row-value[style] { font-weight: 600; }
 /* Warmer than usual: a soft peach, lighter than the levels' coral. */
 .detail-row { --warm: color-mix(in oklab, #b3512a calc(var(--temp-light, 0) * 100%), #ffb08a); }
+.detail-row-pieces {
+  display: inline-flex;
+  gap: 5px;
+  margin-right: 4px;
+  vertical-align: -4px;
+}
 .detail-row-icon {
   margin-right: 5px;
   vertical-align: -2px;
@@ -565,8 +534,9 @@
   flex: none;
   margin-left: auto;
 }
-/* One left over takes the whole row. */
-.detail-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* The tile that takes up what the others leave of a row (its span is set in WeatherDetails)
+   can land between two of them: the next tile fills the gap beside it. */
+.details-list { grid-auto-flow: dense; }
 .detail-row:active {
   background-color: var(--icon-circle-press);
   box-shadow: var(--icon-circle-shadow-press);
@@ -601,7 +571,8 @@
   pointer-events: none;
 }
 /* No blur while Settings or the full-screen radar covers the page. */
-:root[data-shell="mobile"] .app:is(:has(.settings-page.settled), :has(.radar-expanded)) .detail-row.detail-row {
+:root[data-shell="mobile"] .app:has(.settings-page.settled) .detail-row.detail-row,
+:root[data-radar-over][data-shell="mobile"] .app .detail-row.detail-row {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
@@ -617,32 +588,35 @@
 }
 .detail-row-label {
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-secondary);
 }
+/* One line tall: a note that doesn't fit beside the reading wraps out of sight, whole, so
+   nothing is cut to "Very Li…". */
 .detail-row-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1em 0.28em;
+  height: 1.4em;
+  line-height: 1.4;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-display);
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
+}
+.detail-row-main {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .detail-row-note {
   font-family: var(--font);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-secondary);
-}
-
-/* ── Briefing (phone): the card fits the day shown, and BriefingCard eases its height
-      from one day to the other when the day switches. ── */
-.brief-stack {
-  display: grid;
-}
-.brief-stack > .brief-pane {
-  min-width: 0;
 }
 
 /* ── Header reading: a glass pill with the temperature and the sky's icon, and a tinted
@@ -664,7 +638,7 @@
   font-size: 22px;
 }
 /* The full-colour icons carry their own padding: a bigger box in the same room. */
-:root[data-shell="mobile"] .app .app-header .header-now-fly .header-now-icon:not(:has(.weather-icon-line)) {
+:root[data-shell="mobile"] .app .app-header .header-now-fly .header-now-icon {
   font-size: 28px;
   margin: -3px;
 }
@@ -701,8 +675,10 @@
 .rain-soon-text {
   margin: 0;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.35;
+  /* No single word left on a line of its own. */
+  text-wrap: pretty;
   color: var(--text-primary);
 }
 .rain-soon-bars,
@@ -762,7 +738,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   color: #eef1fa;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
 }
@@ -830,16 +806,16 @@
 /* ── Top bar (phone): one button each side, the place centred between them. A long name
       shrinks to fit the room (the bar less its buttons and padding) before it is cut. ── */
 :root[data-shell="mobile"] .app .app-header .app-place-name {
-  font-size: clamp(15px, calc((min(100vw, 480px) - 144px) / (var(--place-len, 1) * 0.54)), 18px);
+  font-size: clamp(15px, calc((min(100vw, 480px) - 160px) / (var(--place-len, 1) * 0.54)), 18px);
 }
 
-/* ── Storm Center (phone): a card below the briefing, or wherever it's moved to,
-      while a storm is on or near. It has no fill, like the cards around it.
-      Only its graph has a color of its own. ── */
+/* ── Storm (phone): a sentence, a bar per hour and what has fallen, set as the rain card is.
+      It opens the Storm Center, and has no fill, like the cards around it ── */
 .card.storm-card {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
   width: 100%;
   border: 0;
   font-family: var(--font);
@@ -849,77 +825,50 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.storm-card-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.storm-card .section-label {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-bottom: 3px;
-}
 .storm-card-say {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 500;
-  line-height: 1.3;
-}
-.storm-card-more {
-  font-size: 14px;
   line-height: 1.35;
-  color: var(--text-secondary);
 }
-/* The Storm Center's own colors for what falls: light at the foot, full at the top. */
-.storm-card-graph {
-  --kind: #3f8df5;
-  /* As tall as the words beside it: its top level with the heading, its times with the last line. */
-  align-self: stretch;
-  display: flex;
-  flex: 0 0 38%;
-  flex-direction: column;
-  min-width: 0;
-  padding-top: 4px;
-}
-.storm-card-graph[data-kind="snow"] { --kind: #e6e8ff; }
-.storm-card-graph[data-kind="ice"] { --kind: #45c1d8; }
-.storm-card-graph[data-kind="thunder"] { --kind: #8b5cf6; }
-.storm-card-graph[data-kind="wind"] { --kind: #3fb3a3; }
-/* On a page that can be white. */
-.app:not(.sky-active) .storm-card-graph[data-kind="snow"] { --kind: #a3a8f6; }
-.storm-card-plot {
-  position: relative;
-  display: block;
-  flex: 1 0 40px;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 25%, transparent);
-}
-.storm-card-plot svg {
+/* Read aloud only. */
+.storm-card-opens {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  /* What's over is faded. */
-  -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / 0.4) var(--past), #000 var(--past));
-  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.4) var(--past), #000 var(--past));
-}
-.storm-card-plot i {
-  position: absolute;
-  inset: 0 auto 0 var(--past);
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--text-primary);
-}
-.storm-card-times {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: 3px;
-  font-size: 12px;
-  line-height: 19px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
+}
+/* The Storm Center's own colors for what falls. */
+.storm-bars {
+  --kind: #8db0ff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.storm-bars[data-kind="snow"] { --kind: #e6e8ff; }
+.storm-bars[data-kind="ice"] { --kind: #45c1d8; }
+.storm-bars[data-kind="thunder"] { --kind: #8b5cf6; }
+.storm-bars[data-kind="wind"] { --kind: #3fb3a3; }
+/* On a page that can be white. */
+.app:not(.sky-active) .storm-bars[data-kind="snow"] { --kind: #a3a8f6; }
+.storm-bars-row,
+.storm-bars-times {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: var(--gap);
+}
+.storm-bars-row { align-items: end; }
+.storm-bar {
+  border-radius: 4px 4px 2px 2px;
+  background: var(--kind);
+}
+.storm-bar--past { opacity: 0.4; }
+.storm-bar--dry { background: color-mix(in srgb, var(--text-primary) 14%, transparent); }
+.storm-bars-times span {
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
 
@@ -944,7 +893,7 @@
 .storm-center-link:active { opacity: 0.6; }
 
 .header-now-tail > :is(svg, .header-now-count) {
-  color: color-mix(in srgb, var(--sc-tint) 60%, #fff);
+  color: color-mix(in srgb, var(--sc-tint) 90%, #fff);
 }
 /* Full-strength colors for the icon: the page's --cond ones are pastel in the dark. */
 .header-now-tail {
@@ -991,14 +940,14 @@
   box-sizing: border-box;
   padding: 0 4px 0 0;
   border: 0;
-  border-left: 1px solid color-mix(in srgb, var(--sc-tint) 50%, transparent);
-  background: color-mix(in srgb, var(--sc-tint) 26%, transparent);
+  /* Neutral: a tint over the dark pill turned muddy, and the sign has the color. */
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background 0.15s;
 }
 .header-now-tail:active {
-  background: color-mix(in srgb, var(--sc-tint) 42%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 18%, transparent);
 }
 .header-now-tail > .header-now-sign {
   width: 21px;
@@ -1024,6 +973,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ── A tablet held upright: still one column, the full width of the screen, with the current
+      weather drawn larger so its two sides don't drift apart ── */
+@media (min-width: 600px) and (max-width: 899.98px), (min-width: 600px) and (max-width: 1099.98px) and (max-device-height: 599.98px) {
+  :root[data-shell="mobile"][data-platform] .app .app-header {
+    max-width: none;
+    padding-inline: max(32px, calc(var(--sa-left) + 20px)) max(32px, calc(var(--sa-right) + 20px));
+  }
+  :root[data-shell="mobile"] .app-grid { max-width: none; }
+  /* With a card's own 20px, its contents start 32px in, under the header's buttons. */
+  :root[data-shell="mobile"][data-platform] .app-grid:has(.weather-left) {
+    padding-inline: max(12px, var(--sa-left)) max(12px, var(--sa-right));
+  }
+  :root[data-shell="mobile"] .current-card .current-hero .current-temp { font-size: 144px; }
+  :root[data-shell="mobile"] .current-card .current-hero .current-icon { font-size: 88px; }
+  :root[data-shell="mobile"] .current-card .current-hero .current-icon {
+    font-size: 116px;
+    margin: -16px -11px -14px 0;
+  }
+  :root[data-shell="mobile"] .current-card .current-hero .current-condition { font-size: 24px; }
+  :root[data-shell="mobile"] .current-card .current-hero .current-range,
+  :root[data-shell="mobile"] .current-card:has(.current-hero) .current-hero-feels { font-size: 18px; }
+}
+
 /* ── Two columns on a short screen (useSideColumn.js): the left one drawn smaller, so the
       current weather, storm and briefing still fit without scrolling ── */
 :root[data-shell="mobile"][data-platform] .weather-left--tight > .card.current-card.current-card {
@@ -1035,7 +1007,6 @@
 :root[data-shell="mobile"][data-platform] .weather-content .weather-left--tight .sortable-block > .card.storm-card.storm-card.storm-card.storm-card {
   padding-block: 10px;
 }
-.weather-left--tight .storm-card .section-label { margin-bottom: 0; }
 .weather-left--tight .storm-card-say { font-size: 16px; }
 :root[data-shell="mobile"][data-platform] .weather-left--tight .card.brief-card.brief-card--lean {
   padding-block: 12px 8px;
@@ -1045,4 +1016,4 @@
   font-size: 16px;
   line-height: 1.4;
 }
-.weather-left--tight .brief-chips { gap: 6px 8px; }
+.weather-left--tight .brief-chips { gap: 6px; }

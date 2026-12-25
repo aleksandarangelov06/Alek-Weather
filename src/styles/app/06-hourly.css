@@ -2,21 +2,22 @@
 
 /* ── Hourly forecast ── */
 .hourly-tl {
-  /* Clear sky has colors of its own: a faint tint vanished into a blue sky. */
-  --hrl-sunny:      #f3cd74;
-  --hrl-clear:      #2b3470;
+  /* One quiet family: dry skies are plain glass, and wet ones a slate blue that deepens with
+     what falls. The name says which weather it is. */
+  --hrl-sunny:      color-mix(in srgb, var(--text-primary) 20%, transparent);
+  --hrl-clear:      color-mix(in srgb, var(--text-primary) 11%, transparent);
   --hrl-mainly:     color-mix(in srgb, var(--text-primary) 11%, transparent);
   --hrl-partly:     color-mix(in srgb, var(--text-primary) 17%, transparent);
   --hrl-overcast:   color-mix(in srgb, var(--text-primary) 28%, transparent);
   --hrl-fog:        color-mix(in srgb, var(--text-primary) 22%, transparent);
-  --hrl-rain-light: #93c5fd;
-  --hrl-rain:       #4f9cf7;
-  --hrl-rain-heavy: #2563eb;
-  --hrl-ice:        #67d3e6;
-  --hrl-snow-light: #c4c8fb;
-  --hrl-snow:       #a3a8f6;
-  --hrl-snow-heavy: #7c83ec;
-  --hrl-storm:      #8b5cf6;
+  --hrl-rain-light: #7f9fd0;
+  --hrl-rain:       #7f9fd0;
+  --hrl-rain-heavy: #7f9fd0;
+  --hrl-ice:        #8fb4cf;
+  --hrl-snow-light: #a9b4d6;
+  --hrl-snow:       #a9b4d6;
+  --hrl-snow-heavy: #a9b4d6;
+  --hrl-storm:      #7f8fd0;
   position: relative;
   margin-top: 2px;
 }
@@ -50,46 +51,69 @@
   color: var(--text-secondary);
 }
 .hourly-tl-time--now {
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text-primary);
 }
 .hourly-tl-track {
-  /* The widest pill: a wind reading with its unit ("19 km/h"). */
-  --hrl-pill-room: 72px;
+  /* The widest pill, which is the one for now. */
+  --hrl-pill-room: 60px;
   flex: 1;
   min-width: 0;
+  position: relative;
+  align-self: stretch;
   display: flex;
   align-items: center;
 }
+/* One line down through the pills, a piece to a row (threadPaths). It spans the pills' centers. */
+.hourly-tl-thread {
+  position: absolute;
+  top: 0;
+  left: calc(var(--hrl-pill-room) / 2);
+  width: calc(100% - var(--hrl-pill-room));
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.hourly-tl-thread path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text-primary) 20%, transparent);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  transition: d 0.4s cubic-bezier(0.2, 0, 0, 1);
+}
+/* A wind reading carries its unit ("19 km/h"). */
+.hourly-tl--wide .hourly-tl-track { --hrl-pill-room: 88px; }
+/* The room before the pill. Every row shares one scale, so the same number is always in the same place. */
 .hourly-tl-lead {
   flex: none;
-  display: flex;
-  align-items: center;
-  /* Past the label room (set from HourTimeline.jsx), then along what's left.
-     Every row shares this scale, so the pills keep the readings' order. */
-  width: calc(var(--hrl-cond-room, 0px) +
-    var(--p, 0.5) * max(0px, 100% - var(--hrl-pill-room) - var(--hrl-cond-room, 0px)));
-  min-width: max-content;
+  width: calc(var(--p, 0.5) * max(0px, 100% - var(--hrl-pill-room)));
   transition: width 0.4s cubic-bezier(0.2, 0, 0, 1);
 }
-.hourly-tl-cond {
-  max-width: 150px;
-  margin-right: 5px;
-  padding-right: 3px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* As wide as the widest pill, so pills of any size with the same number share a center. */
+.hourly-tl-spot {
+  flex: none;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: var(--hrl-pill-room);
+}
+.hourly-tl-when {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 50px;
+}
+/* The chance of rain or snow, under its hour, as the daily list has it under the day. */
+.hourly-tl-chance {
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 13px;
   white-space: nowrap;
-  font-size: 13px;
-  font-style: italic;
-  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--cond-info) 70%, var(--text-primary));
 }
-.hourly-tl-line {
-  flex: 1;
-  min-width: 10px;
-  height: 1px;
-  margin-right: 8px;
-  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
-}
+/* Snow is white (the text's own ink, on a light page), and rain blue. */
+.hourly-tl-chance--snow { color: var(--text-primary); }
 .hourly-tl-pill {
   flex: none;
   box-sizing: border-box;
@@ -100,7 +124,7 @@
   white-space: nowrap;
   font-family: var(--font-display);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
@@ -131,7 +155,7 @@
   background: transparent;
   font: inherit;
   font-size: clamp(10.5px, 3.1vw, 13px);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   color: var(--text-secondary);
   cursor: pointer;
@@ -148,15 +172,8 @@
   outline-offset: 2px;
 }
 
-.hourly-tl-summary {
-  margin-top: 14px;
-  text-align: center;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-.hourly-tl-summary p { margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hourly-tl-lead { transition: none; }
+  .hourly-tl-lead,
+  .hourly-tl-thread path { transition: none; }
 }

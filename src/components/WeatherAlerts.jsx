@@ -259,7 +259,8 @@ function AlertPage({ alert, timezone, closing, onClose, onMap, onStormCenter }) 
 
 // On the page: from this many, one line each, and past this many the rest wait behind a button.
 const COMPACT_FROM = 3
-const SHOWN_MAX = 4
+
+const isWarning = (alert) => /warning$/i.test((alert.properties?.event ?? '').trim())
 
 const isTornado = (alert) => /^tornado warning$/i.test((alert.properties?.event ?? '').trim())
 
@@ -340,14 +341,18 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, tim
   const mappedAlert   = alerts.find(a => a.id === mapped)
   const sorted = sortAlerts(alerts)
   const first = sorted[0]
-  const cut = !showAll && sorted.length > SHOWN_MAX
-  const rows = sorted.map(alert => {
+  // One line, so the weather itself leads the screen. Only warnings are never folded away.
+  const lead = sorted.filter((a, i) => i === 0 || isWarning(a))
+  const hidden = showAll ? 0 : sorted.length - lead.length
+  const listing = pill || !hidden ? sorted : lead
+  const rows = listing.map((alert, i) => {
     const props = alert.properties
     const cfg = resolveStyle(props)
     const until = alertUntil(alertEnd(props), timezone, now, props.onset)
     const event = props.event ?? ''
     const Icon = alertIcon(event)
     const line = alertLine(props, unit, units)
+    const more = !pill && hidden > 0 && i === listing.length - 1
     return (
       <div key={alert.id} className="alert-row-wrap">
         <button
@@ -363,6 +368,7 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, tim
             {until && <span className="alert-row-when">{until}</span>}
             {line && <span className="alert-row-line">{line}</span>}
           </span>
+          {more && <span className="alert-row-count" aria-hidden="true">+{hidden}</span>}
         </button>
         <button
           className="alert-map-btn"
@@ -372,6 +378,14 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, tim
         >
           <Map size={16} />
         </button>
+        {more && (
+          <button
+            type="button"
+            className="alerts-more"
+            onClick={() => setShowAll(true)}
+            aria-label={`Show ${hidden} more ${hidden === 1 ? 'alert' : 'alerts'}`}
+          />
+        )}
       </div>
     )
   })
@@ -397,15 +411,9 @@ export const WeatherAlerts = memo(function WeatherAlerts({ alerts, location, tim
           {listed && sorted.length > 1 && <div className="alert-menu"><div className="alerts-list">{rows}</div></div>}
         </div>
       ) : (
-        <div className="card alerts-card">
-          <div className="section-label">Weather alerts</div>
-          <div className={`alerts-list${rows.length >= COMPACT_FROM ? ' alerts-list--compact' : ''}`}>
-            {cut ? rows.slice(0, SHOWN_MAX - 1) : rows}
-            {cut && (
-              <button type="button" className="alerts-more" onClick={() => setShowAll(true)}>
-                {rows.length - SHOWN_MAX + 1} more alerts
-              </button>
-            )}
+        <div className="card alerts-card" role="region" aria-label="Weather alerts">
+          <div className={`alerts-list${hidden > 0 || rows.length >= COMPACT_FROM ? ' alerts-list--compact' : ''}`}>
+            {rows}
           </div>
         </div>
       )}

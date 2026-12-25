@@ -42,7 +42,7 @@
 }
 
 /* Desktop: let the card stretch across the wide content area. */
-@media (min-width: 1100px) {
+@media (min-width: 1100px), (min-width: 900px) and (min-device-height: 600px) {
   .location-error-card { max-width: none; }
 }
 

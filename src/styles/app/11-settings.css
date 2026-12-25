@@ -15,25 +15,12 @@
   flex-shrink: 0;
 }
 
-.settings-btn .slider-knob {
-  transform-box: view-box;
-  transform-origin: 0 0;
-}
-
-.settings-btn.is-opening .slider-knob--1 { animation: sliderKnob1 var(--cog-spin-ms, 360ms) cubic-bezier(0.4, 0, 0.2, 1); }
-.settings-btn.is-opening .slider-knob--2 { animation: sliderKnob2 var(--cog-spin-ms, 360ms) cubic-bezier(0.4, 0, 0.2, 1); }
-.settings-btn.is-opening .slider-knob--3 { animation: sliderKnob3 var(--cog-spin-ms, 360ms) cubic-bezier(0.4, 0, 0.2, 1); }
-
-@keyframes sliderKnob1 { 0% { transform: translateX(0); } 50% { transform: translateX(-7px); } 100% { transform: translateX(0); } }
-@keyframes sliderKnob2 { 0% { transform: translateX(0); } 50% { transform: translateX(8px); }  100% { transform: translateX(0); } }
-@keyframes sliderKnob3 { 0% { transform: translateX(0); } 50% { transform: translateX(-5px); } 100% { transform: translateX(0); } }
-
 .settings-btn.is-opening .settings-gear { animation: cogSpin var(--cog-spin-ms, 360ms) cubic-bezier(0.4, 0, 0.2, 1); }
 
 @keyframes cogSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-btn.is-opening :is(.slider-knob, .settings-gear) { animation: none; }
+  .settings-btn.is-opening .settings-gear { animation: none; }
 }
 
 
@@ -280,6 +267,50 @@
   border-top: 1px solid var(--border);
 }
 
+/* ── Search: a button in the header, and a page with a field and what it finds ── */
+.settings-search-btn {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--text-primary);
+}
+/* As big as the back arrow across from it, and as far from its edge. */
+:root[data-shell="mobile"][data-platform="android"] .settings-page:not(.settings-page--modal) .settings-search-btn { width: 48px; height: 48px; margin-right: -8px; }
+:root[data-shell="mobile"][data-platform="android"] .settings-page:not(.settings-page--modal) .settings-search-btn svg { width: 24px; height: 24px; }
+/* Where the title has a line of its own, the button is at the end of it: the back arrow keeps
+   the first line to itself. The icon ends where the rows' switches do. */
+:root[data-shell="mobile"][data-platform="android"] .settings-page:not(.settings-page--modal, .settings-page--split) .settings-page-header:has(.settings-search-btn) .back-btn { margin-right: calc(100% - 48px); }
+:root[data-shell="mobile"][data-platform="android"] .settings-page:not(.settings-page--modal, .settings-page--split) .settings-page-header:has(.settings-search-btn) .settings-page-title.settings-page-title { flex: 1 1 0; }
+:root[data-shell="mobile"][data-platform="android"] .settings-page:not(.settings-page--modal, .settings-page--split) .settings-page-header:has(.settings-search-btn) .settings-search-btn { margin: 6px -4px -6px 0; }
+.settings-search { margin-bottom: 4px; cursor: text; }
+/* It opens over the list, which moves down to make room. */
+.settings-body:not(.settings-pane) > .settings-search { animation: settingsSearchIn 0.26s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes settingsSearchIn {
+  from { margin-bottom: -52px; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-body:not(.settings-pane) > .settings-search { animation: none; }
+}
+.settings-search:focus-within { border-color: var(--accent); }
+/* 16px, or iPhones zoom in on it. */
+.settings-search input { font-size: 16px; }
+.settings-search-clear { margin-right: -10px; padding: 12px; }
+.settings-search + .settings-card { margin-top: 14px; }
+.settings-search-none {
+  margin: 32px 20px;
+  text-align: center;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+/* The row a result led to, lit for a moment. */
+.settings-row--found { animation: settings-row-found 1.7s ease-out both; }
+@keyframes settings-row-found {
+  0%, 55% { background-color: color-mix(in srgb, var(--accent) 24%, transparent); }
+  100%    { background-color: transparent; }
+}
+
 .settings-row-label {
   font-size: 15px;
   font-weight: 500;
@@ -365,6 +396,23 @@
   border-radius: 50%;
   transition: color 0.15s ease, background 0.15s ease;
 }
+
+/* The name and its info button. The tap area reaches past the icon without making the row taller. */
+.settings-label-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.settings-label-info .settings-info-btn { position: relative; }
+.settings-label-info .settings-info-btn::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+
+.settings-info-line { display: block; }
+.settings-info-line + .settings-info-line { margin-top: 4px; }
+.settings-info-line b { font-weight: 600; color: var(--text-secondary); }
 
 .settings-info-btn:hover { color: var(--text-secondary); }
 

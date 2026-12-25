@@ -1,5 +1,6 @@
 package com.alekweather.app
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -12,9 +13,9 @@ import kotlin.math.roundToInt
 
 class WidgetSnapshot(
     val place: String,
-    val zone: ZoneId,
     val now: LocalDateTime,
-    val fetchedAt: LocalDateTime,
+    /** "2 hours old" once the forecast is too old for its "current" reading, else null. */
+    val age: String?,
     val tempF: Double,
     val feelsF: Double?,
     val code: Int,
@@ -31,39 +32,43 @@ class WidgetSnapshot(
     val hiF: Double?,
     val loF: Double?,
     val rainChanceToday: Int?,
+    /** Hour by hour from now. */
     val hours: List<Hour>,
+    /** Day by day from today. */
     val days: List<Day>,
     val aqi: Int?,
     val alert: Alert?,
     /** Rain or snow in the next 12 hours, or null when they are dry. */
     val precipNote: PrecipNote?,
-    val sun: SunEvent?,
+    val sun: SunDay?,
 ) {
-    /** [full]: "Rain from 3 PM". [short], for a tile: "From 3 PM". */
+    /** "Rain from 3 PM". */
     class PrecipNote(private val kind: String, private val verb: String, private val time: String) {
-        val full: String get() = "$kind $verb $time"
-        val short: String get() = "${verb.replaceFirstChar { it.uppercase() }} $time"
+        val full: String get() = "$kind $verb ${time.replace(' ', '\u00a0')}" // "3 PM" stays on one line
     }
 
-    class Hour(val label: String, val tempF: Double, val code: Int, val isDay: Boolean, val pop: Int?)
+    class Hour(val label: String, val tempF: Double, val code: Int, val isDay: Boolean, val pop: Int?, val time: LocalDateTime? = null)
+    /** [code] is for the icon only: see SettledForecast.dayIconCode. */
     class Day(val label: String, val code: Int, val hiF: Double, val loF: Double, val pop: Int?)
     /** [id]: the NWS alert's id, so a tap can open it in the app. */
     class Alert(val event: String, val until: LocalDateTime?, val id: String? = null)
-    /** The next sunrise or sunset, and the other one after it. */
-    class SunEvent(val isSunset: Boolean, val at: LocalDateTime, val other: LocalDateTime?)
+    /** Today's sunrise and sunset. */
+    class SunDay(val rise: LocalDateTime, val set: LocalDateTime) {
+        /** How much of the daylight has gone by: 0 before sunrise, 1 after sunset. */
+        fun progress(now: LocalDateTime): Float {
+            val day = Duration.between(rise, set).toMinutes().coerceAtLeast(1)
+            return (Duration.between(rise, now).toMinutes().toFloat() / day).coerceIn(0f, 1f)
+        }
+    }
 
     companion object {
-        /** Under this chance a wet code is a contradiction; see DRY_POP in weatherCodes.js. */
-        private const val DRY_POP = 15
-        /** The same for the current hour. */
-        private const val DRY_POP_NOW = 5
         private const val DRY_CODE = 3
         /** Past this, the "current" block is too old to stand for right now. */
         private const val STALE_CURRENT_MIN = 90L
         private const val NOTE_WINDOW = 12
         /** As many as the widest and tallest widgets show; each takes what fits (see WidgetRenderer). */
-        private const val MAX_HOURS = 12
-        private const val MAX_DAYS = 6
+        private const val MAX_HOURS = 15
+        const val MAX_DAYS = 7
 
         /** Null when the cache is missing or unreadable. */
         fun from(cache: JSONObject?): WidgetSnapshot? = try {
@@ -81,7 +86,6 @@ class WidgetSnapshot(
             }
             val now = LocalDateTime.now(zone)
             val fetchedAt = LocalDateTime.ofInstant(Instant.ofEpochMilli(cache.optLong("fetchedAt")), zone)
-            val nwsHourly = cache.optBoolean("nwsHourly", false)
 
             val current = data.optJSONObject("current") ?: JSONObject()
             val hourly = data.optJSONObject("hourly") ?: return null
@@ -94,12 +98,13 @@ class WidgetSnapshot(
 
             val idx = hourIndex(times, now) ?: return null
             fun popAt(i: Int): Int? = hPop?.intOrNull(i)
-            fun codeAt(i: Int): Int = 
-                dry(hCode?.optInt(i, DRY_CODE) ?: DRY_CODE, popAt(i), if (i == idx) DRY_POP_NOW else DRY_POP)
+            // Settled already, by the app or by SettledForecast; shown as it is.
+            fun codeAt(i: Int): Int = hCode?.optInt(i, DRY_CODE) ?: DRY_CODE
 
-            val stale = java.time.Duration.between(fetchedAt, now).toMinutes() > STALE_CURRENT_MIN
+            val ageMin = Duration.between(fetchedAt, now).toMinutes()
+            val stale = ageMin > STALE_CURRENT_MIN
             val tempF = if (stale) hTemp?.doubleOrNull(idx) else current.doubleOrNull("temperature_2m") ?: hTemp?.doubleOrNull(idx)
-            val code = if (nwsHourly || stale) codeAt(idx) else dry(current.optInt("weather_code", codeAt(idx)), popAt(idx), DRY_POP_NOW)
+            val code = if (stale || current.isNull("weather_code")) codeAt(idx) else current.optInt("weather_code")
             val isDay = if (stale) hDay?.optInt(idx, 1) != 0 else current.optInt("is_day", hDay?.optInt(idx, 1) ?: 1) != 0
 
             val hours = (0 until MAX_HOURS).mapNotNull { k ->
@@ -112,6 +117,7 @@ class WidgetSnapshot(
                     code = if (k == 0) code else codeAt(i),
                     isDay = if (k == 0) isDay else hDay?.optInt(i, 1) != 0,
                     pop = popAt(i),
+                    time = LocalDateTime.parse(times.optString(i)),
                 )
             }
 
@@ -120,19 +126,21 @@ class WidgetSnapshot(
             val dHi = daily.optJSONArray("temperature_2m_max")
             val dLo = daily.optJSONArray("temperature_2m_min")
             val dPop = daily.optJSONArray("precipitation_probability_max")
+            val dRain = daily.optJSONArray("precipitation_sum")
             val today = now.toLocalDate()
             var ti = -1
             for (i in 0 until dDates.length()) if (dDates.optString(i) == today.toString()) { ti = i; break }
             if (ti == -1) return null
 
-            val days = (1..MAX_DAYS).mapNotNull { k ->
+            val days = (0 until MAX_DAYS).mapNotNull { k ->
                 val i = ti + k
                 if (i >= dDates.length()) return@mapNotNull null
                 val hi = dHi?.doubleOrNull(i) ?: return@mapNotNull null
                 val lo = dLo?.doubleOrNull(i) ?: return@mapNotNull null
                 Day(
-                    label = LocalDate.parse(dDates.optString(i)).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US),
-                    code = dry(dCode?.optInt(i, DRY_CODE) ?: DRY_CODE, dPop?.intOrNull(i)),
+                    label = if (k == 0) "Today" else LocalDate.parse(dDates.optString(i)).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US),
+                    // Today goes by the hours still to come, not all it has had.
+                    code = SettledForecast.dayIconCode(dCode?.optInt(i, DRY_CODE) ?: DRY_CODE, if (k == 0) null else dRain?.doubleOrNull(i)),
                     hiF = hi,
                     loF = lo,
                     pop = dPop?.intOrNull(i),
@@ -163,9 +171,8 @@ class WidgetSnapshot(
 
             return WidgetSnapshot(
                 place = cache.optString("place").ifEmpty { "Home" },
-                zone = zone,
                 now = now,
-                fetchedAt = fetchedAt,
+                age = if (stale) ageLabel(ageMin) else null,
                 tempF = tempF ?: return null,
                 feelsF = if (stale) null else current.doubleOrNull("apparent_temperature"),
                 code = code,
@@ -185,9 +192,14 @@ class WidgetSnapshot(
                 days = days,
                 aqi = cache.optJSONObject("aqi")?.intOrNull("us_aqi"),
                 alert = alert,
-                precipNote = precipNote(hCode, hPop, times, idx, code),
-                sun = sunEvent(daily, ti, now),
+                precipNote = precipNote(::codeAt, times, idx, code),
+                sun = sunDay(daily, ti),
             )
+        }
+
+        fun ageLabel(minutes: Long): String {
+            val hours = (minutes / 60.0).roundToInt()
+            return if (hours < 48) "$hours hours old" else "${hours / 24} days old"
         }
 
         /** The index of the hour that contains [now], or null if the forecast doesn't reach it. */
@@ -204,16 +216,12 @@ class WidgetSnapshot(
             return null
         }
 
-        private fun dry(code: Int, pop: Int?, under: Int = DRY_POP): Int =
-            if (isWet(code) && pop != null && pop < under) DRY_CODE else code
+        fun isWet(code: Int): Boolean = ForecastSource.isWet(code)
 
-        fun isWet(code: Int): Boolean = code in 51..67 || code in 71..77 || code in 80..86 || code in 95..99
-
-        private fun precipNote(codes: JSONArray?, pops: JSONArray?, times: JSONArray, idx: Int, nowCode: Int): PrecipNote? {
-            codes ?: return null
+        private fun precipNote(codes: (Int) -> Int, times: JSONArray, idx: Int, nowCode: Int): PrecipNote? {
             val span = minOf(NOTE_WINDOW, times.length() - idx)
             if (span <= 0) return null
-            val codeAt = { j: Int -> if (j == 0) nowCode else dry(codes.optInt(idx + j, DRY_CODE), pops?.intOrNull(idx + j)) }
+            val codeAt = { j: Int -> if (j == 0) nowCode else codes(idx + j) }
             val wet = BooleanArray(span) { isWet(codeAt(it)) }
             val first = wet.indexOfFirst { it }
             if (first == -1) return null
@@ -246,21 +254,13 @@ class WidgetSnapshot(
             else -> "Rain"
         }
 
-        private fun sunEvent(daily: JSONObject, ti: Int, now: LocalDateTime): SunEvent? {
-            val rise = daily.optJSONArray("sunrise") ?: return null
-            val set = daily.optJSONArray("sunset") ?: return null
-            fun t(a: JSONArray, i: Int): LocalDateTime? = try {
-                LocalDateTime.parse(a.optString(i))
-            } catch (e: Exception) {
-                null
-            }
-            val riseToday = t(rise, ti)
-            val setToday = t(set, ti) ?: return null
-            return when {
-                riseToday != null && now.isBefore(riseToday) -> SunEvent(false, riseToday, setToday)
-                now.isBefore(setToday) -> SunEvent(true, setToday, t(rise, ti + 1))
-                else -> t(rise, ti + 1)?.let { SunEvent(false, it, t(set, ti + 1)) }
-            }
+        private fun sunDay(daily: JSONObject, ti: Int): SunDay? = try {
+            SunDay(
+                LocalDateTime.parse(daily.getJSONArray("sunrise").getString(ti)),
+                LocalDateTime.parse(daily.getJSONArray("sunset").getString(ti)),
+            )
+        } catch (e: Exception) {
+            null
         }
 
         private fun JSONArray.doubleOrNull(i: Int): Double? =
@@ -273,6 +273,46 @@ class WidgetSnapshot(
 
         private fun JSONObject.intOrNull(key: String): Int? = doubleOrNull(key)?.roundToInt()
     }
+}
+
+/** The sky in one word, for a stretch of hours: the app's weather bands (HourlyForecast.jsx). */
+enum class SkyBand(val label: String, val icon: Int, val color: Int, val share: Float) {
+    SUNNY("Sunny", R.drawable.ic_band_sun, 0xfff0be3c.toInt(), 0.42f),
+    CLEAR("Clear", R.drawable.ic_band_moon, 0xff5b74d6.toInt(), 0.46f),
+    PARTLY("Partly cloudy", R.drawable.ic_band_part, 0xffc9d6e6.toInt(), 0.26f),
+    PARTLY_NIGHT("Partly cloudy", R.drawable.ic_band_cloud, 0xffc9d6e6.toInt(), 0.26f),
+    CLOUDY("Cloudy", R.drawable.ic_band_cloud, 0xffb4bfcc.toInt(), 0.22f),
+    FOG("Fog", R.drawable.ic_band_fog, 0xffb4bfcc.toInt(), 0.30f),
+    RAIN("Rain", R.drawable.ic_band_rain, 0xff6fa0ff.toInt(), 0.52f),
+    SNOW("Snow", R.drawable.ic_band_snow, 0xffb3b4f2.toInt(), 0.48f),
+    ICE("Ice", R.drawable.ic_band_snow, 0xff67d3e6.toInt(), 0.45f),
+    STORMS("Storms", R.drawable.ic_band_storm, 0xffa07bf0.toInt(), 0.56f);
+
+    companion object {
+        fun of(code: Int, isDay: Boolean): SkyBand = when (code) {
+            95, 96, 99 -> STORMS
+            56, 57, 66, 67 -> ICE
+            in 71..77, 85, 86 -> SNOW
+            in 51..65, in 80..82 -> RAIN
+            45, 48 -> FOG
+            3 -> CLOUDY
+            2 -> if (isDay) PARTLY else PARTLY_NIGHT
+            else -> if (isDay) SUNNY else CLEAR
+        }
+
+        /**
+         * The band for each point of a chart that steps two hours at a time. A point stands for
+         * its own hour and the one before it, and shows the worse: an hour of rain isn't skipped.
+         */
+        fun forPoints(hours: List<WidgetSnapshot.Hour>, points: Int): List<SkyBand> = (0 until points).map { p ->
+            val own = of(hours[p * 2].code, hours[p * 2].isDay)
+            val before = hours.getOrNull(p * 2 - 1)?.let { of(it.code, it.isDay) } ?: return@map own
+            if (before.rank > own.rank) before else own
+        }
+    }
+
+    /** Which one a shared slot shows. Dry skies tie, so the slot's own hour wins. */
+    private val rank: Int get() = if (ordinal < 6) 0 else ordinal
 }
 
 /** Labels and icons per WMO code, ported from `codes` in weatherCodes.js. */

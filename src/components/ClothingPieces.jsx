@@ -1,12 +1,12 @@
 import { Shirt } from 'lucide-react'
 import {
-  TankTop, Shorts, LongSleeve, Hoodie, Jacket, Coat, Beanie, Mitten, Scarf, Boot, RainUmbrella,
+  TankTop, Shorts, LongSleeve, Hoodie, Jacket, Coat, Beanie, Glove, Scarf, Boot, RainUmbrella,
 } from './clothingGlyphs'
 import { PIECE_LABELS } from '../utils/briefing'
 
 const PIECE_ICONS = {
   tank: TankTop, tshirt: Shirt, shorts: Shorts, longsleeve: LongSleeve, hoodie: Hoodie,
-  jacket: Jacket, coat: Coat, beanie: Beanie, scarf: Scarf, gloves: Mitten,
+  jacket: Jacket, coat: Coat, beanie: Beanie, scarf: Scarf, gloves: Glove,
   umbrella: RainUmbrella, boots: Boot,
 }
 

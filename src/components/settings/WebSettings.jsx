@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  Info, Layers, ScrollText, LifeBuoy, CircleHelp, Palette, CloudRain, Radar as RadarIcon, Bell, RefreshCw, Trash2,
+  Info, Layers, ScrollText, LifeBuoy, CircleHelp, Palette, CloudRain, Radar as RadarIcon, Bell, RefreshCw, Search, Trash2,
 } from 'lucide-react'
 import { SHOW_APP_SETTINGS, SHOW_UPDATE_SETTINGS } from '../../utils/devShell'
 import { APP_VERSION_LABEL, ANDROID_VERSION_LABEL } from '../../utils/version'
@@ -8,8 +8,11 @@ import { showApkSetting } from '../../utils/apk'
 import { IS_PHONE, IS_DESKTOP } from '../../utils/device'
 import { UNIT_GROUPS, UNIT_GROUP_KEYS } from '../../utils/units'
 import { colorsTemperatures } from '../../utils/colorCoding'
+import { searchSettings, webSettingsIndex } from '../../utils/settingsSearch'
+import { pointAtSetting } from '../../utils/pointAtSetting'
 import { HELP_TOPICS } from '../../utils/helpTips'
 import { SegmentedControl, Toggle, UnitSystemControl } from './controls'
+import { SettingsSearchField, SettingsResults } from './SettingsSearch'
 import { SourcesView } from './SourcesView'
 import { WhatsNewView } from './WhatsNewView'
 import { StudioMark } from './StudioMark'
@@ -17,7 +20,7 @@ import { ApkSection, UpdateSection } from './sections'
 import { RadarReadout, NotificationsView, IconSetPreview, RadarCoverageNote, RadarSourceList, ColorKey } from './subViews'
 import {
   useClearStorage, ABOUT_DESC, ABOUT_SOURCES, RADAR_SENSITIVITY_OPTIONS, sensitivityNote,
-  sourcesViewProps, OPEN_TO_OPTIONS, openToDesc, ICON_SET_OPTIONS,
+  sourcesViewProps, ICON_SET_OPTIONS,
   COLOR_TEMP_DESC, COLOR_TEMP_ROWS, COLOR_CONDITIONS_DESC, DETAIL_COLOR_OPTIONS,
 } from './settingsData'
 
@@ -27,6 +30,8 @@ const WEB_SECTION_KEY = 'alek-weather-web-settings-section'
 
 // Sections that have since moved into another, for whoever left Settings on one.
 const MOVED_SECTIONS = { colors: 'appearance', units: 'forecast', places: 'forecast', accuracy: 'radar', data: 'about' }
+
+const SEARCH_SECTION = { id: 'search', label: 'Search', Icon: Search, desc: 'Find any setting by its name or what it does.' }
 
 // `toggle`: the id of the row's switch, which clicking the words flips too. `stack`: the control
 // goes under the words, for one too wide to sit beside them.
@@ -141,7 +146,7 @@ export function WebSettings({
   radarOutsideUs, onRadarHelpOpen,
   weatherAnimations, onWeatherAnimationsChange, iconMotion, onIconMotionChange, iconSet, onIconSetChange,
   colorSettings, onColorSettingChange, onHelpOpen, onHelpTipOpen,
-  notifyEnabled, notifyTypes, notifyPermission, onNotifyEnabledChange, onNotifyTypeToggle, notifySummaryAt, onNotifySummaryAtChange, notifyRainLevel, onNotifyRainLevelChange, notifyAt, onNotifyAtChange, notifyPlaceName, notifyQuiet, onNotifyQuietChange, openTo, openToPlaceName, onOpenToChange,
+  notifyEnabled, notifyTypes, notifyPermission, onNotifyEnabledChange, onNotifyTypeToggle, notifySummaryAt, onNotifySummaryAtChange, notifyRainLevel, onNotifyRainLevelChange, notifyAt, onNotifyAtChange, notifyPlaceName, notifyQuiet, onNotifyQuietChange, openTo, openToNote, onOpenToChange,
   onSecret, startSection, ...rest
 }) {
   const sections = [
@@ -165,13 +170,54 @@ export function WebSettings({
   })
   const setSection = (id) => {
     setSectionState(id)
-    if (id === 'whatsnew') return // read once, not somewhere to come back to
+    if (id === 'whatsnew' || id === 'search') return // not somewhere to come back to
     try { localStorage.setItem(WEB_SECTION_KEY, id) } catch { /* not remembered, that's all */ }
   }
-  const current = sections.find(s => s.id === section) ?? sections[0]
+  const current = section === 'search' ? SEARCH_SECTION : sections.find(s => s.id === section) ?? sections[0]
+
+  const [query, setQuery] = useState('')
+  // The setting picked from the results, until its section is up.
+  const picked = useRef(null)
+  const contentRef = useRef(null)
+  const index = webSettingsIndex({
+    app: SHOW_APP_SETTINGS,
+    notifying: notifyEnabled && notifyPermission === 'granted',
+    nearby: !!openTo,
+    styles: !IS_DESKTOP,
+    coloring: colorSettings.on,
+    colorTemps: colorsTemperatures(colorSettings),
+    enhanced: radarEnhanced,
+    updates: SHOW_UPDATE_SETTINGS,
+    help: !!onHelpOpen,
+    guides: !!onHelpTipOpen,
+  })
+  const pick = (entry) => {
+    picked.current = entry
+    setSection(entry.view)
+  }
+  useEffect(() => {
+    const entry = picked.current
+    picked.current = null
+    if (entry?.view !== section || !contentRef.current) return
+    return pointAtSetting(contentRef.current, entry)
+  }, [section])
 
   let content
   switch (current.id) {
+    case 'search':
+      content = (
+        <div className="ws-search">
+          <SettingsSearchField
+            query={query}
+            onQuery={setQuery}
+            onEnter={() => { const [first] = searchSettings(index, query); if (first) pick(first) }}
+          />
+          {query.trim() && (
+            <SettingsResults index={index} query={query} onPick={pick} titles={Object.fromEntries(sections.map(s => [s.id, s.label]))} />
+          )}
+        </div>
+      )
+      break
     case 'appearance':
       content = (
         <WebColumns
@@ -275,8 +321,8 @@ export function WebSettings({
                 />
               </WebRow>
               {openTo && (
-                <WebRow label="Open to" desc={`${openToPlaceName ? `Currently ${openToPlaceName}` : 'No saved places yet'}. ${openToDesc(openTo)}`}>
-                  <SegmentedControl value={openTo} onChange={onOpenToChange} options={OPEN_TO_OPTIONS} />
+                <WebRow label="Open to nearby place" desc={openToNote} toggle="ws-open-nearby">
+                  <Toggle id="ws-open-nearby" checked={openTo === 'nearest'} onChange={(on) => onOpenToChange(on ? 'nearest' : 'home')} />
                 </WebRow>
               )}
             </WebGroup>
@@ -419,12 +465,12 @@ export function WebSettings({
     <div className="web-page web-settings-page">
       <div className="ws-layout">
         <nav className="card settings-card ws-nav" aria-label="Settings sections">
-          {sections.map(({ id, label, Icon }) => (
+          {[SEARCH_SECTION, ...sections].map(({ id, label, Icon }) => (
             <button
               key={id}
               className={`ws-nav-item${id === current.id ? ' ws-nav-item--active' : ''}`}
               aria-current={id === current.id ? 'page' : undefined}
-              onClick={() => setSection(id)}
+              onClick={() => { if (id === 'search') setQuery(''); setSection(id) }}
             >
               <Icon size={17} aria-hidden="true" />
               <span>{label}</span>
@@ -432,7 +478,7 @@ export function WebSettings({
           ))}
         </nav>
         {/* Keyed so switching sections replays the entrance, like a tab change. */}
-        <div className="ws-content" key={current.id}>
+        <div className="ws-content" key={current.id} ref={contentRef}>
           <div className="ws-content-head">
             <h3 className="ws-content-title">{current.label}</h3>
             <p className="ws-content-desc">{current.desc}</p>

@@ -36,6 +36,20 @@ const hoursBetween = (from, to) => (Date.parse(`${to}:00Z`) - Date.parse(`${from
 export const soonWords = (iso, nowIso) => (hoursBetween(nowIso, iso) < NAMED_HOURS ? clock(iso) : whenWords(iso, nowIso, 'short'))
 const capital = (text) => text.replace(/^[a-z]/, (c) => c.toUpperCase())
 
+/** How much is coming, for after "Snow starts around 2 AM": "5 to 8 cm", "about 1.8 cm", "gusts
+    to 45 mph". The official amount if there is one. Empty when there's nothing to give. */
+export function amountWords(b, units) {
+  const o = b.official?.value
+  if (isWindKind(b.kind)) {
+    const gust = (Number.isFinite(o) ? o : null) ?? b.gustMax ?? 0
+    return gust >= GUSTY ? holdUnits(`gusts to ${formatWind(gust, units)}`) : ''
+  }
+  // Never "more": nothing has started yet where this is said.
+  if (o) return rangeText(o, b.kind, units).replace(/^[A-Z]/, (c) => c.toLowerCase())
+  const least = b.kind === 'snow' ? 0.1 : 0.02
+  return (b.kind === 'snow' || b.kind === 'rain') && b.total >= least ? holdUnits(`about ${roundAmount(b.total, b.kind, units)}`) : ''
+}
+
 /**
  * { say, when, more }: "6 cm of snow", "11 PM Thu to 5 AM Fri", and anything else that matters,
  * like "Gusts to 40 mph". Labels, not sentences. `more` can be empty. When it's heaviest is

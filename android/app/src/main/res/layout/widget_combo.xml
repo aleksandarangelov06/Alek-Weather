@@ -1,95 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 4x4: any alert, right now, the next 12 hours and five days. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_sky_storm"
     android:clipToOutline="true"
-    android:clipToPadding="false"
-    android:padding="16dp">
+    android:paddingTop="8dp"
+    android:paddingBottom="16dp">
 
-    <include layout="@layout/widget_empty" />
+    <include
+        layout="@layout/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:clipChildren="false">
 
-        <include layout="@layout/widget_place" android:layout_width="match_parent" android:layout_height="wrap_content" />
-
-        <!-- Under the place line, clear of the refresh button in the corner. -->
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/alert"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="16dp"
             android:layout_marginBottom="6dp"
-            android:background="@drawable/alert_bright"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="8dp">
+            android:visibility="gone">
 
             <ImageView
-                android:id="@+id/alert_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_widget_alert" />
+                android:id="@+id/alert_fill"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_alert_bar"
+                android:importantForAccessibility="no" />
 
             <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="6dp"
+                android:paddingEnd="14dp">
+
+                <ImageView
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:src="@drawable/widget_alert_badge"
+                    android:importantForAccessibility="no" />
 
                 <TextView
-                    android:id="@+id/alert_title"
                     style="@style/WidgetText.Medium"
-                    android:textSize="12.5sp"
-                    android:text="Severe Thunderstorm Warning" />
+                    android:id="@+id/alert_name"
+                    android:layout_width="0dp"
+                    android:textSize="13sp"
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1" />
 
                 <TextView
-                    android:id="@+id/alert_until"
                     style="@style/WidgetText"
-                    android:layout_marginTop="2dp"
-                    android:textSize="11.5sp"
-                    android:text="Until 6:15 PM · Tap to read it" />
+                    android:id="@+id/alert_until"
+                    android:textSize="12sp"
+                    android:layout_marginStart="8dp" />
             </LinearLayout>
-        </LinearLayout>
+        </FrameLayout>
 
-        <include layout="@layout/widget_hero" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
-
-        <FrameLayout
+        <include
+            layout="@layout/widget_hero"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:minHeight="8dp" />
+            android:layout_height="wrap_content" />
 
-        <LinearLayout
-            android:id="@+id/hours"
+        <include
+            layout="@layout/widget_hours"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-
-        <FrameLayout
-            android:id="@+id/divider"
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="6dp"
-            android:background="#29ffffff" />
+            android:layout_marginTop="10dp" />
 
         <LinearLayout
             android:id="@+id/days"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:layout_height="0dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="16dp"
+            android:layout_weight="1"
+            android:orientation="horizontal" />
     </LinearLayout>
-
-    <include layout="@layout/widget_refresh" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="top|end" android:layout_marginTop="-14dp" android:layout_marginEnd="-14dp" />
 </FrameLayout>

@@ -1,5 +1,7 @@
 import L from 'leaflet'
 import { waitForTileHost, noteTileFailure, noteTileSuccess, tileWait } from './tileTrip'
+import { windowReach } from './windowReach'
+import { fade, tilesInView, zoomLevels } from './zoomLevels'
 import { T, MIN_DBZ, RV_MIN, RV_RAMP, idxToDbz, decodePixels, gaussian, renderField, sourcesWithFallback } from './hrrrCore'
 
 export { colorDbz } from './hrrrCore'
@@ -272,40 +274,12 @@ export function setLayerOpacity() {
   else L.DomUtil.setOpacity(this._container, this.options.opacity)
 }
 
-const FADE_MS = 320
-const FADE_EASE = 'cubic-bezier(0.2, 0, 0.2, 1)'
-
-function fade(el, from, to) {
-  if (!el?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
-  el.animate([{ opacity: from }, { opacity: to }], { duration: FADE_MS, easing: FADE_EASE })
-  return true
-}
-
-// Eases a whole radar layer from one opacity to another. Its real opacity is already set, so
-// nothing is left to undo when this ends or is cut short.
-export const fadeLayer = (layer, from, to) => fade(layer?.getContainer?.(), from, to)
-
-// Tiles arriving on a radar layer that is on screen (after a pan or a zoom) fade in. Leaflet
-// drops the last zoom's tiles as soon as the new ones cover them, which would show bare map
-// through the fade, so that waits until it's over. A hidden layer's tiles don't fade: playback
-// loads its frames that way, and shows each one whole.
-export const tileFade = (Base) => ({
-  _tileReady(coords, err, tile) {
-    if (!err && this._map && this.options.opacity > 0 && fade(tile, 0, 1)) {
-      this._fadeEnd = performance.now() + FADE_MS
-      clearTimeout(this._fadeTimer)
-      this._fadeTimer = setTimeout(() => { this._fadeEnd = 0; this._pruneTiles() }, FADE_MS)
-    }
-    return Base.prototype._tileReady.call(this, coords, err, tile)
-  },
-  _pruneTiles() {
-    if (performance.now() < (this._fadeEnd ?? 0)) return
-    Base.prototype._pruneTiles.call(this)
-  },
-})
+// Eases a whole radar layer in, its real opacity already set.
+export const fadeLayerIn = (layer) => fade(layer?.getContainer?.(), 0, 1)
 
 export const HrrrLayer = L.GridLayer.extend({
-  ...tileFade(L.GridLayer),
+  ...zoomLevels(L.GridLayer),
+  ...windowReach,
 
   _updateOpacity: setLayerOpacity,
 
@@ -334,8 +308,7 @@ export const HrrrLayer = L.GridLayer.extend({
     const size = this.getTileSize()
     tile.width = size.x
     tile.height = size.y
-    // Everything the tile's ramp indices depend on (see "Finished tiles, kept").
-    const key = `${this.options.run}|${this._url}|${coords.z}/${coords.x}/${coords.y}|${tile.width}|${this.options.blurKm}`
+    const key = this._tileKey(coords, tile.width)
     const rec = heldGet(key)
     if (rec !== undefined) {
       paint(tile, rec)
@@ -365,11 +338,40 @@ export const HrrrLayer = L.GridLayer.extend({
     }, RETRY_MS[attempt] ?? TILE_RETRY_TAIL_MS)
   },
 
+  // Draws the tiles of the next two wider levels into memory, for zooming out: what _widen in
+  // zoomLevels.js asks for, twice the map across and then twice that.
+  warmWider() {
+    if (!this._map || this._wide || !(this._tileZoom > 2)) return
+    this._warmLevel(this._tileZoom - 1, 2)
+    if (this._tileZoom > 3) this._warmLevel(this._tileZoom - 2, 4)
+  },
+
+  _warmLevel(z, times) {
+    const { x: width, y: height } = this.getTileSize()
+    const n = 2 ** z
+    this._warming ??= new Set()
+    for (const { x, y } of tilesInView(this, z, times)) {
+      const coords = { x: ((x % n) + n) % n, y, z }
+      const key = this._tileKey(coords, width)
+      if (held.has(key) || this._warming.has(key)) continue
+      this._warming.add(key)
+      // Stands in for a tile: drawn, but on no canvas.
+      const tile = { ahead: true, isConnected: true, width, height }
+      this._load(tile, coords, key).catch(() => { /* drawn when it's wanted */ })
+        .finally(() => this._warming.delete(key))
+    }
+  },
+
+  // Everything a tile's ramp indices depend on (see "Finished tiles, kept").
+  _tileKey({ x, y, z }, width) {
+    return `${this.options.run}|${this._url}|${z}/${x}/${y}|${width}|${this.options.blurKm}`
+  },
+
   async _load(tile, coords, key) {
     const rec = await storedTile(key)
     if (rec !== undefined) {
       heldSet(key, rec)
-      if (tile.isConnected) paint(tile, rec)
+      if (tile.isConnected && !tile.ahead) paint(tile, rec)
       return
     }
     await this._draw(tile, coords, key)
@@ -401,10 +403,11 @@ export const HrrrLayer = L.GridLayer.extend({
       // that loaded last time can fail this time, while the server is standing
       // down), and painting it would wipe radar off the map: the hole would
       // grow with every retry instead of closing. Only a full drawing replaces.
-      if (complete || !tile._hrrrPainted) {
+      if (!tile.ahead && (complete || !tile._hrrrPainted)) {
         paint(tile, rec)
         tile._hrrrPainted = true
       }
+      if (!complete && tile.ahead) return
       if (!complete) { this._retry(tile, coords, key, attempt); return }
       heldSet(key, rec)
       // Only with a real run time, which is what clears it out later.

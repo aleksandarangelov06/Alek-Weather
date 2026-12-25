@@ -1,23 +1,29 @@
 import { memo, useState, useRef, useEffect } from 'react'
-import { Droplets, Eye, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, Navigation2, CloudRain, CloudLightning, CloudSnow, History, SunMoon, Wind } from 'lucide-react'
+import { Droplets, Eye, Footprints, Gauge, Moon, Sun, Sunrise, Sunset, Leaf, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp, Navigation2, Shirt, CloudRain, CloudLightning, CloudSnow, History, SunMoon, Wind } from 'lucide-react'
 import { ClimateView } from './ClimateView'
 import { useClimateGlance } from '../utils/climate'
 import { DEFAULT_TILE_ORDER } from '../utils/detailTiles'
 import { WindTurbine } from './WindTurbine'
-import { getWindDirection, getUVLabel, formatTime, formatHour, toTemp, sunColor, SUN_ORANGE, MOON_TINT } from '../utils/weatherCodes'
+import { hourlyAsNow, getWindDirection, getUVLabel, formatTime, formatHour, toTemp, sunColor, SUN_ORANGE, MOON_TINT } from '../utils/weatherCodes'
 import {
   detailSeverity, dewPointF, getAQIInfo, getAQINote, getHumidityInfo, getHumidityNote, getPrecipInfo, getPressureInfo, getPressureTrend, pressureHours, pressureNow,
   getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote, SEVERITY,
 } from '../utils/conditions'
 import { detailColor } from '../utils/colorCoding'
-import { formatPrecip, formatPressure, formatUnitDelta, formatVisibility, formatWind, unitSuffix, unitText } from '../utils/units'
+import { formatPrecip, formatPressure, formatUnitDelta, formatVisibility, formatWind, unitSuffix, unitText, visibilityNow } from '../utils/units'
 import { leaveCover, useCoverHistory } from '../utils/detailCover'
 import { DetailCover } from './DetailCover'
 import { HourChart, LevelWeek } from './ChipCharts'
+import { ChipDetails } from './startupParts'
+import { ActivitiesPage } from './ActivitiesPage'
+import { activityWindow, rateActivities, scoreColor, scoreLabel } from '../utils/todayOutlook'
+import { PieceIcon } from './ClothingPieces'
+import { buildBriefing, outfitPieces, outfitWords, placeNow, OUTFIT_SHORT, PIECE_LABELS } from '../utils/briefing'
 import { preloadStormCenter } from './stormCenterChunk'
 import { aqiDriver, pollutantReadings } from '../utils/airQuality'
 import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormLevel, stormNote, stormPeak } from '../utils/stormRisk'
 import { smoothPath, useMeasure } from './web/chartUtils'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../utils/sunTimes'
 import { getMoonInfo } from '../utils/moon'
 import { DetailedMoon } from './DetailedMoon'
@@ -181,22 +187,31 @@ export function SunDial({ progress, sunFill }) {
   )
 }
 
+// A tablet held upright, whose one column is the width of the screen.
+const THREE_TILES_MQ = '(min-width: 740px) and (max-width: 899.98px)'
+
 // One reading in the Details list, a pill: its name, then the value with a short note after it.
 // `tint` is its level's color, the same one its opened page uses, or nothing for plain text
-// (see detailColor). `severity`, 1 to 3, fills the tile, so what's wrong shows at a glance.
-function DetailRow({ label, value, note, tint, Icon, severity = 0, onClick }) {
+// (see detailColor). The note is left out where there's no room for it. `span` is how many
+// columns it takes. `severity`, 1 to 3, fills the tile, so what's wrong shows at a glance.
+function DetailRow({ label, value, note, tint, Icon, pieces, spoken, span = 1, severity = 0, onClick }) {
   return (
     <button
       type="button"
       className={`detail-row${severity ? ` detail-row--${SEVERITY[severity]}` : ''}`}
+      style={span > 1 ? { gridColumn: `span ${span}` } : undefined}
       onClick={onClick}
       aria-haspopup="dialog"
+      aria-label={spoken && `${label}: ${spoken}`}
     >
       <span className="detail-row-text">
         <span className="detail-row-label">{label}</span>
         <span className="detail-row-value" style={tint ? { color: tint } : undefined}>
-          {Icon && <Icon size={17} className="detail-row-icon" aria-hidden="true" />}
-          {value}
+          <span className="detail-row-main">
+            {Icon && <Icon size={17} className="detail-row-icon" aria-hidden="true" />}
+            {pieces && <span className="detail-row-pieces">{pieces.map(id => <PieceIcon key={id} id={id} size={19} />)}</span>}
+            {value}
+          </span>
           {note != null && note !== '' && <span className="detail-row-note"> {note}</span>}
         </span>
       </span>
@@ -213,8 +228,9 @@ const STORM_ROW_LABEL = {
 const COVER_OUT_MS = 400
 
 // `colorCoding` is false, 'alerts' (color only what's worth a look) or 'all'; the opened pages
-// use color with either. `order` is the tiles' order, set in Settings > Detail tiles (see utils/detailTiles).
-export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude, current, daily, hourly, timezone, unit, units, airQuality, colorCoding = 'alerts', order = DEFAULT_TILE_ORDER, onStormCenter = null }) {
+// have a switch of their own, `pageColors`. `order` is the tiles' order, set in Settings > Detail tiles (see utils/detailTiles).
+export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude, current, liveCode = null, daily, hourly, timezone, unit, units, airQuality, colorCoding = 'alerts', pageColors = true, order = DEFAULT_TILE_ORDER, onStormCenter = null }) {
+  const columns = useMediaQuery(THREE_TILES_MQ) ? 3 : 2
   const [expanded, setExpanded] = useState(null)
   const [closing, setClosing] = useState(false)
   // The day picked in the Storms view's week, to show its hours.
@@ -320,10 +336,10 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   // UV > 7 is "Very High"/"Extreme" — swap the sun for a warning symbol.
   const uvHigh = uvCurrent > 7
 
-  const sunTint = (p) => colorCoding ? sunColor(p) : 'var(--text-primary)'
+  const sunTint = (p) => pageColors ? sunColor(p) : 'var(--text-primary)'
   const sunUp = sunProgress >= 0 && sunProgress <= 1
-  const moonTint = colorCoding ? MOON_TINT : 'var(--text-primary)'
-  const sunBase = colorCoding ? SUN_ORANGE : 'var(--text-primary)'
+  const moonTint = pageColors ? MOON_TINT : 'var(--text-primary)'
+  const sunBase = pageColors ? SUN_ORANGE : 'var(--text-primary)'
   // The Sun & Moon tile and its opened view follow the sky: the sun's colour by day (orange low, yellow
   // high), the moon's after sunset.
   const skyTint = sunUp ? sunTint(sunProgress) : moonTint
@@ -342,8 +358,8 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const more = (a, b) => a > b
   const less = (a, b) => a < b
   const gustPeak = extreme(hourly?.wind_gusts_10m, (a, b) => a > b)
-  // The chart colour follows colour coding like the rest of the card.
-  const ink = (c) => colorCoding ? c : 'var(--text-primary)'
+  // The chart colour follows the color coding of the pages.
+  const ink = (c) => pageColors ? c : 'var(--text-primary)'
 
   const sun = sunTimes(daily.sunrise[0], daily.sunset[0], latitude ?? 0)
   const nowMin = (() => {
@@ -414,7 +430,20 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const stormNextActive = stormAll.find(h => h.level.index > 0 && h.time.slice(0, 10) <= stormWeekEnd) ?? null
   const aqiPeakDay = aqiPeak ? weekDay(aqiPeak[0].slice(0, 10)) : null
 
+  // What to wear now, dressed for the weather outside rather than the hour's forecast.
+  const local = placeNow(timezone)
+  const wearHourly = hourlyAsNow(hourly, startIdx, liveCode)
+  const outfit = buildBriefing({ hourly: wearHourly, daily, todayStr: local.todayStr, nowHour: Number(local.hourStr), day: 'today' })?.outfit ?? null
+
+  // What's left of today, or tomorrow once it's nearly over.
+  const nowHour = Number(local.hourStr)
+  const goWin = activityWindow(wearHourly, { todayStr: local.todayStr, nowHour })
+    ?? activityWindow(wearHourly, { todayStr: local.todayStr, nowHour, tomorrow: true })
+  const ratings = rateActivities(wearHourly, goWin, airQuality?.hourly)
+
   const cardDefs = {
+    activities: ratings ? { icon: <Footprints size={19} />, label: 'Activities' } : null,
+    wear: outfit ? { icon: <Shirt size={19} />, label: 'Clothing' } : null,
     precip: {
       icon: <CloudRain size={19} />, label: 'Precipitation',
       value: `${Math.round(popNow)}%`,
@@ -448,7 +477,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     },
     visibility: {
       icon: <Eye size={19} />, label: 'Visibility',
-      value: `${unitText('visibility', current.visibility, units)} ${unitSuffix('visibility', units)}`,
+      value: `${visibilityNow(current, units)} ${unitSuffix('visibility', units)}`,
       sub: <span style={{ color: visInfo.color, fontWeight: 600 }}>{visInfo.label}</span>,
       color: visInfo.color,
     },
@@ -519,7 +548,22 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     return { tint: colorCoding === 'all' ? 'var(--cond-green)' : undefined }
   }
   const gustsLead = detailSeverity('wind', readings) > detailSeverity('wind', { windMph })
+  // When the tiles don't fill their rows, clothing takes up what's left, or else the last one does.
+  const shownTiles = order.filter(key => cardDefs[key] != null && (key !== 'averages' || climate))
+  const leftOver = shownTiles.length % columns
+  const wideTile = leftOver === 0 ? null : shownTiles.includes('wear') ? 'wear' : shownTiles.at(-1)
+  const wearing = outfit ? outfitPieces(outfit.item, outfit.accessory) : []
   const rowDefs = {
+    activities: ratings ? {
+      label: 'Activities', value: ratings.overall, note: `${scoreLabel(ratings.overall)}${goWin.tomorrow ? ' tomorrow' : ''}`,
+      tint: tint(scoreColor(ratings.overall)),
+    } : null,
+    wear: outfit ? {
+      label: 'Clothing', pieces: wearing,
+      // On a row of its own there's room to name them all.
+      ...(wideTile === 'wear' ? { value: outfitWords(outfit.item, outfit.accessory) } : { note: OUTFIT_SHORT[outfit.item][0] }),
+      spoken: wearing.map(id => PIECE_LABELS[id]).join(', '),
+    } : null,
     precip: {
       label: 'Precipitation', value: `${Math.round(popNow)}%`, note: popInfo.label,
       tint: tint(popInfo.color),
@@ -545,7 +589,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
       ...level('pressure'),
     },
     visibility: {
-      label: 'Visibility', value: `${unitText('visibility', current.visibility, units)?.replace(/\.0$/, '') ?? '-'} ${unitSuffix('visibility', units)}`,
+      label: 'Visibility', value: `${visibilityNow(current, units)?.replace(/\.0$/, '') ?? '-'} ${unitSuffix('visibility', units)}`,
       note: visInfo.label,
       ...level('visibility'),
     },
@@ -568,7 +612,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     } : null,
     // Left out until there is a figure to show.
     averages: climate ? {
-      label: 'Compared to normal', value: climate.diff === 0 ? 'Average' : climate.value,
+      label: 'Versus normal', value: climate.diff === 0 ? 'Average' : climate.value,
       note: climate.diff === 0 ? null : climate.diff > 0 ? 'warmer' : 'cooler',
       tint: tint(climate.diff > 0 ? 'var(--warm)' : climate.diff < 0 ? 'var(--cond-info)' : 'var(--cond-green)'),
     } : null,
@@ -752,7 +796,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
       case 'visibility':
         return (
           <>
-            <Lead text={`${formatVisibility(current.visibility, units)} right now.`} note={getVisibilityNote(visMi)} />
+            <Lead text={`${visibilityNow(current, units) ?? '-'} ${unitSuffix('visibility', units)} right now.`} note={getVisibilityNote(visMi)} />
             <HourChart
               title={`Visibility (${unitSuffix('visibility', units)})`} max={10 * METERS_PER_MILE}
               format={v => formatVisibility(v, units)} short={v => unitText('visibility', v, units)}
@@ -773,7 +817,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
                 note={sunNote}
               />
               <div className="sun-dial-wrap" style={{ color: skyTint }}>
-                <SunPath dateIso={daily.sunrise[0]} latitude={latitude} rise={sun.rise} set={sun.set} now={nowMin} mono={!colorCoding} />
+                <SunPath dateIso={daily.sunrise[0]} latitude={latitude} rise={sun.rise} set={sun.set} now={nowMin} mono={!pageColors} />
               </div>
               <div className="sun-cover-times">
                 <span className="sun-cover-time"><Sunrise size={14} style={{ color: skyTint }} aria-hidden="true" />{sunrise}</span>
@@ -892,6 +936,17 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
           </>
         ) : null
 
+      case 'wear':
+        return (
+          <ChipDetails
+            snap={{ kind: 'wear', live: true, hourly: wearHourly, daily, fromHour: Number(local.hourStr), nowIso: local.nowIso }}
+            unit={unit} units={units} mono={!pageColors}
+          />
+        )
+
+      case 'activities':
+        return <ActivitiesPage hourly={wearHourly} aqHourly={airQuality?.hourly} todayStr={local.todayStr} nowHour={nowHour} mono={!pageColors} />
+
       case 'averages':
         return (
           <ClimateView
@@ -902,7 +957,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
             hourly={hourly}
             unit={unit}
             units={units}
-            colorCoding={colorCoding}
+            colorCoding={pageColors}
           />
         )
 
@@ -916,17 +971,15 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   return (
     <div ref={cardRef} className={`card card--details${colorCoding ? '' : ' card--details--mono'}`}>
       <div className="section-label">Details</div>
-      <div className="details-list">
-        {order
-          .filter(key => cardDefs[key] != null && rowDefs[key] != null)
-          .map(key => (
+      <div className="details-list" style={{ '--detail-cols': columns }}>
+        {shownTiles.map(key => (
             <DetailRow
               key={key}
               {...rowDefs[key]}
+              span={key === wideTile ? columns - leftOver + 1 : 1}
               onClick={() => openDetail(key)}
             />
-          ))
-        }
+        ))}
       </div>
 
       {expanded && (

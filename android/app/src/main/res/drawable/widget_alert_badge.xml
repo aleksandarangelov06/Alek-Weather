@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sign beside an alert's name. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp" android:height="26dp" android:viewportWidth="26" android:viewportHeight="26">
+    <path android:fillColor="#ff6b6b" android:pathData="M13,0a13,13 0 1,0 0.01,0Z" />
+    <group android:scaleX="0.625" android:scaleY="0.625" android:translateX="5.5" android:translateY="5">
+        <path android:strokeColor="#2a0508" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M10.3,3.9L1.8,18a2,2 0 0,0 1.7,3h17a2,2 0 0,0 1.7,-3L13.7,3.9a2,2 0 0,0 -3.4,0ZM12,9v4M12,17h0.01" />
+    </group>
+</vector>

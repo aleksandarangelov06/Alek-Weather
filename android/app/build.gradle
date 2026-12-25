@@ -14,13 +14,16 @@ android {
     namespace 'com.alekweather.app'
     compileSdk 35
 
+    // The forecast itself, the same for the phone and the watch.
+    sourceSets.main.java.srcDir rootProject.file('shared/src/main/java')
+
     defaultConfig {
         applicationId "com.alekweather.app"
         minSdk 26
         targetSdk 35
         // Keep versionName in step with ANDROID_VERSION in src/utils/version.js.
-        versionCode 33
-        versionName "3.3"
+        versionCode 34
+        versionName "3.4"
 
         resourceConfigurations += ['en']
     }

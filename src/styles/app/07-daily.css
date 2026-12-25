@@ -1,10 +1,10 @@
 /* The daily forecast. Part of App.css; the parts load in order. */
 
-/* ── Daily forecast: every day on one temperature scale, a few at a time. On a tablet each
-      has a container; on a phone they stand open (.daily-days--phone, below) ── */
+/* ── Daily forecast: every day on one temperature scale, a few at a time, each in
+      a container. This is the tablet's; a phone lists the days (.daily-list, below) ── */
 .daily-days {
   /* Set by DailyForecast.jsx: how many days fit side by side. */
-  --shown: 3;
+  --shown: 5;
   display: flex;
   /* Half a gap, so the outer days line up with the cards below. */
   margin-inline: -2px;
@@ -54,7 +54,7 @@
   height: 18px;
   font-family: var(--font-display);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 18px;
   white-space: nowrap;
   color: var(--text-primary);
@@ -64,7 +64,7 @@
 .daily-date {
   margin-left: 4px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
@@ -103,7 +103,7 @@
   color: color-mix(in srgb, var(--text-primary) 85%, transparent);
 }
 
-/* How much falls. Its line is kept on a dry day, so the bars line up. */
+/* The chance of rain or snow. Its line is kept on a dry day, so the bars line up. */
 .daily-precip-badge {
   display: flex;
   align-items: center;
@@ -111,7 +111,7 @@
   height: 16px;
   margin-top: 2px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 16px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -129,11 +129,11 @@
 }
 .daily-hi {
   margin-top: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
 }
 .daily-lo {
-  font-weight: 500;
+  font-weight: 400;
   color: color-mix(in srgb, var(--text-primary) 75%, transparent);
 }
 
@@ -183,21 +183,90 @@
   box-shadow: 0 1px 3px rgb(10 16 32 / 0.4);
 }
 
-/* ── Phones: no containers, and fewer days at a time, so each one gets more room ── */
-.daily-days--phone .daily-col {
-  padding: 8px 0;
+/* ── Phones: the week as a list, a row a day, with no containers ── */
+.daily-row {
+  display: grid;
+  /* --wet: how many characters the longest rain entry has. */
+  grid-template-columns: max(52px, calc(var(--wet, 0) * 1ch + 15px)) 40px 38px minmax(0, 1fr) 34px;
+  align-items: center;
+  column-gap: 6px;
+  width: 100%;
+  height: 50px;
+  margin: 0;
+  padding: 0;
+  border: none;
   background: none;
-  clip-path: none;
+  font: inherit;
+  /* The day column counts in this size's digits: the rain's under the day. */
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  text-align: start;
+  text-shadow: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.daily-days--phone .daily-col:focus-visible { outline-offset: -2px; }
-.daily-days--phone .daily-day { height: 20px; font-size: 16px; line-height: 20px; }
-.daily-days--phone .daily-date { font-size: 14px; }
-.daily-days--phone .daily-icon { font-size: min(80px, 20vw); }
-.daily-days--phone .daily-event { margin-top: 6px; font-size: 13px; }
-.daily-days--phone .daily-precip-badge { margin-top: 3px; font-size: 13px; }
-.daily-days--phone .daily-track { --pill: 18px; height: 160px; }
-.daily-days--phone .daily-hi { margin-top: 16px; font-size: 22px; line-height: 26px; }
-.daily-days--phone .daily-lo { font-size: 18px; line-height: 24px; }
+.daily-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.daily-row .daily-day { height: 20px; font-size: 16px; line-height: 20px; }
+.daily-row .daily-date { margin-left: 3px; font-size: 13px; }
+.daily-row .daily-icon { margin-top: 0; font-size: 40px; }
+.daily-row .daily-precip-badge { height: 14px; margin-top: 0; font-size: 11px; line-height: 14px; }
+.daily-row :is(.daily-lo, .daily-hi) { margin-top: 0; font-size: 17px; line-height: 24px; text-align: end; }
+
+/* The whole scale, coldest to warmest of the days listed. */
+.daily-bar {
+  --bar: 8px;
+  position: relative;
+  height: var(--bar);
+  margin-left: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+/* --at: where the low sits, 0 (the left end) to 1. --len: low to high, same scale. */
+.daily-bar-span {
+  position: absolute;
+  inset-block: 0;
+  left: min(100% * var(--at), 100% - var(--bar));
+  width: max(var(--bar), 100% * var(--len));
+  /* The scale changes when the later days open. */
+  transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1), width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.daily-bar .daily-glow { left: auto; width: max(var(--bar), 100% * var(--part)); height: auto; }
+.daily-bar .daily-glow--cold { left: 0; right: auto; }
+/* The temperature now, --now: 0 at the low to 1 at the high. */
+.daily-bar-now {
+  position: absolute;
+  top: 50%;
+  left: calc(100% * var(--now));
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgb(10 16 32 / 0.55);
+  translate: -50% -50%;
+}
+.daily-more {
+  display: block;
+  min-height: 44px;
+  margin: 2px auto 0;
+  padding: 0 16px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-shadow: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.daily-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .daily-bar-span { transition: none; }
+}
 
 .daily-dots {
   display: flex;

@@ -1,9 +1,11 @@
 package com.alekweather.wear
 
 import android.content.Context
+import com.alekweather.app.ForecastSource
+import com.alekweather.app.SettledForecast
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Locale
+import java.time.LocalDateTime
 import kotlin.math.roundToInt
 import org.json.JSONObject
 
@@ -19,24 +21,23 @@ data class WearWeather(
     val lowF: Double,
     val hours: List<Hour>,
     val fetchedAt: Long,
+    /** Settings > Sources on the phone, when this was made. */
+    val source: String = ForecastSource.AUTO,
+    /** The phone sent it, so it is what the widgets show. */
+    val fromPhone: Boolean = false,
+    /** The phone's app itself had it on screen, radar included. */
+    val fromApp: Boolean = false,
 ) {
     val label: String get() = Conditions.label(code)
 }
 
 /**
- * The watch's own forecast for the place the phone sent: Open-Meteo, with the nearest
- * station's temperature over the current one in the US. The phone's radar and condition
- * checks don't run here, so the watch can disagree with the app about the sky or rain
- * right now. It's a glance, and says when it was fetched.
+ * The watch's own forecast for the place the phone sent, for when the phone hasn't sent a
+ * reading lately. Made by the phone's rules, from the same source (SettledForecast.kt); only
+ * the radar is missing.
  */
 object Forecast {
-    private const val URL_BASE = "https://api.open-meteo.com/v1/forecast"
-
-    private const val POINTS_URL = "https://api.weather.gov/points"
-
-    /** Under this chance a wet hour shows as cloud; see DRY_POP in weatherCodes.js. */
-    private const val DRY_POP = 15
-    private const val OVERCAST = 3
+    private const val RADAR_HOLDS_MS = 10 * 60 * 1000L
 
     /** How many hours after the current one the tile shows. */
     const val HOURS_AHEAD = 4
@@ -45,42 +46,33 @@ object Forecast {
     fun refresh(context: Context): Boolean {
         val store = WearStore(context)
         val place = store.place ?: return false
-        val body = try {
-            httpGet(url(place.latitude, place.longitude))
+        val startedAt = System.currentTimeMillis()
+        val nws = { url: String -> httpGet(url, NWS_TIMEOUT_MS) }
+        val alerts = try {
+            SettledForecast.nwsAlerts(place.latitude, place.longitude, nws)
         } catch (e: Exception) {
-            return false
+            null
         }
         val data = try {
-            JSONObject(body)
+            SettledForecast.fetch(place.latitude, place.longitude, place.source, alerts, grid = false, openMeteo = { httpGet(it) }, nws = nws)
         } catch (e: Exception) {
             return false
         }
+        val now = System.currentTimeMillis()
         val weather = try {
-            parse(data, System.currentTimeMillis())
+            parse(data, now)
         } catch (e: Exception) {
             null
         } ?: return false
-        val measured = measuredTemp(place.latitude, place.longitude, data.optDouble("elevation"))
-        store.weather = if (measured != null) weather.copy(tempF = measured) else weather
+        // The phone's settings changed, or its reading came, while this was out.
+        val held = store.weather
+        if (store.place?.let { it.latitude == place.latitude && it.longitude == place.longitude && it.source == place.source } != true) return false
+        if (held != null && held.source == place.source && held.fetchedAt >= startedAt) return true
+        // What the app's radar saw a few minutes ago still holds.
+        val seen = held?.takeIf { it.fromApp && it.source == place.source && now - it.fetchedAt < RADAR_HOLDS_MS }
+        store.weather = weather.copy(code = seen?.code ?: weather.code, source = place.source)
         return true
     }
-
-    /** The nearest station's temperature; null outside the US or when the NWS doesn't answer. */
-    private fun measuredTemp(lat: Double, lon: Double, elevation: Double): Double? = try {
-        val get = { url: String -> httpGet(url, NWS_TIMEOUT_MS) }
-        val point = "%.4f,%.4f".format(Locale.US, lat, lon)
-        val stations = JSONObject(get("$POINTS_URL/$point")).optJSONObject("properties")?.optString("observationStations")
-        if (stations.isNullOrEmpty()) null else StationReading.near(stations, lat, lon, elevation, get)?.tempF
-    } catch (e: Exception) {
-        null
-    }
-
-    private fun url(lat: Double, lon: Double): String =
-        "$URL_BASE?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,weather_code,is_day" +
-            "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
-            "&daily=temperature_2m_max,temperature_2m_min" +
-            "&temperature_unit=fahrenheit&timezone=auto&forecast_days=2&forecast_hours=${HOURS_AHEAD + 1}"
 
     fun parse(data: JSONObject, fetchedAt: Long): WearWeather? {
         val current = data.optJSONObject("current") ?: return null
@@ -98,16 +90,17 @@ object Forecast {
             val codes = hourly.optJSONArray("weather_code")
             val days = hourly.optJSONArray("is_day")
             val pops = hourly.optJSONArray("precipitation_probability")
-            // forecast_hours starts at the current hour; the tile shows the ones after it.
-            for (i in 1 until times.length()) {
+            // The tile shows the hours after this one.
+            val thisHour = LocalDateTime.now(SettledForecast.zoneOf(data)).toString().take(13)
+            for (i in 0 until times.length()) {
+                if (hours.size == HOURS_AHEAD) break
+                if (times.optString(i).take(13) <= thisHour) continue
                 val h = times.optString(i).substring(11, 13).toIntOrNull() ?: continue
                 val t = temps?.optDouble(i) ?: Double.NaN
                 if (t.isNaN()) continue
                 val pop = if (pops == null || pops.isNull(i)) null else pops.optInt(i)
                 val code = codes?.optInt(i, -1) ?: -1
-                // Codes from 51 up are rain, snow and storms.
-                val shown = if (code >= 51 && pop != null && pop < DRY_POP) OVERCAST else code
-                hours.add(Hour(h, t, shown, (days?.optInt(i, 1) ?: 1) == 1, pop))
+                hours.add(Hour(h, t, code, (days?.optInt(i, 1) ?: 1) == 1, pop))
             }
         }
         return WearWeather(
@@ -116,7 +109,7 @@ object Forecast {
             current.optInt("is_day", 1) == 1,
             high,
             low,
-            hours.take(HOURS_AHEAD),
+            hours,
             fetchedAt,
         )
     }

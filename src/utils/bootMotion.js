@@ -4,6 +4,8 @@
 import { freezeIcon, viewBoxWithPad } from './bootWeather'
 
 const SAMPLES = 100 // a step per percent, so keyframes fall right on them
+const BUSY_FRAMES = 8 // more keyframes than this is quick moments in a long loop (the lightning)
+const BUSY_STEP_MS = 34
 const DRAWN = 'path, circle, ellipse, rect, line, polyline, polygon, image, use'
 
 const round = (n) => Math.round(n * 1e4) / 1e4
@@ -23,12 +25,13 @@ function sample(animation) {
   const period = duration * (direction.startsWith('alternate') ? 2 : 1)
   // The start of a loop past zero: before that, one with a head start (a negative delay) is off.
   const start = delay + Math.max(0, Math.ceil(-delay / period)) * period
+  const steps = frames.length > BUSY_FRAMES ? Math.max(SAMPLES, Math.round(period / BUSY_STEP_MS)) : SAMPLES
   const css = getComputedStyle(el)
   const transform = []
   const opacity = []
-  for (let i = 0; i <= SAMPLES; i++) {
+  for (let i = 0; i <= steps; i++) {
     // The last is the end of this loop, not the start of the next.
-    animation.currentTime = start + (i < SAMPLES ? (period * i) / SAMPLES : period - 0.01)
+    animation.currentTime = start + (i < steps ? (period * i) / steps : period - 0.01)
     if (moves) transform.push(...flat(new DOMMatrix(css.transform)))
     if (fades) opacity.push(round(Number(css.opacity)))
   }
@@ -117,7 +120,9 @@ export async function captureMotion(svg, px) {
   animations.forEach((a) => a.pause())
   const tracks = []
   for (const a of animations) {
-    tracks.push(sample(a))
+    const track = sample(a)
+    // The cloud's dip under the lightning is a `translate`, which the launch screen leaves out.
+    if (track.transform || track.opacity) tracks.push(track)
     await breathe()
   }
   animations.forEach((a) => a.cancel())

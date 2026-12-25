@@ -1,101 +1,142 @@
-// Draws the logo, once, and writes every file that shows it: the SVGs in public/, and
-// the Android and Wear launcher foregrounds. Then run `npm run generate-pwa-assets` and
-// `node scripts/launcher-icons.mjs` for the PNGs made from those.
-//
-// Two places redraw the same art by hand, because it moves there: the launch screen in
-// index.html (.boot-slide--logo) and BootArt.kt. Change them with this.
+// Draws the logo, once, from the same 3D parts as the app's partly cloudy icon (SunCloudGlyph
+// in weatherGlyphs.jsx), and writes every file that shows it: the pictures in public/, the
+// Android and Wear launcher icons, and the Android launch screen's logo.
+//     node scripts/logo.mjs
+// index.html holds the parts themselves (.boot-slide--logo), as they move there; this
+// script writes that slide too, between its two comments.
 import fs from 'node:fs'
 import sharp from 'sharp'
 
-// The art's own units. Its middle is at 250,232; the cloud covers the sun's lower right.
-const RAYS = [0, 45, 90, 135, 180, 225, 270, 315]
-  .map(d => `<rect x="-11" y="-152" width="22" height="48" rx="11" transform="rotate(${d})"/>`).join('')
-const CLOUD_AT = 'translate(115 135.5) scale(10.5)'
-// The cloud is the same day and night. The moon sits higher than the sun, clear of it.
-const MOON_AT = 'translate(190 170) scale(1.09)'
-const SUN_AT = 'translate(204 200) scale(0.911)'
-const CLOUD_BODY = 'M27.29 9.56c-3.557-3.467-9.248-3.407-12.715.15a9 9 0 0 0-2.02 3.208.268.268 0 0 1-.399.129 6 6 0 0 0-.988-.532A6.47 6.47 0 0 0 2 18.397c0 1.523.531 2.926 1.413 4.038A6.5 6.5 0 0 0 8.593 25h12.715a8.39 8.39 0 0 0 6.844-3.527c2.725-3.567 2.435-8.697-.862-11.914'
-// Microsoft's Fluent Emoji cloud (the fluentui-emoji package), inlined as vector paths so
-// every platform shows this one and not its own emoji.
-const CLOUD = `<path fill="url(#cloud-a)" d="M12.26 17.644a4.04 4.04 0 1 0 0-8.08 4.04 4.04 0 0 0 0 8.08"/><path fill="url(#cloud-b)" d="M12.26 17.644a4.04 4.04 0 1 0 0-8.08 4.04 4.04 0 0 0 0 8.08"/><g filter="url(#cloud-h)"><path fill="#d5d4da" d="M27.29 9.56c-3.557-3.467-9.248-3.407-12.715.15a9 9 0 0 0-2.02 3.208.268.268 0 0 1-.399.129 6 6 0 0 0-.988-.532A6.47 6.47 0 0 0 2 18.397c0 1.523.531 2.926 1.413 4.038A6.5 6.5 0 0 0 8.593 25h12.715a8.39 8.39 0 0 0 6.844-3.527c2.725-3.567 2.435-8.697-.862-11.914"/><path fill="url(#cloud-g)" d="M27.29 9.56c-3.557-3.467-9.248-3.407-12.715.15a9 9 0 0 0-2.02 3.208.268.268 0 0 1-.399.129 6 6 0 0 0-.988-.532A6.47 6.47 0 0 0 2 18.397c0 1.523.531 2.926 1.413 4.038A6.5 6.5 0 0 0 8.593 25h12.715a8.39 8.39 0 0 0 6.844-3.527c2.725-3.567 2.435-8.697-.862-11.914"/></g><path fill="url(#cloud-c)" d="M27.29 9.56c-3.557-3.467-9.248-3.407-12.715.15a9 9 0 0 0-2.02 3.208.268.268 0 0 1-.399.129 6 6 0 0 0-.988-.532A6.47 6.47 0 0 0 2 18.397c0 1.523.531 2.926 1.413 4.038A6.5 6.5 0 0 0 8.593 25h12.715a8.39 8.39 0 0 0 6.844-3.527c2.725-3.567 2.435-8.697-.862-11.914"/><path fill="url(#cloud-d)" d="M27.29 9.56c-3.557-3.467-9.248-3.407-12.715.15a9 9 0 0 0-2.02 3.208.268.268 0 0 1-.399.129 6 6 0 0 0-.988-.532A6.47 6.47 0 0 0 2 18.397c0 1.523.531 2.926 1.413 4.038A6.5 6.5 0 0 0 8.593 25h12.715a8.39 8.39 0 0 0 6.844-3.527c2.725-3.567 2.435-8.697-.862-11.914"/><path fill="url(#cloud-e)" d="M27.29 9.56c-3.557-3.467-9.248-3.407-12.715.15a9 9 0 0 0-2.02 3.208.268.268 0 0 1-.399.129 6 6 0 0 0-.988-.532A6.47 6.47 0 0 0 2 18.397c0 1.523.531 2.926 1.413 4.038A6.5 6.5 0 0 0 8.593 25h12.715a8.39 8.39 0 0 0 6.844-3.527c2.725-3.567 2.435-8.697-.862-11.914"/><path fill="url(#cloud-f)" d="M27.29 9.56c-3.557-3.467-9.248-3.407-12.715.15a9 9 0 0 0-2.02 3.208.268.268 0 0 1-.399.129 6 6 0 0 0-.988-.532A6.47 6.47 0 0 0 2 18.397c0 1.523.531 2.926 1.413 4.038A6.5 6.5 0 0 0 8.593 25h12.715a8.39 8.39 0 0 0 6.844-3.527c2.725-3.567 2.435-8.697-.862-11.914"/><defs><radialGradient id="cloud-a" cx="0" cy="0" r="1" gradientTransform="rotate(187.537 7.257 5.601)scale(5.54446)" gradientUnits="userSpaceOnUse"><stop offset=".309" stop-color="#e8e8e9"/><stop offset="1" stop-color="#d2d2d2"/></radialGradient><radialGradient id="cloud-b" cx="0" cy="0" r="1" gradientTransform="rotate(218.758 8.678 4.4)scale(3.0099 2.75776)" gradientUnits="userSpaceOnUse"><stop stop-color="#cdcdce"/><stop offset="1" stop-color="#cdcdce" stop-opacity="0"/></radialGradient><radialGradient id="cloud-c" cx="0" cy="0" r="1" gradientTransform="rotate(136.5 10.583 11.787)scale(11.1541 11.965)" gradientUnits="userSpaceOnUse"><stop offset=".179" stop-color="#fcfbfe"/><stop offset="1" stop-color="#fcfbfe" stop-opacity="0"/></radialGradient><radialGradient id="cloud-d" cx="0" cy="0" r="1" gradientTransform="rotate(144.444 1.551 10.052)scale(6.84295 7.17037)" gradientUnits="userSpaceOnUse"><stop stop-color="#fcfbfe"/><stop offset="1" stop-color="#fcfbfe" stop-opacity="0"/></radialGradient><radialGradient id="cloud-e" cx="0" cy="0" r="1" gradientTransform="rotate(166.654 11.702 9.208)scale(23.8577 18.7887)" gradientUnits="userSpaceOnUse"><stop offset=".815" stop-color="#ceccd7" stop-opacity="0"/><stop offset="1" stop-color="#ceccd7"/></radialGradient><radialGradient id="cloud-f" cx="0" cy="0" r="1" gradientTransform="rotate(-46.79 32.892 6.486)scale(6.46347 8.91976)" gradientUnits="userSpaceOnUse"><stop stop-color="#d0c9ee"/><stop offset="1" stop-color="#d0c9ee" stop-opacity="0"/></radialGradient><linearGradient id="cloud-g" x1="18.86" x2="18.86" y1="24.032" y2="16.519" gradientUnits="userSpaceOnUse"><stop stop-color="#ded7fa"/><stop offset="1" stop-color="#ded7fa" stop-opacity="0"/></linearGradient><filter id="cloud-h" width="28" height="19" x="2" y="6" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feColorMatrix in="SourceAlpha" result="hardAlpha" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"/><feOffset dy="-1"/><feGaussianBlur stdDeviation="1"/><feComposite in2="hardAlpha" k2="-1" k3="1" operator="arithmetic"/><feColorMatrix values="0 0 0 0 0.815686 0 0 0 0 0.784314 0 0 0 0 0.956863 0 0 0 1 0"/><feBlend in2="shape" result="effect1_innerShadow_18_14985"/></filter></defs>`
-
-export const PLATES = {
+const PLATES = {
   sky: ['#1E6BB8', '#6BB8F0'],
   night: ['#0A1130', '#2B3A78'],
   dark: ['#15181F', '#15181F'],
 }
 
-const stops = (...s) => s.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('')
-
-/** The logo's defs and shapes, `scale`d about the middle of a `size` square. */
-export function art({ moon = false, glow = true, scale = 1, size = 512, edge = false }) {
-  const [x, y, r, ...ball] = moon
-    ? [0.35, 0.35, 0.65, [0, '#FFFFFF'], [0.5, '#D4E6FF'], [1, '#8ABAED']]
-    : [0.38, 0.38, 0.62, [0, '#FFF9C4'], [0.45, '#FFD600'], [1, '#F57C00']]
-  return `<defs>
-    <radialGradient id="ball" cx="${x}" cy="${y}" r="${r}">${stops(...ball)}</radialGradient>${glow ? `
-    <filter id="glow" x="-0.3" y="-0.3" width="1.6" height="1.6"><feGaussianBlur stdDeviation="${moon ? 12 : 10}" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` : ''}${moon ? `
-    <mask id="crescent" maskUnits="userSpaceOnUse" x="-160" y="-160" width="320" height="320"><rect x="-160" y="-160" width="320" height="320" fill="#fff"/><circle cx="46.9" cy="-41.2" r="76.9" fill="#000"/></mask>` : ''}
-  </defs>
-  <g transform="translate(${size / 2} ${size / 2}) scale(${scale}) translate(-250 -232)">
-    <g transform="${moon ? MOON_AT : SUN_AT}">
-      ${moon ? '' : `<g fill="#FFAB00">${RAYS}</g>`}
-      <g${glow ? ' filter="url(#glow)"' : ''}><circle r="90" fill="url(#ball)"${moon ? ' mask="url(#crescent)"' : ''}/></g>
-    </g>
-    <g transform="${CLOUD_AT}">${edge ? `<path class="cloud-edge" d="${CLOUD_BODY}" fill="none" stroke="#9AA3B2" stroke-width="1.4"/>` : ''}${CLOUD}</g>
-  </g>`
+const FILES = {
+  rays: 'icons/sun-rays', core: 'icons/sun-core', moon: 'icons/moon', puff: 'clouds/puff', cloud: 'clouds/cloud',
 }
+// The SVG renderer here can't read WebP.
+const PNG = {}
+for (const [name, file] of Object.entries(FILES)) {
+  PNG[name] = `data:image/png;base64,${(await sharp(`src/assets/${file}.webp`).png().toBuffer()).toString('base64')}`
+}
+
+// The art's own units are the icon's: a 32 square. SunCloudGlyph's boxes, x y width height.
+const SUN = [1.14, 3.26, 22, 22]
+const CLOUDS = { puff: [8.22, 14.6, 8.56, 8.56], cloud: [1.58, 11.52, 28.78, 18.78] }
+const MOON = [4, 1.8, 17, 17]
+// The middle of what shows, and its width. The moon reaches higher than the sun.
+const MIDDLE = { sun: [15.97, 17], moon: [15.97, 16.5] }
+const WIDE = 28.8
+
+const image = (name, [x, y, w, h], href = PNG[name]) =>
+  `<image href="${href}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`
+const light = (moon) => (moon ? image('moon', MOON) : image('rays', SUN) + image('core', SUN))
+const clouds = Object.entries(CLOUDS).map(([name, box]) => image(name, box)).join('')
+
+/** `body` in a `size` square, the art's width taking up `fill` of it. */
+function placed(body, { moon = false, fill, size, before = '' }) {
+  const scale = (size * fill) / WIDE
+  const [x, y] = MIDDLE[moon ? 'moon' : 'sun']
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">${before}
+    <g transform="translate(${size / 2} ${size / 2}) scale(${scale}) translate(${-x} ${-y})">${body}</g></svg>`
+}
+const plate = ([a, b]) =>
+  `<linearGradient id="sky" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><rect width="100%" height="100%" fill="url(#sky)"/>`
+
+// Drawn large, then shrunk: the renderer is rough at small sizes.
+const draw = async (body, { size, ...rest }) => {
+  const big = await sharp(Buffer.from(placed(body, { size: 1024, ...rest })), { unlimited: true }).png().toBuffer()
+  return sharp(big).resize(size, size, { kernel: 'lanczos3' })
+}
+const art = (o) => draw(light(o.moon) + clouds, o)
 
 // One flat color, for Android's themed icons, which take only the shape and paint it in
-// the wallpaper's color. A gap stands in for the shading between the sun and the cloud.
-export function mono({ moon = false, scale = 1, size = 512, color = '#fff' }) {
-  const cloud = `<path d="${CLOUD_BODY}"/><circle cx="12.26" cy="13.604" r="4.04"/>`
-  // Only the rays that clear the cloud, so none is left as a stub.
-  const rays = [0, 45, 270, 315]
-    .map(d => `<rect x="-12" y="-152" width="24" height="46" rx="12" transform="rotate(${d})"/>`).join('')
-  return `<defs>
-    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><g transform="${CLOUD_AT}" fill="#000" stroke="#000" stroke-width="3.2">${cloud}</g></mask>
-    <mask id="bite" maskUnits="userSpaceOnUse" x="-160" y="-160" width="320" height="320"><rect x="-160" y="-160" width="320" height="320" fill="#fff"/>${moon ? '<circle cx="46.9" cy="-41.2" r="76.9" fill="#000"/>' : ''}</mask>
-  </defs>
-  <g fill="${color}" transform="translate(${size / 2} ${size / 2}) scale(${scale}) translate(-250 -232)">
-    <g mask="url(#gap)"><g transform="${moon ? MOON_AT : SUN_AT}">${moon ? '' : rays}<circle r="90" mask="url(#bite)"/></g></g>
-    <g transform="${CLOUD_AT}">${cloud}</g>
-  </g>`
-}
+// the wallpaper's color. A gap stands in for the shading between the sun and the cloud, and
+// the two rays the cloud half covers are left out, as they'd be stubs.
+const STUBS = '<circle cx="20.6" cy="10.8" r="2.3" fill="#000"/><circle cx="3.7" cy="17.8" r="2.3" fill="#000"/>'
+const mono = (o) => draw(`<defs>
+  <filter id="white" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
+  <filter id="wide" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="0.6"/><feComponentTransfer><feFuncA type="linear" slope="12" intercept="-0.5"/></feComponentTransfer></filter>
+  <mask id="gap" maskUnits="userSpaceOnUse" x="-8" y="-8" width="48" height="48"><rect x="-8" y="-8" width="48" height="48" fill="#fff"/><g filter="url(#wide)">${clouds}</g>${o.moon ? '' : STUBS}</mask></defs>
+  <g mask="url(#gap)"><g filter="url(#white)">${light(o.moon)}</g></g><g filter="url(#white)">${clouds}</g>`, o)
 
-const svg = (body, size = 512, viewBox = `0 0 ${size} ${size}`) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">
+const png = { compressionLevel: 9 }
+const LOGO = 0.9
+const ICON = 0.74
+const sky = plate(PLATES.sky)
+
+// ---- The web's ----
+await (await art({ fill: LOGO, size: 512 })).webp({ quality: 90 }).toFile('public/logo.webp')
+await (await art({ moon: true, fill: LOGO, size: 512 })).webp({ quality: 90 }).toFile('public/logo-night.webp')
+for (const size of [64, 192, 512]) await (await art({ fill: ICON, size, before: sky })).png(png).toFile(`public/pwa-${size}x${size}.png`)
+await (await art({ fill: ICON, size: 180, before: sky })).png(png).toFile('public/apple-touch-icon-180x180.png')
+// Smaller, so the rays and the cloud stay inside the circle a launcher crops to.
+await (await art({ fill: 0.7, size: 512, before: sky })).png(png).toFile('public/maskable-icon-512x512.png')
+
+// On a light tab strip the cloud gets a soft edge so it doesn't dissolve into white.
+const tab = await (await art({ fill: 0.98, size: 128 })).webp({ quality: 90 }).toBuffer()
+fs.writeFileSync('public/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <!-- Written by scripts/logo.mjs. -->
-  ${body}
+  <style>image { filter: drop-shadow(0 0 2px #6b7690); } @media (prefers-color-scheme: dark) { image { filter: none; } }</style>
+  <image href="data:image/webp;base64,${tab.toString('base64')}" width="128" height="128"/>
 </svg>
-`
-const plate = ([a, b]) =>
-  `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">${stops([0, a], [1, b])}</linearGradient></defs>
-  <rect width="512" height="512" fill="url(#sky)"/>
-  `
+`)
+// An .ico is a small header in front of a PNG.
+const ico = await (await art({ fill: 0.98, size: 48 })).png(png).toBuffer()
+const head = Buffer.alloc(22)
+head.writeUInt16LE(1, 2); head.writeUInt16LE(1, 4) // an icon, one picture
+head[6] = 48; head[7] = 48
+head.writeUInt16LE(1, 10); head.writeUInt16LE(32, 12)
+head.writeUInt32LE(ico.length, 14); head.writeUInt32LE(22, 18)
+fs.writeFileSync('public/favicon.ico', Buffer.concat([head, ico]))
 
-const files = {
-  'logo-transparent': svg(art({ scale: 1.22 })),
-  'logo-light-header': svg(art({ scale: 1.22, glow: false })),
-  'logo-dark': svg(art({ scale: 1.22, moon: true })),
-  'logo-dark-header': svg(art({ scale: 1.22, moon: true, glow: false })),
-  'pwa-icon': svg(plate(PLATES.sky) + art({ scale: 1.08 })),
-  // Smaller, so the rays and the cloud stay inside the circle a launcher crops to.
-  'pwa-icon-maskable': svg(plate(PLATES.sky) + art({ scale: 0.95 })),
-  // On a light tab strip the cloud gets a soft edge so it doesn't dissolve into white.
-  favicon: svg('<style>@media (prefers-color-scheme: dark) { .cloud-edge { display: none; } }</style>\n  '
-    + art({ scale: 1.34, glow: false, edge: true })),
-}
-for (const [name, body] of Object.entries(files)) fs.writeFileSync(`public/${name}.svg`, body)
+// ---- The launch screen's ----
+const RES = 'android/app/src/main/res'
+// As the weather icon sits in its box (32 units across), at 136dp on the densest screens.
+const still = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="1088" height="1088">${light(false)}${clouds}</svg>`
+await sharp(await sharp(Buffer.from(still), { unlimited: true }).png().toBuffer()).resize(544, 544)
+  .webp({ quality: 92 }).toFile(`${RES}/drawable-nodpi/boot_logo.webp`)
 
-// 108dp at xxxhdpi, the adaptive icon's full canvas, with the art inside its 66dp safe circle.
+const webp = (name) => `data:image/webp;base64,${fs.readFileSync(`src/assets/${FILES[name]}.webp`).toString('base64')}`
+const part = (cls, viewBox, body) => `          <svg class="${cls}" viewBox="${viewBox}" focusable="false">${body}</svg>`
+const slide = [
+  part('boot-rays', '0 0 1 1', image('rays', [0, 0, 1, 1], webp('rays'))),
+  part('boot-core', '0 0 1 1', image('core', [0, 0, 1, 1], webp('core'))),
+  part('boot-cloud', '0 0 32 32', Object.entries(CLOUDS).map(([name, box]) => image(name, box, webp(name))).join('')),
+].join('\n')
+const page = fs.readFileSync('index.html', 'utf8')
+const marks = /(<!-- logo: written by scripts\/logo\.mjs -->\n)[\s\S]*?(\n *<!-- \/logo -->)/
+if (!marks.test(page)) throw new Error('index.html: the logo\'s comments are missing')
+fs.writeFileSync('index.html', page.replace(marks, (_, a, b) => a + slide + b))
+
+// ---- Android's launcher icons ----
+// 108dp at xxxhdpi, the adaptive icon's full canvas, of which a launcher shows the middle 72dp.
 const FG = 432
-const draw = (shapes, ...paths) => Promise.all(paths.map(p =>
-  sharp(Buffer.from(svg(shapes, FG))).resize(FG, FG).png({ compressionLevel: 9 }).toFile(p)))
-await draw(art({ scale: 0.62, size: FG }),
-  'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png',
-  'android/wear/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png')
-await draw(art({ moon: true, scale: 0.62, size: FG }), 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground_night.png')
-await draw(mono({ scale: 0.62, size: FG }), 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png')
-await draw(mono({ moon: true, scale: 0.62, size: FG }), 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome_night.png')
+const VISIBLE = (FG * 72) / 108
+const fg = { fill: (0.7 * VISIBLE) / FG, size: FG }
+const FOREGROUND = {
+  ic_launcher_foreground: await art(fg),
+  ic_launcher_foreground_night: await art({ ...fg, moon: true }),
+  ic_launcher_monochrome: await mono(fg),
+  ic_launcher_monochrome_night: await mono({ ...fg, moon: true }),
+}
+const drawn = {}
+for (const [name, picture] of Object.entries(FOREGROUND)) {
+  drawn[name] = await picture.png(png).toBuffer()
+  fs.writeFileSync(`${RES}/mipmap-xxxhdpi/${name}.png`, drawn[name])
+}
+fs.writeFileSync('android/wear/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png', drawn.ic_launcher_foreground)
+
+// The three in Settings, as a round launcher shows them: 48 CSS px at 2x.
+const PREVIEW = 96
+const circle = Buffer.from(`<svg width="${PREVIEW}" height="${PREVIEW}"><circle cx="${PREVIEW / 2}" cy="${PREVIEW / 2}" r="${PREVIEW / 2}"/></svg>`)
+for (const [id, colors] of Object.entries(PLATES)) {
+  const full = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${FG}" height="${FG}">${plate(colors)}</svg>`))
+    .composite([{ input: drawn[id === 'night' ? 'ic_launcher_foreground_night' : 'ic_launcher_foreground'] }]).png().toBuffer()
+  const inset = (FG - VISIBLE) / 2
+  const small = await sharp(full).extract({ left: inset, top: inset, width: VISIBLE, height: VISIBLE }).png().toBuffer()
+  await sharp(small).resize(PREVIEW, PREVIEW).composite([{ input: circle, blend: 'dest-in' }]).png(png).toFile(`public/app-icons/${id}.png`)
+}
 console.log('logo written')

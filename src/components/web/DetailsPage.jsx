@@ -20,7 +20,7 @@ import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../../utils/sun
 import { DetailChart } from './DetailChart'
 import { currentHourIndex, METERS_PER_MILE, weekdayLabel } from './webData'
 import { calmPressure, detailColor } from '../../utils/colorCoding'
-import { formatPrecip, formatUnitDelta, unitSuffix, unitText } from '../../utils/units'
+import { formatPrecip, formatUnitDelta, unitSuffix, unitText, visibilityNow } from '../../utils/units'
 import { useRef, useState } from 'react'
 
 const SECTIONS = [
@@ -677,7 +677,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
       <Panel
         icon={<Eye size={18} />}
         title="Visibility"
-        value={unitText('visibility', current.visibility, units) ?? '-'}
+        value={visibilityNow(current, units) ?? '-'}
         unit={` ${unitSuffix('visibility', units)}`}
         status={visInfo?.label}
         note={visMi != null ? getVisibilityNote(visMi) : 'No visibility reading available here.'}
@@ -814,7 +814,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     wind: { name: 'Wind', Icon: Wind, value: `${unitText('wind', windSpeed, units)} ${unitSuffix('wind', units)}`, status: windDir, color: mark(windInfo.color) },
     humidity: { name: 'Humidity', Icon: Droplets, value: `${Math.round(humidity)}%`, status: humInfo.label, color: mark(humInfo.color) },
     pressure: { name: 'Pressure', Icon: Gauge, value: `${unitText('pressure', pressure, units)} ${unitSuffix('pressure', units)}`, status: presTrend?.label, color: mark(presInfo.color, calmPressure(pressure)) },
-    visibility: { name: 'Visibility', Icon: Eye, value: visMi != null ? `${unitText('visibility', current.visibility, units)} ${unitSuffix('visibility', units)}` : null, status: visInfo?.label, color: visInfo ? mark(visInfo.color) : undefined },
+    visibility: { name: 'Visibility', Icon: Eye, value: visMi != null ? `${visibilityNow(current, units)} ${unitSuffix('visibility', units)}` : null, status: visInfo?.label, color: visInfo ? mark(visInfo.color) : undefined },
     sun: { name: 'Sun', Icon: Sunset, value: formatSpan(sunNext.mins), status: sunNext.label, color: mark(skyTint, true) },
     uv: { name: 'UV index', Icon: Sun, value: `${uvNow}`, status: uv.label, color: mark(uv.color) },
     moon: { name: 'Moon', Icon: Moon, value: `${Math.round(moon.illumination * 100)}%`, status: moon.name },

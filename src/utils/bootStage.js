@@ -4,7 +4,6 @@ export function keepBootStage() {
   const stage = document.querySelector('#boot .boot-stage')
   if (!stage) return
   template = stage.cloneNode(true)
-  for (const slide of template.querySelectorAll('.boot-slide')) slide.style.removeProperty('animation')
 }
 
 export function liftNativeBoot() {

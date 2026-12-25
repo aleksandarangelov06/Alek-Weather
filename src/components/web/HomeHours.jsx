@@ -1,11 +1,11 @@
 import { useId, useState } from 'react'
 import { Sunrise, Sunset } from 'lucide-react'
 import { WeatherIcon } from '../WeatherIcon'
-import { getWeatherInfo, getWindDirection, tempInk, toTemp } from '../../utils/weatherCodes'
-import { formatPrecip, formatWind } from '../../utils/units'
+import { getWeatherInfo, tempInk, toTemp } from '../../utils/weatherCodes'
+import { HourTip } from './HourTip'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import { hourLabel, weekdayLabel } from './webData'
-import { PAD_L, PAD_R, buildHours, formatClock, hoursFrom, whenLabel } from './hoursData'
+import { PAD_L, PAD_R, buildHours, describeHour, formatClock, hoursFrom } from './hoursData'
 
 const PLOT_TOP = 30     // room for the day names above the curve
 const NOW_ROOM = 60      // kept clear beside "Now" for its own label and icon
@@ -88,8 +88,6 @@ export function HourGraph({
     pick(moves[e.key])
   }
 
-  const when = (h) => whenLabel(h, timezone)
-
   // Sunrise and sunset inside the window, for the marks under the axis.
   const suns = []
   if (sun) {
@@ -101,16 +99,6 @@ export function HourGraph({
       }
     }
   }
-  const describe = (h) => {
-    const info = getWeatherInfo(h.code, h.night)
-    return [
-      `${when(h)}: ${info.label}, ${toTemp(h.temp, unit)}°`,
-      h.feels != null && `feels like ${toTemp(h.feels, unit)}°`,
-      `${h.pop}% chance of precipitation`,
-      h.wind != null && `wind ${formatWind(h.wind, units)}`,
-    ].filter(Boolean).join(', ')
-  }
-
   const tipLeft = at ? x(at.k) : 0
   const flip = at && tipLeft > width * 0.62
 
@@ -251,40 +239,11 @@ export function HourGraph({
       )}
 
       {at && (
-        <div
-          className={`wh-tip${flip ? ' wh-tip--flip' : ''}`}
-          style={{ left: `${tipLeft}px` }}
-          aria-hidden="true"
-        >
-          <div className="wh-tip-when">{when(at)}</div>
-          <div className="wh-tip-cond">
-            <span className="wh-tip-icon"><WeatherIcon id={getWeatherInfo(at.code, at.night).icon} alt="" /></span>
-            <span className="wh-tip-temp">{toTemp(at.temp, unit)}°</span>
-            <span>{getWeatherInfo(at.code, at.night).label}</span>
-          </div>
-          <dl className="wh-tip-rows">
-            {at.feels != null && (<><dt>Feels like</dt><dd>{toTemp(at.feels, unit)}°</dd></>)}
-            <dt>Precipitation</dt>
-            <dd>{at.pop}%{at.amount >= 0.01 ? ` · ${formatPrecip(at.amount, units)}` : ''}</dd>
-            {at.snow >= 0.01 && (<><dt>Snow</dt><dd>{formatPrecip(at.snow, units)}</dd></>)}
-            {at.wind != null && (
-              <>
-                <dt>Wind</dt>
-                <dd>
-                  {formatWind(at.wind, units)}
-                  {at.dir != null ? ` ${getWindDirection(at.dir)}` : ''}
-                  {at.gust != null && at.gust > at.wind + 3 ? `, gusts ${formatWind(at.gust, units)}` : ''}
-                </dd>
-              </>
-            )}
-            {at.humidity != null && (<><dt>Humidity</dt><dd>{Math.round(at.humidity)}%</dd></>)}
-            {!at.night && at.uv != null && at.uv >= 1 && (<><dt>UV index</dt><dd>{Math.round(at.uv)}</dd></>)}
-          </dl>
-        </div>
+        <HourTip hour={at} left={tipLeft} flip={flip} unit={unit} units={units} timezone={timezone} />
       )}
 
       {/* What the arrow keys land on, read out. */}
-      <span className="wh-sr" aria-live="polite">{keyed && at ? describe(at) : ''}</span>
+      <span className="wh-sr" aria-live="polite">{keyed && at ? describeHour(at, unit, units, timezone) : ''}</span>
     </div>
   )
 }

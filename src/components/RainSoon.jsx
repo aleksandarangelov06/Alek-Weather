@@ -83,7 +83,7 @@ export function RainSoonCard({ info, timezone, onOpen }) {
           <span
             key={b.time}
             className={`rain-soon-bar rain-soon-bar--${b.level}`}
-            style={{ height: b.level === 'dry' ? `${BAR_MIN}px` : `calc(${Math.max(BAR_MIN + 2, Math.round(b.v * BAR_MAX))}px + ${b.v.toFixed(3)} * var(--rain-bars-extra, 0px))` }}
+            style={{ height: b.level === 'dry' ? `${BAR_MIN}px` : `${Math.max(BAR_MIN + 2, Math.round(b.v * BAR_MAX))}px` }}
           />
         ))}
       </span>

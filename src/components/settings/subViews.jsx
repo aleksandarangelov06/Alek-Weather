@@ -14,9 +14,9 @@ import { haptic } from '../../utils/haptics'
 import {
   SUMMARY_TIMES, summaryTimeLabel, RAIN_LEVELS, minutesToTime, timeToMinutes, openNotificationSettings, openSoundSettings, testNotificationSound,
 } from '../../utils/notifications'
-import { SettingRow, SegmentedControl, Toggle, UnitSystemControl } from './controls'
+import { InfoRow, SettingRow, SegmentedControl, Toggle, UnitSystemControl } from './controls'
 import {
-  isMobileDevice, RADAR_SENSITIVITY_OPTIONS, ACCURACY_DESC, sensitivityNote, RADAR_SOURCES,
+  isMobileDevice, RADAR_SENSITIVITY_OPTIONS, ACCURACY_DESC, RADAR_SENSITIVITY_DESC, RADAR_SENSITIVITY_OUTSIDE_US, RADAR_SOURCES,
   COLOR_TEMP_DESC, COLOR_TEMP_ROWS, COLOR_CONDITIONS_DESC, DETAIL_COLOR_OPTIONS, COLOR_KEY,
   ICON_SET_OPTIONS,
 } from './settingsData'
@@ -297,9 +297,9 @@ export function ColorCodingView({ settings, onChange, onBack }) {
             ))}
           </div>
           <div className="settings-group-label">Conditions</div>
-          <p className="color-coding-desc">{COLOR_CONDITIONS_DESC}</p>
+          <p className="color-coding-desc">{COLOR_CONDITIONS_DESC} The pages they open are always in color.</p>
           <div className="card settings-card">
-            <SettingRow label="Briefing">
+            <SettingRow label="Hazards">
               <Toggle id="toggle-cc-glance" checked={settings.glance} onChange={(on) => onChange('glance', on)} />
             </SettingRow>
             <SettingRow label="Details">
@@ -316,13 +316,13 @@ export function ColorCodingView({ settings, onChange, onBack }) {
 function EffectsSection({ weatherAnimations, onWeatherAnimationsChange, gyroscope, onGyroscopeChange }) {
   return (
     <div className="card settings-card">
-      <SettingRow label={<NotifyLabel desc="An animated sky that matches the weather">Weather Effects</NotifyLabel>}>
+      <InfoRow label="Weather Effects" info="An animated sky that matches the weather.">
         <Toggle id="toggle-weather-anim" checked={weatherAnimations} onChange={onWeatherAnimationsChange} />
-      </SettingRow>
+      </InfoRow>
       {weatherAnimations && isMobileDevice() && (
-        <SettingRow label={<NotifyLabel desc="Moves the sky as you tilt your phone">Gyroscope Tilt</NotifyLabel>}>
+        <InfoRow label="Gyroscope Tilt" info="Rain and snow lean as you tilt your phone.">
           <Toggle id="toggle-gyroscope" checked={gyroscope} onChange={onGyroscopeChange} />
-        </SettingRow>
+        </InfoRow>
       )}
     </div>
   )
@@ -644,15 +644,20 @@ export function RadarSettingsView({ radarSource, onRadarSourceChange, radarOutsi
         </button>
       )}
       <div className="card settings-card">
-        <SettingRow label={<NotifyLabel desc={ACCURACY_DESC}>Enhanced Accuracy</NotifyLabel>}>
+        <InfoRow label="Enhanced Accuracy" info={`${ACCURACY_DESC}.`}>
           <Toggle id="toggle-radar-enhanced" checked={radarEnhanced} onChange={onRadarEnhancedChange} />
-        </SettingRow>
+        </InfoRow>
         {radarEnhanced && (
           <>
-            <SettingRow label="Sensitivity">
+            <InfoRow
+              label="Sensitivity"
+              info={RADAR_SENSITIVITY_OPTIONS.map(({ value, label }) => (
+                <span key={value} className="settings-info-line"><b>{label}:</b> {RADAR_SENSITIVITY_DESC[value]}</span>
+              ))}
+            >
               <SegmentedControl value={radarSensitivity} onChange={onRadarSensitivityChange} options={RADAR_SENSITIVITY_OPTIONS} />
-            </SettingRow>
-            <p className="settings-row-info">{sensitivityNote(radarSensitivity, radarOutsideUs)}</p>
+            </InfoRow>
+            {radarOutsideUs && <p className="settings-row-info">{RADAR_SENSITIVITY_OUTSIDE_US}</p>}
           </>
         )}
         <RadarReadout reading={radarReading} place={radarPlace} />

@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { ANDROID_VERSION_LABEL } from '../../utils/version'
 import { APK_URL, showApkSetting } from '../../utils/apk'
 import { DEV_DEVICE } from '../../utils/device'
-import { SettingRow, Toggle } from './controls'
+import { InfoRow, SettingRow, Toggle } from './controls'
 import { isMobileDevice, useClearStorage, DELETE_DESC, ABOUT_DESC, ABOUT_SOURCES } from './settingsData'
 
 // Settings sections that stand alone: installing, About with clearing data, and app updates.
@@ -157,18 +157,14 @@ export function UpdateSection() {
       </div>
       {status && <p className="settings-row-info">{status}</p>}
       {hasAuto && (
-        <>
-          <SettingRow label="Update Automatically">
-            <Toggle id="toggle-auto-update" checked={auto} onChange={changeAuto} />
-          </SettingRow>
-          {auto && (
-            <p className="settings-row-info">
-              {silent
-                ? "New versions download in the background and install when you're not using the app."
-                : "New versions download in the background, then a notification lets you install them."}
-            </p>
-          )}
-        </>
+        <InfoRow
+          label="Update Automatically"
+          info={silent
+            ? "New versions download in the background and install when you're not using the app."
+            : 'New versions download in the background, then a notification lets you install them.'}
+        >
+          <Toggle id="toggle-auto-update" checked={auto} onChange={changeAuto} />
+        </InfoRow>
       )}
     </div>
   )

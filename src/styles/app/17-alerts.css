@@ -29,6 +29,7 @@
 }
 
 .alert-row-wrap {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: 6px;
@@ -101,7 +102,7 @@
 .alert-row-line {
   flex: 0 0 100%;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.3;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
@@ -109,7 +110,7 @@
 
 .alert-row-when {
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
@@ -124,18 +125,30 @@
   border-radius: 18px;
 }
 .alerts-list--compact .alert-row-line { display: none; }
-.alerts-more {
-  align-self: flex-start;
-  min-height: 44px;
-  margin: -4px 0 -14px;
-  padding: 0 12px;
-  border: none;
-  background: none;
-  color: var(--text-primary);
-  font-family: var(--font);
+/* How many more there are, at the end of the last row shown. The number is part of the row, for
+   its colors; the button that shows the rest lies over it. */
+.alert-row-count {
+  flex: none;
+  min-width: 24px;
+  text-align: center;
   font-size: 14px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.alerts-more {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 18px;
+  background: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.alerts-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* A tornado warning is solid red, so nothing else in the list looks as serious. The fill is a

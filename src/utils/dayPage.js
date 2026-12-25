@@ -17,13 +17,21 @@ const WAKING = [6, 22]
  * @param nowHour the hour it is there, for today; null for another day
  * @param falling whether it's coming down now by the live weather; null when that's unknown
  */
-export function wetWhen(hourly, date, nowHour = null, falling = null) {
+export const wetWhen = (hourly, date, nowHour = null, falling = null) => wetSpan(hourly, date, nowHour, falling)?.when ?? null
+
+/**
+ * The same as { when, to, turn }. `to` is the index of the hour it's over by, when `when` gives
+ * one, so an amount can count the same hours. `turn` is 'snow' or 'rain' when that's what it
+ * changes to: `to` is then when it does, not when everything stops.
+ */
+export function wetSpan(hourly, date, nowHour = null, falling = null) {
+  const said = (when, to = null, turn = null) => ({ when, to, turn })
   const times = hourly?.time ?? []
   const hourOf = (i) => Number(times[i].slice(11, 13))
   const day = []
   times.forEach((t, i) => { if (t.startsWith(date)) day.push(i) })
   const ahead = nowHour == null ? day : day.filter(i => hourOf(i) >= nowHour)
-  if (!ahead.length) return falling ? 'Now' : null
+  if (!ahead.length) return falling ? said('Now') : null
   const now = nowHour == null ? null : ahead[0]
 
   // The likely hours, or the possible ones on a day with nothing likelier. What's really
@@ -34,33 +42,44 @@ export function wetWhen(hourly, date, nowHour = null, falling = null) {
   const hits = wet.filter(counts)
   if (falling && hits[0] !== now) hits.unshift(now)
 
-  if (!hits.length) return now != null && day.some(i => i <= now && hourWet(hourly, i)) ? 'Earlier' : null
+  if (!hits.length) return now != null && day.some(i => i <= now && hourWet(hourly, i)) ? said('Earlier') : null
   const first = hits[0]
   let last = hits[hits.length - 1]
   const span = last - first + 1
   const scattered = span >= 4 && hits.length < span * 0.6
 
   if (now != null) {
-    if (first !== now) return `From ${hourText(times[first])}`
+    if (first !== now) return said(`From ${hourText(times[first])}`)
     // Falling with nothing in the forecast to say how long for.
-    if (hits.length === 1 && !hourWet(hourly, now)) return 'Now'
-    if (scattered) return 'On and off'
+    if (hits.length === 1 && !hourWet(hourly, now)) return said('Now')
+    if (scattered) return said('On and off')
     // Rain that reaches midnight can go on past it.
     if (last === day[day.length - 1]) while (last + 1 < times.length && counts(last + 1)) last++
+    // Rain that turns to snow, or the other way about, and stays that way: when it does.
+    const kinds = []
+    for (let i = now; i <= last; i++) {
+      const w = counts(i) && hourWet(hourly, i)
+      if (w) kinds.push({ i, snow: w.kind === 'snow' })
+    }
+    const at = kinds.findIndex((k) => k.snow !== kinds[0].snow)
+    if (at > 0 && kinds.slice(at).every((k) => k.snow !== kinds[0].snow)) {
+      const turn = kinds[at].snow ? 'snow' : 'rain'
+      return said(`Until ${hourText(times[kinds[at].i])}, then ${turn}`, kinds[at].i, turn)
+    }
     const end = last + 1
     if (end >= times.length || (!times[end].startsWith(date) && end - day[day.length - 1] - 1 > WAKING[0])) {
-      return nowHour >= 18 ? 'All night' : 'All day'
+      return said(nowHour >= 18 ? 'All night' : 'All day')
     }
-    return `Until ${hourText(times[end])}`
+    return said(`Until ${hourText(times[end])}`, end)
   }
 
   const within = (from, to) => hits.filter(i => hourOf(i) >= from && hourOf(i) < to).length
-  if (within(...WAKING) >= (WAKING[1] - WAKING[0]) * 0.8) return 'All day'
+  if (within(...WAKING) >= (WAKING[1] - WAKING[0]) * 0.8) return said('All day')
   const part = FALL_PARTS.find(([, from, to]) => within(from, to) >= hits.length * 0.7)
-  if (part) return part[0]
+  if (part) return said(part[0])
   const early = hourOf(first) < WAKING[0], late = hourOf(last) >= WAKING[1]
-  if (scattered || (early && late)) return 'On and off'
-  return early ? `Until ${hourText(times[last + 1])}` : `From ${hourText(times[first])}`
+  if (scattered || (early && late)) return said('On and off')
+  return said(early ? `Until ${hourText(times[last + 1])}` : `From ${hourText(times[first])}`)
 }
 
 // Shorter names, so each fits a narrow column on one line.
@@ -80,12 +99,20 @@ export function wetAmount({ precip, snow }, units) {
   return precip >= 0.01 ? formatPrecip(precip, units) : null
 }
 
+/** The line at the top of a day's page: "Light Rain, until 8 PM, 12 mm", or "Light Rain, 14 mm
+    until 2 AM, then snow", with the amount beside the kind it's for. */
+export function wetLine({ event, when, amount, turn = null }) {
+  const lower = when && when[0].toLowerCase() + when.slice(1)
+  if (turn && event) return `${event}, ${amount ? `${amount} ` : ''}${lower}`
+  return [event, event ? lower : when, when && amount].filter(Boolean).join(', ')
+}
+
 /** The figures behind the reading on show, for the line above the timeline; null for none. */
 export function dayNote(id, day, units) {
   switch (id) {
     case 'precip': {
-      const fell = wetAmount(day, units)
-      const amount = fell && `${fell} ${day.snow >= 0.1 ? 'of snow' : 'in all'}`
+      const fell = day.official ?? wetAmount(day, units)
+      const amount = fell && `${fell} ${day.official || day.snow >= 0.1 ? 'of snow' : 'in all'}`
       if (!amount && !day.pop) return 'No rain or snow expected'
       return [`${Math.round(day.pop ?? 0)}% chance`, amount].filter(Boolean).join(', ')
     }

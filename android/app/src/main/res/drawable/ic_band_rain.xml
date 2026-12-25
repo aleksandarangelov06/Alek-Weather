@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's 2D icon (lineGlyphs.jsx) in white, for the hour chart's weather bands (SkyBand). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp" android:height="16dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#ffffff" android:fillAlpha="0.2" android:strokeColor="#ffffff" android:strokeWidth="2.8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M8.3 19.8A5.5 5.5 0 0 1 7.8 8.82A4.1 4.1 0 0 1 14.73 5.73A8.3 8.3 0 1 1 20.7 19.8Z" />
+    <group android:translateX="9.4" android:translateY="26" android:scaleX="1" android:scaleY="1">
+        <path android:fillColor="#ffffff" android:pathData="M0,-3.9C0.5,-3.9 2.35,-0.6 2.35,1.05A2.35,2.35 0 0,1 -2.35,1.05C-2.35,-0.6 -0.5,-3.9 0,-3.9Z" />
+    </group>
+    <group android:translateX="16" android:translateY="27.6" android:scaleX="1" android:scaleY="1">
+        <path android:fillColor="#ffffff" android:pathData="M0,-3.9C0.5,-3.9 2.35,-0.6 2.35,1.05A2.35,2.35 0 0,1 -2.35,1.05C-2.35,-0.6 -0.5,-3.9 0,-3.9Z" />
+    </group>
+    <group android:translateX="22.6" android:translateY="26" android:scaleX="1" android:scaleY="1">
+        <path android:fillColor="#ffffff" android:pathData="M0,-3.9C0.5,-3.9 2.35,-0.6 2.35,1.05A2.35,2.35 0 0,1 -2.35,1.05C-2.35,-0.6 -0.5,-3.9 0,-3.9Z" />
+    </group>
+</vector>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { unsaidWatch, afterSunset, buildBriefing, outfitFor, highPhrase, placeNow } from './briefing'
+import { nightAhead, unsaidWatch, afterSunset, buildBriefing, outfitFor, highPhrase, placeNow, warmerDressed } from './briefing'
 
 const TODAY = '2026-11-07'
 const TOMORROW = '2026-11-08'
@@ -57,6 +57,37 @@ describe('rain and snow on one day', () => {
   })
   it('names both when they trade places all day', () => {
     expect(at(1, [8, 10, 61], [10, 12, 73], [12, 15, 61])).toMatch(/^Rain and snow from 8 AM to 3 PM\./)
+  })
+})
+
+describe('boots or an umbrella', () => {
+  const bring = (nowHour, ...spans) => buildBriefing({
+    hourly: makeHourly({
+      weather_code: (t, i, prev) => spans.reduce((v, [from, to, code]) => on(TODAY, from, to, code)(t, i, v), prev),
+      precipitation_probability: (t, i, prev) => spans.reduce((v, [from, to]) => on(TODAY, from, to, 80)(t, i, v), prev),
+    }),
+    daily: makeDaily(), todayStr: TODAY, nowHour, day: 'today',
+  }).outfit.accessory
+  it('goes by what is falling now, not the snow after it', () => {
+    expect(bring(16, [14, 18, 61], [18, 24, 71])).toBe('umbrella')
+    expect(bring(18, [14, 18, 61], [18, 24, 71])).toBe('boots')
+  })
+  it('looks a few hours ahead when it is dry', () => {
+    expect(bring(12, [14, 18, 71])).toBe('boots')
+    expect(bring(12, [20, 24, 71])).toBeNull()
+    expect(bring(12, [20, 24, 61])).toBe('umbrella')
+  })
+  it('leaves rain after midnight for the morning', () => {
+    const hourly = makeHourly({ weather_code: on(TOMORROW, 2, 6, 61), precipitation_probability: on(TOMORROW, 2, 6, 80) })
+    expect(buildBriefing({ hourly, daily: makeDaily(), todayStr: TODAY, nowHour: 22, day: 'today' }).outfit.accessory).toBeNull()
+  })
+})
+
+describe('warmerDressed', () => {
+  it('compares what is put on, not only the temperature', () => {
+    expect(warmerDressed('coat', 'jacket')).toBe(true)
+    expect(warmerDressed('jacket', 'coat')).toBe(false)
+    expect(warmerDressed('mitten', 'beanie')).toBe(false)
   })
 })
 
@@ -304,4 +335,42 @@ describe('unsaidWatch', () => {
   it('keeps a big change the headline leaves out', () => {
     expect(ids({ headline: 'Sunny and mild.', heads: heads.slice(1) })).toEqual(['swing-day'])
   })
+})
+
+describe('nightAhead', () => {
+  const time = [TODAY, '2026-11-08'].flatMap(d => Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, '0')}:00`))
+  const temps = time.map((_, i) => 40 + Math.abs(i - 30)) // coldest at 6 AM
+  const hourly = { time, temperature_2m: temps, weather_code: time.map(() => 3), is_day: time.map(() => 0) }
+  const at = (nowHour) => nightAhead({ hourly, todayStr: TODAY, nowHour })
+
+  it('waits for the evening', () => expect(at(17)).toBeNull())
+  it('runs to tomorrow morning, with the low still to come', () => {
+    expect(at(18).parts.map(p => p.id)).toEqual(['evening', 'overnight', 'morning'])
+    expect(at(18)).toMatchObject({ from: 18, to: 34, low: 40, lowAt: '6 AM' })
+  })
+  it('folds the last hour of the evening into the night', () => {
+    expect(at(21).spans.map(p => [p.id, p.from, p.to])).toEqual([['overnight', 21, 30], ['morning', 30, 34]])
+    expect(at(23).parts.map(p => p.id)).toEqual(['overnight', 'morning'])
+  })
+  it('names no hour when it only warms from here', () => {
+    const warming = { ...hourly, temperature_2m: time.map((_, i) => i) }
+    expect(nightAhead({ hourly: warming, todayStr: TODAY, nowHour: 20 })).toMatchObject({ low: 20, lowAt: null })
+  })
+  it('needs the hours to be there', () => {
+    expect(nightAhead({ hourly: { ...hourly, time: time.slice(0, 24) }, todayStr: TODAY, nowHour: 21 })).toBeNull()
+  })
+})
+
+describe('a chance of rain late in the evening', () => {
+  const time = [TODAY, '2026-11-08'].flatMap(d => Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, '0')}:00`))
+  const say = (...wetAt) => buildBriefing({
+    hourly: {
+      time, temperature_2m: time.map(() => 50), apparent_temperature: time.map(() => 50), is_day: time.map(() => 0),
+      weather_code: time.map((_, i) => (wetAt.includes(i) ? 80 : 3)),
+      precipitation_probability: time.map((_, i) => (wetAt.includes(i) ? 30 : 0)),
+    },
+    daily: makeDaily(), todayStr: TODAY, nowHour: 21, day: 'today',
+  }).headline
+  it('is before midnight when it ends by then', () => expect(say(22, 23)).toMatch(/^A chance of showers before midnight\./))
+  it('is overnight when it goes on past it', () => expect(say(23, 24, 25)).toMatch(/^A chance of showers overnight\./))
 })

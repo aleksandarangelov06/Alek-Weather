@@ -959,7 +959,7 @@
 
 /* ---- Briefing, opened: one screen, no scrolling ----------------------------
    The day, score and switch up in the dialog's header (BriefingCard's headSlot);
-   the headline, then the three questions side by side.
+   the headline, then the temperature beside the rest.
    The card's own styles do the rest. */
 
 .wm-overlay-body { container-type: inline-size; }

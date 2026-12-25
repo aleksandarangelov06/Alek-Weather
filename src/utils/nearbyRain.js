@@ -166,14 +166,15 @@ export async function nearbyRain(lat, lon, frame, { minDbz = 20, isCancelled = (
   return value
 }
 
-/** The card's line. `metric` picks km over miles; `snow` names what is falling. */
-export function nearbyRainText(result, { metric = false, snow = false } = {}) {
+/** The card's line. `metric` picks km over miles; `snow` names what is falling. `dry`: the weather
+ * shown has nothing falling, so an echo overhead is only a maybe. */
+export function nearbyRainText(result, { metric = false, snow = false, dry = false } = {}) {
   if (!result) return null
   const noun = snow ? 'Snow' : 'Rain'
   if (result.km == null) {
     return `No ${noun.toLowerCase()} within ${metric ? `${Math.round(NEARBY_RADIUS_KM)} km` : '100 miles'}`
   }
-  if (!result.direction) return `${noun} here now`
+  if (!result.direction) return dry ? `Very light ${noun.toLowerCase()} possible` : `${noun} here now`
   const d = metric ? Math.max(1, Math.round(result.km)) : Math.max(1, Math.round(result.km / 1.609344))
   return `${noun} ${d} ${metric ? 'km' : 'mi'} ${result.direction}`
 }

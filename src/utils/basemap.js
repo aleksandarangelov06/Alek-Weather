@@ -53,7 +53,53 @@ function lockToMap(layer) {
   return layer
 }
 
-export function addBasemap(L, map, onLayer) {
+// Draws the base map at the size of the whole window even while the map is a small card, with
+// the extra out of sight around it. Resizing a GL map stops the page and the graphics chip for
+// several frames, just as the card starts to grow.
+function windowSized(L, layer) {
+  const SPARE = 1.2 // the plugin's own margin, for pans to run into
+  const room = (map) => {
+    const size = map.getSize()
+    return L.point(Math.max(size.x, window.innerWidth), Math.max(size.y, window.innerHeight)).multiplyBy(SPARE).round()
+  }
+  const place = (map) => {
+    const spare = room(map).subtract(map.getSize()).divideBy(2)
+    L.DomUtil.setPosition(layer._container, map.containerPointToLayerPoint([0, 0]).subtract(spare).round())
+  }
+  const { _initContainer: init, _update: update, _transformGL: aim, _resize: resize } = layer
+  let aimed = null // the view last drawn, and the size of the map then
+  layer._transformGL = function (gl) {
+    aim.call(this, gl)
+    aimed = { center: this._map.getCenter(), zoom: this._map.getZoom(), size: this._map.getSize() }
+  }
+  // The card growing or shrinking about the spot it shows: the drawing is right as it is, and
+  // doing it over took up the first frames of the radar opening.
+  const onlyResized = (map) => aimed && !map.getSize().equals(aimed.size) && map.getZoom() === aimed.zoom
+    && map.project(map.getCenter()).distanceTo(map.project(aimed.center)) < 1
+  layer.getSize = function () { return room(this._map) }
+  layer._initContainer = function () {
+    init.call(this)
+    place(this._map)
+  }
+  layer._resize = function (e) {
+    const { width, height } = this._container.style
+    if (!room(this._map).equals([parseFloat(width), parseFloat(height)])) resize.call(this, e)
+  }
+  layer._update = function (e) {
+    if (this._map && !this._zooming && onlyResized(this._map)) {
+      aimed.size = this._map.getSize()
+      this._offset = this._map.containerPointToLayerPoint([0, 0])
+      place(this._map)
+      return
+    }
+    update.call(this, e)
+    if (this._map && !this._zooming) place(this._map)
+  }
+  return layer
+}
+
+/** `grows`: the map opens from a card to the whole window (windowSized). */
+export function addBasemap(L, map, onLayer, { grows = false } = {}) {
   let layer = null
   let gone = false
   let stopWatching = null
@@ -66,7 +112,7 @@ export function addBasemap(L, map, onLayer) {
     map.getContainer().appendChild(probe)
 
     let style = wantedStyle(probe)
-    layer = lockToMap(maplibreGL({
+    const made = lockToMap(maplibreGL({
       style,
       className: 'map-base-tiles',
       attribution: BASEMAP_ATTRIBUTION,
@@ -76,7 +122,8 @@ export function addBasemap(L, map, onLayer) {
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       // Every frame, not every other: a fast fling outran the map's spare edge.
       updateInterval: 16,
-    })).addTo(map)
+    }))
+    layer = (grows ? windowSized(L, made) : made).addTo(map)
     const gl = layer.getMaplibreMap()
     layer.isLoading = () => !gl.loaded()
     gl.on('idle', () => layer?.fire('load'))

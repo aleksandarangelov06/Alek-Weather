@@ -41,8 +41,6 @@
   height: 136px;
 }
 /* The launch screen's logo, still there until the weather is known. */
-.loading-cycle .boot-stage .boot-slide { animation: none; }
-.loading-cycle .boot-stage .boot-slide:not(.boot-slide--logo) { display: none; }
 .loading-cycle-logo { transition: opacity 0.2s ease, scale 0.2s ease; }
 .is-known .loading-cycle-logo { opacity: 0; scale: 0.8; }
 
@@ -126,7 +124,7 @@
   --li-cloud: #d5dde8;
   --li-rain: #7cb7ff;
   --li-snow: #a9defb;
-  --li-storm: #b7a4ff;
+  --li-storm: #ffab3d;
 }
 
 /* Over the sky, the place name's colour: white with a wide faint shadow. */
@@ -272,7 +270,8 @@
 :root[data-boot="cover"] :is(
   .weather-left,
   .weather-right,
-  .splash-logo
+  .splash-logo,
+  .start-hero
 ) {
   animation: none;
 }
@@ -282,7 +281,7 @@
 }
 
 /* Until the launch icon has landed: dropping these layers repaints both columns. */
-:root[data-boot] :is(.weather-left, .weather-right, .splash-logo) {
+:root[data-boot] :is(.weather-left, .weather-right, .splash-logo, .start-hero) {
   will-change: transform, opacity;
 }
 

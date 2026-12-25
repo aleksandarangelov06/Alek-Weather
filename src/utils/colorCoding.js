@@ -42,6 +42,7 @@ export function activeColorCoding(settings) {
     frost: on && settings.glow,  // the cold end of the same glow
     glance: on && settings.glance,
     details: on && settings.details !== 'off' ? settings.details : false,
+    pages: on,  // a full-screen page is in color even when the card it opens from is plain
   }
 }
 

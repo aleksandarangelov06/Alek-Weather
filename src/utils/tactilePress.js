@@ -11,12 +11,12 @@ const UP = { duration: SNAP.ms, easing: SNAP.easing }
 // Things that stand on their own: these also lean towards the finger.
 const TILES = [
   '.daily-col',
+  '.daily-row',
   '.detail-expand-tile',
   '.detail-row',
   '.storm-card',
   '.rain-soon',
   '.brief-chip--open',
-  '.brief-chip--day',
   '.alert-pill',
   '.saved-city-btn',
 ].join(',')

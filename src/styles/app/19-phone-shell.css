@@ -56,19 +56,6 @@
   }
 }
 
-:root[data-splash-sky="dark"]:not([data-theme="dark"]):not([data-platform="android"]) .splash-mini-card {
-  --splash-surface: rgba(255, 255, 255, 0.1);
-  --splash-surface-hover: rgba(255, 255, 255, 0.17);
-  --splash-surface-border: rgba(255, 255, 255, 0.16);
-  --splash-mini-surface: linear-gradient(var(--ios-frost-sheen, transparent), var(--ios-frost-sheen, transparent)), var(--ios-frost, rgba(255, 255, 255, 0.08));
-  --splash-mini-border: rgba(255, 255, 255, 0.16);
-  --text-primary: #fff; --temp-light: 0;
-  --text-secondary: rgba(255, 255, 255, 0.78);
-  --text-tertiary: rgba(255, 255, 255, 0.6);
-  --accent: #8fbbff;
-  --hover-medium: rgba(255, 255, 255, 0.14);
-}
-
 :root[data-splash-sky="dark"]:not([data-theme="dark"])[data-shell="mobile"]:not([data-platform="android"]) .app.app--on-splash {
   --icon-circle-bg: var(--ios-frost, rgba(255, 255, 255, 0.1));
   --icon-circle-press: var(--ios-frost-press, rgba(255, 255, 255, 0.17));
@@ -82,7 +69,7 @@
   filter: none;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1100px), (min-width: 900px) and (min-device-height: 600px) {
   :root[data-shell="mobile"] .app .current-card {
     --icon-circle-bg: var(--hover-medium);
     --icon-circle-press: var(--hover-clear);

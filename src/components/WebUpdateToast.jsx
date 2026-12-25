@@ -21,7 +21,7 @@ export function WebUpdateToast() {
   return (
     <div className="aw-glass wu" role="status">
       <span className="wu-mark" aria-hidden="true">
-        <img src={`${BASE}logo-transparent.svg`} alt="" />
+        <img src={`${BASE}logo.webp`} alt="" />
         <i className="wu-dot" />
       </span>
       <span className="wu-text">

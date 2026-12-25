@@ -1,4 +1,4 @@
-// "Open to: Nearest saved place" (Settings > Places). The app opens to whichever saved place
+// "Open to Nearby Place" (Settings > General). The app opens to whichever saved place
 // (Home included) the device is near, and to Home anywhere else. In the Android app,
 // weather notifications and the widgets follow the place it last opened to this way.
 // The position is only compared with the saved places here; the app never sends it anywhere.
@@ -10,6 +10,7 @@
 //   takes a moment. The app opens to the place it opened to last time, then moves if the
 //   browser's position says otherwise (useOpenPlace).
 import { samePlace } from './notifications'
+import { IS_ANDROID_APP } from './version'
 
 export const OPEN_TO_KEY = 'alek-weather-open-to' // 'home' | 'nearest'
 const AUTO_PLACE_KEY = 'alek-weather-auto-place'
@@ -45,7 +46,7 @@ export function distanceKm(a, b) {
 }
 
 /** Home and the saved places, once each. */
-function knownPlaces({ home, cities }) {
+export function knownPlaces({ home, cities }) {
   const out = []
   for (const p of [home, ...(cities ?? [])]) {
     if (p?.latitude != null && p?.longitude != null && !out.some(q => samePlace(q, p))) out.push(p)
@@ -147,4 +148,13 @@ export function saveAutoPlace(place) {
 export function followedPlace({ openTo, autoPlace, home, cities }) {
   if (openTo !== 'nearest' || !autoPlace) return null
   return knownPlaces({ home, cities }).find(p => samePlace(p, autoPlace)) ?? null
+}
+
+/** The line under the setting: what it does, or why it can't right now. */
+export function openToDesc(openTo, { refused = false, places = 0, app = IS_ANDROID_APP } = {}) {
+  if (refused) return `Couldn’t get your location. Check that it’s allowed in your ${app ? 'phone' : 'browser'}’s settings.`
+  const what = 'When you’re within about 15 miles of a saved place, the app opens there instead of Home.'
+  if (places < 2) return `${what} Save another place to use this.`
+  if (openTo !== 'nearest') return what
+  return `${what} ${app ? 'Notifications and widgets follow it.' : 'Your location is only compared with your saved places.'}`
 }

@@ -1,25 +1,30 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { ArrowLeft, ChevronRight, ChevronDown, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, ChevronDown, Search, X } from 'lucide-react'
 import { SHOW_APP_SETTINGS, SHOW_UPDATE_SETTINGS } from '../utils/devShell'
 import { APP_VERSION, ANDROID_VERSION, APP_VERSION_LABEL, ANDROID_VERSION_LABEL } from '../utils/version'
 import { sourceInfo } from '../utils/forecastSource'
+import { searchSettings, settingsIndex } from '../utils/settingsSearch'
+import { pointAtSetting } from '../utils/pointAtSetting'
+import { colorsTemperatures } from '../utils/colorCoding'
+import { canChooseAppIcon } from '../utils/appIcons'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { armPageTransition } from '../utils/pageTransition'
 import { StudioMark } from './settings/StudioMark'
-import { SettingRow, SegmentedControl, Toggle } from './settings/controls'
+import { InfoRow, SettingRow, SegmentedControl, Toggle } from './settings/controls'
 import {
   ApkSection, InstallSection, AboutRows, UpdateSection,
 } from './settings/sections'
 import {
-  NotificationsView, NotifyLabel, DetailTilesView, ColorCodingView, ThemeView, UnitsView,
+  NotificationsView, DetailTilesView, ColorCodingView, ThemeView, UnitsView,
   RadarSettingsView,
 } from './settings/subViews'
+import { SettingsSearchField, SettingsResults } from './settings/SettingsSearch'
 import { SourcesView } from './settings/SourcesView'
 import { WhatsNewView } from './settings/WhatsNewView'
 import { WebSettings } from './settings/WebSettings'
 import {
-  OPEN_TO_OPTIONS, openToDesc, themeViewProps, unitsViewProps, radarViewProps,
-  radarSourceName, sourcesViewProps, SUB_VIEW_TITLES,
+  themeViewProps, unitsViewProps, radarViewProps,
+  isMobileDevice, radarSourceName, sourcesViewProps, SUB_VIEW_TITLES,
 } from './settings/settingsData'
 
 // Wide enough for the list of settings with the open one beside it.
@@ -41,7 +46,7 @@ function LinkRow({ label, value, current, onOpen }) {
 
 // `split`: the sub-page named by `current` is open beside this list, so its rows only link
 // there, without the controls that would show twice.
-function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onWhatsNewOpen, forecastSource, onEditLayout, platformTheme, haptics, onHapticsChange, installPrompt, onInstall, openTo, openToPlaceName, onOpenToChange, colorSettings, radarSource, radarOutsideUs, notifyEnabled, notifyPermission, detailTileOrder, detailTilesHidden, onSecret }) {
+function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, nowcastMode, onNowcastModeChange, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onWhatsNewOpen, forecastSource, onEditLayout, platformTheme, haptics, onHapticsChange, installPrompt, onInstall, openTo, openToNote, openToOff, onOpenToChange, colorSettings, radarSource, radarOutsideUs, notifyEnabled, notifyPermission, detailTileOrder, detailTilesHidden, onSecret }) {
   return (
     <>
       <div className="settings-group-label">General</div>
@@ -70,12 +75,10 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
           </div>
         )}
         {openTo && (
-          <>
-            <SettingRow label={<NotifyLabel desc={openToPlaceName ?? 'No saved places yet'}>Open To</NotifyLabel>}>
-              <SegmentedControl value={openTo} onChange={onOpenToChange} options={OPEN_TO_OPTIONS} />
-            </SettingRow>
-            <p className="settings-row-info">{openToDesc(openTo)}</p>
-          </>
+          // Why it can't work shows without asking.
+          <InfoRow label="Open to Nearby Place" info={openToNote} shown={openToOff}>
+            <Toggle id="toggle-open-nearby" checked={openTo === 'nearest'} onChange={(on) => onOpenToChange(on ? 'nearest' : 'home')} />
+          </InfoRow>
         )}
         {SHOW_APP_SETTINGS && (
           <>
@@ -121,7 +124,7 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
         {onSourcesOpen && <LinkRow label="Sources" value={sourceInfo(forecastSource).name} current={current === 'sources'} onOpen={onSourcesOpen} />}
         {/* Outside the US it's always RainViewer. */}
         <LinkRow label="Radar" value={radarSourceName(radarOutsideUs ? 'rainviewer' : radarSource)} current={current === 'radar'} onOpen={onRadarOpen} />
-        <SettingRow label="Precipitation">
+        <InfoRow label="Precipitation" info="The rain and snow card. Auto shows it only when something is falling or due within two hours.">
           <SegmentedControl
             value={nowcastMode}
             onChange={onNowcastModeChange}
@@ -131,7 +134,7 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
               { value: 'off',  label: 'Off'  },
             ]}
           />
-        </SettingRow>
+        </InfoRow>
         {/* Closes Settings: the cards are moved on the forecast itself. */}
         {onEditLayout && platformTheme !== 'web' && <LinkRow label="Forecast Layout" onOpen={onEditLayout} />}
         {/* The Web style lays Details out as its own page, with no tiles to order. */}
@@ -164,7 +167,9 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
   )
 }
 
-export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onWhatsNewOpen, onSubViewBack, ...bodyProps }) {
+const onMainList = (subView) => !subView || subView === 'search'
+
+export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onWhatsNewOpen, onSearchOpen, onSubViewBack, ...bodyProps }) {
   const [peeking, setPeeking] = useState(false)
   useEffect(() => {
     if (!peeking) return
@@ -201,7 +206,8 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   const [navDir, setNavDir] = useState(null)
   if (subView !== prevSubView) {
     setPrevSubView(subView)
-    setNavDir(subView ? 'push' : 'pop')
+    // Searching happens on the main list itself: nothing slides.
+    if (!onMainList(prevSubView) || !onMainList(subView)) setNavDir(onMainList(subView) ? 'pop' : 'push')
   }
 
   const panelRef = useRef(null)
@@ -230,6 +236,58 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
     scrollTimer.current = setTimeout(() => el.classList.remove('scrolling'), 520)
   }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Kept while a result is open, so Back returns to the search.
+  const [query, setQuery] = useState('')
+  // The setting picked from the results, until its page is up and its row has been shown.
+  const picked = useRef(null)
+  const undoPoint = useRef(null)
+  const [picks, setPicks] = useState(0)
+  const index = settingsIndex({
+    app: SHOW_APP_SETTINGS,
+    notifying: bodyProps.notifyEnabled && bodyProps.notifyPermission === 'granted',
+    nearby: !!bodyProps.openTo,
+    tilt: isMobileDevice(),
+    effects: bodyProps.weatherAnimations,
+    style: bodyProps.platformTheme,
+    appIcon: canChooseAppIcon(),
+    coloring: bodyProps.colorSettings?.on,
+    colorTemps: !!bodyProps.colorSettings && colorsTemperatures(bodyProps.colorSettings),
+    sources: !!onSourcesOpen,
+    enhanced: bodyProps.radarEnhanced,
+    layout: !!bodyProps.onEditLayout && bodyProps.platformTheme !== 'web',
+    tiles: !!onDetailTilesOpen && bodyProps.platformTheme !== 'web',
+    updates: SHOW_UPDATE_SETTINGS,
+    whatsNew: !!onWhatsNewOpen,
+    help: !!bodyProps.onHelpOpen,
+  })
+  const pick = (entry) => {
+    if (entry.action === 'layout') { bodyProps.onEditLayout(); return }
+    if (entry.action === 'help') { bodyProps.onHelpOpen(); return }
+    picked.current = entry
+    setPicks((n) => n + 1)
+    // On a phone the main list is one step back; on a wide screen it's beside the search.
+    if (entry.view === null) { if (!split) onSubViewBack(); return }
+    const open = {
+      units: onUnitsOpen, theme: onThemeOpen, notifications: onNotificationsOpen, colorcoding: onColorCodingOpen,
+      sources: onSourcesOpen, radar: onRadarOpen, detailtiles: onDetailTilesOpen, whatsnew: onWhatsNewOpen,
+    }[entry.view]
+    opener(entry.view, open)()
+  }
+  useEffect(() => {
+    const entry = picked.current
+    if (!entry || !panelRef.current) return
+    // On the main list of a wide screen, whatever page is open beside it stays.
+    if (entry.view !== null && entry.view !== view) return
+    // On a phone, the results are still up in its place until the search has closed.
+    if (entry.view === null && !split && view === 'search') return
+    picked.current = null
+    // A page's own name has no row to point at.
+    if (entry.view && SUB_VIEW_TITLES[entry.view] === entry.label) return
+    const root = split ? panelRef.current.querySelector(entry.view === null ? '.settings-list' : '.settings-pane') : panelRef.current
+    if (root) undoPoint.current = pointAtSetting(root, entry)
+  }, [view, picks, split])
+  useEffect(() => () => undoPoint.current?.(), [view, picks])
+
   const list = (
     <SettingsBody
       {...bodyProps}
@@ -246,8 +304,24 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
     />
   )
 
+  const openSearch = () => {
+    setQuery('')
+    opener('search', onSearchOpen)()
+  }
+
+  const searching = view === 'search'
   let body
-  if (view === 'detailtiles') {
+  if (searching || !view) {
+    const enter = () => { const [first] = searchSettings(index, query); if (first) pick(first) }
+    // The settings stay under the field until there's something to look for. On a wide screen
+    // they are beside it already.
+    body = (
+      <>
+        {searching && <SettingsSearchField query={query} onQuery={setQuery} onEnter={enter} />}
+        {searching && query.trim() ? <SettingsResults index={index} query={query} onPick={pick} /> : !split && list}
+      </>
+    )
+  } else if (view === 'detailtiles') {
     body = (
       <DetailTilesView
         order={bodyProps.detailTileOrder}
@@ -288,8 +362,6 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
         onQuietChange={bodyProps.onNotifyQuietChange}
       />
     )
-  } else {
-    body = list
   }
 
   // The web app's Settings tab: its own desktop layout (see WebSettings).
@@ -341,7 +413,12 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
             <span>Back</span>
           </button>
         )}
-        <span className="settings-page-title">{(!split && SUB_VIEW_TITLES[subView]) || 'Settings'}</span>
+        <span className="settings-page-title">{(!split && !searching && SUB_VIEW_TITLES[subView]) || 'Settings'}</span>
+        {onSearchOpen && (split || !subView) && (
+          <button className="header-icon-btn settings-search-btn" onClick={openSearch} aria-label="Search settings">
+            <Search size={20} />
+          </button>
+        )}
         {modal && (
           <button className="header-icon-btn settings-modal-close" onClick={onDismiss ?? onBack} aria-label="Close settings">
             <X size={18} />
@@ -355,7 +432,7 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
       )}
       <div
         className={`settings-body${split ? ' settings-pane' : ''}`}
-        key={view ?? 'main'}
+        key={(split ? view : !onMainList(view) && view) || 'main'}
         data-nav={(split ? pane?.dir : navDir) ?? undefined}
         onScroll={split ? onScroll : undefined}
       >

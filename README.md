@@ -6,20 +6,20 @@ That check exists because forecast models are often wrong about right now. Open-
 
 [Web app](https://aleksandarangelov06.github.io/Alek-Weather/) · [Android APK](https://github.com/aleksandarangelov06/Alek-Weather/releases/latest/download/AlekWeather.apk) · [Releases](https://github.com/aleksandarangelov06/Alek-Weather/releases)
 
-Current release: web 4.1.3 Beta, Android 3.3 Beta.
+Current release: web 4.1.4 Beta, Android 3.4 Beta.
 
 ## What it does
 
-The main screen opens on the temperature, with the sky, its name and today's high and low beside it. "Feels like" only shows when it's 3° or more away from the reading. A stack of cards follows. By default, from the top:
+The main screen opens on the temperature, with the sky, its name and today's high and low beside it. "Feels like" is under it. A stack of cards follows. By default, from the top:
 
-- **Briefing**: the day in words. A headline about what's different (rain and when, colder or warmer than the day before), what to wear when you head out, and anything to watch out for. For tomorrow it also has the high, the low and the morning, afternoon and evening. It covers today until sunset, then tomorrow. **More** opens the comparison with the day before, ratings for being outdoors, driving and exercise, and the full list of what to expect. On a phone, tap a chip for more: the clothing opens what to wear through the day, "Unusually warm" opens Averages, and a hazard opens its hours. On a wide screen it sits under the current conditions (and the radar, in the web layout).
+- **Today's line**: what the current weather above it doesn't say. One sentence for rain or snow later today ("Rain after 9 PM"), which steps aside while the rain card is showing, and up to two chips for serious hazards (such as thunderstorms, freezing rain, dense fog or bitter cold). Tap a chip for its hours. On a dry, ordinary day there's nothing here. The Web style has a fuller **Briefing** instead: how today or tomorrow feels, what to wear, what to watch for and what it's good for.
 - **Precipitation**: the next hour in 15-minute steps. It also says when rain or snow has just started or stopped.
 - **Hourly forecast**: a timeline you can switch between temperature, feels like, chance of rain, wind, humidity and UV. A strip down its side shows the sky hour by hour, one band per stretch of the same weather, each named once.
-- **Daily forecast**: 15 days on one temperature chart, three at a time (five on a tablet); swipe for the next ones. The Web style shows ten. Each day has its high and low at the ends of a track, with a pill marking its part of the whole range and, on today's, a dot for the temperature now. Tap a day for its page: its high, low and chance of rain or snow, then its hours on the same timeline as the hourly forecast, one reading at a time. Today starts from now. A day with rain or snow says how much falls, or its chance; its page says when ("Until 8 PM", "Evening", "All day").
+- **Daily forecast**: the next seven days as a list. **Show 15 days** opens the rest. Each day has its high and low at the ends of a track, with a pill marking its part of the whole range and, on today's, a dot for the temperature now. Tap a day for its page: its high, low and chance of rain or snow, then its hours on the same timeline as the hourly forecast, one reading at a time. Today starts from now. A day with rain or snow says how much falls, or its chance; its page says when ("Until 8 PM", "Evening", "All day").
 - **Radar**: tap to open it full screen.
-- **Details**: a two-column list of precipitation, storms, humidity, wind, pressure, visibility, the next sunrise or sunset, UV index, air quality, and how today compares with normal. With color coding on, a tile fills with honey, coral or raspberry as its reading goes from mild to severe; Alerts leaves the fine ones plain, and All colors them green.
+- **Details**: a two-column list of what to wear now, a score for getting out (being outdoors, driving and exercise), precipitation, storms, humidity, wind, pressure, visibility, the next sunrise or sunset, UV index, air quality, and how today compares with normal. With color coding on, a tile fills with honey, coral or raspberry as its reading goes from mild to severe; Alerts leaves the fine ones plain, and All colors them green. Clothing opens the day's clothes hour by hour, today and tomorrow. Activities opens with the best time to go out, then why each one scores what it does and its hours.
 
-The order is yours. Settings > Tiles > Forecast layout puts a bar on each card of the forecast itself, to drag it, step it up or down, or remove one of the first two. The rows inside Details can be put in any order too, under Settings > Tiles > Details.
+The order is yours. Settings > Tiles > Forecast layout puts a bar on each card of the forecast itself, to drag it or step it up or down. Today's line stays at the top. The rows inside Details can be put in any order too, under Settings > Tiles > Details.
 
 Each Details row opens into a full page with more behind it: today's rain total and the peak over the next day, a storm risk level worked out from rain chance, gusts and CAPE, dew point, the pressure trend, the lowest visibility ahead, first light, golden hour and last light, and the AQI broken down by pollutant.
 
@@ -29,7 +29,7 @@ Each Details row opens into a full page with more behind it: today's rain total 
 
 Search for anywhere, or use your current location. Holding the search button skips the search page and locates you. You can save places and make one Home, which is what the app opens on. **Explore**, at the bottom of the search page, finds places by the weather they're having now, from heavy rain to clear nights, and lists the notable US alerts.
 
-With no forecast open, the home screen shows your location and saved places as cards with their current weather. Hold a card for more options.
+With no forecast open, the phone's start screen shows the weather and sky at the last place you opened, with a search bar and your other places below it. Hold a place for more options.
 
 Active NWS alerts show up above the forecast. Open one to read it in full and see a map of the area it covers.
 
@@ -56,7 +56,7 @@ Each style has light and dark themes. On Android 12 and later, the Android app c
 Behind the forecast there's an animated sky that matches the weather (rain, snow, drifting clouds, fog, lightning), which can tilt with your phone. Other options:
 
 - how much of the sky shows through the cards
-- color or line icons, animated or still
+- 3D or 2D icons, animated or still
 - color coding readings by how hot, cold or severe they are
 
 ### The Android app
@@ -64,10 +64,10 @@ Behind the forecast there's an animated sky that matches the weather (rain, snow
 The APK is the same web app in a native shell, with its own copy of the build. It doesn't load the website. It adds a few things the web can't do:
 
 - Notifications for rain, snow and storms on the way, rain or snow about to start where you are (from the 15-minute nowcast, up to 45 minutes ahead, with a countdown), weather alerts (US, Canada, Germany and Norway), and a summary of tomorrow, for your Home place (or your first saved place if there's no Home), or for where your phone was when you last opened the app. You can also turn on the first freeze, extreme heat, high wind and poor air quality, and choose how much rain is worth a notice. Rain notices expand to a graph and have a button for the radar; lesser alerts can be muted. The forecast is checked about once an hour in the background and alerts about every 15 minutes, even with the app closed. During quiet hours (10 pm to 7 am unless you change them), only severe weather and severe alerts come through. The summary arrives at a time you pick, and the app has its own sounds for severe weather, weather alerts, rain on the way and smaller events, which you can change for each kind. Tapping a notification opens that alert, or the forecast it was about.
-- Home-screen widgets for the same place: Compact (2×2), Now + 3-day and Hourly (4×2), Details & conditions (4×3), and a Big combo (4×4) with any active NWS alert on top. On the smaller widgets an alert replaces the condition line in red, and the Weather icon widget gets a red dot; tapping the alert opens it in the app. Each one has a theme, Default (the app's own look) or Android (Material You), and a background: Sky (follows the weather like the app's background), Theme colors (navy or your wallpaper's colors, in light, dark or following the system) or Frosted glass, picked when you add it and changed later by holding it. They refresh about every 30 minutes, whenever you open the app, and when you tap the refresh button.
+- Home-screen widgets for the same place: Compact (2×2), Now + 3-day and Hourly (4×2), Details & conditions (4×3), and a Big combo (4×4) with any active NWS alert on top. Each leads with what happens next ("Rain from 3 PM"). Hourly and Big combo chart the next 12 hours over bands of weather, and Details shows sunrise to sunset with four readings you pick. They show the app's own reading, radar included, whenever it loads that place; in between they fetch their own, from your forecast source, with the nearest station's weather in the US and the app's check on doubtful light rain. On the smaller widgets an alert takes that line's place, and the Weather icon widget (1×1) gets a red dot; tapping the alert opens it in the app. Each one has a theme, Default (the app's own look) or Android (Material You), and a background: Sky (follows the weather like the app's background), Theme colors (navy or your wallpaper's colors, in light, dark or following the system) or Frosted glass, picked when you add it and changed later by holding it. They refresh about every 30 minutes, whenever you open the app, and when you tap the refresh button.
 - Updates from GitHub, automatically. Every few hours the app checks for a newer release in the background and downloads it. On Android 12 and later it installs itself when you're not using the app; on older versions a notification lets you install it. You can turn this off, or check any time, in Settings > App updates.
 - Haptics on presses, which you can turn off under Settings > Touch.
-- A Wear OS app with a tile and a watch face complication. It shows the same place as the widgets, which the phone app sends it, and fetches its own Open-Meteo forecast every 30 minutes, with the nearest station's temperature in the US. It's a separate APK, built with `build-apk.ps1 -Wear`; see [`android/README.md`](android/README.md#wear-os).
+- A Wear OS app with a tile and a watch face complication. It shows the same place and reading as the widgets, which the phone app sends it. When the phone hasn't sent one lately, it fetches its own from your forecast source, by the same rules. It's a separate APK, built with `build-apk.ps1 -Wear`; see [`android/README.md`](android/README.md#wear-os).
 - Android's predictive back gesture, a native launch screen, and status and navigation bars that match the sky.
 
 ### Speed and offline
@@ -118,7 +118,7 @@ Everything is free and public, and nothing needs an API key.
 On a phone, Settings is laid out like this. The Web style has the same options, grouped into sections down the side.
 
 - **Appearance**
-  - Theme: light, dark or system. Its page also has the app style (iOS, Android, Web), Weather Effects (the animated sky, and gyroscope tilt on phones), the Material You color, card transparency, and the icons: color or line, animated or not.
+  - Theme: light, dark or system. Its page also has the app style (iOS, Android, Web), Weather Effects (the animated sky, and gyroscope tilt on phones), the Material You color, card transparency, and the icons: 3D or 2D, animated or not.
   - Color Coding: per card (hourly, daily, insight, details), plus a heat glow and a frozen effect at the extremes.
 - **Units**: °F/°C; wind in mph, km/h, m/s or knots; pressure in inHg, hPa or mmHg; distance (visibility, and how far away rain is on the radar card) in miles or km; precipitation in inches or mm. Switching doesn't refetch anything.
 - **Tiles**
@@ -126,7 +126,7 @@ On a phone, Settings is laid out like this. The Web style has the same options, 
   - Precipitation: on, off, or auto (only when it's raining or about to be).
   - Radar: Enhanced Accuracy with its sensitivity, and the source (only a choice in the US).
 - **Touch** (Android app): haptics.
-- **Places**: Open to Home, or to the nearest saved place: the one within about 15 miles, and Home anywhere else. It checks again after the app has been away 15 minutes. In the Android app it uses the phone's last known position, and notifications and widgets follow the place it last opened to. In a browser (the desktop site) it opens to the place it opened to last time, then moves within a few seconds if the browser's location says otherwise. Either way the position is only compared with your saved places, never sent anywhere.
+- **Open to Nearby Place**: the app opens to the saved place within about 15 miles of you instead of Home. Off, or anywhere else, it opens to Home. It checks again after the app has been away 15 minutes. In the Android app it uses the phone's last known position, and notifications and widgets follow the place it last opened to. In a browser (the desktop site) it opens to the place it opened to last time, then moves within a few seconds if the browser's location says otherwise. Either way the position is only compared with your saved places, never sent anywhere.
 - **Notifications** (Android app): an on/off switch, then one switch each for rain and snow (with the amount worth a notice), weather alerts, extreme conditions (first freeze, extreme heat, high wind and poor air quality; off at first) and tomorrow's weather (with its time); Home or your location; quiet hours; the sound of each kind, folded away, with a Test button that also says when the phone is keeping it quiet; and a link to system notification settings.
 - **Other**
   - App updates in the Android app, and an APK download link when you're in a browser on an Android phone.

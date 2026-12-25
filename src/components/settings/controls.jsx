@@ -1,5 +1,7 @@
 // The building blocks of every settings page: rows, switches and segmented controls.
 
+import { useId, useState } from 'react'
+import { Info } from 'lucide-react'
 import { UNIT_GROUP_KEYS, UNIT_SYSTEMS, unitSystemOf } from '../../utils/units'
 
 export function SettingRow({ label, disabled, children }) {
@@ -8,6 +10,35 @@ export function SettingRow({ label, disabled, children }) {
       <div className="settings-row-label">{label}</div>
       {children}
     </div>
+  )
+}
+
+/** A row whose explanation opens from an info button beside its name. `shown` keeps it open. */
+export function InfoRow({ label, info, shown = false, children }) {
+  const [asked, setAsked] = useState(false)
+  const id = useId()
+  const open = asked || shown
+  return (
+    <>
+      <SettingRow
+        label={(
+          <span className="settings-label-info">
+            {label}
+            {!shown && (
+              <button
+                type="button" className={`settings-info-btn${open ? ' open' : ''}`} onClick={() => setAsked(!asked)}
+                aria-label={`About ${label}`} aria-expanded={open} aria-controls={id}
+              >
+                <Info size={17} />
+              </button>
+            )}
+          </span>
+        )}
+      >
+        {children}
+      </SettingRow>
+      {open && <p id={id} className="settings-row-info" role={shown ? 'status' : undefined}>{info}</p>}
+    </>
   )
 }
 

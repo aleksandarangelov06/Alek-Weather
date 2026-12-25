@@ -1,7 +1,7 @@
 import { memo, useEffect, useReducer, useRef, useState } from 'react'
 import { Bookmark, RefreshCw, House } from 'lucide-react'
 import { getWeatherInfo, liveWeatherCode, toTemp, tempStyle } from '../utils/weatherCodes'
-import { WeatherIcon } from './WeatherIcon'
+import { ChangingIcon } from './ChangingIcon'
 import { haptic } from '../utils/haptics'
 import { placeName } from '../utils/location'
 
@@ -38,8 +38,21 @@ export function UpdatedText({ date }) {
   return <span className="updated-text">{formatUpdated(date)}</span>
 }
 
-// Feels-like only earns a line when it differs from the reading by this much (°F).
-const FEELS_GAP_F = 3
+// The forecast refreshes itself every 10 minutes (useStaleRefresh), so its age is only worth
+// a line once that has been missed.
+const OLD_MS = 15 * 60 * 1000
+
+/** `children` once the reading from `date` is old. */
+function WhenOld({ date, children }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const check = () => setNow(Date.now())
+    const id = setInterval(check, 30 * 1000)
+    document.addEventListener('visibilitychange', check)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', check) }
+  }, [])
+  return date && now - date >= OLD_MS ? children : null
+}
 
 export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hideHeader = false, compact = false, daily = null, current, minutely, radarClear = null, location, timezone, unit, saved, onSave, onRemove, isHome, hasHome, onGoHome, onSetHome, onUnsetHome, lastUpdated, onRefresh, loading, colorCoding = true, glow = true, frost = true, children }) {
   const holdTimer = useRef(null)
@@ -77,8 +90,6 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
 
   const currentTempStyle = tempStyle(current.temperature_2m, colorCoding, 1, glow, frost)
   const feelsLike = toTemp(current.apparent_temperature, unit)
-  const feelsApart = Number.isFinite(current.apparent_temperature)
-    && Math.abs(current.apparent_temperature - current.temperature_2m) >= FEELS_GAP_F
   // Today's high and low, from the first day of the forecast.
   const hi = daily?.temperature_2m_max?.[0]
   const lo = daily?.temperature_2m_min?.[0]
@@ -139,12 +150,12 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
         <div className="current-hero">
           <div className="current-hero-main">
             <div className="current-temp" data-lead={String(temp)[0]} ref={tempRef} style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
-            {feelsApart && <div className="current-feels current-hero-feels">Feels like {feelsLike}°{unit}</div>}
-            {updated}
+            {Number.isFinite(current.apparent_temperature) && <div className="current-feels current-hero-feels">Feels like {feelsLike}°</div>}
+            <WhenOld date={lastUpdated}>{updated}</WhenOld>
           </div>
           <div className="current-hero-side">
-            <div className="current-icon"><WeatherIcon id={info.icon} alt={info.label} /></div>
-            <div className="current-condition">{info.label}</div>
+            <div className="current-icon"><ChangingIcon id={info.icon} alt={info.label} /></div>
+            <div key={info.label} className="current-condition">{info.label}</div>
             {hasRange && (
               <div className="current-feels current-range">
                 H {toTemp(hi, unit)}° <span aria-hidden="true">·</span> L {toTemp(lo, unit)}°
@@ -154,9 +165,9 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
         </div>
       ) : (
         <>
-          <div className="current-icon"><WeatherIcon id={info.icon} alt={info.label} /></div>
+          <div className="current-icon"><ChangingIcon id={info.icon} alt={info.label} /></div>
           <div className="current-temp" ref={tempRef} style={currentTempStyle}>{temp}<span className="current-temp-unit">°{unit}</span></div>
-          <div className="current-condition">{info.label}</div>
+          <div key={info.label} className="current-condition">{info.label}</div>
         </>
       )}
       {!compact && <div className="current-feels">Feels like {feelsLike}°{unit}</div>}

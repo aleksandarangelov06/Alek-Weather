@@ -99,6 +99,7 @@
 
 .app-header--tabs .app-title-wrapper {
   min-width: 0;
+  padding-inline: 44px; /* the logo and the place card's ends */
 }
 
 .web-tabs-wrap {
@@ -742,11 +743,6 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .web-brand-img--light { display: none; }
   :root:not([data-theme="light"]) .web-brand-img--dark  { display: block; }
-}
-
-/* On the web the version is shown in Settings > About, not on the splash. */
-.splash-bg--web .splash-version {
-  display: none;
 }
 
 @media (max-width: 1240px) {

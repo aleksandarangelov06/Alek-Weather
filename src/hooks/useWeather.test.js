@@ -3,8 +3,9 @@ import {
   parseNWSIcon, pickMoreSevere, parseWindMph, nwsLocalKey,
   dedupeAlerts, collapseAlerts, distanceKm,
   obsToWmoCode, obsIsDry, preferForecastHour, confirmCurrentCode,
-  nwsFieldHorizons, nwsPeriodIcon, stampStationReading, stampSky, visibilityToMeters, markFog, dailyRangeFromHours,
+  nwsFieldHorizons, nwsPeriodIcon, stampStationReading, stampSky, stampFog, applyRadar, alignDailyWithHourly, visibilityToMeters, markFog, dailyRangeFromHours,
 } from './useWeather'
+import { liveWeatherCode } from '../utils/weatherCodes'
 
 const NOW = new Date('2026-07-16T18:00:00Z')
 const minutesAgo = (m) => new Date(NOW.getTime() - m * 60000).toISOString()
@@ -201,6 +202,15 @@ describe('preferForecastHour', () => {
     preferForecastHour(data)
     expect(data.current.weather_code).toBe(2)
   })
+  it('leaves fog up until the radar sees the rain, but not for snow', () => {
+    const fog = (forecast_hour_code) => ({ current: { nws_hourly: true, weather_code: 45, sky_code: 45, forecast_hour_code, forecast_hour_pop: 60, temperature_2m: 63 } })
+    const rain = fog(61)
+    preferForecastHour(rain)
+    expect(rain.current.weather_code).toBe(45)
+    const snow = fog(71)
+    preferForecastHour(snow)
+    expect(snow.current.weather_code).toBe(71)
+  })
   it('never overrides a station measurement or a non-US reading', () => {
     const measured = base()
     measured.current.weather_code_confirmed = true
@@ -322,6 +332,37 @@ describe('station reading over the forecast hour', () => {
     stampSky(data, [report()])
     expect(data.current).toMatchObject({ weather_code: 3, sky_source: 'station', station_id: 'KDEN', cloud_cover: 95 })
   })
+  it('calls saturated air under very low cloud fog, whatever its sensor sees', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false }))) // the sensor's past
+    const lowCloud = (base, humidity = 100) => report({
+      relativeHumidity: q(humidity), visibility: q(11265, 'C'), cloudLayers: [{ amount: 'OVC', base: { value: base } }],
+    })
+    const read = (obs, over = {}) => {
+      const data = place()
+      Object.assign(data.current, over)
+      stampStationReading(data, [obs])
+      stampSky(data, [obs])
+      stampFog(data, [obs])
+      return data.current
+    }
+    expect(read(lowCloud(60.96))).toMatchObject({ weather_code: 45, sky_code: 45, visibility: 1609 })
+    expect(read(lowCloud(91.44))).toMatchObject({ weather_code: 45, visibility: 3218.688 })
+    expect(read(lowCloud(300))).toMatchObject({ weather_code: 3, visibility: 11265 })
+    expect(read(lowCloud(60.96, 85))).toMatchObject({ weather_code: 3, visibility: 11265 })
+    // Rain stays rain, with fog under it.
+    expect(read(lowCloud(60.96), { weather_code: 61 })).toMatchObject({ weather_code: 61, sky_code: 45, visibility: 1609 })
+    vi.unstubAllGlobals()
+  })
+  it('weighs the stations around in damp air, and says it is an estimate', () => {
+    const data = place()
+    const near = report({ relativeHumidity: q(100), visibility: q(11265, 'C'), cloudLayers: [{ amount: 'OVC', base: { value: 122 } }] })
+    const foggy = report({ stationId: 'KFOG', relativeHumidity: q(100), visibility: q(400, 'C'), cloudLayers: [] })
+    stampStationReading(data, [near])
+    stampSky(data, [near])
+    stampFog(data, [near], [{ obs: near, km: 13 }, { obs: foggy, km: 13 }, { obs: report({ timestamp: minutesAgo(90) }), km: 14 }])
+    expect(data.current).toMatchObject({ weather_code: 45, visibility_estimated: true })
+    expect(data.current.visibility / 1609.344).toBeCloseTo(1.5)
+  })
   it("falls back to the NWS hour's sky, and leaves falling rain alone", () => {
     const data = place()
     stampSky(data, [])
@@ -330,5 +371,57 @@ describe('station reading over the forecast hour', () => {
     wet.current.weather_code = 61
     stampSky(wet, [report()])
     expect(wet.current).toMatchObject({ weather_code: 61, sky_code: 3 })
+  })
+})
+
+describe('fog against the radar', () => {
+  // Over Bel Air at 3:08 PM on December 24, 2026: fog, and rain only 8 miles south.
+  const echo = (points) => ({ source: 'mrms', sweeps: [{ time: 1, points }] })
+  const shown = (current, points) => {
+    const data = applyRadar({ current: { sky_code: 45, temperature_2m: 63, relative_humidity_2m: 100, ...current } }, echo(points))
+    return liveWeatherCode(data.current, null, data.radarClear)
+  }
+  const FAINT = [11, 13, 17, 18, 7]
+  const station = { weather_code: 61, weather_code_confirmed: true, weather_code_source: 'station' }
+
+  it('keeps the fog under a faint echo, whoever said light rain', () => {
+    expect(shown({ weather_code: 45, forecast_hour_code: 61 }, FAINT)).toBe(45)
+    expect(shown({ weather_code: 61 }, FAINT)).toBe(45)
+    expect(shown(station, FAINT)).toBe(45)
+    expect(shown({ weather_code: 45, forecast_hour_code: 61 }, [13, 14, 15, 16, 17])).toBe(45)
+  })
+  it('shows rain the radar really sees', () => {
+    expect(shown({ weather_code: 45, forecast_hour_code: 61 }, [24, 25, 23, 26, 24])).toBe(61)
+    expect(shown(station, [24, 25, 23, 26, 24])).toBe(61)
+  })
+  it('keeps fog a station reports unless the rain overhead is more than light', () => {
+    const fog = { ...station, weather_code: 45 }
+    expect(shown(fog, [24, 25, 23, 26, 24])).toBe(45)
+    expect(shown(fog, [36, 37, 35, 36, 38])).toBe(63)
+  })
+  it('changes nothing without fog', () => {
+    expect(shown({ weather_code: 61, sky_code: 3 }, FAINT)).toBe(61)
+    expect(shown({ ...station, sky_code: 3 }, FAINT)).toBe(61)
+  })
+})
+
+describe('alignDailyWithHourly', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-24T15:30:00Z')) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('leaves snow before dawn to the day it falls on', () => {
+    const hour = (d, h) => `2026-12-${d}T${String(h).padStart(2, '0')}:00`
+    const time = [24, 25].flatMap((d) => Array.from({ length: 24 }, (_, h) => hour(d, h)))
+    const snowy = (t) => t >= hour(25, 2) && t < hour(25, 6)
+    const hourly = {
+      time,
+      weather_code: time.map((t) => (snowy(t) ? 71 : t < hour(25, 2) ? 61 : 1)),
+      precipitation_probability: time.map((t) => (snowy(t) ? 90 : t < hour(25, 2) ? 60 : 0)),
+    }
+    // As the NWS's day and night periods leave them.
+    const daily = { time: ['2026-12-24', '2026-12-25'], weather_code: [71, 2], precipitation_probability_max: [100, 4] }
+    alignDailyWithHourly(daily, hourly, null, { time: hour(24, 15), nws_hourly: true }, 'UTC', null)
+    expect(daily.weather_code).toEqual([61, 71])
+    expect(daily.precipitation_probability_max).toEqual([60, 90])
   })
 })

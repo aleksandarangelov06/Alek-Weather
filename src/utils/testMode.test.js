@@ -109,7 +109,7 @@ describe('testForecast', () => {
   it('keeps the two-hour card in step with the hours', () => {
     for (const id of ['drizzle', 'rainLight', 'snowLight', 'snow']) {
       const { weather: w } = run({ sky: id })
-      expect(rainSoon({ minutely: w.minutely_15, current: w.current, liveCode: code(w) }).sentence).toMatch(/for the next 2 hours|heaviest/)
+      expect(rainSoon({ minutely: w.minutely_15, current: w.current, liveCode: code(w) }).sentence).toMatch(/for (the next )?2 hours|heaviest/)
     }
     const { weather: w } = run({ sky: 'clear' })
     expect(rainSoon({ minutely: w.minutely_15, current: w.current, liveCode: 0 }).wet).toBe(false)

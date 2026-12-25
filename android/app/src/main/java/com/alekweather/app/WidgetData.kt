@@ -10,62 +10,150 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.ZoneId
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import org.json.JSONObject
 
+/**
+ * The forecast for the widgets' place, and for the notifications' when that is another: the app's
+ * own reading when it has one, else one fetched here. The widgets, the notifications and the
+ * watch all show it.
+ */
 object WidgetData {
     private const val CACHE_FILE = "widget_forecast.json"
-    private const val FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+    private const val NOTIFY_FILE = "notify_forecast.json"
     private const val AQI_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 
-    /** The cached forecast, or null when there is none for the current Home place. */
+    /** The cached forecast, or null when there is none for the widgets' place. */
     fun cache(context: Context): JSONObject? {
-        val file = File(context.filesDir, CACHE_FILE)
+        val store = NotifyStore(context)
+        return cache(context, store.latitude ?: return null, store.longitude ?: return null)
+    }
+
+    private fun cache(context: Context, lat: Double, lon: Double): JSONObject? {
+        val file = File(context.filesDir, fileFor(context, lat, lon) ?: return null)
         if (!file.exists()) return null
         val json = try {
             JSONObject(file.readText())
         } catch (e: Exception) {
             return null
         }
+        return json.takeIf { near(it, lat, lon) }
+    }
+
+    /** Null for a place that is neither the widgets' nor the notifications'. */
+    private fun fileFor(context: Context, lat: Double, lon: Double): String? {
         val store = NotifyStore(context)
-        val lat = store.latitude ?: return null
-        val lon = store.longitude ?: return null
-        if (abs(json.optDouble("lat") - lat) > 1e-3 || abs(json.optDouble("lon") - lon) > 1e-3) return null
+        return when {
+            same(lat, lon, store.latitude, store.longitude) -> CACHE_FILE
+            same(lat, lon, store.notifyLatitude, store.notifyLongitude) -> NOTIFY_FILE
+            else -> null
+        }
+    }
+
+    private fun same(lat: Double, lon: Double, toLat: Double?, toLon: Double?) =
+        toLat != null && toLon != null && abs(lat - toLat) <= 1e-3 && abs(lon - toLon) <= 1e-3
+
+    private fun near(json: JSONObject, lat: Double, lon: Double) = same(json.optDouble("lat"), json.optDouble("lon"), lat, lon)
+
+    private fun nameOf(context: Context, file: String): String =
+        NotifyStore(context).let { if (file == CACHE_FILE) it.placeName else it.notifyPlaceName } ?: "Home"
+
+    /**
+     * Stores the reading the app has on screen. False when it isn't for a followed place and the
+     * source in Settings, or is older than what is held.
+     */
+    fun fromApp(context: Context, json: String): Boolean {
+        val reading = try {
+            JSONObject(json)
+        } catch (e: Exception) {
+            return false
+        }
+        synchronized(this) {
+            val source = NotifyStore(context).forecastSource
+            val lat = reading.optDouble("lat")
+            val lon = reading.optDouble("lon")
+            val file = fileFor(context, lat, lon) ?: return false
+            if (reading.optString("source") != source) return false
+            // The same time is news too: the radar and the air quality come in after the forecast.
+            val held = cache(context, lat, lon)
+            if (held != null && sameSource(held, source) && held.optLong("fetchedAt") > reading.optLong("fetchedAt")) return false
+            write(context, file, reading.put("place", nameOf(context, file)).put("app", true))
+        }
+        WearSync.pushReading(context)
+        return true
+    }
+
+    /** Whether the widgets hold the app's own reading, for the source in Settings, from after [since]. */
+    fun hasAppReading(context: Context, since: Long): Boolean = isFresh(context, cache(context), since) { it.optBoolean("app") }
+
+    private fun isFresh(context: Context, held: JSONObject?, since: Long, also: (JSONObject) -> Boolean = { true }): Boolean =
+        held != null && also(held) && sameSource(held, NotifyStore(context).forecastSource) && held.optLong("fetchedAt") >= since
+
+    private fun sameSource(held: JSONObject, source: String) = held.optString("source", ForecastSource.AUTO) == source
+
+    /** Write then rename, so a widget update racing the fetch never reads half a file. */
+    private fun write(context: Context, file: String, json: JSONObject) {
+        val tmp = File(context.filesDir, "$file.tmp")
+        tmp.writeText(json.toString())
+        tmp.renameTo(File(context.filesDir, file))
+    }
+
+    @Synchronized
+    private fun keep(context: Context, json: JSONObject, startedAt: Long): JSONObject {
+        val lat = json.optDouble("lat")
+        val lon = json.optDouble("lon")
+        val held = cache(context, lat, lon)
+        val app = { r: JSONObject -> r.optBoolean("app") }
+        // The app loaded while this was out, and its reading has the radar in it.
+        if (held != null && isFresh(context, held, startedAt, app)) return held
+        // From a tap just after the app was open: what its radar saw still holds.
+        if (held != null && isFresh(context, held, startedAt - MainActivity.WIDGET_FRESH_MS, app)) {
+            val seen = held.optJSONObject("forecast")?.optJSONObject("current")
+            if (seen != null && !seen.isNull("weather_code")) {
+                json.optJSONObject("forecast")?.optJSONObject("current")
+                    ?.put("weather_code", seen.get("weather_code"))?.put("weather_code_confirmed", true)
+            }
+        }
+        fileFor(context, lat, lon)?.let { write(context, it, json) }
         return json
     }
 
+    /** The reading held for a place while it is only minutes old, or null. */
+    fun recent(context: Context, lat: Double, lon: Double): JSONObject? =
+        cache(context, lat, lon)?.takeIf { isFresh(context, it, System.currentTimeMillis() - MainActivity.WIDGET_FRESH_MS) }
+
     /** Fetches and stores a fresh forecast. Throws if the forecast itself can't be had. */
-    fun fetch(context: Context, lat: Double, lon: Double, place: String) {
-        val data = JSONObject(httpGet(forecastUrl(lat, lon), quota = context))
-        val zone = try {
-            ZoneId.of(data.optString("timezone"))
-        } catch (e: Exception) {
-            ZoneId.systemDefault()
-        }
+    fun fetch(context: Context, lat: Double, lon: Double): JSONObject {
+        val startedAt = System.currentTimeMillis()
+        val source = NotifyStore(context).forecastSource
+        val nws = { url: String -> httpGet(url, nws = true) }
 
-        var nwsHourly = false
-        try {
-            nwsHourly = NwsForecast.overlay(data, lat, lon, zone, measured = true) { url -> httpGet(url, nws = true) }
-        } catch (e: Exception) {
-            // Outside the US, or the NWS is down: Open-Meteo stands.
+        // Another country's own alerts, where it has them.
+        val abroad = WorldAlerts.Source.values().filter { it.covers(lat, lon) }.flatMap { country ->
+            try {
+                WorldAlerts.fetch(country, lat, lon) { httpGet(it, agent = "AlekWeather-Android") }.map { it.feature }
+            } catch (e: Exception) {
+                emptyList()
+            }
         }
-
-        val aqi = try {
-            JSONObject(httpGet("$AQI_URL?latitude=$lat&longitude=$lon&current=us_aqi&timezone=auto", quota = context))
-                .optJSONObject("current")
+        // Null when they couldn't be had.
+        val alerts = try {
+            SettledForecast.nwsAlerts(lat, lon, nws)
         } catch (e: Exception) {
             null
         }
+        val data = SettledForecast.fetch(lat, lon, source, alerts, grid = true, openMeteo = { httpGet(it, quota = context) }, nws = nws)
 
-        val alert = try {
-            mostSevereAlert(lat, lon)
+        // Only the widgets show it from here.
+        val aqi = if (!WidgetKind.anyPlaced(context)) null else try {
+            JSONObject(httpGet("$AQI_URL?latitude=$lat&longitude=$lon&current=us_aqi&timezone=auto", quota = context))
+                .optJSONObject("current")
         } catch (e: Exception) {
             null
         }
@@ -74,74 +162,56 @@ object WidgetData {
             .put("fetchedAt", System.currentTimeMillis())
             .put("lat", lat)
             .put("lon", lon)
-            .put("place", place)
-            .put("nwsHourly", nwsHourly)
+            .put("place", nameOf(context, fileFor(context, lat, lon) ?: CACHE_FILE))
+            .put("source", source)
             .put("forecast", data)
             .putOpt("aqi", aqi)
-            .putOpt("alert", alert)
-        // Write then rename, so a widget update racing the fetch never reads half a file.
-        val tmp = File(context.filesDir, "$CACHE_FILE.tmp")
-        tmp.writeText(out.toString())
-        tmp.renameTo(File(context.filesDir, CACHE_FILE))
+            .putOpt("alert", mostSevere(read(alerts.orEmpty() + abroad)))
+        val kept = keep(context, out, startedAt)
+        WearSync.pushReading(context)
+        return kept
     }
 
-    private fun forecastUrl(lat: Double, lon: Double): String = buildString {
-        append(FORECAST_URL)
-        append("?latitude=").append(lat)
-        append("&longitude=").append(lon)
-        append("&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,")
-        append("wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl")
-        append("&hourly=temperature_2m,weather_code,precipitation_probability,is_day,pressure_msl,")
-        append("dew_point_2m,uv_index,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m")
-        append("&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset")
-        append("&temperature_unit=fahrenheit&wind_speed_unit=mph")
-        append("&timezone=auto&forecast_days=7")
+    /** The 15-minute steps alone, for a look at rain about to start. */
+    fun nowcast(context: Context, lat: Double, lon: Double): JSONObject =
+        SettledForecast.nowcast(lat, lon, NotifyStore(context).forecastSource) { httpGet(it, quota = context) }
+
+    private class ActiveAlert(val event: String, val id: String?, val rank: Int, val until: String?, val ends: Long)
+
+    private fun read(features: List<JSONObject>): List<ActiveAlert> {
+        val now = System.currentTimeMillis()
+        return features.mapNotNull { feature ->
+            val props = feature.optJSONObject("properties") ?: return@mapNotNull null
+            fun text(key: String) = props.optString(key).takeIf { it.isNotEmpty() && it != "null" }
+            val event = text("event") ?: return@mapNotNull null
+            if (props.optString("messageType").equals("Cancel", ignoreCase = true)) return@mapNotNull null
+            val until = text("ends") ?: text("expires")
+            // No end time sorts last among equals.
+            val ends = NotifyLogic.epochMillis(until) ?: Long.MAX_VALUE
+            if (ends <= now) return@mapNotNull null
+            ActiveAlert(
+                event, feature.optString("id").ifEmpty { null }, NotifyLogic.alertRank(props.optString("severity")),
+                until, ends,
+            )
+        }
     }
 
     /**
-     * The active alert to show: the most severe, then the soonest to end. Its id lets a tap
+     * The alert to show: the most severe, then the soonest to end. Its id lets a tap
      * open that alert in the app (WidgetRenderer.alertIntent).
      */
-    private fun mostSevereAlert(lat: Double, lon: Double): JSONObject? {
-        val point = "%.4f,%.4f".format(Locale.US, lat, lon)
-        // status=actual leaves out NWS test and exercise messages, as the notifications do.
-        val body = httpGet("${WeatherCheckWorker.NOAA_ALERTS_URL}?point=$point&status=actual", nws = true)
-        val features = JSONObject(body).optJSONArray("features") ?: return null
-        val now = System.currentTimeMillis()
-        var best: JSONObject? = null
-        var bestRank = -1
-        var bestEnds = Long.MAX_VALUE
-        for (i in 0 until features.length()) {
-            val feature = features.optJSONObject(i) ?: continue
-            val props = feature.optJSONObject("properties") ?: continue
-            val event = props.optString("event")
-            if (event.isEmpty()) continue
-            if (props.optString("messageType").equals("Cancel", ignoreCase = true)) continue
-            val until = props.optString("ends").takeIf { it.isNotEmpty() && it != "null" }
-                ?: props.optString("expires").takeIf { it.isNotEmpty() && it != "null" }
-            // No end time sorts last among equals.
-            val ends = NotifyLogic.epochMillis(until) ?: Long.MAX_VALUE
-            if (ends <= now) continue
-            val rank = NotifyLogic.alertRank(props.optString("severity"))
-            if (rank > bestRank || (rank == bestRank && ends < bestEnds)) {
-                bestRank = rank
-                bestEnds = ends
-                best = JSONObject()
-                    .put("event", event)
-                    .putOpt("until", until)
-                    .putOpt("id", feature.optString("id").ifEmpty { null })
-            }
+    private fun mostSevere(alerts: List<ActiveAlert>): JSONObject? =
+        alerts.sortedWith(compareByDescending<ActiveAlert> { it.rank }.thenBy { it.ends }).firstOrNull()?.let {
+            JSONObject().put("event", it.event).putOpt("until", it.until).putOpt("id", it.id)
         }
-        return best
-    }
 
-    private fun httpGet(url: String, nws: Boolean = false, quota: Context? = null): String {
+    private fun httpGet(url: String, nws: Boolean = false, quota: Context? = null, agent: String? = null): String {
         if (quota != null) OpenMeteoQuota.check(quota)
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
             readTimeout = 15000
-            if (nws) setRequestProperty("User-Agent", WeatherCheckWorker.NWS_USER_AGENT)
+            (agent ?: if (nws) WeatherCheckWorker.NWS_USER_AGENT else null)?.let { setRequestProperty("User-Agent", it) }
         }
         try {
             if (conn.responseCode == 429 && quota != null) {
@@ -168,11 +238,14 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
         val store = NotifyStore(ctx)
         val lat = store.latitude
         val lon = store.longitude
-        val result = if (lat == null || lon == null) {
+        // The app has just given them its own reading. A tap still fetches.
+        val fresh = !inputData.getBoolean(TAP, false) &&
+            WidgetData.hasAppReading(ctx, System.currentTimeMillis() - MainActivity.WIDGET_FRESH_MS)
+        val result = if (lat == null || lon == null || fresh) {
             Result.success()
         } else {
             try {
-                WidgetData.fetch(ctx, lat, lon, store.placeName ?: "Home")
+                WidgetData.fetch(ctx, lat, lon)
                 Result.success()
             } catch (e: OpenMeteoQuota.Blocked) {
                 Result.success()
@@ -186,6 +259,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
     }
 
     companion object {
+        private const val TAP = "tap"
         private const val PERIODIC_WORK = "widget-refresh"
         private const val ONE_SHOT_WORK = "widget-refresh-now"
 
@@ -206,16 +280,17 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
         }
 
-        fun refreshNow(context: Context) {
+        fun refreshNow(context: Context, delaySeconds: Long = 0) {
             if (!WidgetKind.anyPlaced(context)) return
             val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
                 .setConstraints(network)
+                .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(ONE_SHOT_WORK, ExistingWorkPolicy.REPLACE, request)
         }
 
         fun refreshFromTap(context: Context) {
-            val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>().build()
+            val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>().setInputData(workDataOf(TAP to true)).build()
             WorkManager.getInstance(context).enqueueUniqueWork(ONE_SHOT_WORK, ExistingWorkPolicy.REPLACE, request)
         }
     }

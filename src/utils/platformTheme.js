@@ -7,6 +7,10 @@ export const PLATFORM_THEME_KEY = DEV_DEVICE
 
 export const DESKTOP_MQ = '(min-width: 1100px)'
 
+// When the phone styles go to two columns. The screen's own height (not the window's, which
+// a keyboard shrinks) keeps a phone on its side to one. The same query is in the CSS.
+export const TWO_COLUMNS_MQ = '(min-width: 1100px), (min-width: 900px) and (min-device-height: 600px)'
+
 // Phones start on Default, the app's own look. iOS and Android stay a pick in Settings.
 export function defaultPlatformTheme() {
   if (IS_ANDROID_APP) return 'default'

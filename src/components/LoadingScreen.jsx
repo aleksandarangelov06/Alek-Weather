@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cloneBootStage } from '../utils/bootStage'
 import { handOffLoadingIcon, joinLaunchMotion } from '../utils/iconHandoff'
 import { getWeatherInfo } from '../utils/weatherCodes'
-import { WeatherIcon } from './WeatherIcon'
+import { ChangingIcon } from './ChangingIcon'
 
 // Most loads are over before there's anything to say, so the icon has the screen to
 // itself at first: [after this many ms, what it says from then on].
@@ -80,7 +80,7 @@ export function LoadingScreen({ place = '', now = null }) {
     <div className={`loading-screen loading-cycle${launching ? ' loading-cycle--launch' : ''}${held ? ' loading-cycle--held' : ''}`} role="status">
       <div className={`loading-cycle-host${icon ? ' is-known' : ''}`} aria-hidden="true">
         <div ref={hostRef} className="loading-cycle-logo" />
-        {icon && <div ref={iconRef} key={icon} className="loading-cycle-live"><WeatherIcon id={icon} /></div>}
+        {icon && <div ref={iconRef} className="loading-cycle-live"><ChangingIcon id={icon} /></div>}
       </div>
       <div className="loading-cycle-text">
         <span className="loading-cycle-sr">Loading weather</span>
