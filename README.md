@@ -143,7 +143,7 @@ On a phone, Settings is laid out like this. The Web style has the same options, 
 
 ## Running it locally
 
-You need Node.js 20 or newer. There's no backend and no `.env` to set up.
+You need Node.js 22.12 or newer (24 is what the deploy uses). There's no backend and no `.env` to set up.
 
 ```bash
 git clone https://github.com/aleksandarangelov06/Alek-Weather.git

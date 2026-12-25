@@ -13,7 +13,7 @@ describe('patch notes', () => {
     const list = releasesFor(platform)
     list.forEach((r, i) => {
       expect(r.notes.length).toBeGreaterThan(0)
-      expect(r.notes.length).toBeLessThanOrEqual(10)
+      expect(r.notes.length).toBeLessThanOrEqual(8)
       if (i) expect(isNewer(list[i - 1].version, r.version)).toBe(true)
     })
   })
