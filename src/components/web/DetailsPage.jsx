@@ -14,9 +14,10 @@ import {
   getUVNote, getVisibilityInfo, getVisibilityNote, getWindInfo, getWindNote,
 } from '../../utils/conditions'
 import { getMoonInfo } from '../../utils/moon'
+import { precipNote } from '../../utils/precipNote'
 import { DetailedMoon } from '../DetailedMoon'
 import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormNote, stormPartColor, stormParts, stormPeak } from '../../utils/stormRisk'
-import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../../utils/sunTimes'
+import { formatMinutes, formatSpan, isoMinutes, sunMinutes, sunTimes } from '../../utils/sunTimes'
 import { DetailChart } from './DetailChart'
 import { currentHourIndex, METERS_PER_MILE, weekdayLabel } from './webData'
 import { calmPressure, detailColor } from '../../utils/colorCoding'
@@ -159,7 +160,7 @@ function StatRow({ items }) {
 
 // `focus` ({ n, id }) is a reading picked from elsewhere, such as a tile on Home: each new
 // `n` shows that reading, whatever was picked here last.
-export function DetailsPage({ weather, unit, units, airQuality, colorCoding, focus = null }) {
+export function DetailsPage({ weather, liveCode = null, unit, units, airQuality, colorCoding, focus = null }) {
   const { current, daily, hourly, timezone } = weather
   const mono = !colorCoding.details
   const tint = (c) => (mono ? 'var(--text-primary)' : c)
@@ -246,11 +247,9 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
   }
 
   const sunProgress = (() => {
-    const toMinutes = (iso) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16)
     const localNow = new Date().toLocaleString('sv', { timeZone: timezone })
     const nowMinutes = +localNow.slice(11, 13) * 60 + +localNow.slice(14, 16)
-    const rise = toMinutes(daily.sunrise[0])
-    const set = toMinutes(daily.sunset[0])
+    const { rise, set } = sunMinutes(daily.sunrise[0], daily.sunset[0])
     if (set <= rise) return 0
     return (nowMinutes - rise) / (set - rise)
   })()
@@ -269,9 +268,8 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     : nowMin < sun.set ? { mins: sun.set - nowMin, label: 'until sunset' }
     : { mins: 1440 - nowMin + riseTomorrow, label: 'until sunrise' }
   const dayLen = sun.set - sun.rise
-  const dayDelta = daily.sunrise[1] && daily.sunset[1]
-    ? (isoMinutes(daily.sunset[1]) - isoMinutes(daily.sunrise[1])) - dayLen
-    : null
+  const nextDaylight = daily.sunrise[1] && daily.sunset[1] ? sunMinutes(daily.sunrise[1], daily.sunset[1]) : null
+  const dayDelta = nextDaylight ? nextDaylight.set - nextDaylight.rise - dayLen : null
   const sunNote = sun.goldenEvening != null && nowMin >= sun.goldenEvening && nowMin < sun.set
     ? 'Golden hour: the low, warm light lasts until sunset.'
     : sun.goldenMorning != null && nowMin >= sun.rise && nowMin < sun.goldenMorning
@@ -300,12 +298,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
   const popSeries = nextDay(hourly.precipitation_probability)
   const popNow = popSeries[0] ?? 0
   const popInfo = getPrecipInfo(popNow)
-  const popPeak = Math.max(0, ...popSeries.filter((v) => v != null))
-  const rainAt = firstHour(popSeries, (v) => v >= 50)
-  const precipNote = rainAt === 0 ? 'Rain is likely right now.'
-    : rainAt > 0 ? `Rain likely from around ${formatHour(times[rainAt], timezone)}.`
-    : popPeak >= 20 ? `A slight chance of showers; up to ${popPeak}% later.`
-    : 'No rain expected in the next 24 hours.'
+  const popNote = precipNote({ hourly, start: hStart, liveCode: liveCode ?? current.weather_code, hour: (t) => formatHour(t, timezone) })
 
   const stormDay = stormHours(hourly, hStart, 24, current.severe_storm)
   const stormAhead = stormHours(hourly, hStart, AHEAD, current.severe_storm)
@@ -350,14 +343,14 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
     : snowDayIdx > 0 ? `None in the next 24 hours; some expected ${weekdayLabel(daily.time[snowDayIdx], timezone)}.`
     : 'No more snow in the forecast.'
 
-  const moon = getMoonInfo()
+  const moon = getMoonInfo(new Date(), timezone)
   const moonDate = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: timezone })
   const moonAge = Math.round(moon.phase * 29.53)
   const daysText = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`)
   const moonNote = moon.name === 'Full Moon' ? 'Full moon tonight.'
     : moon.name === 'New Moon' ? 'New moon; the darkest skies of the month.'
-    : moon.waxing ? `Waxing; full moon in ${moon.daysToFull} days.`
-    : `Waning; new moon in ${moon.daysToNew} days.`
+    : moon.waxing ? `Waxing; full moon ${daysText(moon.daysToFull)}.`
+    : `Waning; new moon ${daysText(moon.daysToNew)}.`
 
   const panels = {
     precip: (
@@ -367,7 +360,7 @@ export function DetailsPage({ weather, unit, units, airQuality, colorCoding, foc
         value={Math.round(popNow)}
         unit="%"
         status={popInfo.label}
-        note={precipNote}
+        note={popNote}
         color={tint(popInfo.color)}
       >
         {chart({

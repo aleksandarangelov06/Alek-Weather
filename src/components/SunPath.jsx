@@ -70,7 +70,7 @@ export function SunPath({ dateIso, latitude, rise, set, now, mono = false }) {
       {hasRiseSet && (
         <>
           <circle className="sun-path-mark" cx={x(rise)} cy={HORIZON} r="3" fill={warm} />
-          <circle className="sun-path-mark" cx={x(set)} cy={HORIZON} r="3" fill={warm} />
+          <circle className="sun-path-mark" cx={x(set % 1440)} cy={HORIZON} r="3" fill={warm} />
         </>
       )}
 

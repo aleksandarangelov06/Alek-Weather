@@ -1,5 +1,6 @@
 // The phone's Storm Center opens with what's coming, large, and when, under it.
 import { briefCountdown, briefHead, clock, holdUnits, isWindKind, leadWords, spanWords, stormName, whenWords } from './stormBrief'
+import { stormSpan } from './stormSpan'
 import { formatPrecip, formatWind, snowText } from './units'
 import { tornadoSeen } from './warningScene'
 
@@ -102,9 +103,10 @@ export function stormSentence(b, nowIso, units) {
     return done(what, spanWords({ from: b.onset, to: b.end }, nowIso, 'short'))
   }
 
-  const until = b.ease > nowIso ? `Until ${soonWords(b.ease, nowIso)}`
-    : b.end > nowIso ? `Over by ${soonWords(b.end, nowIso)}`
-    : b.end ? 'Winding down' : 'No clear end yet'
+  // When the last of it falls, as on the bar below: what's left is counted to there, not to when it eases.
+  const span = stormSpan(b)
+  const end = span ? (span.open ? null : span.to) : b.end
+  const until = !end ? 'No clear end yet' : end > nowIso ? `Until ${soonWords(end, nowIso)}` : 'Winding down'
   if (falls && hasModel) {
     const left = Math.max(0, b.total - b.fallen)
     if (left < least) return done(`${capital(b.kind)} nearly over`, `${roundAmount(b.total, b.kind, units)} in all`)

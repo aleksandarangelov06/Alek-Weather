@@ -25,7 +25,7 @@
 :root[data-shell="mobile"] .app.sky-active.app--search-over.app--search-over:not(:has(> .explore)) > :not(.search-overlay, .search-backdrop, .help-page),
 :root[data-shell="mobile"] .app.app--search-over.app--search-over:has(> .search-overlay--sky):not(:has(> .explore)) > :not(.search-overlay, .search-backdrop, .help-page),
 :root[data-splash-sky][data-shell="mobile"] .app.app--saved-over:has(> .saved-cities-page) > :not(.saved-cities-page, .help-page) {
-  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
+  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards, detailPageHide 0s 0.16s forwards;
 }
 /* Not over the splash: its parts have exits of their own once a place is picked. */
 :root[data-shell="mobile"] .app.sky-active:not(.app--on-splash):has(> .search-overlay--main.closing) > :not(.search-overlay, .search-backdrop, .help-page) {
@@ -35,7 +35,7 @@
 /* Swiped back, a see-through page would show the forecast through itself: keep that hidden
    until the page has gone. */
 html[data-pb-page] .app.sky-active:has(> .detail-page--open) > :not(.detail-page) {
-  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
+  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards, detailPageHide 0s 0.16s forwards;
 }
 html[data-pb-page] .app.sky-active:has(> .detail-page.closing) > :not(.detail-page) {
   animation: detailPageUnderOut 0.2s cubic-bezier(0, 0, 0.2, 1) backwards;
@@ -51,10 +51,12 @@ html[data-pb-page] .app.sky-active:has(> .detail-page.closing) > :not(.detail-pa
 :root[data-splash-sky][data-shell="mobile"][data-platform] .app > .saved-cities-page :is(.back-btn, .settings-page-title) { color: #fff; }
 
 /* Rain falls slightly out of focus behind an open page, so its streaks don't cut through the
-   words. It comes back sharp as the page closes. */
+   words. It waits for the page to land, and is sharp again at once as the page closes: blurring
+   the whole sky while a page moves makes the move stutter. */
 :root[data-shell="mobile"] .sky-layer > .weather-canvas:is([data-scene="rain"], [data-scene="downpour"], [data-scene="storm"]) {
-  transition: opacity 0.6s ease, filter 0.2s ease;
+  transition: opacity 0.6s ease;
 }
 :root[data-shell="mobile"] .sky-layer:has(~ :is(.app--search-over, .app--saved-over), ~ .app > .detail-page--open) > .weather-canvas:is([data-scene="rain"], [data-scene="downpour"], [data-scene="storm"]) {
   filter: blur(1.5px);
+  transition: opacity 0.6s ease, filter 0.2s ease 0.5s;
 }

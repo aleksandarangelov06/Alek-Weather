@@ -144,7 +144,7 @@ export function ForecastOverlay({
         title: 'Details',
         wide: true,
         body: (
-          <DetailsPage weather={weather} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding} />
+          <DetailsPage weather={weather} liveCode={liveCode} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding} />
         ),
       }
     }
@@ -156,6 +156,7 @@ export function ForecastOverlay({
         body: (
           <DetailsPage
             weather={weather}
+            liveCode={liveCode}
             unit={unit}
             units={units}
             airQuality={airQuality}

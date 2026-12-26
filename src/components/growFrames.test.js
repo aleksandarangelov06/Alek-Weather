@@ -21,7 +21,7 @@ describe('growFrames', () => {
     const layer = el(0, 0, 432, 970)
     const card = el(25, 411, 382, 230)
     const shown = (opening, at) => {
-      const g = growFrames({ layer, card, full: layer, opening })
+      const g = growFrames({ frame: layer, layer, card, full: layer, opening })
       let [x, y] = [0, 0], box = [0, 0, 432, 970]
       for (const frames of g.clips) {
         const [dx, dy] = move(frames[at]); x += dx; y += dy
@@ -36,5 +36,19 @@ describe('growFrames', () => {
     expect(shown(true, 1)).toEqual(open)
     expect(shown(false, 0)).toEqual(open)
     expect(shown(false, 1)).toEqual(closed)
+  })
+
+  it('lands in the same place when a back swipe has shrunk and shifted the map', async () => {
+    const { growFrames } = await import('./radarSources')
+    const card = el(25, 411, 382, 230)
+    const still = el(0, 0, 432, 970)
+    // 90% about the middle, then 24px over.
+    const swiped = { ...still, getBoundingClientRect: el(45.6, 48.5, 388.8, 873).getBoundingClientRect }
+    const ends = (map) => {
+      const g = growFrames({ frame: map, layer: map, card, full: map, opening: false })
+      return [...g.clips, g.slide].flatMap((frames) => move(frames[1]))
+    }
+    const rest = ends(still)
+    ends(swiped).forEach((at, i) => expect(at).toBeCloseTo(rest[i]))
   })
 })

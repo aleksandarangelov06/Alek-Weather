@@ -13,12 +13,14 @@ describe('intensity', () => {
     expect(intensity('rain', 0)).toBe(0)
     expect(intensity('rain', 0.1)).toBeCloseTo(1 / 3)
     expect(intensity('rain', 0.3)).toBeCloseTo(2 / 3)
-    expect(intensity('snow', 0.7)).toBeCloseTo(2 / 3)
+    expect(intensity('snow', 0.314)).toBeCloseTo(2 / 3)
     expect(intensity('snow', 12)).toBe(1)
     expect(intensity('wind', 58)).toBeCloseTo(2 / 3)
   })
   it('names an hour by the band it is in', () => {
-    expect(rateWords('snow', 0.3)).toBe('Light snow')
+    expect(rateWords('snow', 0.07)).toBe('Light snow')
+    expect(rateWords('snow', 0.2)).toBe('Steady snow')
+    expect(rateWords('snow', 0.315)).toBe('Heavy snow') // 0.8 cm, where code 75 starts
     expect(rateWords('snow', 0.9)).toBe('Heavy snow')
     expect(rateWords('snow', 0)).toBe('No snow')
     expect(rateWords('thunder', 0.2)).toBe('Steady rain')

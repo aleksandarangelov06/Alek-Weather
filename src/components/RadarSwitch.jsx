@@ -54,23 +54,7 @@ export function RadarSwitch({ map, shownSite, mosaic, home, onPick }) {
   )
 }
 
-/** Over a forecast frame, where the forecast has nothing to draw. */
-export function ForecastGap({ onObserved }) {
-  const [closed, setClosed] = useState(false)
-  if (closed) return null
-  return (
-    <SwitchCard
-      title="No forecast here"
-      note="The radar forecast covers the US and nearby areas"
-      action="Show observed"
-      closeLabel="Close"
-      onAction={() => { haptic(); onObserved() }}
-      onClose={() => setClosed(true)}
-    />
-  )
-}
-
-function SwitchCard({ title, note, action, closeLabel = 'Keep this radar', onAction, onClose }) {
+function SwitchCard({ title, note, action, onAction, onClose }) {
   const ref = useRef(null)
 
   // Just above the player, whatever its height and wherever it's centered.
@@ -106,7 +90,7 @@ function SwitchCard({ title, note, action, closeLabel = 'Keep this radar', onAct
         <span>{note}</span>
       </div>
       <button type="button" className="radar-switch-go" onClick={onAction}>{action}</button>
-      <button type="button" className="radar-switch-x" onClick={onClose} aria-label={closeLabel} title={closeLabel}>
+      <button type="button" className="radar-switch-x" onClick={onClose} aria-label="Keep this radar" title="Keep this radar">
         <X size={16} />
       </button>
     </div>

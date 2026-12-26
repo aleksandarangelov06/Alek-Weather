@@ -563,11 +563,14 @@
   transition: background 0.28s ease;
 }
 
-.radar-legend-ramp {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
+/* Rain, hail and snow, each as wide as it has colors, and at least its name. */
+.radar-legend-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 0;
 }
+.radar-legend-group .radar-legend-block { min-width: 4px; }
 /* On the phone's Home it keeps quiet beside the timeline. The colors stay the map's own. */
 :root[data-shell="mobile"] .app .radar-card:not(.radar-expanded) .radar-legend-blocks {
   gap: 2px;

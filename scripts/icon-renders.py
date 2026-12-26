@@ -43,6 +43,9 @@ def therm(p):
     red=sm(sph(q,(-.58,0,.2),.27),cap(q,(-.5,0,.2),(.4,0,.17),.095),.16)
     t=np.minimum.reduce([cap(q,(x,.17,.12),(x,.12,.17),.03) for x in (.1,.34,.58)])
     return [(body,W),(red,R),(t,G)]
+def drop(p):  # a fat bead with a soft point
+    d=np.minimum.reduce([sph(p,(0,-.2+.7*t,0),.72-.4*t) for t in np.linspace(0,1,28)])
+    return [(d,((40,92,214),(84,150,250),(160,206,255)))]
 def moon(p):
     d=sub(ell(p,(0,0,0),(.86,.86,.5)),cap(p,(-.42,.40,-1.),(-.42,.40,1.),.70),.2)
     for x,y,z,r in ((.36,-.46,.47,.17),(-.16,-.68,.36,.12),(.68,-.02,.41,.11)): d=sub(d,sph(p,(x,y,z),r),.1)
@@ -55,7 +58,7 @@ def santa_hat(p):
     cone=np.maximum(cone,-y)
     band=np.sqrt((np.sqrt((p[...,0]+.07)**2+p[...,2]**2)-.44)**2+y**2)-.2
     return [(cone,H),(band,W),(sph(p,(.7,.0,.12),.2),W)]
-S={'santa-hat':(santa_hat,0,320),'sun-rays':(stub_rays,1,400),'sun-core':(stub_core,0,400),'snowflake':(flake,0,320),'flake':(flake_small,0,320),'fog-bar':(bar,0,320),'therm':(therm,0,320),'moon':(moon,0,320)}
+S={'santa-hat':(santa_hat,0,320),'sun-rays':(stub_rays,1,400),'sun-core':(stub_core,0,400),'snowflake':(flake,0,320),'flake':(flake_small,0,320),'fog-bar':(bar,0,320),'therm':(therm,0,320),'moon':(moon,0,320),'drop':(drop,0,160)}
 def render(name,ss=2):
     fn,front,size=S[name]; n=size*ss; g=((np.arange(n)+.5)/n*2-1).astype(f); X,Yy=np.meshgrid(g,-g)
     P=np.stack([X.ravel(),Yy.ravel(),np.full(n*n,.75,f)],1); dist=lambda q:np.minimum.reduce([d for d,_ in fn(q)])

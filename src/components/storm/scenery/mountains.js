@@ -2,9 +2,6 @@
 // The peaks behind are the shader's.
 import { clamp, glowAt, lerp, plume, seeded } from './shared'
 
-// Snow buries only the lowest of a tree or a wall: the rest of its depth lifts them.
-const footAt = (env, x) => lerp(env.hill(x), env.snowTop(x), 0.65)
-
 // [across, height], in widths and view heights, back to front.
 const PINES = {
   tall: [[0.24, 0.050], [0.30, 0.066], [0.60, 0.072], [0.66, 0.056], [0.03, 0.105], [0.11, 0.076], [0.74, 0.135], [0.97, 0.215], [0.86, 0.285]],
@@ -15,7 +12,7 @@ const CABIN = { tall: 0.44, wide: 0.405 }
 const TIERS = 10
 
 function pine(ctx, env, x, tall, shape, near) {
-  const y = footAt(env, x) + tall * 0.02
+  const y = env.hill(x) + tall * 0.02
   const far = (1 - near) * 0.22
   const push = clamp(env.gust / 70)
   const bend = tall * (push * 0.13 + Math.sin(env.time * lerp(0.9, 2.3, push) + x) * lerp(0.006, 0.028, push))
@@ -63,7 +60,7 @@ function pine(ctx, env, x, tall, shape, near) {
 
 function cabin(ctx, env, x) {
   const s = env.h * 0.062
-  const y = footAt(env, x) + s * 0.06
+  const y = env.hill(x) + s * 0.06
   const far = 0.10
   const eave = y - s * 0.42
   const ridge = y - s * 0.86

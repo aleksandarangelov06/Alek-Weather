@@ -1,6 +1,6 @@
 import { assertOpenMeteoQuota } from './openMeteoQuota'
 import { dedupeAlerts } from '../hooks/useWeather'
-import { THUNDER_CODES, SNOW_CODES } from './weatherCodes'
+import { modelCode, THUNDER_CODES, SNOW_CODES } from './weatherCodes'
 
 const PLACE_ROWS = [
   ['Anchorage', 'Alaska', 'US', 61.22, -149.9],
@@ -62,8 +62,8 @@ export const CATEGORIES = [
 
 const FREEZING_RAIN = new Set([56, 57, 66, 67])
 const HEAVY_FREEZING_RAIN = new Set([57, 67])
-const HEAVY_RAIN = new Set([63, 65, 81, 82])
-const HEAVIEST_RAIN = new Set([65, 82])
+const HEAVY_RAIN = new Set([65, 82])
+const MODERATE_RAIN = new Set([63, 81])
 const HEAVY_SNOW = new Set([75, 86])
 const MODERATE_SNOW = new Set([73])
 const FOG = new Set([45, 48])
@@ -79,7 +79,8 @@ function liveEvent(c) {
     return { category: 'winter', label: 'Freezing rain', rank: HEAVY_FREEZING_RAIN.has(code) ? 3 : 5 }
   }
   if (HEAVY_SNOW.has(code)) return { category: 'winter', label: 'Heavy snow', rank: 4 }
-  if (HEAVY_RAIN.has(code)) return { category: 'flood', label: 'Heavy rain', rank: HEAVIEST_RAIN.has(code) ? 6 : 7 }
+  if (HEAVY_RAIN.has(code)) return { category: 'flood', label: 'Heavy rain', rank: 6 }
+  if (MODERATE_RAIN.has(code)) return { category: 'flood', label: 'Rain', rank: 7 }
   if (SNOW_CODES.has(code)) return { category: 'winter', label: 'Snowing', rank: MODERATE_SNOW.has(code) ? 8 : 9 }
   if ((c.wind_gusts_10m ?? 0) >= WINDY_MPH) return { category: 'wind', label: 'Strong gusts', rank: 10 }
   if (FOG.has(code)) return { category: 'fog', label: 'Fog', rank: 11 }
@@ -127,7 +128,7 @@ export async function fetchCurrent(places) {
   }
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`)
   const body = await res.json()
-  return (Array.isArray(body) ? body : [body]).map((r) => r?.current ?? null)
+  return (Array.isArray(body) ? body : [body]).map((r) => (r?.current ? { ...r.current, weather_code: modelCode(r.current.weather_code) } : null))
 }
 
 let inflight = null
@@ -167,8 +168,8 @@ export async function fetchLiveConditions() {
 
 const ALERT_EVENTS = {
   severe: ['Extreme Wind Warning', 'Tornado Warning', 'Severe Thunderstorm Warning', 'Tornado Watch', 'Severe Thunderstorm Watch'],
-  winter: ['Blizzard Warning', 'Ice Storm Warning', 'Winter Storm Warning', 'Lake Effect Snow Warning', 'Extreme Cold Warning', 'Wind Chill Warning', 'Winter Storm Watch', 'Winter Weather Advisory', 'Cold Weather Advisory'],
-  flood: ['Flash Flood Warning', 'Flood Warning', 'Coastal Flood Warning', 'Flash Flood Watch'],
+  winter: ['Blizzard Warning', 'Snow Squall Warning', 'Ice Storm Warning', 'Winter Storm Warning', 'Lake Effect Snow Warning', 'Extreme Cold Warning', 'Wind Chill Warning', 'Winter Storm Watch', 'Winter Weather Advisory', 'Cold Weather Advisory'],
+  flood: ['Flash Flood Warning', 'Flood Warning', 'Coastal Flood Warning', 'Flash Flood Watch', 'Flood Watch'],
   tropical: ['Hurricane Warning', 'Typhoon Warning', 'Storm Surge Warning', 'Tropical Storm Warning', 'Hurricane Watch', 'Tropical Storm Watch'],
   heat: ['Extreme Heat Warning', 'Excessive Heat Warning', 'Red Flag Warning', 'Fire Weather Watch', 'Heat Advisory'],
   wind: ['Dust Storm Warning', 'High Wind Warning', 'High Wind Watch', 'Wind Advisory'],

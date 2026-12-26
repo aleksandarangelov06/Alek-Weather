@@ -23,6 +23,8 @@ object SettledForecast {
     private const val DRY_CODE = 3
     private const val DRY_POP = 15
     private const val DRY_POP_NOW = 5
+    /** From this chance an hour is called wet whatever its sky. */
+    private const val LIKELY_POP = 50
     /** The nowcast has the say this far ahead. */
     private const val NOWCAST_HOURS = 2L
 
@@ -30,9 +32,12 @@ object SettledForecast {
     private const val TRACE = 0.004
     private const val LIGHT = 0.02
     private const val HEAVY = 0.08
+    /** Snow is heavy at far less water: an inch of it an hour. */
+    private const val SNOW_HEAVY = 0.036
 
     private val PLAIN_RAIN = setOf(51, 53, 55, 61, 63, 65)
     private val SHOWERS = setOf(80, 81, 82)
+    private val SNOW = setOf(71, 73, 75, 77, 85, 86)
     /** Light, moderate and heavy of each kind. */
     private val FAMILIES = listOf(listOf(51, 53, 55), listOf(61, 63, 65), listOf(80, 81, 82), listOf(71, 73, 75))
 
@@ -48,6 +53,8 @@ object SettledForecast {
         openMeteo: (String) -> String, nws: (String) -> String,
     ): JSONObject {
         val data = withModel(url(lat, lon), source, openMeteo)
+        for (part in listOf("hourly", "daily")) grainsAreSnow(data.optJSONObject(part))
+        data.optJSONObject("current")?.let { if (it.optInt("weather_code") == SLEET) it.put("weather_code", 71) }
         val hourly = data.optJSONObject("hourly")
         if (hourly != null) ForecastSource.startOfHour(hourly)
         val zone = zoneOf(data)
@@ -72,6 +79,14 @@ object SettledForecast {
         settle(data, LocalDateTime.now(zone), nwsHourly, alerts.orEmpty())
         return data
     }
+
+    /** Open-Meteo's 77 is snow grains, a very light snow; the app keeps the code for the NWS's sleet. */
+    private fun grainsAreSnow(part: JSONObject?) {
+        val codes = part?.optJSONArray("weather_code") ?: return
+        for (i in 0 until codes.length()) if (codes.optInt(i) == SLEET) codes.put(i, 71)
+    }
+
+    private const val SLEET = 77
 
     /** Only the next hours in 15-minute steps, for a look at rain about to start. */
     fun nowcast(lat: Double, lon: Double, source: String, openMeteo: (String) -> String): JSONObject =
@@ -108,7 +123,7 @@ object SettledForecast {
             "wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl" +
             "&hourly=temperature_2m,apparent_temperature,weather_code,precipitation_probability,precipitation,snowfall," +
             "is_day,pressure_msl,dew_point_2m,uv_index,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,snowfall_sum,sunrise,sunset" +
             MINUTELY +
             "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7"
 
@@ -116,6 +131,7 @@ object SettledForecast {
 
     fun settle(data: JSONObject, now: LocalDateTime, nwsHourly: Boolean, alerts: List<JSONObject>) {
         dropUnlikely(data, now)
+        nameLikely(data, now)
         matchRain(data, now)
         ForecastSource.dayRanges(data, now)
         warnNow(data, now, alerts)
@@ -139,7 +155,33 @@ object SettledForecast {
         fix(data.optJSONObject("daily"), "precipitation_probability_max") { DRY_POP }
     }
 
-    /** Names an hour's rain by how much falls in it, then the day by its hardest hour to come (matchRainCodes). */
+    /** Dry hours with a good chance are named for it, and a dry day by them (nameLikelyHours). */
+    private fun nameLikely(data: JSONObject, now: LocalDateTime) {
+        val hourly = data.optJSONObject("hourly") ?: return
+        val times = hourly.optJSONArray("time") ?: return
+        val codes = hourly.optJSONArray("weather_code") ?: return
+        val pops = hourly.optJSONArray("precipitation_probability") ?: return
+        val temps = hourly.optJSONArray("temperature_2m")
+        val soon = stamp(now.plusHours(NOWCAST_HOURS))
+        val named = HashMap<String, Int>()
+        for (i in 0 until codes.length()) {
+            val time = times.optString(i)
+            if (codes.isNull(i) || codes.optInt(i) > DRY_CODE || (number(pops, i) ?: 0.0) < LIKELY_POP || time <= soon) continue
+            val code = if ((number(temps, i) ?: 40.0) <= 32) 71 else 61
+            codes.put(i, code)
+            named[time.take(10)] = maxOf(named[time.take(10)] ?: 0, code)
+        }
+        val daily = data.optJSONObject("daily") ?: return
+        val dates = daily.optJSONArray("time") ?: return
+        val dayCodes = daily.optJSONArray("weather_code") ?: return
+        for (i in 0 until dayCodes.length()) {
+            val wet = named[dates.optString(i)] ?: continue
+            if (tier(dayCodes.optInt(i)) == 0) dayCodes.put(i, wet)
+        }
+    }
+
+    /** Names an hour's rain by how much falls in it, then the day by its hardest hour to come,
+        or its snow unless the rain is heavy (matchRainCodes). */
     private fun matchRain(data: JSONObject, now: LocalDateTime) {
         val hourly = data.optJSONObject("hourly") ?: return
         val times = hourly.optJSONArray("time") ?: return
@@ -148,34 +190,43 @@ object SettledForecast {
         val snow = hourly.optJSONArray("snowfall")
         val thisHour = stamp(now).take(13)
         val hardest = HashMap<String, Int>()
+        val snowiest = HashMap<String, Int>()
         for (i in 0 until codes.length()) {
             if (codes.isNull(i)) continue
             // Amounts are stamped at the end of their hour. Snow counts in them too, melted.
-            val rate = (number(rain, i + 1) ?: 0.0) - (number(snow, i + 1) ?: 0.0) / 7
-            val code = codeForRain(codes.optInt(i), rate)
+            val snowRate = number(snow, i + 1) ?: 0.0
+            val rate = (number(rain, i + 1) ?: 0.0) - snowRate / 7
+            val code = codeForSnow(codeForRain(codes.optInt(i), rate), snowRate)
             codes.put(i, code)
             val time = times.optString(i)
-            if (time.take(13) < thisHour || !isRain(code)) continue
+            val worst = if (code in SNOW) snowiest else if (isRain(code)) hardest else continue
+            if (time.take(13) < thisHour) continue
             val day = time.take(10)
-            if (tier(code) > tier(hardest[day])) hardest[day] = code
+            if (tier(code) > tier(worst[day])) worst[day] = code
         }
         val daily = data.optJSONObject("daily") ?: return
         val dates = daily.optJSONArray("time") ?: return
         val dayCodes = daily.optJSONArray("weather_code") ?: return
         for (i in 0 until dayCodes.length()) {
-            val top = hardest[dates.optString(i)] ?: continue
-            if (isRain(dayCodes.optInt(i)) && tier(top) > tier(dayCodes.optInt(i))) dayCodes.put(i, top)
+            val code = dayCodes.optInt(i)
+            if (code in SNOW) {
+                val most = snowiest[dates.optString(i)]
+                if (tier(most) > tier(code)) dayCodes.put(i, most)
+                continue
+            }
+            if (!isRain(code)) continue
+            val top = hardest[dates.optString(i)]
+            val rain = if (top != null && tier(top) > tier(code)) top else code
+            val snow = snowiest[dates.optString(i)]
+            dayCodes.put(i, if (snow != null && (tier(rain) < 3 || tier(snow) >= 3)) snow else rain)
         }
     }
 
     /** The code whose icon stands for a whole day: plain rain adding up to a lot gets the heavy
-        cloud. A port of getDayInfo in weatherCodes.js. */
+        cloud, light rain the light one. A port of getDayInfo in weatherCodes.js. */
     fun dayIconCode(code: Int, inches: Double?): Int =
         if (!isRain(code) || tier(code) >= 3 || inches == null || inches < WET_DAY) code
-        else if (tier(code) < 2) STEADY_RAIN else 65
-
-    /** Not a forecast code: light rain that adds up over a day, many small drops. For icons only. */
-    const val STEADY_RAIN = 60
+        else if (tier(code) < 2) 61 else 65
 
     private const val WET_DAY = 0.39
 
@@ -187,6 +238,18 @@ object SettledForecast {
             rate >= 2 && showers -> 82
             rate >= 0.3 -> if (showers) 81 else 65
             rate >= 0.1 -> if (showers) 81 else 63
+            else -> return code
+        }
+        return if (tier(to) > tier(code)) to else code
+    }
+
+    /** A snow code raised to suit [rate] (inches of snow an hour), never lowered. Sleet stays. */
+    fun codeForSnow(code: Int, rate: Double): Int {
+        if (code !in SNOW || code == SLEET) return code
+        val showers = code == 85 || code == 86
+        val to = when {
+            rate >= 1 -> if (showers) 86 else 75
+            rate >= 0.5 -> if (showers) 85 else 73
             else -> return code
         }
         return if (tier(to) > tier(code)) to else code
@@ -244,12 +307,13 @@ object SettledForecast {
     }
 
     fun codeForRate(code: Int, rate: Double, sky: Int, snow: Boolean): Int {
-        val step = if (rate >= HEAVY) 2 else if (rate >= LIGHT) 1 else 0
+        val family = FAMILIES.firstOrNull { code in it }
+        val falls = family ?: FAMILIES[if (snow) 3 else 1]
+        val step = if (rate >= (if (falls == FAMILIES[3]) SNOW_HEAVY else HEAVY)) 2 else if (rate >= LIGHT) 1 else 0
         if (code == 45 || code == 48) return code
         if (code in 95..99) return if (rate < TRACE) sky else code
-        val family = FAMILIES.firstOrNull { code in it }
         if (family != null) return if (rate < TRACE) sky else family[step]
-        return if (rate >= LIGHT) FAMILIES[if (snow) 3 else 1][step] else code
+        return if (rate >= LIGHT) falls[step] else code
     }
 
     private fun steps(data: JSONObject): List<Pair<String, Double>> {

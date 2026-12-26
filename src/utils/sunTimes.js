@@ -3,6 +3,17 @@ const SUNRISE_ALT = -0.833 // the disc's top edge on the horizon, with refractio
 
 export const isoMinutes = (iso) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16)
 
+/**
+ * Sunrise and sunset in minutes after the day's midnight. Far north the sun can set after
+ * the next one, which counts on past 1440.
+ */
+export function sunMinutes(sunriseIso, sunsetIso) {
+  const rise = isoMinutes(sunriseIso)
+  const set = isoMinutes(sunsetIso)
+  const later = sunsetIso.slice(0, 10) > sunriseIso.slice(0, 10) || set < rise
+  return { rise, set: later ? set + 1440 : set }
+}
+
 // Solar declination (radians) for a date, NOAA's fractional-year series.
 function declination(dateIso) {
   const d = new Date(`${dateIso.slice(0, 10)}T12:00:00Z`)
@@ -38,8 +49,7 @@ export function sunAltitude(dateIso, latitude, noon) {
 }
 
 export function sunTimes(sunriseIso, sunsetIso, latitude) {
-  const rise = isoMinutes(sunriseIso)
-  const set = isoMinutes(sunsetIso)
+  const { rise, set } = sunMinutes(sunriseIso, sunsetIso)
   const dec = declination(sunriseIso)
   const base = halfArc(latitude, dec, SUNRISE_ALT)
   const offset = (alt) => {

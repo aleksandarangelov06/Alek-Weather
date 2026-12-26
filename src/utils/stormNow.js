@@ -2,9 +2,9 @@ import { rainAt, liveRainRate } from './rainRate'
 import { SNOW_CODES } from './weatherCodes'
 
 // Inches an hour that each snow code stands for, on the Storm Center's bands (stormScene.js).
-const LIGHT = [0.05, 0.3]
-const STEADY = [0.31, 0.7]
-const HEAVY = [0.71, Infinity]
+const LIGHT = [0.04, 0.078]
+const STEADY = [0.079, 0.314]
+const HEAVY = [0.315, Infinity]
 const SNOW_BAND = { 71: LIGHT, 77: LIGHT, 85: LIGHT, 73: STEADY, 75: HEAVY, 86: HEAVY }
 // Freezing drizzle names no rate of its own: as hard as plain drizzle.
 const AS_DRIZZLE = { 56: 51, 57: 53 }

@@ -9,6 +9,8 @@ import { precipTier, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 export const RAIN_SOON_STEPS = 8
 // Below this a step counts as dry: about 1 mm an hour.
 const WET = 0.01
+// Snow needs far less water to be seen falling: the least the app calls snow (PRECIP_RATE.TRACE).
+const WET_SNOW = 0.004
 // The bars scale to the peak, but never as if a drizzle were a downpour.
 const SCALE_FLOOR = 0.05
 // The rate a reported precipitation tier stands for, when the radar or a station says
@@ -85,10 +87,14 @@ export function rainSoon({ minutely, hourly = null, current, liveCode, radarClea
     steps[0] = { ...steps[0], p: Math.max(steps[0].p, measured, fromCode, WET) }
   }
 
-  const wetAt = steps.map(s => s.p >= WET)
   // Named by the weather itself, as everywhere else in the app: what's falling now, else the
   // hour it's due in. Rain can fall below freezing, so the temperature is only a last resort.
   const codeAt = (time) => hourly?.weather_code?.[hourly.time.findIndex(t => t.startsWith(time.slice(0, 13)))]
+  const coldNow = precipTier(liveCode) > 0 ? SNOW_CODES.has(liveCode) : current.temperature_2m != null && current.temperature_2m <= 32
+  const wetAt = steps.map((s) => {
+    const c = fallingNow && s.time.slice(0, 13) === steps[0].time.slice(0, 13) ? liveCode : codeAt(s.time)
+    return s.p >= ((precipTier(c) > 0 ? SNOW_CODES.has(c) : coldNow) ? WET_SNOW : WET)
+  })
   const first = Math.max(0, wetAt.indexOf(true))
   const code = [liveCode, codeAt(steps[first].time)].find(c => precipTier(c) > 0)
   const snow = code != null ? SNOW_CODES.has(code) : current.temperature_2m != null && current.temperature_2m <= 32

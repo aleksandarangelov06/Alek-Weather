@@ -6,18 +6,19 @@
 // `on`: a note for only the Android app ('android') or only the web ('web').
 export const RELEASES = [
   {
-    date: '2026-12-25',
-    android: '3.5',
-    web: '4.1.5',
+    date: '2026-12-26',
+    android: '3.6',
+    web: '4.1.6',
     notes: [
-      { text: 'Smoother animations when you open and close pages.', on: 'android' },
-      { text: 'Better swipe back.', on: 'android' },
-      { text: 'Hold a card to move it.', on: 'android' },
-      { text: 'New alert pages.' },
-      { text: 'Power outage and school closing chances in the Storm Center.' },
-      { text: 'Colors in the hourly forecast.' },
-      { text: 'New rain and snow icons, with Santa hats for Christmas.' },
-      { text: 'Widget fixes.', on: 'android' },
+      { text: 'Faster, smoother app, with bug fixes.' },
+      { text: 'More accurate rain, snow and sleet.' },
+      { text: 'Improved weather icons.' },
+      { text: 'Smoother radar, with new rain and snow colors.' },
+      { text: 'Radar forecast up to 5 hours ahead.' },
+      { text: 'New Storm Center scenes.' },
+      { text: 'New look when you hold a card.', on: 'android' },
+      { text: 'Clearer rain and snow notifications.', on: 'android' },
+      { text: 'Redesigned settings.', on: 'web' },
     ],
   },
 ]

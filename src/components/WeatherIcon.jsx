@@ -30,7 +30,7 @@ const GLYPHS = {
 
 function SecondBolt({ u }) {
   return (
-    <g transform="translate(-5.4 4.4) scale(0.82)">
+    <g transform="translate(-1.2 4.4) scale(0.82)">
       <defs>
         <linearGradient id={`${u}-bolt2`} x1="16.0347" y1="12.6133" x2="16.0347" y2="25.8114" gradientUnits="userSpaceOnUse">
           <stop offset="0.3542" stopColor="#FF9B49" />

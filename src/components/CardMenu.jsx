@@ -7,6 +7,7 @@ import { blockMeta } from './blockMeta'
 
 const GAP = 10
 const TOP_ROOM = 72
+const EDGE = 4
 
 // Above the card if there's room, else below it, else by the finger on a card that fills the screen.
 function menuTop(card, y, height) {
@@ -38,13 +39,15 @@ export function CardMenu({ menu, onClose, canStep, onStep, onEditTiles }) {
     e.preventDefault()
     const items = [...ref.current.querySelectorAll('button')]
     const at = items.indexOf(document.activeElement)
-    items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+    const next = e.key === 'ArrowDown' ? at + 1 : (at < 0 ? items.length : at) - 1
+    items[(next + items.length) % items.length]?.focus()
   })
   const onResize = useEffectEvent(() => close())
   useEffect(() => {
     if (held) return
     const was = document.activeElement
-    ref.current.querySelector('button')?.focus({ preventScroll: true })
+    // The menu, not its first item, which would show the keyboard's ring after a touch.
+    ref.current.focus({ preventScroll: true })
     document.addEventListener('keydown', onKey)
     window.addEventListener('resize', onResize)
     return () => {
@@ -54,11 +57,18 @@ export function CardMenu({ menu, onClose, canStep, onStep, onEditTiles }) {
     }
   }, [held])
 
+  // The header steps back too (12-aqi-about.css).
+  useEffect(() => {
+    const root = document.documentElement
+    root.toggleAttribute('data-card-menu', true)
+    return () => root.removeAttribute('data-card-menu')
+  }, [])
+
   const { label } = blockMeta(id)
   const end = x > card.left + card.width / 2
   const side = end
-    ? { right: Math.max(8, document.documentElement.clientWidth - card.left - card.width) }
-    : { left: Math.max(8, card.left) }
+    ? { right: Math.max(EDGE, document.documentElement.clientWidth - card.left - card.width) }
+    : { left: Math.max(EDGE, card.left) }
 
   return createPortal(
     <div className={`card-menu${held ? ' card-menu--held' : ''}`} onClick={(e) => { if (!e.target.closest('.splash-menu')) close() }} onContextMenu={(e) => e.preventDefault()}>
@@ -69,6 +79,7 @@ export function CardMenu({ menu, onClose, canStep, onStep, onEditTiles }) {
         className={`splash-menu${end ? ' splash-menu--end' : ''}`}
         style={{ top: top ?? 0, bottom: 'auto', ...side, visibility: top == null ? 'hidden' : undefined, transformOrigin: `${end ? 'right' : 'left'} ${top > card.top ? 'top' : 'bottom'}` }}
         role="menu"
+        tabIndex={-1}
         aria-label={`${label} options`}
       >
         {canStep(id, -1) && (

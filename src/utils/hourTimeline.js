@@ -70,6 +70,17 @@ export function threadPaths(places) {
 
 const CHANCE_FROM = 20 // as in the daily list
 
+const LIGHT_RAIN = new Set([51, 61, 80])
+
+/** Cloud for an hour of light rain whose chance is too low to mention, as in the daily list:
+    a rain band there would start before the rain the day's page says is coming. */
+export const settledCode = (code, chance) => (LIGHT_RAIN.has(code) && Number.isFinite(chance) && chance < CHANCE_FROM ? 3 : code)
+
+/** The chances with repeats left out: one is given again only when it changes, or beside a new
+    band (`runs`, from rowRuns). */
+export const freshChances = (chances, runs) =>
+  chances.map((c, r) => (r > 0 && c === chances[r - 1] && !runs.some((b) => b.start === r) ? null : c))
+
 /** Each row's chance of rain or snow, the highest in its hours, or null when it's too low to
     mention. With `live` the first row is now: what's falling is known, so it has none. */
 export function rowChances(chances, count, step, live = false) {

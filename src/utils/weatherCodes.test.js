@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { wetBulbC, precipIsSnow, codeForDbz, getDayInfo, liveWeatherCode, liveWeatherSource, reconcileDryCodes, startOfHourCodes, tempInk, tempOnInk, tempRamp } from './weatherCodes'
+import { wetBulbC, precipIsSnow, codeForDbz, getDayInfo, liveWeatherCode, nameLikelyHours, liveWeatherSource, reconcileDryCodes, startOfHourCodes, tempInk, tempOnInk, tempRamp } from './weatherCodes'
 
 describe('wet-bulb rain or snow', () => {
   it('matches a saturated wet-bulb to the air temperature', () => {
@@ -26,9 +26,9 @@ describe('wet-bulb rain or snow', () => {
 describe('getDayInfo', () => {
   it('gives a day with a lot of rain the heavy cloud, and keeps its name', () => {
     expect(getDayInfo(63, 0.4)).toEqual({ label: 'Moderate Rain', icon: 'rainHeavy' })
-    // Light all day: a lot of rain, in small drops.
-    expect(getDayInfo(61, 0.47)).toEqual({ label: 'Light Rain', icon: 'rainSteady' })
-    expect(getDayInfo(80, 0.4).icon).toBe('rainSteady')
+    // Light all day: however much adds up, the light cloud.
+    expect(getDayInfo(61, 0.47)).toEqual({ label: 'Light Rain', icon: 'rainLight' })
+    expect(getDayInfo(80, 0.4).icon).toBe('rainLight')
     expect(getDayInfo(63, 0.2).icon).toBe('rain')
     expect(getDayInfo(63).icon).toBe('rain')
   })
@@ -164,6 +164,26 @@ describe('reconcileDryCodes', () => {
     })
     expect(data.hourly.weather_code).toEqual([61, 3, 3, 61])
     expect(data.daily.weather_code).toEqual([3, 63])
+  })
+})
+
+describe('nameLikelyHours', () => {
+  const at = (h) => `2026-12-27T${String(h).padStart(2, '0')}:00`
+  const run = (codes, pops, temp, dayCode = 2, now = '2026-12-26T20:00') => nameLikelyHours({
+    current: { time: now },
+    hourly: { time: codes.map((_, i) => at(i)), weather_code: codes, precipitation_probability: pops, temperature_2m: codes.map(() => temp) },
+    daily: { time: ['2026-12-27'], weather_code: [dayCode] },
+  })
+  it('calls a sunny hour with a good chance snow or rain, and the day with it', () => {
+    const cold = run([0, 0, 1, 0], [26, 51, 82, 39], 8)
+    expect(cold.hourly.weather_code).toEqual([0, 71, 71, 0])
+    expect(cold.daily.weather_code).toEqual([71])
+    expect(run([0, 3], [60, 20], 50).hourly.weather_code).toEqual([61, 3])
+  })
+  it('leaves wet hours, fog, a wet day and the next two hours alone', () => {
+    const { hourly, daily } = run([0, 45, 80, 0, 0], [90, 90, 90, 90, 10], 50, 95, at(0))
+    expect(hourly.weather_code).toEqual([0, 45, 80, 61, 0])
+    expect(daily.weather_code).toEqual([95])
   })
 })
 

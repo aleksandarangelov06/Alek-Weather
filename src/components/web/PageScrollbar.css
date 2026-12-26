@@ -1,0 +1,37 @@
+/* The page's scrollbar over the sky (PageScrollbar.jsx). With a finger the browser's own already
+   floats over the page, so this is for a mouse only. */
+.page-scrollbar { display: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-shell="desktop"] { scrollbar-width: none; }
+  :root[data-shell="desktop"]::-webkit-scrollbar { display: none; }
+
+  .page-scrollbar:not([hidden]) {
+    display: block;
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 20;
+    width: 14px;
+    touch-action: none;
+  }
+  .page-scrollbar::after {
+    content: '';
+    position: absolute;
+    inset: 0 4px 0 auto;
+    width: 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-primary) 28%, transparent);
+    transition: width 0.15s ease, background-color 0.15s ease;
+  }
+  .app.sky-active > .page-scrollbar { --text-primary: #fff; }
+  .page-scrollbar:is(:hover, [data-dragging])::after {
+    width: 8px;
+    background: color-mix(in srgb, var(--text-primary) 50%, transparent);
+  }
+  /* Pages held still. */
+  :root:has(.app--web-splash, .app--web-radar) .page-scrollbar { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-scrollbar::after { transition: none; }
+}

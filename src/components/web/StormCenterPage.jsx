@@ -1,8 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, TriangleAlert } from 'lucide-react'
+import { ChevronDown, Mountain, TriangleAlert } from 'lucide-react'
 import { alertIcon } from '../alertIcon'
 import { AlertModal } from '../WeatherAlerts'
+import { SceneryPicker } from '../storm/SceneryPicker'
 import { StormCrawl } from '../storm/StormCrawl'
 import { StormGlance } from '../storm/StormGlance'
 import { StormGraph } from '../storm/StormGraph'
@@ -424,6 +425,16 @@ export function StormCenterPage({
 
   const animate = weatherAnimations && !reduced
   const under = useRef(null)
+  // Picking the scenery: the page is out of the way, so nothing covers the ground.
+  const [dressing, setDressing] = useState(false)
+  const sceneryButton = useRef(null)
+  const dressed = useRef(false)
+  useEffect(() => {
+    // The sky looks again at what covers it when something scrolls.
+    document.dispatchEvent(new Event('scroll'))
+    if (dressed.current && !dressing) sceneryButton.current?.focus({ preventScroll: true })
+    dressed.current = dressing
+  }, [dressing])
 
   // The phone's crawl: the headline, the one figure and any alert, no more. An alert the
   // headline already names isn't said twice. What names the alert is in the alert's color.
@@ -491,7 +502,7 @@ export function StormCenterPage({
   )
   const glance = brief && (
     <Card id="glance" label="The storm at a glance">
-      <StormGlance brief={brief} nowIso={nowIso}><p>{story(brief, units, nowIso)}</p></StormGlance>
+      <StormGlance brief={brief} nowIso={nowIso} timed={mobile && !!soFar && !span.open}><p>{story(brief, units, nowIso)}</p></StormGlance>
       {!mobile && main?.note && <p className="sc-fine">{main.note}</p>}
     </Card>
   )
@@ -524,14 +535,23 @@ export function StormCenterPage({
   const warning = act ? brief.event : null
   // The sky goes back to the present along with the graph that picked its hour.
   const openCard = (id) => { setPicked(null); setDock({ under: warning, id }) }
+  // Testing mode can set the scenery itself.
+  const customize = !testScene?.place && (
+    <button ref={sceneryButton} type="button" className="aw-glass sc-scenery" onClick={() => setDressing(true)}>
+      <Mountain size={18} aria-hidden="true" />
+      Customize scenery
+    </button>
+  )
   const foot = (
     <footer className="sc-foot">
+      {mobile && customize}
       <p>
         {agency
           ? <>Alerts come from {agency.the ? `the ${agency.name}` : agency.name}. </>
           : <>Official weather alerts aren&apos;t available for this area. </>}
         Always follow official guidance.{travel && ' Travel is judged by the weather, not road reports.'}{outage && ' Outage risk is an estimate from the weather, not from your power company.'}{closure && ' School closures are a guess from the weather. Check with your school.'}{brief && ' Map data from OpenStreetMap.'}
       </p>
+      {!mobile && customize}
     </footer>
   )
 
@@ -543,12 +563,12 @@ export function StormCenterPage({
         document.getElementById('alert-portal-root') ?? document.body,
       )}
       {mobile ? (
-        <div className={`sc sc--mobile${brief ? '' : ' is-calm'}${graph ? ' has-graph' : ''}${safety ? ' has-steps' : ''}`}>
+        <div inert={dressing} className={`sc sc--mobile${dressing ? ' is-away' : ''}${brief ? '' : ' is-calm'}${graph ? ' has-graph' : ''}${safety ? ' has-steps' : ''}`}>
           {hero}
-          {brief ? <div ref={under} className="sc-under">{graph}{safety}{nearest}{prep}{soFar}{glance}{power}{roads}{schools}{towns}{foot}</div> : foot}
+          {brief ? <div ref={dressing ? null : under} className="sc-under">{graph}{safety}{nearest}{prep}{soFar}{glance}{power}{roads}{schools}{towns}{foot}</div> : foot}
         </div>
       ) : (
-        <div className={`web-page sc sc--desk${brief ? '' : ' is-calm'}`}>
+        <div inert={dressing} className={`web-page sc sc--desk${dressing ? ' is-away' : ''}${brief ? '' : ' is-calm'}`}>
           {hero}
           {sections.length > 0 && (
             <Dock sections={sections} open={dock.under === warning ? dock.id : null} onOpen={openCard}>
@@ -559,6 +579,10 @@ export function StormCenterPage({
         </div>
       )}
       {crawlSlot && createPortal(<StormCrawl items={crawl} still={!animate} />, crawlSlot)}
+      {dressing && createPortal(
+        <SceneryPicker mobile={mobile} onClose={() => setDressing(false)} />,
+        document.getElementById('alert-portal-root') ?? document.body,
+      )}
       {readingAlert && createPortal(
         <AlertModal alert={readingAlert} location={location} timezone={timezone} onClose={() => setReading(null)} />,
         document.getElementById('alert-portal-root') ?? document.body,

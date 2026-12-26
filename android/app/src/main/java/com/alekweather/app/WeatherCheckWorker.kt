@@ -356,20 +356,33 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         val spellStart = parseHour(times.optString(start + from)) ?: return
         val spellEnd = parseHour(times.optString(start + to))?.plusHours(1) ?: return
-        val event = NotifyLogic.RainEvent(spellStart, spellEnd, worst.severity)
+        // How likely the worst of it is: rain may be sure and the thunder in it not.
+        val worstProb = if (probs == null) null else (maxOf(from, 0)..to)
+            .filter { severityAt(codes, start + it) == worst.severity && !probs.isNull(start + it) }
+            .maxOfOrNull { probs.optInt(start + it) }
+        val hereNow = from <= 0 && severityAt(codes, start) == worst.severity
+        val unsure = !hereNow && NotifyLogic.onlyPossible(worstProb)
+        val event = NotifyLogic.RainEvent(spellStart, spellEnd, NotifyLogic.spellSeverity(worst.severity, unsure))
         val (news, remember) = NotifyLogic.rainDecision(store.rainEvent, event)
 
         val underway = from <= 0
         val openEnded = to == span - 1
-        // Worth saying only if it starts out milder and peaks a good while later.
+        val first = maxOf(from, 0)
+        val name = NotifyLogic.spellName(
+            (first..to).map { j -> codes.optInt(start + j, -1).takeIf { wet[j] } },
+            codes.optInt(start + peak, -1), worst.label,
+        )
+        val turn = name.turnAt?.let { parseHour(times.optString(start + first + it)) }?.let { it to name.turnTo.orEmpty() }
+        val mixed = name.turnAt != null || name.label == "Rain and Snow"
+        // Worth saying if the title can't, or it starts out milder and peaks a good while later.
         val heaviestAt = parseHour(times.optString(start + peak))?.takeIf {
-            peak - maxOf(from, 0) >= 2 && severityAt(codes, start + maxOf(from, 0)) < worst.severity
+            name.partlyHeavy || (!mixed && peak - first >= 2 && severityAt(codes, start + first) < worst.severity)
         }
-        val title = NotifyLogic.rainTitle(worst.label, underway, event, openEnded)
-        val body = NotifyLogic.rainBody(underway, event, openEnded, heaviestAt, peakProb)
+        val title = NotifyLogic.rainTitle(if (unsure) "${name.label} Possible" else name.label, underway, event, openEnded, turn)
+        val body = NotifyLogic.rainBody(underway, event, openEnded, heaviestAt, if (unsure) worstProb else peakProb, turn, unsure)
 
         // Rain starting soon has already spoken for this spell; only something severe adds to it.
-        val severe = worst.severity >= NotifyLogic.QUIET_BYPASS_SEVERITY
+        val severe = event.severity >= NotifyLogic.QUIET_BYPASS_SEVERITY
         val soonSpoke = store.types.contains("soon") && !store.isWithdrawn(SOON_TAG) &&
             NotifyLogic.sameRain(event, store.soonStart)
         if (soonSpoke && !(news && severe)) {
@@ -504,7 +517,11 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             WeatherNotifier.CHANNEL_SOON,
             title,
             body,
-            if (soon.kind == NotifyLogic.Kind.SNOW) R.drawable.ic_note_snow else R.drawable.ic_note_soon,
+            when (soon.kind) {
+                NotifyLogic.Kind.SNOW -> R.drawable.ic_note_snow
+                NotifyLogic.Kind.ICE -> R.drawable.ic_note_ice
+                else -> R.drawable.ic_note_soon
+            },
             open = openTarget("soon", lat, lon),
             // Old news an hour after it should have started.
             endsAt = startsAt + NotifyLogic.SOON_STALE_MIN * 60_000L,
@@ -719,12 +736,18 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         }
 
         val code = daily.optJSONArray("weather_code")?.optInt(1, -1) ?: -1
+        val chance = daily.optJSONArray("precipitation_probability_max")?.let { if (it.isNull(1)) null else it.optInt(1) }
+        val falls = when {
+            THUNDER_CODES.contains(code) -> "thunderstorms"
+            FREEZING_CODES.contains(code) -> "freezing rain"
+            code == 77 -> "sleet"
+            SNOW_CODES.contains(code) -> "snow"
+            SHOWER_CODES.contains(code) -> "showers"
+            RAIN_CODES.contains(code) -> "rain"
+            else -> null
+        }
         val condition = when {
-            THUNDER_CODES.contains(code) -> " with thunderstorms"
-            FREEZING_CODES.contains(code) -> " with freezing rain"
-            SNOW_CODES.contains(code) -> " with snow"
-            SHOWER_CODES.contains(code) -> " with showers"
-            RAIN_CODES.contains(code) -> " with rain"
+            falls != null -> NotifyLogic.tomorrowWet(falls, chance)
             FOG_CODES.contains(code) -> " and foggy"
             code == 3 -> " and overcast"
             code == 2 -> " and partly cloudy"
@@ -883,7 +906,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             55 to Precip(40, "Heavy Drizzle", R.drawable.ic_note_rain),
             71 to Precip(30, "Light Snow", R.drawable.ic_note_snow),
             85 to Precip(28, "Light Snow Showers", R.drawable.ic_note_snow),
-            77 to Precip(26, "Snow Grains", R.drawable.ic_note_snow),
+            77 to Precip(26, "Sleet", R.drawable.ic_note_snow),
             61 to Precip(25, "Light Rain", R.drawable.ic_note_rain),
             80 to Precip(24, "Light Showers", R.drawable.ic_note_rain),
             53 to Precip(20, "Drizzle", R.drawable.ic_note_rain),

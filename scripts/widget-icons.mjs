@@ -51,11 +51,51 @@ for (const m of text.matchAll(re)) {
 // stormStrong: the storm cloud plus WeatherIcon's second bolt.
 const bolt = fs.readFileSync(BOLT, 'utf8').match(/const STORM_BOLT = '([^']+)'/)?.[1]
 if (!bolt || !svgs.storm) throw new Error('storm glyph or STORM_BOLT not found')
-// Its drops are bigger, as in 05-current.css.
-svgs.stormStrong = svgs.storm.replaceAll('scale(1.08)', 'scale(1.23)') +
-  '<g transform="translate(-5.4 4.4) scale(0.82)"><defs><linearGradient id="u-bolt2" x1="16.0347" y1="12.6133" x2="16.0347" y2="25.8114" gradientUnits="userSpaceOnUse">' +
+// Both bolts stand evenly under the cloud, as in the app (WeatherIcon.jsx, 05-current.css).
+svgs.stormStrong = svgs.storm.replace('<g class="wi-part wi-part--hang">', '<g transform="translate(4.2 0)">') +
+  '<g transform="translate(-1.2 4.4) scale(0.82)"><defs><linearGradient id="u-bolt2" x1="16.0347" y1="12.6133" x2="16.0347" y2="25.8114" gradientUnits="userSpaceOnUse">' +
   '<stop offset="0.3542" stop-color="#FF9B49"/><stop offset="1" stop-color="#FF4E4B"/></linearGradient></defs>' +
   `<path d="${bolt}" fill="url(#u-bolt2)"/></g>`
+
+// Where the drops sit when the icon is still, by order: [center x, center y, size], null for one left
+// out. A thunderstorm has none. A widget's never move. Keep in step with "At rest" in 05-current.css.
+const REST = {
+  sunRain: [[9.8, 25.8, 6.4], [16.2, 27.6, 7.4], [22.6, 25.6, 6]],
+  rainLight: [[12, 23.8, 6.6], [19.8, 25.6, 7.6]],
+  rain: [[8.6, 23.8, 8], [15.8, 27.2, 9], [23, 23.6, 7.4]],
+  rainHeavy: [[8.2, 23.8, 8.2], [15.6, 27.4, 9], [23, 23.8, 7.8]],
+  storm: [],
+  stormStrong: [],
+}
+const REST_FLAKES = {
+  snow: { size: 0.78, shift: [[-1, -0.2], [0, 0.4], [1, -0.2]] },
+  snowHeavy: { size: 0.72, shift: [[-0.6, -0.2], [-0.4, 0.4], [-0.2, -0.2], [0.2, 0.4], [0.4, -0.2], [0.6, 0.4]] },
+}
+const round = (v) => Math.round(v * 100) / 100
+
+function restDrops(name, body) {
+  let i = 0
+  return body.replace(/(<g class="wi-part wi-part--drops">)([\s\S]*?)(\s*<g class="wi-part)/, (_, open, drops, next) => open +
+    drops.replace(/<g class="wi-mote">.*?<\/g>/g, (drop) => {
+      const spot = REST[name][i++]
+      if (!spot) return ''
+      const [x, y, size] = spot
+      return drop.replace(/x="\S+" y="\S+" width="\S+" height="\S+" transform="[^"]*"/,
+        `x="${round(x - size / 2)}" y="${round(y - size / 2)}" width="${size}" height="${size}"`)
+    }) + next)
+}
+
+function restFlakes(name, body) {
+  const { size, shift } = REST_FLAKES[name]
+  let i = 0
+  return body.replace(/x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"(?=[^>]*><\/g><\/g>|[^>]*\/><\/g><\/g>)/g, (_, x, y, w, h) => {
+    const [dx, dy] = shift[i++]
+    return `x="${round(+x + dx + (w * (1 - size)) / 2)}" y="${round(+y + dy + (h * (1 - size)) / 2)}" width="${round(w * size)}" height="${round(h * size)}"`
+  })
+}
+
+for (const name of Object.keys(REST)) svgs[name] = restDrops(name, svgs[name])
+for (const name of Object.keys(REST_FLAKES)) svgs[name] = restFlakes(name, svgs[name])
 
 // White mist for dark surfaces, a shaded one for the rest.
 svgs.fogBright = svgs.fog

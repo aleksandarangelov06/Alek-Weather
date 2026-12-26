@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchWithin } from '../utils/fetchTimeout'
+import { modelCode } from '../utils/weatherCodes'
 import { freshConditions, placeKey } from './placeConditions'
 
 // A glance (icon and temperature) for each search result, kept light: one request for
@@ -50,7 +51,7 @@ export function useSearchConditions(places) {
           if (!cur || !missing[i]) return
           cache.set(placeKey(missing[i]), {
             at,
-            glance: { temp: cur.temperature_2m, code: cur.weather_code, isDay: cur.is_day !== 0 },
+            glance: { temp: cur.temperature_2m, code: modelCode(cur.weather_code), isDay: cur.is_day !== 0 },
           })
         })
         if (!ctl.signal.aborted) setVersion(v => v + 1)

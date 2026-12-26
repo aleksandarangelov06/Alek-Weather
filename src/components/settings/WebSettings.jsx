@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Info, Layers, ScrollText, LifeBuoy, CircleHelp, Palette, CloudLightning, CloudRain, Radar as RadarIcon, Bell, RefreshCw, Search, Trash2,
+  Info, Layers, ScrollText, LifeBuoy, CircleHelp, Palette, CloudLightning, CloudRain, PaintBucket, Radar as RadarIcon, Bell, RefreshCw, Trash2,
 } from 'lucide-react'
 import { SHOW_APP_SETTINGS, SHOW_UPDATE_SETTINGS } from '../../utils/devShell'
 import { APP_VERSION_LABEL, ANDROID_VERSION_LABEL } from '../../utils/version'
@@ -31,9 +31,7 @@ import {
 const WEB_SECTION_KEY = 'alek-weather-web-settings-section'
 
 // Sections that have since moved into another, for whoever left Settings on one.
-const MOVED_SECTIONS = { colors: 'appearance', units: 'forecast', places: 'forecast', accuracy: 'radar', data: 'about' }
-
-const SEARCH_SECTION = { id: 'search', label: 'Search', Icon: Search, desc: 'Find any setting by its name or what it does.' }
+const MOVED_SECTIONS = { units: 'forecast', places: 'forecast', accuracy: 'radar', data: 'about' }
 
 // `toggle`: the id of the row's switch, which clicking the words flips too. `stack`: the control
 // goes under the words, for one too wide to sit beside them.
@@ -50,28 +48,16 @@ function WebRow({ label, desc, children, toggle, stack, danger, disabled }) {
   )
 }
 
-// Two fixed columns, so a card never changes sides when a setting opens up more of them.
-function WebColumns({ left, right }) {
-  return (
-    <div className="ws-cols">
-      <div className="ws-col">{left}</div>
-      {right && <div className="ws-col">{right}</div>}
-    </div>
-  )
-}
+// One column of groups, no wider than a row reads well.
+const WebPage = ({ children }) => <div className="ws-page">{children}</div>
 
-// `action`: a control for the whole card, on its title's line.
-function WebGroup({ title, desc, action, children }) {
+// A card of rows with its name above it. `pair`: two short rows side by side where there's room.
+function WebGroup({ title, desc, pair, children }) {
   return (
-    <section className="card settings-card ws-group">
-      {action ? (
-        <div className="ws-group-head">
-          <h4 className="ws-group-title">{title}</h4>
-          <div className="ws-row-control">{action}</div>
-        </div>
-      ) : title && <h4 className="ws-group-title">{title}</h4>}
+    <section className="ws-section">
+      {title && <h4 className="ws-group-title">{title}</h4>}
       {desc && <p className="ws-row-desc ws-group-desc">{desc}</p>}
-      {children}
+      <div className={`card settings-card ws-group${pair ? ' ws-group--pair' : ''}`}>{children}</div>
     </section>
   )
 }
@@ -161,14 +147,15 @@ export function WebSettings({
   onSecret, startSection, ...rest
 }) {
   const sections = [
-    { id: 'appearance', label: 'Appearance', Icon: Palette, desc: 'How the app looks, what moves, and what’s shown in color.' },
-    { id: 'forecast', label: 'Units & Forecast', Icon: CloudRain, desc: 'How the forecast reads, and where it opens.' },
-    { id: 'sources', label: 'Forecast Source', Icon: Layers, desc: 'Whose forecast the app shows, and what each one says for this place.' },
-    { id: 'radar', label: 'Radar', Icon: RadarIcon, desc: 'Where the radar gets its data, and how it helps the forecast.' },
-    { id: 'storm', label: 'Storm Center', Icon: CloudLightning, desc: 'When it shows, and the scene behind it.' },
-    ...(SHOW_APP_SETTINGS ? [{ id: 'notifications', label: 'Notifications', Icon: Bell, desc: 'Rain on the way, weather alerts and tomorrow’s outlook.' }] : []),
-    { id: 'about', label: 'App & About', Icon: Info, desc: 'Help, your data, and where the weather comes from.' },
-    { id: 'whatsnew', label: 'What’s New', Icon: ScrollText, desc: 'The main changes in each version.' },
+    { id: 'appearance', label: 'Appearance', Icon: Palette },
+    { id: 'colors', label: 'Colors', Icon: PaintBucket },
+    { id: 'forecast', label: 'Units & Forecast', Icon: CloudRain },
+    { id: 'sources', label: 'Forecast Source', Icon: Layers },
+    { id: 'radar', label: 'Radar', Icon: RadarIcon },
+    { id: 'storm', label: 'Storm Center', Icon: CloudLightning },
+    ...(SHOW_APP_SETTINGS ? [{ id: 'notifications', label: 'Notifications', Icon: Bell }] : []),
+    { id: 'about', label: 'App & About', Icon: Info },
+    { id: 'whatsnew', label: 'What’s New', Icon: ScrollText },
   ]
 
   const [section, setSectionState] = useState(() => {
@@ -182,12 +169,16 @@ export function WebSettings({
   })
   const setSection = (id) => {
     setSectionState(id)
-    if (id === 'whatsnew' || id === 'search') return // not somewhere to come back to
+    window.scrollTo(0, 0)
+    setQuery('')
+    if (id === 'whatsnew') return // not somewhere to come back to
     try { localStorage.setItem(WEB_SECTION_KEY, id) } catch { /* not remembered, that's all */ }
   }
-  const current = section === 'search' ? SEARCH_SECTION : sections.find(s => s.id === section) ?? sections[0]
+  const current = sections.find(s => s.id === section) ?? sections[0]
 
+  // Typing in the side list's search puts what it finds in place of the section.
   const [query, setQuery] = useState('')
+  const searching = !!query.trim()
   // The setting picked from the results, until its section is up.
   const picked = useRef(null)
   const contentRef = useRef(null)
@@ -211,136 +202,115 @@ export function WebSettings({
   useEffect(() => {
     const entry = picked.current
     picked.current = null
-    if (entry?.view !== section || !contentRef.current) return
+    if (searching || entry?.view !== section || !contentRef.current) return
     return pointAtSetting(contentRef.current, entry)
-  }, [section])
+  }, [section, searching])
 
   let content
-  switch (current.id) {
+  switch (searching ? 'search' : current.id) {
     case 'search':
-      content = (
-        <div className="ws-search">
-          <SettingsSearchField
-            query={query}
-            onQuery={setQuery}
-            onEnter={() => { const [first] = searchSettings(index, query); if (first) pick(first) }}
-          />
-          {query.trim() && (
-            <SettingsResults index={index} query={query} onPick={pick} titles={Object.fromEntries(sections.map(s => [s.id, s.label]))} />
-          )}
-        </div>
-      )
+      content = <SettingsResults index={index} query={query} onPick={pick} titles={Object.fromEntries(sections.map(s => [s.id, s.label]))} />
       break
     case 'appearance':
       content = (
-        <WebColumns
-          left={
-            <>
-              <WebGroup title="Theme">
-                <WebRow label="Color scheme">
-                  <SegmentedControl
-                    value={darkMode}
-                    onChange={onDarkModeChange}
-                    options={[
-                      { value: 'off', label: 'Light' },
-                      { value: 'on', label: 'Dark' },
-                      { value: 'system', label: 'System' },
-                    ]}
-                  />
-                </WebRow>
-                {!IS_DESKTOP && (
-                  <WebRow label="App style" desc="Web is this desktop layout. Default, iOS and Android switch to the phone designs.">
-                    <SegmentedControl
-                      value={platformTheme}
-                      onChange={onPlatformThemeChange}
-                      options={[
-                        { value: 'default', label: 'Default' },
-                        { value: 'ios', label: 'iOS' },
-                        { value: 'android', label: 'Android' },
-                        ...(IS_PHONE ? [] : [{ value: 'web', label: 'Web' }]),
-                      ]}
-                    />
-                  </WebRow>
-                )}
-                <WebRow label="Home layout" desc="Forecast puts the weather first, with the radar in its own tab. Map fills Home with the radar and sets the forecast beside it.">
-                  <SegmentedControl
-                    value={webHome}
-                    onChange={onWebHomeChange}
-                    options={[{ value: 'forecast', label: 'Forecast' }, { value: 'map', label: 'Map' }]}
-                  />
-                </WebRow>
-              </WebGroup>
-              <WebGroup title="Icons">
-                <WebRow label="Icon style">
-                  <SegmentedControl value={iconSet} onChange={onIconSetChange} options={ICON_SET_OPTIONS} />
-                </WebRow>
-                <IconSetPreview />
-              </WebGroup>
-              <WebGroup title="Motion">
-                <WebRow label="Weather effects" desc="An animated sky behind the forecast, with rain, snow and fog to match the conditions." toggle="ws-weather-anim">
-                  <Toggle id="ws-weather-anim" checked={weatherAnimations} onChange={onWeatherAnimationsChange} />
-                </WebRow>
-                <WebRow label="Animated icons" toggle="ws-icon-motion">
-                  <Toggle id="ws-icon-motion" checked={iconMotion} onChange={onIconMotionChange} />
-                </WebRow>
-              </WebGroup>
-            </>
-          }
-          right={<WebColorSettings settings={colorSettings} onChange={onColorSettingChange} />}
-        />
-      )
-      break
-    case 'forecast':
-      content = (
-        <WebColumns
-          left={
-            <WebGroup
-              title="Units"
-              action={
-                <div role="group" aria-label="All units">
-                  <UnitSystemControl unit={unit} units={units} onUnitChange={onUnitChange} onUnitGroupChange={onUnitGroupChange} />
-                </div>
-              }
-            >
-              <WebRow label="Temperature">
+        <WebPage>
+          <WebGroup title="Theme">
+            <WebRow label="Color scheme">
+              <SegmentedControl
+                value={darkMode}
+                onChange={onDarkModeChange}
+                options={[
+                  { value: 'off', label: 'Light' },
+                  { value: 'on', label: 'Dark' },
+                  { value: 'system', label: 'System' },
+                ]}
+              />
+            </WebRow>
+            {!IS_DESKTOP && (
+              <WebRow label="App style" desc="Web is this desktop layout. Default, iOS and Android switch to the phone designs.">
                 <SegmentedControl
-                  value={unit}
-                  onChange={onUnitChange}
-                  options={[{ value: 'F', label: '°F' }, { value: 'C', label: '°C' }]}
-                />
-              </WebRow>
-              {UNIT_GROUP_KEYS.map((group) => (
-                <WebRow key={group} label={UNIT_GROUPS[group].label}>
-                  <SegmentedControl
-                    value={units[group]}
-                    onChange={(value) => onUnitGroupChange(group, value)}
-                    options={UNIT_GROUPS[group].options}
-                  />
-                </WebRow>
-              ))}
-            </WebGroup>
-          }
-          right={
-            <WebGroup title="Forecast">
-              <WebRow label="Precipitation chart" desc="The minute-by-minute rain and snow chart. Auto shows it only when precipitation is on the way.">
-                <SegmentedControl
-                  value={nowcastMode}
-                  onChange={onNowcastModeChange}
+                  value={platformTheme}
+                  onChange={onPlatformThemeChange}
                   options={[
-                    { value: 'on', label: 'On' },
-                    { value: 'auto', label: 'Auto' },
-                    { value: 'off', label: 'Off' },
+                    { value: 'default', label: 'Default' },
+                    { value: 'ios', label: 'iOS' },
+                    { value: 'android', label: 'Android' },
+                    ...(IS_PHONE ? [] : [{ value: 'web', label: 'Web' }]),
                   ]}
                 />
               </WebRow>
-              {openTo && (
-                <WebRow label="Open to nearby place" desc={openToNote} toggle="ws-open-nearby">
-                  <Toggle id="ws-open-nearby" checked={openTo === 'nearest'} onChange={(on) => onOpenToChange(on ? 'nearest' : 'home')} />
-                </WebRow>
-              )}
-            </WebGroup>
-          }
-        />
+            )}
+            <WebRow label="Home layout" desc="Forecast puts the weather first, with the radar in its own tab. Map fills Home with the radar and sets the forecast beside it.">
+              <SegmentedControl
+                value={webHome}
+                onChange={onWebHomeChange}
+                options={[{ value: 'forecast', label: 'Forecast' }, { value: 'map', label: 'Map' }]}
+              />
+            </WebRow>
+          </WebGroup>
+          <WebGroup title="Icons">
+            <WebRow label="Icon style">
+              <SegmentedControl value={iconSet} onChange={onIconSetChange} options={ICON_SET_OPTIONS} />
+            </WebRow>
+            <IconSetPreview playing={iconMotion} />
+          </WebGroup>
+          <WebGroup title="Motion">
+            <WebRow label="Weather effects" desc="An animated sky behind the forecast, with rain, snow and fog to match the conditions." toggle="ws-weather-anim">
+              <Toggle id="ws-weather-anim" checked={weatherAnimations} onChange={onWeatherAnimationsChange} />
+            </WebRow>
+            <WebRow label="Animated icons" toggle="ws-icon-motion">
+              <Toggle id="ws-icon-motion" checked={iconMotion} onChange={onIconMotionChange} />
+            </WebRow>
+          </WebGroup>
+        </WebPage>
+      )
+      break
+    case 'colors':
+      content = <WebPage><WebColorSettings settings={colorSettings} onChange={onColorSettingChange} /></WebPage>
+      break
+    case 'forecast':
+      content = (
+        <WebPage>
+          <WebGroup title="Units">
+            <WebRow label="All units">
+              <UnitSystemControl unit={unit} units={units} onUnitChange={onUnitChange} onUnitGroupChange={onUnitGroupChange} />
+            </WebRow>
+            <WebRow label="Temperature">
+              <SegmentedControl
+                value={unit}
+                onChange={onUnitChange}
+                options={[{ value: 'F', label: '°F' }, { value: 'C', label: '°C' }]}
+              />
+            </WebRow>
+            {UNIT_GROUP_KEYS.map((group) => (
+              <WebRow key={group} label={UNIT_GROUPS[group].label}>
+                <SegmentedControl
+                  value={units[group]}
+                  onChange={(value) => onUnitGroupChange(group, value)}
+                  options={UNIT_GROUPS[group].options}
+                />
+              </WebRow>
+            ))}
+          </WebGroup>
+          <WebGroup title="Forecast">
+            <WebRow label="Precipitation chart" desc="The minute-by-minute rain and snow chart. Auto shows it only when precipitation is on the way.">
+              <SegmentedControl
+                value={nowcastMode}
+                onChange={onNowcastModeChange}
+                options={[
+                  { value: 'on', label: 'On' },
+                  { value: 'auto', label: 'Auto' },
+                  { value: 'off', label: 'Off' },
+                ]}
+              />
+            </WebRow>
+            {openTo && (
+              <WebRow label="Open to nearby place" desc={openToNote} toggle="ws-open-nearby">
+                <Toggle id="ws-open-nearby" checked={openTo === 'nearest'} onChange={(on) => onOpenToChange(on ? 'nearest' : 'home')} />
+              </WebRow>
+            )}
+          </WebGroup>
+        </WebPage>
       )
       break
     case 'sources':
@@ -350,55 +320,50 @@ export function WebSettings({
       break
     case 'radar':
       content = (
-        <WebColumns
-          left={
-            <WebGroup title="Radar source">
-              {radarOutsideUs
-                ? <RadarCoverageNote onHelpOpen={onRadarHelpOpen} />
-                : <RadarSourceList value={radarSource} onChange={onRadarSourceChange} />}
-            </WebGroup>
-          }
-          right={
-            <WebGroup title="Accuracy">
-              <WebRow label="Enhanced accuracy" desc="Let the radar correct the current conditions for your area." toggle="ws-radar-enhanced">
-                <Toggle id="ws-radar-enhanced" checked={radarEnhanced} onChange={onRadarEnhancedChange} />
+        <WebPage>
+          <WebGroup title="Radar source">
+            {radarOutsideUs
+              ? <RadarCoverageNote onHelpOpen={onRadarHelpOpen} />
+              : <RadarSourceList value={radarSource} onChange={onRadarSourceChange} />}
+          </WebGroup>
+          <WebGroup title="Accuracy">
+            <WebRow label="Enhanced accuracy" desc="Let the radar correct the current conditions for your area." toggle="ws-radar-enhanced">
+              <Toggle id="ws-radar-enhanced" checked={radarEnhanced} onChange={onRadarEnhancedChange} />
+            </WebRow>
+            {radarEnhanced && (
+              <WebRow
+                label="Sensitivity"
+                desc={sensitivityNote(radarSensitivity, radarOutsideUs)}
+              >
+                <SegmentedControl value={radarSensitivity} onChange={onRadarSensitivityChange} options={RADAR_SENSITIVITY_OPTIONS} />
               </WebRow>
-              {radarEnhanced && (
-                <WebRow
-                  label="Sensitivity"
-                  desc={sensitivityNote(radarSensitivity, radarOutsideUs)}
-                >
-                  <SegmentedControl value={radarSensitivity} onChange={onRadarSensitivityChange} options={RADAR_SENSITIVITY_OPTIONS} />
-                </WebRow>
-              )}
-              {radarReading && <RadarReadout reading={radarReading} place={radarPlace} />}
-            </WebGroup>
-          }
-        />
+            )}
+            {radarReading && <RadarReadout reading={radarReading} place={radarPlace} />}
+          </WebGroup>
+        </WebPage>
       )
       break
     case 'storm':
+      // The full width, so the scene and the list that changes it are on screen together.
       content = (
-        <WebColumns
-          left={
-            <WebGroup title="Display">
-              <WebRow label="Show Storm Center" desc={STORM_CENTER_DESC}>
-                <SegmentedControl value={stormCenter} onChange={onStormCenterChange} options={STORM_CENTER_OPTIONS} />
-              </WebRow>
-              {stormCenter !== 'off' && <SchoolsRow />}
-            </WebGroup>
-          }
-          right={stormCenter !== 'off' && (
+        <>
+          <WebGroup pair={stormCenter !== 'off'}>
+            <WebRow label="Show Storm Center" desc={STORM_CENTER_DESC}>
+              <SegmentedControl value={stormCenter} onChange={onStormCenterChange} options={STORM_CENTER_OPTIONS} />
+            </WebRow>
+            {stormCenter !== 'off' && <SchoolsRow />}
+          </WebGroup>
+          {stormCenter !== 'off' && (
             <WebGroup title="Background">
               <StormBackground location={rest.sourceLocation} animations={weatherAnimations} wide />
             </WebGroup>
           )}
-        />
+        </>
       )
       break
     case 'notifications':
       content = (
-        <div className="ws-legacy">
+        <div className="ws-legacy ws-page">
           <NotificationsView
             notifyEnabled={notifyEnabled}
             notifyTypes={notifyTypes}
@@ -446,39 +411,35 @@ export function WebSettings({
       ) : null
       content = (
         <>
-          <WebColumns
-            left={
-              <>
-                {SHOW_UPDATE_SETTINGS && <div className="ws-legacy"><UpdateSection /></div>}
-                {showApkSetting() && <div className="ws-legacy"><ApkSection /></div>}
-                <WebGroup title="App">
-                  <WebRow label="Version">
-                    <span className="ws-version">{APP_VERSION_LABEL}</span>
-                    <button className="ws-btn" onClick={() => setSection('whatsnew')}>
-                      <ScrollText size={15} aria-hidden="true" />
-                      What’s new
-                    </button>
-                  </WebRow>
-                  {SHOW_APP_SETTINGS && (
-                    <WebRow label="Android app">
-                      <span className="ws-version">{ANDROID_VERSION_LABEL}</span>
-                    </WebRow>
-                  )}
-                  {onHelpOpen && (
-                    <WebRow label="Help" desc="Answers for when something isn’t working, like forecasts that won’t load.">
-                      <button className="ws-btn" onClick={onHelpOpen}>
-                        <LifeBuoy size={15} aria-hidden="true" />
-                        Open Help
-                      </button>
-                    </WebRow>
-                  )}
-                  <WebDataRows />
-                </WebGroup>
-                {guides && credits}
-              </>
-            }
-            right={guides ?? credits}
-          />
+          <WebPage>
+            {SHOW_UPDATE_SETTINGS && <div className="ws-legacy"><UpdateSection /></div>}
+            {showApkSetting() && <div className="ws-legacy"><ApkSection /></div>}
+            <WebGroup title="App">
+              <WebRow label="Version">
+                <span className="ws-version">{APP_VERSION_LABEL}</span>
+                <button className="ws-btn" onClick={() => setSection('whatsnew')}>
+                  <ScrollText size={15} aria-hidden="true" />
+                  What’s new
+                </button>
+              </WebRow>
+              {SHOW_APP_SETTINGS && (
+                <WebRow label="Android app">
+                  <span className="ws-version">{ANDROID_VERSION_LABEL}</span>
+                </WebRow>
+              )}
+              {onHelpOpen && (
+                <WebRow label="Help" desc="Answers for when something isn’t working, like forecasts that won’t load.">
+                  <button className="ws-btn" onClick={onHelpOpen}>
+                    <LifeBuoy size={15} aria-hidden="true" />
+                    Open Help
+                  </button>
+                </WebRow>
+              )}
+              <WebDataRows />
+            </WebGroup>
+            {guides}
+            {credits}
+          </WebPage>
           <div className="ws-footer">
             <StudioMark className="ws-studio" onSecret={onSecret} />
           </div>
@@ -487,7 +448,7 @@ export function WebSettings({
       break
     }
     case 'whatsnew':
-      content = <div className="ws-legacy"><WhatsNewView /></div>
+      content = <div className="ws-legacy ws-page"><WhatsNewView /></div>
       break
     default:
       content = null
@@ -497,23 +458,33 @@ export function WebSettings({
     <div className="web-page web-settings-page">
       <div className="ws-layout">
         <nav className="card settings-card ws-nav" aria-label="Settings sections">
-          {[SEARCH_SECTION, ...sections].map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              className={`ws-nav-item${id === current.id ? ' ws-nav-item--active' : ''}`}
-              aria-current={id === current.id ? 'page' : undefined}
-              onClick={() => { if (id === 'search') setQuery(''); setSection(id) }}
-            >
-              <Icon size={17} aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          ))}
+          <SettingsSearchField
+            query={query}
+            onQuery={setQuery}
+            onEnter={() => { const [first] = searchSettings(index, query); if (first) pick(first) }}
+            focused={false}
+          />
+          <div className="ws-nav-list">
+            {sections.map(({ id, label, Icon }) => {
+              const on = !searching && id === current.id
+              return (
+                <button
+                  key={id}
+                  className={`ws-nav-item${on ? ' ws-nav-item--active' : ''}`}
+                  aria-current={on ? 'page' : undefined}
+                  onClick={() => setSection(id)}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              )
+            })}
+          </div>
         </nav>
         {/* Keyed so switching sections replays the entrance, like a tab change. */}
-        <div className="ws-content" key={current.id} ref={contentRef}>
+        <div className="ws-content" key={searching ? 'search' : current.id} ref={contentRef}>
           <div className="ws-content-head">
-            <h3 className="ws-content-title">{current.label}</h3>
-            <p className="ws-content-desc">{current.desc}</p>
+            <h3 className="ws-content-title">{searching ? 'Results' : current.label}</h3>
           </div>
           {content}
         </div>

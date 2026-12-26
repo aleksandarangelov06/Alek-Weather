@@ -18,6 +18,7 @@ import { StyleCoverArt } from './components/StyleCoverArt'
 import { SavedCities } from './components/SavedCities'
 import { CurrentWeather } from './components/CurrentWeather'
 import { PullToRefresh } from './components/PullToRefresh'
+import { PageScrollbar } from './components/web/PageScrollbar'
 import { HourlyForecast } from './components/HourlyForecast'
 import { WeatherRadar } from './components/WeatherRadarLazy'
 import { WeatherCanvas } from './components/WeatherCanvas'
@@ -1923,6 +1924,7 @@ function App() {
       )}
       {SELF_UPDATES && !updatedTo && splashPhase === 'done' && <UpdateToast />}
       {!IS_ANDROID_APP && <WebUpdateToast />}
+      {webLayout && <PageScrollbar />}
       {!IS_ANDROID_APP && !updatedTo && !webUpdateReady && splashPhase === 'done' && <ApkPrompt />}
       {cardMenu && (
         <CardMenu

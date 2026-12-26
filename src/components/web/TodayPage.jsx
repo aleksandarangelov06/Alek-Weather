@@ -13,12 +13,13 @@ import { SourceNote } from '../SourceNote'
 import { WeatherRadar } from '../WeatherRadarLazy'
 import { HourGraph } from './HomeHours'
 import { isChristmas } from '../../utils/christmas'
-import { hourWet, nightAhead } from '../../utils/briefing'
+import { nightAhead } from '../../utils/briefing'
+import { wetLine } from './wetLine'
 import { detailColor } from '../../utils/colorCoding'
 import { isSnowing, dewPointF, getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
 import {
   getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, nowcastHourlyCode, precipTier,
-  SNOW_CODES, SUN_ORANGE, tempInk, tempStyle, toTemp,
+  SUN_ORANGE, tempInk, tempStyle, toTemp,
 } from '../../utils/weatherCodes'
 import { formatPrecip, formatWind, unitSuffix, visibilityNow } from '../../utils/units'
 import { formatMinutes, isoMinutes } from '../../utils/sunTimes'
@@ -56,27 +57,8 @@ function sunEvents(daily) {
 function headline({ hourly, current }, start, liveCode, unit, units) {
   const n = Math.min(13, hourly.time.length - start)
   if (n < 2) return { wet: '', rest: '' }
-  const wet = (i) => !!hourWet(hourly, i)?.sure
-  const kind = (i) => (SNOW_CODES.has(hourly.weather_code[i]) || (hourly.snowfall?.[i + 1] ?? 0) > 0 ? 'Snow' : 'Rain')
   const out = []
-  let rain
-
-  if (precipTier(liveCode) > 0) {
-    let end = -1
-    for (let k = 1; k < n; k++) if (!wet(start + k)) { end = start + k; break }
-    const what = SNOW_CODES.has(liveCode) ? 'Snow' : 'Rain'
-    rain = end >= 0 ? `${what} until around ${hourLabel(hourly.time[end])}.` : `${what} on and off for the next 12 hours.`
-  } else {
-    let first = -1, maybe = -1
-    for (let k = 1; k < n && first < 0; k++) {
-      const w = hourWet(hourly, start + k)
-      if (w?.sure) first = start + k
-      else if (w && maybe < 0) maybe = start + k
-    }
-    rain = first >= 0 ? `${kind(first)} likely from around ${hourLabel(hourly.time[first])}.`
-      : maybe >= 0 ? `A chance of ${kind(maybe).toLowerCase()} from around ${hourLabel(hourly.time[maybe])}.`
-      : 'Dry for the next 12 hours.'
-  }
+  const rain = wetLine(hourly, start, n, liveCode)
 
   const now = current.temperature_2m
   let hi = start, lo = start

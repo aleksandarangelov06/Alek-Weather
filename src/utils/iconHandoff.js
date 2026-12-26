@@ -41,9 +41,12 @@ const FLY_EASE = 'cubic-bezier(0.3, 0, 0.15, 1)'
 const BEND_MIN_MS = 300
 const BEND_EASE = 'cubic-bezier(0.3, 0, 0.3, 1)'
 const ARRIVE_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+const TURN_MS = 140 // the old icon's share of SWAP_MS, when it has to go before the new one comes
 
 const LAUNCH_HOLD_MS = 140 // a browser's launch screen is mostly gone before its icon sets off
 const LAUNCH_ICON = 136, LAUNCH_BLOCK = 242 // the icon, and the icon with the text under it (.loading-cycle)
+
+let launchClearing = null // while the APK's launch screen fades: a promise of it having gone
 
 // The falling drops and turning rays inside an icon, so a copy can carry on mid-motion.
 const motions = (el) => el.getAnimations?.({ subtree: true }).filter((a) => a.animationName) ?? []
@@ -82,6 +85,8 @@ function makeGhost(el, rect) {
  * leaves with the screen. Call while that's still in the page (a layout effect's cleanup).
  */
 export function handOffLoadingIcon(el, { fly = false } = {}) {
+  // Still under the launch screen, whose own icon is about to fly there: one is enough.
+  if (document.documentElement.dataset.boot === 'cover') return
   const screen = el?.closest('.loading-cycle')
   const parent = screen?.parentElement
   if (!parent || typeof el.animate !== 'function') return
@@ -102,7 +107,8 @@ export function handOffLoadingIcon(el, { fly = false } = {}) {
       ghost.style.left = `${rect.left * 2 - at.left}px`
       ghost.style.top = `${rect.top * 2 - at.top}px`
     }
-    if (fly && !reducedMotion() && flyToHero(ghost, rect)) return
+    // The launch screen's icon may still be fading over this one: it waits in place for that.
+    if (fly && !reducedMotion() && flyToHero(ghost, rect, { gone: launchClearing })) return
     fadeOut(ghost).finished.catch(() => {}).finally(() => ghost.remove())
   })
 }
@@ -114,6 +120,8 @@ export function handOffLoadingIcon(el, { fly = false } = {}) {
  * at once with no forecast on screen, when the page just comes in.
  */
 export async function flyLaunchIcon(boot, gone = null) {
+  launchClearing = gone
+  gone?.then(() => { launchClearing = null })
   const icon = document.querySelector(HERO_ICON)
   const parent = icon?.closest('.main-content')
   if (!parent || typeof icon.animate !== 'function' || reducedMotion()) return
@@ -175,7 +183,9 @@ function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
   let goal = aim(to)
 
   // Its box, not the icon: that can be swapped for another while this one is in the air.
-  const hidden = icon.parentElement.animate([{ opacity: 0 }, { opacity: 0 }], { duration: delay + FLY_MS, fill: 'forwards' })
+  // Not by opacity: the header's scroll effect (useHeaderDock.js) sets that on the same box, again
+  // as the page settles, and the newer animation wins. The icon showed under the one flying in.
+  const hidden = icon.parentElement.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: delay + FLY_MS, fill: 'forwards' })
   const flight = ghost.animate(
     path(goal),
     { duration: FLY_MS, delay, easing: FLY_EASE, fill: 'both' },
@@ -232,14 +242,21 @@ function land(ghost, icon) {
   if (glide) {
     icon.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
   }
+  // One it was changing from, out of sight in its box until now, would show as a second icon.
+  const leaving = icon.parentElement.querySelector('.icon-leaving')
+  if (leaving) leaving.style.visibility = 'hidden'
   const [from, to] = [iconId(flown), iconId(icon)]
   if (from === to) {
     resumeMotion(icon, motionTimes(flown))
     return null
   }
-  // As in ChangingIcon: the new one is there underneath while the old one fades off it.
-  if (!sharesCloud(from, to)) {
-    icon.animate([{ opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1 }], { duration: SWAP_MS, easing: ARRIVE_EASE })
+  // The same cloud stays put while the old drops fade off the new ones, in step where they match.
+  if (sharesCloud(from, to)) {
+    resumeMotion(icon, motionTimes(flown))
+    return flown.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SWAP_MS, easing: 'ease-in-out', fill: 'forwards' })
   }
-  return flown.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SWAP_MS, easing: 'ease-in-out', fill: 'forwards' })
+  // Two different shapes take turns: one over the other looks like the icon doubled.
+  icon.animate([{ opacity: 0, scale: 0.86 }, { opacity: 1, scale: 1 }],
+    { duration: SWAP_MS - TURN_MS, delay: TURN_MS, easing: ARRIVE_EASE, fill: 'backwards' })
+  return flown.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.86 }], { duration: TURN_MS, easing: GHOST_EASE, fill: 'forwards' })
 }

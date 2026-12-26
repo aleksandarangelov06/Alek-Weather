@@ -456,9 +456,24 @@
   border-top: 1px solid var(--border);
 }
 .settings-card .icon-set-preview + :is(.ws-row, .settings-row) { border-top: 1px solid var(--border); }
-.icon-set-preview-cell { display: flex; align-items: center; justify-content: center; }
+.icon-preview-cell { display: flex; align-items: center; justify-content: center; }
 
-/* Settings > Theme > Icon Style: every icon, by name. */
+/* Settings > Theme > Icon Style: every icon, by name, and the button that plays or pauses them. */
+.icon-play-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-primary);
+  cursor: pointer;
+}
 .icon-gallery {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -475,7 +490,7 @@
   text-align: center;
   color: var(--text-secondary);
 }
-.icon-gallery .icon-set-preview-cell {
+.icon-gallery .icon-preview-cell {
   font-size: 64px;
   line-height: 1;
   color: var(--text-primary);
@@ -483,13 +498,13 @@
 
 /* Rain drops out from behind the cloud, solid and one size, gaining speed all the way down. */
 /* A raindrop swells out from under the cloud, stretches as it picks up speed, and lands clear of
-   it, melting down into a small pool (wi-pool). It scales from its foot, where the pool is. */
+   it, shrinking into a small pool (wi-pool). It scales from its foot, where the pool is, and keeps
+   its shape: pressed flat, it looks like a drop with its bottom cut off. */
 @keyframes wi-drop {
   0%   { transform: translateY(var(--wi-rise, -7.4px)) scale(0.3); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.7); }
   22%  { transform: translateY(calc(var(--wi-rise, -7.4px) * 0.7)) scale(0.94, 0.98); animation-timing-function: cubic-bezier(0.4, 0.3, 0.8, 0.75); }
-  64%  { transform: translateY(3.6px) scale(0.86, 1.12); animation-timing-function: cubic-bezier(0.2, 0.5, 0.6, 1); }
-  72%  { opacity: 1; }
-  82%, 100% { transform: translateY(3.6px) scale(0.78, 0.14); opacity: 0; }
+  64%  { transform: translateY(3.6px) scale(0.86, 1.12); opacity: 1; animation-timing-function: cubic-bezier(0.3, 0.3, 0.6, 1); }
+  78%, 100% { transform: translateY(3.6px) scale(0.3, 0.34); opacity: 0; }
 }
 /* The pool is a faint trace of where it landed, gone soon after. Its 0% is the drop's 62%. */
 @keyframes wi-pool {
@@ -659,10 +674,8 @@
 /* Drops share one speed and take turns, evenly spaced, so they never bunch up. */
 :is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote:nth-child(2) { --wi-mote-lag: 0.62; }
 :is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote:nth-child(3) { --wi-mote-lag: 0.3; }
-.weather-icon--rain .wi-mote:nth-child(2) { --wi-mote-lag: 0.6; }
-.weather-icon--rain .wi-mote:nth-child(3) { --wi-mote-lag: 0.2; }
-.weather-icon--rain .wi-mote:nth-child(4) { --wi-mote-lag: 0.8; }
-.weather-icon--rain .wi-mote:nth-child(5) { --wi-mote-lag: 0.4; }
+.weather-icon--rain .wi-mote:nth-child(2) { --wi-mote-lag: 0.67; }
+.weather-icon--rain .wi-mote:nth-child(3) { --wi-mote-lag: 0.33; }
 .weather-icon--rainLight .wi-mote:nth-child(2) { --wi-mote-lag: 0.5; }
 .weather-icon--rainSteady .wi-mote:nth-child(2) { --wi-mote-lag: 0.57; }
 .weather-icon--rainSteady .wi-mote:nth-child(3) { --wi-mote-lag: 0.14; }
@@ -670,11 +683,8 @@
 .weather-icon--rainSteady .wi-mote:nth-child(5) { --wi-mote-lag: 0.29; }
 .weather-icon--rainSteady .wi-mote:nth-child(6) { --wi-mote-lag: 0.86; }
 .weather-icon--rainSteady .wi-mote:nth-child(7) { --wi-mote-lag: 0.43; }
-:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(2) { --wi-mote-lag: 0.5; }
-:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(3) { --wi-mote-lag: 0.17; }
-:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(4) { --wi-mote-lag: 0.67; }
-:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(5) { --wi-mote-lag: 0.33; }
-:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(6) { --wi-mote-lag: 0.83; }
+:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(2) { --wi-mote-lag: 0.67; }
+:is(.weather-icon--rainHeavy, .weather-icon--storm, .weather-icon--stormStrong) .wi-mote:nth-child(3) { --wi-mote-lag: 0.33; }
 
 :is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon {
   overflow: visible;
@@ -709,13 +719,14 @@
 /* The lower row has further to come. */
 :is(
   .weather-icon--rain:not(.weather-icon--rainLight) .wi-mote:nth-child(2n),
-  .weather-icon--storm .wi-mote:nth-child(3n+2), .weather-icon--stormStrong .wi-mote:nth-child(3n+2)
+  .weather-icon--storm .wi-mote:nth-child(2), .weather-icon--stormStrong .wi-mote:nth-child(2)
 ) { --wi-rise: -10.2px; }
 :is(
   .weather-icon-line.weather-icon--rain:not(.weather-icon--rainLight) .wi-mote:nth-child(2n),
-  .weather-icon-line.weather-icon--storm .wi-mote:nth-child(3n+2), .weather-icon-line.weather-icon--stormStrong .wi-mote:nth-child(3n+2)
+  .weather-icon-line.weather-icon--storm .wi-mote:nth-child(2), .weather-icon-line.weather-icon--stormStrong .wi-mote:nth-child(2)
 ) { --wi-rise: -7.6px; }
-.weather-icon--stormStrong:not(.weather-icon-line) :is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote { --wi-size: 1.14; scale: 1.14; transform-box: fill-box; transform-origin: 50% 100%; }
+/* Heavy thunderstorm: its two bolts stand evenly under the cloud (the second is placed in WeatherIcon.jsx). */
+.weather-icon--stormStrong .wi-part--hang:not(.wi-part--hang-second) .wi-part--bolt > path { translate: 4.2px 0px; }
 /* The harder it rains, the more drops there are and the bigger and faster they are. */
 :is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--rain .wi-mote { --wi-fall: 0.95s; }
 :is(.current-icon, .web-day-icon, .web-week-icon, .web-mini-icon, .splash-logo-icon, .loading-cycle-live, .loading-cycle-ghost-icon, .icon-set-preview-cell, .hourly-item[data-live] .hourly-icon, .header-now-icon, .day-hero-icon, .wh-reading-icon, .wh-next-icon, .wh-day-icon, .wm-day-icon, .wh-tip-icon, .wh-graph-icons .is-now) .weather-icon--rainLight .wi-mote { --wi-fall: 1.5s; }
@@ -849,6 +860,37 @@
   animation-delay: calc(0.12s - var(--wi-row-delay, 0s));
 }
 
+/* ── At rest ── The drops and flakes are placed for falling, when only some show at once. Still, they'd
+   crowd together, so there are fewer drops then, in mixed sizes and further apart. While they fall, wi-stray
+   and wi-loose set these instead. Keep in step with REST in scripts/widget-icons.mjs. */
+.wi-part--drops .wi-mote { transform-box: fill-box; transform-origin: 50% 100%; }
+.weather-icon .wi-part--caps .wi-mote { transform-box: fill-box; transform-origin: center; }
+.weather-icon--sunRain:not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(1) { translate: -0.2px 0.69px; scale: 1; }
+.weather-icon--sunRain:not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(2) { translate: 0.2px 2.39px; scale: 1.16; }
+.weather-icon--sunRain:not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(3) { translate: 0.6px 0.29px; scale: 0.94; }
+.weather-icon--rainLight:not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(1) { translate: -0.6px 0.74px; scale: 1.09; }
+.weather-icon--rainLight:not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(2) { translate: 0.2px 2.24px; scale: 1.25; }
+.weather-icon--rainHeavy.weather-icon-line .wi-part--drops .wi-mote { scale: 0.94; }
+.weather-icon--rain:not(.weather-icon--rainLight, .weather-icon--rainHeavy, .weather-icon--rainSteady):not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(1) { translate: 0px 0.03px; scale: 1.03; }
+.weather-icon--rain:not(.weather-icon--rainLight, .weather-icon--rainHeavy, .weather-icon--rainSteady):not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(2) { translate: 0px 1.13px; scale: 1.16; }
+.weather-icon--rain:not(.weather-icon--rainLight, .weather-icon--rainHeavy, .weather-icon--rainSteady):not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(3) { translate: 0px -0.47px; scale: 0.95; }
+.weather-icon--rainHeavy:not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(1) { translate: -0.2px -0.81px; scale: 0.88; }
+.weather-icon--rainHeavy:not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(2) { translate: 0px 0.19px; scale: 0.97; }
+.weather-icon--rainHeavy:not(.weather-icon-line) .wi-part--drops .wi-mote:nth-child(3) { translate: 0.2px -1.01px; scale: 0.84; }
+/* A still thunderstorm is its cloud and bolts alone. */
+:is(.weather-icon--storm, .weather-icon--stormStrong) .wi-part--drops .wi-mote.wi-mote { scale: 0; }
+.weather-icon--snow:not(.weather-icon--snowLight, .weather-icon--snowHeavy) .wi-part--caps .wi-mote { scale: 0.78; }
+.weather-icon--snow:not(.weather-icon--snowLight, .weather-icon--snowHeavy) .wi-part--caps .wi-mote:nth-child(1) { translate: -1px -0.2px; }
+.weather-icon--snow:not(.weather-icon--snowLight, .weather-icon--snowHeavy) .wi-part--caps .wi-mote:nth-child(2) { translate: 0px 0.4px; }
+.weather-icon--snow:not(.weather-icon--snowLight, .weather-icon--snowHeavy) .wi-part--caps .wi-mote:nth-child(3) { translate: 1px -0.2px; }
+.weather-icon--snowHeavy .wi-part--caps .wi-mote { scale: 0.72; }
+.weather-icon--snowHeavy .wi-part--caps .wi-mote:nth-child(1) { translate: -0.6px -0.2px; }
+.weather-icon--snowHeavy .wi-part--caps .wi-mote:nth-child(2) { translate: -0.4px 0.4px; }
+.weather-icon--snowHeavy .wi-part--caps .wi-mote:nth-child(3) { translate: -0.2px -0.2px; }
+.weather-icon--snowHeavy .wi-part--caps .wi-mote:nth-child(4) { translate: 0.2px 0.4px; }
+.weather-icon--snowHeavy .wi-part--caps .wi-mote:nth-child(5) { translate: 0.4px -0.2px; }
+.weather-icon--snowHeavy .wi-part--caps .wi-mote:nth-child(6) { translate: 0.6px 0.4px; }
+
 /* The days' icons (LandingIcon.jsx): each plays once when it comes into view, then rests, so
    only the main icon keeps moving. Clouds and suns settle firmly, with hardly any bounce; rain
    falls a few times behind them and stops where it's drawn. Held at the start until then. */
@@ -874,17 +916,19 @@
   --falls: 2;
   --fall-at: calc(var(--land-at) + 160ms + var(--wi-mote-lag, 0) * var(--fall-ms));
   animation:
-    wi-drop var(--fall-ms) linear var(--fall-at) var(--falls) backwards,
-    wi-land-drop var(--land-ms) var(--land) calc(var(--fall-at) + var(--fall-ms) * var(--falls));
+    wi-drop var(--fall-ms) linear var(--fall-at) calc(var(--falls) + var(--falls-more, 0)) backwards,
+    wi-loose calc(var(--fall-ms) * (var(--falls) + var(--falls-more, 0))) var(--fall-at) backwards,
+    wi-land-drop var(--land-ms) var(--land) calc(var(--fall-at) + var(--fall-ms) * (var(--falls) + var(--falls-more, 0)));
 }
 .lands .wi-part--pools .wi-mote {
   transform-origin: center;
-  animation: wi-pool var(--fall-ms) linear calc(var(--fall-at) + var(--fall-ms) * 0.62) var(--falls) backwards;
+  animation: wi-pool var(--fall-ms) linear calc(var(--fall-at) + var(--fall-ms) * 0.62) calc(var(--falls) + var(--falls-more, 0)) backwards;
 }
 .lands .wi-part--splashes .wi-mote {
   animation:
-    wi-splash var(--fall-ms) linear calc(var(--fall-at) + var(--fall-ms) * 0.64) var(--falls) backwards,
-    wi-splash-vary calc(var(--fall-ms) * 12) step-end calc(var(--fall-at) + var(--fall-ms) * (0.64 - var(--wi-turn, 0))) 2 backwards;
+    wi-splash var(--fall-ms) linear calc(var(--fall-at) + var(--fall-ms) * 0.64) calc(var(--falls) + var(--falls-more, 0)) backwards,
+    wi-splash-vary calc(var(--fall-ms) * 12) step-end calc(var(--fall-at) + var(--fall-ms) * (0.64 - var(--wi-turn, 0)))
+      calc((var(--wi-turn, 0) + var(--falls) + var(--falls-more, 0)) / 12) backwards; /* no longer than the splashes */
 }
 .lands .weather-icon--rain:not(.weather-icon--rainLight) .wi-mote { --fall-ms: 0.65s; --falls: 3; }
 .lands .weather-icon--rainSteady :is(.wi-part--drops, .wi-part--pools, .wi-part--splashes) .wi-mote { --fall-ms: 0.8s; --falls: 2; }
@@ -899,7 +943,29 @@
 }
 .lands .wi-part--glow { animation: wi-land-glow 0.64s ease-out calc(var(--land-at) + 480ms); }
 .lands:not([data-landed]) .weather-icon :is(.wi-part, .wi-mote) { animation-play-state: paused; }
+/* The previews in Settings, stopped while moving (useIconStop.js): the same, from the pose each
+   part was in, so nothing jumps. Clouds lift first, then settle. */
+.lands.stops :is(.wi-part--body, .wi-part--puff, .wi-part--mist, .wi-part--hang) {
+  animation: wi-stop 0.74s backwards;
+}
+.lands.stops .weather-icon--moon .wi-part { transform-box: view-box; transform-origin: 50% 50%; }
+.lands.stops .wi-part--rays { animation-name: wi-stop-rays; }
+.lands.stops :is(.wi-part--caps .wi-mote, .wi-part--bars .wi-mote, .wi-sway, .wi-part--glints > path) {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wi-stop-glide 0.74s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+@keyframes wi-stop {
+  0%  { transform: var(--stop-from, none); translate: var(--stop-shift, none); animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
+  30% { transform: translateY(-3px); translate: none; animation-timing-function: var(--land); }
+}
+@keyframes wi-stop-glide {
+  from { transform: var(--stop-from, translateY(-4px)); translate: var(--stop-shift, none); scale: var(--stop-scale, none); opacity: var(--stop-fade, 0); }
+}
+@keyframes wi-stop-rays { from { transform: rotate(var(--stop-turn, -90deg)); } }
 @keyframes wi-land      { from { transform: translateY(-4px); } }
+/* Where and how big the drops are while they still fall, before they take their places at rest. */
+@keyframes wi-loose { from, to { translate: none; scale: var(--wi-size, 1); } }
 @keyframes wi-land-drop { from { transform: translateY(var(--wi-from, -8.3px)); opacity: 0; } }
 @keyframes wi-land-rays { from { transform: rotate(-90deg) scale(0.85); } }
 @keyframes wi-land-bar  { from { transform: translateX(var(--land-from, -5px)); } }
@@ -917,7 +983,8 @@
   62% { opacity: 0.7; }
 }
 
-[data-icon-motion="off"] .weather-icon :is(.wi-mote, .wi-part, .wi-sway, .wi-part--glints > path) {
+/* The previews play and stop by themselves. */
+[data-icon-motion="off"] .weather-icon:not(:is(.plays, .stops) *) :is(.wi-mote, .wi-part, .wi-sway, .wi-part--glints > path) {
   animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {

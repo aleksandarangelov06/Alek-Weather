@@ -56,8 +56,9 @@ function lockToMap(layer) {
 // Draws the base map at the size of the whole window even while the map is a small card, with
 // the extra out of sight around it. Resizing a GL map stops the page and the graphics chip for
 // several frames, just as the card starts to grow.
-function windowSized(L, layer) {
+export function windowSized(L, layer) {
   const SPARE = 1.2 // the plugin's own margin, for pans to run into
+  const SLIDE = 0.5 // how much of it a pan may use before the map is drawn again
   const room = (map) => {
     const size = map.getSize()
     return L.point(Math.max(size.x, window.innerWidth), Math.max(size.y, window.innerHeight)).multiplyBy(SPARE).round()
@@ -70,12 +71,22 @@ function windowSized(L, layer) {
   let aimed = null // the view last drawn, and the size of the map then
   layer._transformGL = function (gl) {
     aim.call(this, gl)
-    aimed = { center: this._map.getCenter(), zoom: this._map.getZoom(), size: this._map.getSize() }
+    aimed = { center: this._map.getCenter(), zoom: this._map.getZoom(), size: this._map.getSize(), at: this._map.containerPointToLayerPoint([0, 0]) }
   }
   // The card growing or shrinking about the spot it shows: the drawing is right as it is, and
   // doing it over took up the first frames of the radar opening.
   const onlyResized = (map) => aimed && !map.getSize().equals(aimed.size) && map.getZoom() === aimed.zoom
     && map.project(map.getCenter()).distanceTo(map.project(aimed.center)) < 1
+  // Dragged a little way from there. The drawing slides along with the map and still covers it, so
+  // it isn't made again for every few pixels.
+  const stillCovers = (map) => {
+    if (!aimed || map.getZoom() !== aimed.zoom || !map.getSize().equals(aimed.size)) return false
+    const slid = map.containerPointToLayerPoint([0, 0]).subtract(aimed.at)
+    const gone = map.project(map.getCenter()).subtract(map.project(aimed.center))
+    const spare = room(map).subtract(map.getSize()).divideBy(2)
+    return slid.distanceTo(gone) < 1 // not so once the map starts over somewhere else
+      && Math.abs(slid.x) < spare.x * SLIDE && Math.abs(slid.y) < spare.y * SLIDE
+  }
   layer.getSize = function () { return room(this._map) }
   layer._initContainer = function () {
     init.call(this)
@@ -92,9 +103,13 @@ function windowSized(L, layer) {
       place(this._map)
       return
     }
+    if (e?.type === 'move' && this._map && !this._zooming && stillCovers(this._map)) return
     update.call(this, e)
     if (this._map && !this._zooming) place(this._map)
   }
+  // The plugin took hold of its own _update as it was made, and calls that on every move: it
+  // left the map hundreds of pixels off in the card once the radar had closed.
+  layer._throttledUpdate = L.Util.throttle(layer._update, layer.options.updateInterval, layer)
   return layer
 }
 

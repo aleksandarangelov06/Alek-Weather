@@ -62,6 +62,28 @@ export function liveMrmsImageUrl({ bbox, size, time, srs = 'EPSG:3857' }) {
   return `${LIVE_MRMS_URL}?${q}`
 }
 
+// Rain, snow or hail over the lower 48, from the same server and just as fresh.
+const TYPE_URL = 'https://opengeo.ncep.noaa.gov/geoserver/conus/conus_pcpn_typ/ows'
+// One map does for ten minutes of frames: it changes far more slowly than the rain moves.
+const TYPE_STEP_MS = 10 * 60 * 1000
+const MERC_HALF = 20037508.342789244
+
+/** The type map under a tile at `time` (ms), or null where there is none. */
+export function precipTypeUrl(z, x, y, time) {
+  const n = 2 ** z
+  const lonAt = (i) => (i / n) * 360 - 180
+  const latAt = (j) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * j) / n))) * 180) / Math.PI
+  if (lonAt(x) >= -60 || lonAt(x + 1) <= -130 || latAt(y) <= 20 || latAt(y + 1) >= 55) return null
+  const span = (2 * MERC_HALF) / n
+  const west = x * span - MERC_HALF, north = MERC_HALF - y * span
+  const q = new URLSearchParams({
+    SERVICE: 'WMS', VERSION: '1.1.1', REQUEST: 'GetMap', LAYERS: 'conus_pcpn_typ', STYLES: '',
+    SRS: 'EPSG:3857', BBOX: [west, north - span, west + span, north].join(','), WIDTH: 256, HEIGHT: 256,
+    FORMAT: 'image/png', TRANSPARENT: 'true', TIME: new Date(Math.floor(time / TYPE_STEP_MS) * TYPE_STEP_MS).toISOString(),
+  })
+  return `${TYPE_URL}?${q}`
+}
+
 /**
  * An image of a radar frame, in Web Mercator. A frame's `range` names its sweep: "live,<ms>"
  * on the live server, or "<from ms>,<to ms>" on MRMS_BASE.

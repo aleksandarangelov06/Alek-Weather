@@ -42,9 +42,9 @@ class WidgetSnapshot(
     val precipNote: PrecipNote?,
     val sun: SunDay?,
 ) {
-    /** "Rain from 3 PM". */
-    class PrecipNote(private val kind: String, private val verb: String, private val time: String) {
-        val full: String get() = "$kind $verb ${time.replace(' ', '\u00a0')}" // "3 PM" stays on one line
+    /** "Rain from 3 PM", or "Rain until 4 AM, then snow" with [then]. */
+    class PrecipNote(private val kind: String, private val verb: String, private val time: String, private val then: String? = null) {
+        val full: String get() = "$kind $verb ${time.replace(' ', '\u00a0')}${then?.let { ", then $it" } ?: ""}" // "3 PM" stays on one line
     }
 
     class Hour(val label: String, val tempF: Double, val code: Int, val isDay: Boolean, val pop: Int?, val time: LocalDateTime? = null)
@@ -126,7 +126,10 @@ class WidgetSnapshot(
             val dHi = daily.optJSONArray("temperature_2m_max")
             val dLo = daily.optJSONArray("temperature_2m_min")
             val dPop = daily.optJSONArray("precipitation_probability_max")
-            val dRain = daily.optJSONArray("precipitation_sum")
+            val dWet = daily.optJSONArray("precipitation_sum")
+            val dSnow = daily.optJSONArray("snowfall_sum")
+            // The day's total counts its snow too, melted: dayRain in weatherCodes.js.
+            fun rainOn(i: Int) = dWet?.doubleOrNull(i)?.let { it - (dSnow?.doubleOrNull(i) ?: 0.0) / 7 }
             val today = now.toLocalDate()
             var ti = -1
             for (i in 0 until dDates.length()) if (dDates.optString(i) == today.toString()) { ti = i; break }
@@ -140,7 +143,7 @@ class WidgetSnapshot(
                 Day(
                     label = if (k == 0) "Today" else LocalDate.parse(dDates.optString(i)).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US),
                     // Today goes by the hours still to come, not all it has had.
-                    code = SettledForecast.dayIconCode(dCode?.optInt(i, DRY_CODE) ?: DRY_CODE, if (k == 0) null else dRain?.doubleOrNull(i)),
+                    code = SettledForecast.dayIconCode(dCode?.optInt(i, DRY_CODE) ?: DRY_CODE, if (k == 0) null else rainOn(i)),
                     hiF = hi,
                     loF = lo,
                     pop = dPop?.intOrNull(i),
@@ -229,8 +232,19 @@ class WidgetSnapshot(
             while (last + 1 < span && (wet[last + 1] || (last + 2 < span && wet[last + 2]))) last++
             var worst = codeAt(first)
             for (j in first..last) if (wet[j] && severity(codeAt(j)) > severity(worst)) worst = codeAt(j)
-            val kind = kindOf(worst)
+            var kind = kindOf(worst)
             fun at(j: Int) = WidgetFormat.hour(LocalDateTime.parse(times.optString(idx + j)))
+            // Rain and snow are told apart, so the time given is for the one named. Storms and
+            // ice still name the whole stretch.
+            val hours = (first..last).filter { wet[it] }
+            fun snowy(j: Int) = kindOf(codeAt(j)) == "Snow"
+            if (kind == "Snow" && hours.any { !snowy(it) }) {
+                val turn = hours.first { snowy(it) != snowy(first) }
+                if (hours.none { it > turn && snowy(it) == snowy(first) }) {
+                    kind = if (snowy(first)) "Snow" else "Rain"
+                    if (first == 0) return PrecipNote(kind, "until", at(turn), if (snowy(first)) "rain" else "snow")
+                } else kind = "Rain and snow"
+            }
             return when {
                 first > 0 -> PrecipNote(kind, "from", at(first))
                 last >= span - 1 -> PrecipNote(kind, "for", "hours")
@@ -331,7 +345,6 @@ object WeatherCodes {
         55 to Entry("Heavy Drizzle", R.drawable.wx_rain),
         56 to Entry("Light Freezing Drizzle", R.drawable.wx_rain),
         57 to Entry("Freezing Drizzle", R.drawable.wx_rain),
-        SettledForecast.STEADY_RAIN to Entry("Light Rain", R.drawable.wx_rain_steady),
         61 to Entry("Light Rain", R.drawable.wx_rain_light),
         63 to Entry("Moderate Rain", R.drawable.wx_rain),
         65 to Entry("Heavy Rain", R.drawable.wx_rain_heavy),
@@ -340,7 +353,7 @@ object WeatherCodes {
         71 to Entry("Light Snow", R.drawable.wx_snow_light),
         73 to Entry("Moderate Snow", R.drawable.wx_snow),
         75 to Entry("Heavy Snow", R.drawable.wx_snow_heavy),
-        77 to Entry("Snow Grains", R.drawable.wx_snow_light),
+        77 to Entry("Sleet", R.drawable.wx_snow_light),
         80 to Entry("Light Showers", R.drawable.wx_sun_rain, R.drawable.wx_rain),
         81 to Entry("Moderate Showers", R.drawable.wx_rain),
         82 to Entry("Violent Showers", R.drawable.wx_storm),

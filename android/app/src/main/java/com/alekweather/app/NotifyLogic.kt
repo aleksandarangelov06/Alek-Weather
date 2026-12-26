@@ -171,6 +171,16 @@ object NotifyLogic {
     fun likelyEnough(severity: Int, peakProb: Int?): Boolean =
         peakProb == null || severity >= RAIN_SEVERITY || peakProb >= MIN_LIGHT_PROB
 
+    /** Under a decent chance, the worst of a spell is only a possibility and is worded as one. */
+    fun onlyPossible(worstProb: Int?): Boolean = worstProb != null && worstProb < MIN_LIGHT_PROB
+
+    /**
+     * What a spell counts as. Something heavy that is only possible stays under plain rain, so it
+     * waits out quiet hours, and is news again once it turns likely.
+     */
+    fun spellSeverity(severity: Int, unsure: Boolean): Int =
+        if (unsure) minOf(severity, RAIN_SEVERITY - 1) else severity
+
     /** One wet spell, in the place's local time; [end] is the hour after the last wet one. */
     data class RainEvent(val start: LocalDateTime, val end: LocalDateTime, val severity: Int) {
         fun encode(): String = "$start|$end|$severity"
@@ -229,8 +239,45 @@ object NotifyLogic {
         event != null && start != null &&
             !start.isBefore(event.start.minusHours(1)) && start.isBefore(event.end)
 
-    /** Clock times only: a notification may be read hours after it was posted. */
-    fun rainTitle(label: String, underway: Boolean, event: RainEvent, openEnded: Boolean): String = when {
+    private val HEAVY = mapOf(65 to "Rain", 82 to "Rain Showers", 75 to "Snow", 86 to "Snow Showers")
+    private val SNOW = setOf(71, 73, 75, 77, 85, 86)
+    private val RAIN = setOf(51, 53, 55, 61, 63, 65, 80, 81, 82)
+
+    /**
+     * What to call a whole spell. [turnAt] is the place in its hours where rain turns to snow or
+     * the other way about, and [turnTo] what it turns to. [partlyHeavy]: the name leaves out
+     * that some of it is heavy, so the text has to say when.
+     */
+    data class SpellName(val label: String, val turnAt: Int? = null, val turnTo: String? = null, val partlyHeavy: Boolean = false)
+
+    /**
+     * Names a spell by all its hours, not only the worst: "Heavy Rain" when most are, and rain
+     * and snow told apart. Storms and ice keep the worst hour's name, as what to watch for.
+     * [codes] are its hours in order, null for a dry one; [worst] is the hardest one's.
+     */
+    fun spellName(codes: List<Int?>, worst: Int, worstLabel: String): SpellName {
+        val wet = codes.filterNotNull()
+        if (wet.isEmpty() || wet.any { it !in SNOW && it !in RAIN }) return SpellName(worstLabel)
+        val heavy = wet.count { it in HEAVY }
+        if (wet.any { it in SNOW } && wet.any { it in RAIN }) {
+            val snowFirst = wet.first() in SNOW
+            val at = codes.indexOfFirst { it != null && (it in SNOW) != snowFirst }
+            val stays = codes.drop(at).filterNotNull().all { (it in SNOW) != snowFirst }
+            if (!stays) return SpellName("Rain and Snow", partlyHeavy = heavy > 0)
+            return SpellName(if (snowFirst) "Snow" else "Rain", at, if (snowFirst) "Rain" else "Snow", heavy > 0)
+        }
+        val plain = HEAVY[worst]
+        return if (plain == null || heavy * 2 > wet.size) SpellName(worstLabel) else SpellName(plain, partlyHeavy = true)
+    }
+
+    /**
+     * Clock times only: a notification may be read hours after it was posted.
+     * @param turn when it turns to rain or snow, and which.
+     */
+    fun rainTitle(
+        label: String, underway: Boolean, event: RainEvent, openEnded: Boolean, turn: Pair<LocalDateTime, String>? = null,
+    ): String = when {
+        turn != null -> "$label ${if (underway) "Until ${clock(turn.first.hour)}" else "at ${clock(event.start.hour)}"}, Then ${turn.second}"
         !underway -> "$label at ${clock(event.start.hour)}"
         openEnded -> "$label Past ${clock(event.end.hour)}"
         else -> "$label Until ${clock(event.end.hour)}"
@@ -246,14 +293,18 @@ object NotifyLogic {
         openEnded: Boolean,
         heaviestAt: LocalDateTime?,
         peakProb: Int?,
+        turn: Pair<LocalDateTime, String>? = null,
+        unsure: Boolean = false,
     ): String = buildString {
         val end = clock(event.end.hour)
         if (underway) {
             append(if (openEnded) "Expected to last past $end." else "Expected to end around $end.")
         } else {
-            append("Starts around ${clock(event.start.hour)} and ")
-            append(if (openEnded) "lasts past $end." else "ends around $end.")
+            append("${if (unsure) "Could start" else "Starts"} around ${clock(event.start.hour)} and ")
+            append(if (openEnded) "last${if (unsure) "" else "s"} past $end." else "end${if (unsure) "" else "s"} around $end.")
         }
+        // Under way, the title has it.
+        if (turn != null && !underway) append(" Turns to ${turn.second.lowercase()} around ${clock(turn.first.hour)}.")
         if (heaviestAt != null) append(" Heaviest around ${clock(heaviestAt.hour)}.")
         if (peakProb != null && peakProb in 1 until CONFIDENT_PROB) append(" Chance peaks at $peakProb%.")
     }
@@ -356,9 +407,12 @@ object NotifyLogic {
         priorStart == null ||
             kotlin.math.abs(java.time.Duration.between(priorStart, next).toMinutes()) >= SOON_SAME_START_MIN
 
+    /** Heavy in 15 minutes. For snow that is about an inch of it an hour, as in SettledForecast. */
+    private fun heavyMm(kind: Kind) = if (kind == Kind.SNOW) 0.9 else 2.0
+
     /** How hard, by the heaviest 15 minutes in its first hour (mm). */
-    fun soonIntensity(mm: Double): String = when {
-        mm >= 2.0 -> "Heavy"
+    fun soonIntensity(mm: Double, kind: Kind = Kind.RAIN): String = when {
+        mm >= heavyMm(kind) -> "Heavy"
         mm >= 0.5 -> "Moderate"
         else -> "Light"
     }
@@ -370,8 +424,8 @@ object NotifyLogic {
 
     /** @param stormsLater the hourly forecast has thunderstorms in the same spell. */
     fun soonBody(soon: SoonRain, stormsLater: Boolean): String = buildString {
-        append(soonIntensity(soon.mm))
-        append(if (soon.kind == Kind.SNOW) " snow" else " rain")
+        append(soonIntensity(soon.mm, soon.kind))
+        append(when (soon.kind) { Kind.SNOW -> " snow"; Kind.ICE -> " freezing rain"; else -> " rain" })
         append(" in its first hour, by the latest 15-minute forecast.")
         if (stormsLater && soon.kind != Kind.STORM) append(" Thunderstorms are possible too.")
     }
@@ -402,7 +456,7 @@ object NotifyLogic {
         val top = maxOf(2.0, ahead.maxOfOrNull { it.mm ?: 0.0 } ?: 0.0)
         return ahead.map {
             val mm = it.mm ?: 0.0
-            val level = if (mm >= 2.0) 3 else if (mm >= 0.5) 2 else 1
+            val level = if (mm >= heavyMm(it.kind)) 3 else if (mm >= 0.5) 2 else 1
             // The lightest rain that counts still has to be visible.
             val height = if (mm < SOON_WET_MM) 0f else maxOf(0.08f, (mm / top).toFloat())
             Bar(it.end.minusMinutes(15), height, level)
@@ -529,6 +583,11 @@ object NotifyLogic {
     }
 
     // ---- Tomorrow's summary ----
+
+    /** " with rain", or " with a 30% chance of rain" when that is all it is. */
+    fun tomorrowWet(noun: String, prob: Int?): String =
+        if (prob == null || prob >= MIN_LIGHT_PROB) " with $noun"
+        else " with ${if (prob == 8 || prob == 11 || prob == 18) "an" else "a"} $prob% chance of $noun"
 
     /** Minutes after midnight; 6 PM unless the person picks another time. */
     const val DEFAULT_SUMMARY_AT = 18 * 60

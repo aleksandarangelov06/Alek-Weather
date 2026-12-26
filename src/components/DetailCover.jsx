@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft } from 'lucide-react'
 import { growPage, shrinkPage } from '../utils/growPage'
+import { useHoldBehind } from '../hooks/useGrow'
 
 // A full page over the app, growing out of the card that opened it. barTitle, { name, sub }, puts its title in the top bar in place
 // of the large one; barAside goes at the far end of that bar.
@@ -10,6 +11,7 @@ export function DetailCover({
 }) {
   const ref = useRef(null)
   useLayoutEffect(() => { (closing ? shrinkPage : growPage)(ref.current) }, [closing])
+  useHoldBehind(ref, !closing)
   const host = document.querySelector('.app') ?? document.body
   return createPortal(
     <div

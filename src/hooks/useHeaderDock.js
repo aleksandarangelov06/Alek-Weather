@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { iconHolder } from '../utils/unseenMotion'
 
 // The phone styles' current reading flying up into the header as the forecast scrolls:
 // the hero temperature and icon shrink onto a pill in the header, and land there. They rise
@@ -25,6 +26,7 @@ const CALM_GLASS = [0.55, 0.95]
 // landing: the icon crosses its place on the way.
 const TAIL_PX = 24
 const FALLBACK_MS = 1000
+const TOUCH_OVER_MS = 300
 
 const linkable = () => 'ScrollTimeline' in window && 'rangeStart' in Animation.prototype
 const clamp01 = (n) => Math.min(1, Math.max(0, n))
@@ -98,6 +100,17 @@ export function useHeaderDock({ placeInHeader, headerRef }) {
     let docked = null
     let lastP = 0
     let raf = 0
+    // The icon is there three times over and shows once: the other two hold still.
+    const [heroShows, flyShows, restShows] = [heroIcon, flyIcon, restIcon].map(iconHolder)
+    // Each goes again a little before its turn. The flight starts with a finger down, so then
+    // its copy has to be ready: `touching` is true from there until just after it lifts.
+    let touching = false
+    let lifted = 0
+    const holdUnseen = (p) => {
+      heroShows(p < 0.1)
+      flyShows(!reduce && (touching || (p > 0 && p < 1)))
+      restShows(p > (reduce ? 0 : 0.9))
+    }
 
     const along = (a, b) => clamp01((window.scrollY - a) / (b - a))
     const progress = () => along(from, to)
@@ -266,6 +279,7 @@ export function useHeaderDock({ placeInHeader, headerRef }) {
         p = progress()
       }
       lastP = p
+      holdUnseen(p)
       if (!timeline) for (const { anim, a, b } of running) anim.currentTime = along(a, b) * FALLBACK_MS
 
       if (!coded && heroInk !== pillInk) {
@@ -290,7 +304,16 @@ export function useHeaderDock({ placeInHeader, headerRef }) {
     const resync = () => { sync(); onScroll() }
     // A finger down comes a few frames before the scroll. Once docked it may be a press on
     // the pill, which dips the very copy the landing spot is read from.
-    const onTouch = () => { if (progress() < 1) resync() }
+    const onTouch = () => {
+      clearTimeout(lifted)
+      touching = true
+      holdUnseen(progress())
+      if (progress() < 1) resync()
+    }
+    const onLift = () => {
+      clearTimeout(lifted)
+      lifted = setTimeout(() => { touching = false; onScroll() }, TOUCH_OVER_MS)
+    }
     // The page was sliding in, or held down by a pull to refresh, and has now settled.
     const onSettled = (e) => { if (e.target !== heroTemp && e.target.contains?.(heroTemp)) resync() }
 
@@ -303,6 +326,11 @@ export function useHeaderDock({ placeInHeader, headerRef }) {
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', resync)
     document.addEventListener('touchstart', onTouch, { passive: true })
+    document.addEventListener('touchend', onLift, { passive: true })
+    document.addEventListener('touchcancel', onLift, { passive: true })
+    // An icon that has just started, or changed with the weather, may be one to hold.
+    const icons = [heroIcon, flyIcon, restIcon]
+    for (const el of icons) el?.addEventListener('animationstart', onScroll)
     document.addEventListener('transitionend', onSettled)
     document.addEventListener('animationend', onSettled)
     return () => {
@@ -310,9 +338,14 @@ export function useHeaderDock({ placeInHeader, headerRef }) {
       ro.disconnect()
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', resync)
+      clearTimeout(lifted)
       document.removeEventListener('touchstart', onTouch)
+      document.removeEventListener('touchend', onLift)
+      document.removeEventListener('touchcancel', onLift)
+      for (const el of icons) el?.removeEventListener('animationstart', onScroll)
       document.removeEventListener('transitionend', onSettled)
       document.removeEventListener('animationend', onSettled)
+      for (const shows of [heroShows, flyShows, restShows]) shows(true)
       for (const { anim } of [...stale, ...running]) anim.cancel()
       flyTemp.style.color = ''
       restTemp.style.color = ''

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CloudRain, Snowflake, Sun, Thermometer, ThermometerSnowflake, Wind } from 'lucide-react'
-import { getUVLabel, getWindDirection, toTemp } from '../../utils/weatherCodes'
+import { getUVLabel, getWindDirection, precipTier, SNOW_CODES, toTemp } from '../../utils/weatherCodes'
 import { formatPrecip, formatWind, unitSuffix, unitValue } from '../../utils/units'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import { HourGraph } from './HomeHours'
@@ -17,7 +17,8 @@ const METRICS = [
   { id: 'uv', label: 'UV index' },
 ]
 
-const isSnowCode = (code) => (code >= 71 && code <= 77) || code === 85 || code === 86
+// An hour is what it's named; one with no rain or snow in its name goes by what falls.
+const isSnowy = (h) => (precipTier(h.code) > 0 ? SNOW_CODES.has(h.code) : h.snow > 0 || (h.amount < 0.005 && h.temp <= 32))
 
 // The 48-hour view: the temperature graph with the sky above it and the sun's
 // times under it, a second graph you switch between precipitation, wind, feels
@@ -145,7 +146,7 @@ function MetricGraph({ metric, hours, unit, units, cursor, onCursor, grow }) {
         {hours.map((h, k) => (amounts[k] > 0 ? (
           <rect
             key={k}
-            className={`wm-m-bar${h.snow > 0 || isSnowCode(h.code) ? ' is-snow' : ''}`}
+            className={`wm-m-bar${isSnowy(h) ? ' is-snow' : ''}`}
             x={x(k) - barW / 2}
             y={yA(amounts[k])}
             width={barW}
@@ -274,13 +275,13 @@ function Highlights({ hours, weather, unit, units, onPick }) {
     cold && { icon: ThermometerSnowflake, label: 'Coldest', value: `${toTemp(cold.temp, unit)}°`, h: cold },
     wet
       ? {
-          icon: wet.snow > 0 || isSnowCode(wet.code) ? Snowflake : CloudRain,
-          label: wet.snow > 0 || isSnowCode(wet.code) ? 'Snow likely' : 'Rain likely',
+          icon: isSnowy(wet) ? Snowflake : CloudRain,
+          label: isSnowy(wet) ? 'Snow likely' : 'Rain likely',
           value: `${wet.pop}%`,
           h: wet,
         }
       : maxPop && maxPop.pop >= 20
-        ? { icon: CloudRain, label: 'Best chance of rain', value: `${maxPop.pop}%`, h: maxPop }
+        ? { icon: isSnowy(maxPop) ? Snowflake : CloudRain, label: `Best chance of ${isSnowy(maxPop) ? 'snow' : 'rain'}`, value: `${maxPop.pop}%`, h: maxPop }
         : { icon: CloudRain, label: 'Precipitation', value: 'Dry', note: 'None expected' },
     windy && {
       icon: Wind,

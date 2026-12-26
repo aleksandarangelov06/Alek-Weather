@@ -18,7 +18,7 @@ const codes = {
   71: { label: 'Light Snow',             icon: 'snowLight'                         },
   73: { label: 'Moderate Snow',          icon: 'snow'                              },
   75: { label: 'Heavy Snow',             icon: 'snowHeavy'                         },
-  77: { label: 'Snow Grains',            icon: 'snowLight'                         },
+  77: { label: 'Sleet',                  icon: 'snowLight'                         },
   80: { label: 'Light Showers',          icon: 'sunRain',   nightIcon: 'rain'     },
   81: { label: 'Moderate Showers',       icon: 'rain'                              },
   82: { label: 'Violent Showers',        icon: 'storm'                             },
@@ -68,16 +68,25 @@ const SHOWERS = new Set([80, 81, 82])
 const VIOLENT = 2
 
 // Inches (10 mm) from which a whole day of plain rain gets the heavy cloud, though no one hour
-// is heavy. Light rain keeps its small drops under it. Keep in step with WET_DAY in SettledForecast.kt.
+// is heavy. Light rain keeps the light cloud. Keep in step with WET_DAY in SettledForecast.kt.
 const WET_DAY = 0.39
 
-/** A day's name and icon. The name goes by its hardest hour; `inches`, how much falls in all, can
-    only make the cloud heavier. Leave it out for today, which goes by the hours still to come. */
+// Inches of snow to an inch of water: MELTS in rainRate.js, which imports this file.
+const SNOW_MELTS = 7
+
+/** The rain in a total that counts its snow too, melted. In inches; null without a total. */
+export const rainPart = (total, snow) => (total == null ? null : Math.max(0, total - (snow ?? 0) / SNOW_MELTS))
+
+/** The inches of rain on day `i`. */
+export const dayRain = (daily, i) => rainPart(daily?.precipitation_sum?.[i], daily?.snowfall_sum?.[i])
+
+/** A day's name and icon. The name goes by its hardest hour; `inches`, how much rain falls in all, can
+    only make the cloud heavier, and light rain never gets the heavy one. Leave it out for today, which goes by the hours still to come. */
 export function getDayInfo(code, inches = null) {
   const info = getWeatherInfo(code)
   const plain = PLAIN_RAIN.has(code) || SHOWERS.has(code)
   if (!plain || precipTier(code) >= 3 || !(inches >= WET_DAY)) return info
-  return { ...info, icon: precipTier(code) < 2 ? 'rainSteady' : 'rainHeavy' }
+  return { ...info, icon: precipTier(code) < 2 ? 'rainLight' : 'rainHeavy' }
 }
 
 /** A plain rain or shower code, raised to suit `rate` (in/h). Never lowered; ice, snow and thunder stay. */
@@ -89,10 +98,22 @@ function codeForRain(code, rate) {
   return precipTier(to) > precipTier(code) ? to : code
 }
 
+// Inches of snow an hour from which it is moderate, then heavy. Keep in step with codeForSnow in SettledForecast.kt.
+const HOUR_SNOW = [[1, 75, 86], [0.5, 73, 85]] // [at least, as snow, as showers]
+
+/** A snow code, raised to suit `rate` (inches of snow an hour). Never lowered; sleet stays. */
+function codeForSnow(code, rate) {
+  if (!SNOW_CODES.has(code) || code === 77) return code
+  const [, asSnow, asShowers] = HOUR_SNOW.find(([least]) => rate >= least) ?? []
+  const to = code === 85 || code === 86 ? asShowers : asSnow
+  return precipTier(to) > precipTier(code) ? to : code
+}
+
 /**
- * Names each hour's rain by how much falls in it, then each day by its hardest hour still to
+ * Names each hour's rain or snow by how much falls in it, then each day by its hardest hour still to
  * come, in place. The forecast's codes can say "Light Rain" over hours that bring far more,
- * and a day named any other way than its hours contradicts them. Codes are at the start of
+ * and a day named any other way than its hours contradicts them. A day of rain with snow in its
+ * hours is a snow day unless the rain is heavy, as in alignDailyWithHourly. Codes are at the start of
  * their hour, amounts at the end (startOfHourCodes).
  */
 export function matchRainCodes(data) {
@@ -101,18 +122,29 @@ export function matchRainCodes(data) {
   if (!codes || !hourly.time) return data
   const now = current?.time?.slice(0, 13) ?? ''
   const hardest = new Map()
+  const snowiest = new Map()
   codes.forEach((code, i) => {
     // Snow counts in the amount too, melted.
-    const rate = (hourly.precipitation?.[i + 1] ?? 0) - (hourly.snowfall?.[i + 1] ?? 0) / 7
-    codes[i] = codeForRain(code, rate)
+    const snow = hourly.snowfall?.[i + 1] ?? 0
+    const rate = (hourly.precipitation?.[i + 1] ?? 0) - snow / SNOW_MELTS
+    codes[i] = codeForSnow(codeForRain(code, rate), snow)
     const time = hourly.time[i]
-    if (time.slice(0, 13) < now || !(SHOWERS.has(codes[i]) || PLAIN_RAIN.has(codes[i]))) return
+    const worst = SNOW_CODES.has(codes[i]) ? snowiest : SHOWERS.has(codes[i]) || PLAIN_RAIN.has(codes[i]) ? hardest : null
+    if (time.slice(0, 13) < now || !worst) return
     const date = time.slice(0, 10)
-    if (precipTier(codes[i]) > precipTier(hardest.get(date))) hardest.set(date, codes[i])
+    if (precipTier(codes[i]) > precipTier(worst.get(date))) worst.set(date, codes[i])
   })
   daily?.weather_code?.forEach((code, i) => {
+    if (SNOW_CODES.has(code)) {
+      const most = snowiest.get(daily.time?.[i])
+      if (precipTier(most) > precipTier(code)) daily.weather_code[i] = most
+      return
+    }
+    if (!SHOWERS.has(code) && !PLAIN_RAIN.has(code)) return
     const top = hardest.get(daily.time?.[i])
-    if ((SHOWERS.has(code) || PLAIN_RAIN.has(code)) && precipTier(top) > precipTier(code)) daily.weather_code[i] = top
+    const rain = precipTier(top) > precipTier(code) ? top : code
+    const snow = snowiest.get(daily.time?.[i])
+    daily.weather_code[i] = snow != null && (precipTier(rain) < 3 || precipTier(snow) >= 3) ? snow : rain
   })
   return data
 }
@@ -132,6 +164,37 @@ export function reconcileDryCodes(data) {
   return data
 }
 
+// From this chance an hour is called wet whatever its sky, as the briefing has it (hourWet).
+const LIKELY_POP = 50
+const FREEZING_F = 32
+
+/**
+ * Names dry hours with a good chance of rain or snow for it, in place, and a dry day by them.
+ * Open-Meteo's sky is one model run's and its chance is many runs', so they can disagree:
+ * "Sunny, 82%". The next couple of hours are left to the nowcast, and fog stays fog.
+ */
+export function nameLikelyHours(data) {
+  const { hourly, daily, current } = data ?? {}
+  const codes = hourly?.weather_code
+  if (!codes || !hourly.time || !hourly.precipitation_probability) return data
+  const soon = current?.time ? nowcastEnd(current.time) : ''
+  const named = new Map()
+  codes.forEach((code, i) => {
+    if (code == null || code > DRY_CODE || !(hourly.precipitation_probability[i] >= LIKELY_POP) || hourly.time[i] <= soon) return
+    codes[i] = (hourly.temperature_2m?.[i] ?? 40) <= FREEZING_F ? 71 : 61
+    const date = hourly.time[i].slice(0, 10)
+    named.set(date, Math.max(named.get(date) ?? 0, codes[i])) // snow over rain, as for any day
+  })
+  daily?.weather_code?.forEach((code, i) => {
+    const wet = named.get(daily.time?.[i])
+    if (wet && precipTier(code) === 0) daily.weather_code[i] = wet
+  })
+  return data
+}
+
+/** Open-Meteo's 77 is snow grains, a very light snow. The app keeps that code for the NWS's sleet. */
+export const modelCode = (code) => (code === 77 ? 71 : code)
+
 /**
  * Open-Meteo stamps an hour's rain, and the code and chance that go with it, at the hour's
  * end; the NWS stamps its hours at their start. This moves the model's codes and chances to
@@ -141,6 +204,10 @@ export function reconcileDryCodes(data) {
  */
 export function startOfHourCodes(data) {
   const h = data?.hourly
+  for (const part of [h, data?.daily]) {
+    if (part?.weather_code) part.weather_code = part.weather_code.map(modelCode)
+  }
+  if (data?.current?.weather_code != null) data.current.weather_code = modelCode(data.current.weather_code)
   const codes = h?.weather_code
   if (codes) {
     h.weather_code = codes.map((code, i) => {
@@ -155,6 +222,8 @@ export function startOfHourCodes(data) {
 
 // Inches per 15 min. Matches PrecipNowcast's chart thresholds.
 const PRECIP_RATE = { TRACE: 0.004, LIGHT: 0.02, HEAVY: 0.08 }
+// Snow is heavy at far less water: an inch of it an hour.
+const SNOW_HEAVY_RATE = 0.036
 
 // Same-family intensity ladders, indexed by tier [light, moderate, heavy/violent].
 const FAMILY = {
@@ -171,8 +240,8 @@ const CODE_FAMILY = {
 }
 const NO_RATE_OVERRIDE = new Set([45, 48])
 
-function rateTier(rate) {
-  if (rate >= PRECIP_RATE.HEAVY) return 2
+function rateTier(rate, snow = false) {
+  if (rate >= (snow ? SNOW_HEAVY_RATE : PRECIP_RATE.HEAVY)) return 2
   if (rate >= PRECIP_RATE.LIGHT) return 1
   return 0
 }
@@ -334,11 +403,12 @@ export function liveWeatherCode(current, minutely, radarClear = null) {
   if (fam) {
     // Code claims precipitation: if essentially nothing is falling, show the sky.
     if (rate < PRECIP_RATE.TRACE) return drySky(current)
-    return FAMILY[fam][rateTier(rate)]
+    return FAMILY[fam][rateTier(rate, fam === 'snow')]
   }
   // Code says clear/cloudy but the nowcast shows real precip → upgrade to rain/snow.
   if (rate >= PRECIP_RATE.LIGHT) {
-    return FAMILY[precipIsSnow(current) ? 'snow' : 'rain'][rateTier(rate)]
+    const snow = precipIsSnow(current)
+    return FAMILY[snow ? 'snow' : 'rain'][rateTier(rate, snow)]
   }
   return code
 }
@@ -364,7 +434,9 @@ export function getWindDirection(degrees) {
   return dirs[Math.round(degrees / 45) % 8]
 }
 
-export function getUVLabel(uv) {
+// Goes by the whole number, as it is shown.
+export function getUVLabel(value) {
+  const uv = Math.round(value)
   if (uv <= 2)  return { label: 'Low',       color: 'var(--cond-green)' }
   if (uv <= 5)  return { label: 'Moderate',  color: 'var(--cond-yellow)' }
   if (uv <= 7)  return { label: 'High',      color: 'var(--cond-orange)' }

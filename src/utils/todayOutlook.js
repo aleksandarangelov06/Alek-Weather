@@ -410,10 +410,12 @@ export function dayHazards(hourly, win, { aqHourly, fmt: fmtIn } = {}) {
     const p = maxOver(rain, pop)
     const coded = rain.some(i => RAIN_CODES.has(code[i]))
     const showers = rain.filter(i => SHOWER_CODES.has(code[i])).length > rain.length / 2
-    const heavy = rain.some(i => HEAVY_RAIN_CODES.has(code[i]))
+    const heavyHours = rain.filter(i => HEAVY_RAIN_CODES.has(code[i])).length
+    const heavy = heavyHours > 0
+    const mostly = heavyHours > rain.length / 2 // the chip gives all the hours, so it can't call them all heavy
     const moderate = rain.some(i => MODERATE_RAIN_CODES.has(code[i]))
     let level = heavy ? 'warning' : moderate ? 'caution' : 'info'
-    let label = heavy ? (showers ? 'Heavy showers' : 'Heavy rain') : showers ? 'Showers' : moderate ? 'Rain' : 'Light rain'
+    let label = heavy ? `Heavy ${showers ? 'showers' : 'rain'}${mostly ? '' : ' at times'}` : showers ? 'Showers' : moderate ? 'Rain' : 'Light rain'
     if (!coded || (p > 0 && p < 35)) {
       if (coded) level = softer(level)
       label = showers ? 'Chance of showers' : 'Chance of rain'

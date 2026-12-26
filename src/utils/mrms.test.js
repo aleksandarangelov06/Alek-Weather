@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { liveMrmsFrames, mrmsImageUrl, parseLiveTimes } from './mrms'
+import { liveMrmsFrames, mrmsImageUrl, parseLiveTimes, precipTypeUrl } from './mrms'
 
 const at = (hm) => Date.parse(`2026-12-23T${hm}:00Z`)
 
@@ -24,5 +24,17 @@ describe('live MRMS', () => {
     const bbox = [0, 1, 2, 3]
     expect(mrmsImageUrl({ bbox, size: 256, range: `live,${at('17:54')}` })).toMatch(/opengeo.*TIME=2026-12-23T17%3A54/)
     expect(mrmsImageUrl({ bbox, size: 256, range: '5,9' })).toMatch(/mapservices.*time=5%2C9/)
+  })
+})
+
+describe('type map', () => {
+  it('covers the tile, ten minutes at a time, and only the lower 48', () => {
+    const at = Date.UTC(2026, 11, 26, 3, 36)
+    const url = new URL(precipTypeUrl(6, 18, 24, at))
+    expect(url.searchParams.get('TIME')).toBe('2026-12-26T03:30:00.000Z')
+    const [w, s, e, n] = url.searchParams.get('BBOX').split(',').map(Number)
+    expect(e - w).toBeCloseTo(n - s, 3)
+    expect(precipTypeUrl(6, 18, 24, at + 60000)).toBe(url.href)
+    expect(precipTypeUrl(6, 33, 21, at)).toBe(null)
   })
 })

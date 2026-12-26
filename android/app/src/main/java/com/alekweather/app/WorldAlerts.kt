@@ -145,6 +145,10 @@ object WorldAlerts {
     private fun germany(f: JSONObject): Alert? {
         val p = f.optJSONObject("properties") ?: return null
         if (p.text("MSGTYPE") == "Cancel" || p.text("STATUS") == "Test") return null
+        val notice = (p.text("EVENT") ?: "").uppercase(Locale.US)
+        if (notice.startsWith("TEST")) return null
+        // An early notice that severe weather may come: a watch, in the NWS's words.
+        val early = notice.startsWith("VORABINFORMATION")
         val group = (p.text("EC_GROUP") ?: "").split(';')[0].trim().uppercase(Locale.US)
         val severity = p.text("SEVERITY") ?: "Unknown"
         val key = DWD_GROUPS[group] ?: titleCase(p.text("EVENT")?.lowercase(Locale.GERMAN) ?: return null)
@@ -156,7 +160,8 @@ object WorldAlerts {
         }
         return alert(
             Source.DWD, "dwd-${p.text("IDENTIFIER") ?: f.optString("id")}-${p.text("WARNCELLID") ?: ""}", key,
-            "$name ${if (severity == "Minor") "Advisory" else "Warning"}", severity,
+            "$name ${if (early) "Watch" else if (severity == "Minor") "Advisory" else "Warning"}",
+            if (early) "Moderate" else severity,
             area = p.text("AREADESC"),
             description = p.text("DESCRIPTION"),
             instruction = p.text("INSTRUCTION"),

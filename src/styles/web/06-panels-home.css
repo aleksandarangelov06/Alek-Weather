@@ -350,6 +350,10 @@
 :root:has(.app--web-splash) {
   overflow: hidden;
 }
+/* Nothing scrolls under the header here, even over a forecast left scrolled down. */
+.app.app--web-splash > .app-header--tabs::before {
+  content: none;
+}
 
 .splash-bg--web:has(.splash-home--empty) {
   --splash-shift: 22%;

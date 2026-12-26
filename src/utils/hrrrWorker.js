@@ -1,4 +1,4 @@
-import { T, decodePixels, renderField, sourcesWithFallback } from './hrrrCore'
+import { T, decodeKinds, decodePixels, renderField, sourcesWithFallback } from './hrrrCore'
 import { storedTile, storeTile } from './tileStore'
 import { waitForTileHost, noteTileFailure, noteTileSuccess, tileWait } from './tileTrip'
 
@@ -29,12 +29,16 @@ async function fetchSource(url) {
     throw new Error(`Radar source tile ${res.status}`)
   }
   noteTileSuccess(url)
+  return decodePixels(await pixelsOf(res))
+}
+
+async function pixelsOf(res) {
   const bmp = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none' })
   const c = scratch()
   c.clearRect(0, 0, T, T)
   c.drawImage(bmp, 0, 0, T, T)
   bmp.close()
-  return decodePixels(c.getImageData(0, 0, T, T).data)
+  return c.getImageData(0, 0, T, T).data
 }
 
 function sourceTile(key, url) {
@@ -52,6 +56,37 @@ function sourceTile(key, url) {
   return p
 }
 
+const KIND_TIMEOUT_MS = 6000
+const KINDS_MAX = 64
+const kindTiles = new Map()
+
+// What is falling over a tile. Undefined if it can't be had: the radar is drawn without it, as
+// rain, rather than waiting.
+async function kindsFor(kind) {
+  if (!kind) return null
+  let p = kindTiles.get(kind.url)
+  if (!p) {
+    if (tileWait(kind.url) > 0) return undefined
+    p = fetch(kind.url, { mode: 'cors', credentials: 'omit', signal: AbortSignal.timeout(KIND_TIMEOUT_MS) })
+      .then(async (res) => {
+        // The mosaic's server answers a request it can't meet with a page of text.
+        if (!res.ok || !res.headers.get('content-type')?.startsWith('image/')) throw new Error(`Type tile ${res.status}`)
+        return decodeKinds(await pixelsOf(res), kind.forecast)
+      })
+    p.catch(() => { if (kindTiles.get(kind.url) === p) kindTiles.delete(kind.url) })
+  } else kindTiles.delete(kind.url)
+  kindTiles.set(kind.url, p)
+  if (kindTiles.size > KINDS_MAX) kindTiles.delete(kindTiles.keys().next().value)
+  try {
+    const data = await p
+    // The forecast's map leaves out what is weakest, so where it is all weak a wider one tells.
+    if (!data && kind.wider) return await kindsFor(kind.wider)
+    return { data, x: kind.x, y: kind.y, span: kind.span, forecast: kind.forecast }
+  } catch {
+    return undefined
+  }
+}
+
 const live = new Map()
 const ready = []
 let focus = null
@@ -66,11 +101,11 @@ function pump() {
   if (job && live.has(job.id)) {
     live.delete(job.id)
     try {
-      const rec = renderField(job.geom, job.sources, job.W, job.H)
-      const send = () => self.postMessage({ id: job.id, rec, complete: job.complete }, rec ? [rec.data.buffer] : [])
+      const rec = renderField(job.geom, job.sources, job.W, job.H, job.kinds)
+      const send = () => self.postMessage({ id: job.id, rec, complete: job.complete, untyped: job.kinds === undefined }, rec ? [rec.data.buffer] : [])
       // Sent once it is saved, as sending gives the picture away. Only with a real run time,
       // which is what clears it out later.
-      if (job.complete && Number.isFinite(job.run)) storeTile(job.key, job.run, rec).then(send, send)
+      if (job.complete && job.kinds !== undefined && Number.isFinite(job.run)) storeTile(job.key, job.run, rec).then(send, send)
       else send()
     } catch (err) {
       self.postMessage({ id: job.id, error: String(err?.message ?? err) })
@@ -86,7 +121,7 @@ function schedule() {
   tick.port2.postMessage(null)
 }
 
-async function render({ id, layer, key, run, geom, want, W, H }) {
+async function render({ id, layer, key, run, geom, want, kind, W, H }) {
   live.set(id, true)
   const kept = await storedTile(key)
   if (!live.has(id)) return // cancelled while it looked
@@ -95,6 +130,7 @@ async function render({ id, layer, key, run, geom, want, W, H }) {
     self.postMessage({ id, rec: kept, complete: true }, kept ? [kept.data.buffer] : [])
     return
   }
+  const typing = kindsFor(kind)
   const got = await Promise.allSettled(
     want.map((w) => (w.url ? sourceTile(w.key, w.url) : Promise.resolve(null))),
   )
@@ -108,8 +144,10 @@ async function render({ id, layer, key, run, geom, want, W, H }) {
     self.postMessage({ id, error: 'Radar source tiles unavailable' })
     return
   }
+  const kinds = await typing
+  if (!live.has(id)) return // cancelled while the types loaded
   const sources = want.map((w, i) => ({ tx: w.tx, ty: w.ty, data: data[i] }))
-  ready.push({ id, layer, key, run, geom, sources, complete, W, H })
+  ready.push({ id, layer, key, run, geom, sources, kinds, complete, W, H })
   schedule()
 }
 

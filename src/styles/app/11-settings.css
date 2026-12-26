@@ -953,3 +953,55 @@
   aspect-ratio: 16 / 9;
   border-radius: 0;
 }
+/* The weather to see it in: one row under the scene, which scrolls sideways. */
+.storm-events {
+  display: flex;
+  gap: 2px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.storm-events::-webkit-scrollbar { display: none; }
+.storm-events button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  font: 500 14px var(--font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .storm-events button:hover { background: var(--hover-subtle); }
+}
+.storm-events button[aria-pressed="true"] { background: var(--accent); color: var(--md-on-primary, var(--bg, #fff)); }
+.storm-events button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* The canvas can fall a hair short of its box, which shows as a pale line along the edge. */
+.storm-preview .sc-sky { inset: -1px; }
+
+/* Web settings: the scene with the list of them beside it. */
+.storm-stage-view { padding: 12px 12px 0; }
+.storm-stage .storm-preview { border-radius: 12px; }
+.storm-stage .storm-events { flex-wrap: wrap; padding: 8px 0; border-bottom: 0; }
+.storm-stage .storm-events button { min-height: 32px; padding: 0 11px; font-size: 13px; }
+/* Only a way to look, so it doesn't wear the color of a saved choice. */
+.storm-stage .storm-events button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  color: var(--text-primary);
+}
+.storm-options { min-width: 0; }
+.storm-stage .storm-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 0 12px 12px; }
+.storm-stage .source-row { min-height: 40px; padding: 5px 12px; border: 0; border-radius: 10px; }
+.storm-stage .source-row[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.ws-group:has(> .storm-stage) { container: storm-card / inline-size; }
+@container storm-card (min-width: 660px) {
+  .storm-stage { display: grid; grid-template-columns: minmax(0, 1fr) 260px; }
+  /* As tall as the window leaves room for, so the weather under it stays on screen too. */
+  .storm-stage .storm-preview { aspect-ratio: auto; height: clamp(240px, calc(100dvh - 385px), 380px); }
+  .storm-stage .storm-options { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 12px 12px 12px 0; }
+}

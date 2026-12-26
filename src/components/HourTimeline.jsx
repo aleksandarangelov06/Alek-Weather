@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { getWeatherInfo, liveWeatherCode, nowcastHourlyCode, tempOnInk, tempStyle } from '../utils/weatherCodes'
+import { getWeatherInfo, liveWeatherCode, nowcastEnd, nowcastHourlyCode, tempOnInk, tempStyle } from '../utils/weatherCodes'
 import { unitSuffix } from '../utils/units'
-import { BAND_WORDS, METRIC_CHIP, hourText, metricName, metricText, pillPlaces, rowChances, rowHeights, rowRuns, skyRuns, threadPaths, timelineRows } from '../utils/hourTimeline'
+import { BAND_WORDS, METRIC_CHIP, freshChances, hourText, metricName, metricText, pillPlaces, rowChances, rowHeights, rowRuns, settledCode, skyRuns, threadPaths, timelineRows } from '../utils/hourTimeline'
 
 const SMALL_MQ = '(max-width: 767px)'
 function subscribeSmall(onChange) {
@@ -34,6 +34,8 @@ export function HourMetricChips({ metrics, metric, onPick, unit, units, classNam
   )
 }
 
+const DRY_TONES = new Set(['clear', 'mainly', 'partly', 'overcast', 'fog'])
+
 /**
  * `count` hours of the forecast from index `start`, a row every `step` hours: the sky in
  * bands down the side, and one reading in a pill that sits further along the higher it is.
@@ -47,10 +49,13 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
   const isDay = slice(hourly.is_day)
   const n = hours.length
 
+  const pops = slice(hourly.precipitation_probability)
   const infos = hours.map((time, i) => {
-    const code = live && i === 0 && current
+    let code = live && i === 0 && current
       ? (liveWeatherCode(current, minutely, radarClear) ?? codes[i])
       : nowcastHourlyCode(codes[i], minutely, time, current)
+    // The next hours go by the radar and nowcast, whatever their chance.
+    if (!(live && i === 0) && !(current?.time && time <= nowcastEnd(current.time))) code = settledCode(code, pops[i])
     return { code, ...getWeatherInfo(code, isDay[i] === 0) }
   })
   const runs = rowRuns(skyRuns(infos, isDay), n, step, live)
@@ -83,7 +88,8 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
   const places = pillPlaces(metric, values, unit, units, scale || null)
   const thread = threadPaths(places)
   // How likely rain or snow is, under the hour. The Precip reading says it already.
-  const chances = metric.id === 'precip' ? [] : rowChances(slice(hourly.precipitation_probability), n, step, live)
+  const chances = metric.id === 'precip' ? [] : rowChances(pops, n, step, live)
+  const shownChances = freshChances(chances, runs)
 
   return (
     <div className={`hourly-tl${metric.id === 'wind' ? ' hourly-tl--wide' : ''}${skyColors ? ' hourly-tl--sky' : ''}`} style={{ '--rows': rowIdx.length, ...(runsW && { '--hrl-runs-w': `${runsW}px` }) }}>
@@ -122,8 +128,9 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
               }
             : undefined
           const chance = chances[r]
-          // By the band beside it, so the two agree.
-          const snow = runs.some(b => b.start <= r && r < b.end && b.tone.startsWith('snow'))
+          // By the band beside it, so the two agree. Beside a dry sky, by the cold.
+          const tone = runs.find(b => b.start <= r && r < b.end)?.tone ?? ''
+          const snow = tone.startsWith('snow') || (DRY_TONES.has(tone) && hourly.temperature_2m?.[start + i] <= 32)
           const now = live && i === 0
           return (
             <li
@@ -133,7 +140,7 @@ export function HourTimeline({ hourly, start, count, step, live, metric, unit, u
             >
               <span className="hourly-tl-when" aria-hidden="true">
                 <span className={`hourly-tl-time${now ? ' hourly-tl-time--now' : ''}`}>{label}</span>
-                {chance && <span className={`hourly-tl-chance${snow ? ' hourly-tl-chance--snow' : ''}`}>{chance}%</span>}
+                {shownChances[r] && <span className={`hourly-tl-chance${snow ? ' hourly-tl-chance--snow' : ''}`}>{chance}%</span>}
               </span>
               <span className="hourly-tl-track" aria-hidden="true">
                 {/* As a style too: that one can move with the pills when the reading changes. */}

@@ -2,7 +2,7 @@
 // and the line of figures behind each reading. Pure, with tests.
 import { hourWet } from './briefing'
 import { hourText } from './hourTimeline'
-import { getUVLabel, getWeatherInfo } from './weatherCodes'
+import { getUVLabel, getWeatherInfo, rainPart, SNOW_CODES } from './weatherCodes'
 import { formatPrecip, formatWind, snowText } from './units'
 
 // The parts of a day its rain can be named by. "Early" is before dawn: "Overnight" could be
@@ -48,6 +48,18 @@ export function wetSpan(hourly, date, nowHour = null, falling = null) {
   const span = last - first + 1
   const scattered = span >= 4 && hits.length < span * 0.6
 
+  // Rain that turns to snow, or the other way about, and stays that way: when it does.
+  const turnFrom = (from) => {
+    const kinds = []
+    for (let i = from; i <= last; i++) {
+      const w = counts(i) && hourWet(hourly, i)
+      if (w) kinds.push({ i, snow: w.kind === 'snow' })
+    }
+    const at = kinds.findIndex((k) => k.snow !== kinds[0].snow)
+    if (at < 1 || !kinds.slice(at).every((k) => k.snow !== kinds[0].snow)) return null
+    return { i: kinds[at].i, turn: kinds[at].snow ? 'snow' : 'rain' }
+  }
+
   if (now != null) {
     if (first !== now) return said(`From ${hourText(times[first])}`)
     // Falling with nothing in the forecast to say how long for.
@@ -55,22 +67,20 @@ export function wetSpan(hourly, date, nowHour = null, falling = null) {
     if (scattered) return said('On and off')
     // Rain that reaches midnight can go on past it.
     if (last === day[day.length - 1]) while (last + 1 < times.length && counts(last + 1)) last++
-    // Rain that turns to snow, or the other way about, and stays that way: when it does.
-    const kinds = []
-    for (let i = now; i <= last; i++) {
-      const w = counts(i) && hourWet(hourly, i)
-      if (w) kinds.push({ i, snow: w.kind === 'snow' })
-    }
-    const at = kinds.findIndex((k) => k.snow !== kinds[0].snow)
-    if (at > 0 && kinds.slice(at).every((k) => k.snow !== kinds[0].snow)) {
-      const turn = kinds[at].snow ? 'snow' : 'rain'
-      return said(`Until ${hourText(times[kinds[at].i])}, then ${turn}`, kinds[at].i, turn)
-    }
+    const change = turnFrom(now)
+    if (change) return said(`Until ${hourText(times[change.i])}, then ${change.turn}`, change.i, change.turn)
     const end = last + 1
     if (end >= times.length || (!times[end].startsWith(date) && end - day[day.length - 1] - 1 > WAKING[0])) {
       return said(nowHour >= 18 ? 'All night' : 'All day')
     }
     return said(`Until ${hourText(times[end])}`, end)
+  }
+
+  const change = scattered ? null : turnFrom(first)
+  if (change) {
+    const at = hourText(times[change.i])
+    const when = hourOf(first) < WAKING[0] ? `Until ${at}, then ${change.turn}` : `From ${hourText(times[first])}, ${change.turn} from ${at}`
+    return said(when, change.i, change.turn)
   }
 
   const within = (from, to) => hits.filter(i => hourOf(i) >= from && hourOf(i) < to).length
@@ -93,11 +103,36 @@ export function dayEvent(code) {
   return DAY_NAME[code] ?? getWeatherInfo(code).label
 }
 
+// Heavy rain and snow, by what they're called when only some of the hours are.
+const HEAVY = { 65: 'Rain', 82: 'Showers', 75: 'Snow', 86: 'Snow Showers' }
+
+/**
+ * dayEvent for the line on a day's page, which sets the name beside how long it falls: "Snow,
+ * heavy at times" unless most of those hours are heavy. Counts the hours wetSpan does.
+ * @param nowHour the hour it is there, for today; null for another day
+ * @param to the index of the hour it's over by or changes, if known (wetSpan)
+ */
+export function spellEvent(hourly, date, code, nowHour = null, to = null) {
+  if (!HEAVY[code]) return dayEvent(code)
+  const wet = (hourly?.time ?? []).flatMap((t, i) => {
+    const inSpan = t.startsWith(date) ? (nowHour == null || Number(t.slice(11, 13)) >= nowHour) && (to == null || i < to) : t > date && to != null && i < to
+    const w = inSpan && hourWet(hourly, i)
+    return w && (w.kind === 'snow') === SNOW_CODES.has(code) ? [{ sure: w.sure, heavy: hourly.weather_code[i] in HEAVY }] : []
+  })
+  const likely = wet.some((w) => w.sure) ? wet.filter((w) => w.sure) : wet
+  if (!likely.length || likely.filter((w) => w.heavy).length > likely.length / 2) return dayEvent(code)
+  return `${HEAVY[code]}, heavy at times`
+}
+
 /** How much falls, "24 mm" or "3.0 cm" of snow; null when it's next to nothing. */
 export function wetAmount({ precip, snow }, units) {
   if (snow >= 0.1) return snowText(snow, units)
   return precip >= 0.01 ? formatPrecip(precip, units) : null
 }
+
+/** wetAmount of one kind, to go beside its name: a rainy day's little snow isn't its amount. */
+export const kindAmount = ({ precip, snow }, snowy, units) =>
+  wetAmount(snowy ? { precip, snow } : { precip: rainPart(precip, snow), snow: 0 }, units)
 
 /** The line at the top of a day's page: "Light Rain, until 8 PM, 12 mm", or "Light Rain, 14 mm
     until 2 AM, then snow", with the amount beside the kind it's for. */
@@ -112,7 +147,8 @@ export function dayNote(id, day, units) {
   switch (id) {
     case 'precip': {
       const fell = day.official ?? wetAmount(day, units)
-      const amount = fell && `${fell} ${day.official || day.snow >= 0.1 ? 'of snow' : 'in all'}`
+      const rain = day.rainy && !day.official && day.snow >= 0.1 ? kindAmount(day, false, units) : null
+      const amount = rain ? `${rain} of rain, ${fell} of snow` : fell && `${fell} ${day.official || day.snow >= 0.1 ? 'of snow' : 'in all'}`
       if (!amount && !day.pop) return 'No rain or snow expected'
       return [`${Math.round(day.pop ?? 0)}% chance`, amount].filter(Boolean).join(', ')
     }

@@ -6,7 +6,7 @@ import { buildHours } from './hoursData'
 import { nightAhead } from '../../utils/briefing'
 import { dayChange } from '../../utils/dayChange'
 import { weekInWords } from '../../utils/weekInWords'
-import { getDayInfo, getWeatherInfo, precipTier, tempInk, toTemp } from '../../utils/weatherCodes'
+import { dayRain, getDayInfo, getWeatherInfo, precipTier, tempInk, toTemp } from '../../utils/weatherCodes'
 
 const DAYS = 7
 const DAWN = 31      // 7 AM tomorrow, where a night's weather ends
@@ -67,7 +67,7 @@ export function WeekList({ weather, unit, colorCoding, radarClear, nowIso, onOpe
       const info = getWeatherInfo(night.code, true)
       return { date, hours, name: 'Tonight', icon: info.icon, sky: info.label, lo: night.low, hi: ahead[0].temp, chance: night.chance, night: true }
     }
-    const info = getDayInfo(daily.weather_code[i], i === 0 ? null : daily.precipitation_sum?.[i])
+    const info = getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i))
     return {
       date, hours, ...dayRange(weather, i),
       name: i === 0 ? 'Today' : weekdayLabel(date, timezone),

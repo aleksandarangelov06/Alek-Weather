@@ -111,9 +111,19 @@ class WidgetForecastTest {
         assertEquals(71, SettledForecast.codeForRain(71, 0.4))
     }
 
+    @Test fun snowIsNamedByHowMuchFalls() {
+        assertEquals(71, SettledForecast.codeForSnow(71, 0.2))
+        assertEquals(73, SettledForecast.codeForSnow(71, 0.6))
+        assertEquals(75, SettledForecast.codeForSnow(71, 2.0))
+        assertEquals(86, SettledForecast.codeForSnow(85, 1.2))
+        assertEquals(77, SettledForecast.codeForSnow(77, 2.0))
+        assertEquals(61, SettledForecast.codeForSnow(61, 2.0))
+        assertEquals(75, SettledForecast.codeForRate(71, 0.05, sky = 3, snow = true))
+    }
+
     @Test fun aVeryWetDayGetsTheHeavyCloud() {
         assertEquals(65, SettledForecast.dayIconCode(63, 0.4))
-        assertEquals(SettledForecast.STEADY_RAIN, SettledForecast.dayIconCode(61, 0.47))
+        assertEquals(61, SettledForecast.dayIconCode(61, 0.47))
         assertEquals(63, SettledForecast.dayIconCode(63, 0.2))
         assertEquals(63, SettledForecast.dayIconCode(63, null))
         assertEquals(95, SettledForecast.dayIconCode(95, 2.0))

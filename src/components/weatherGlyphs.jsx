@@ -10,15 +10,16 @@ import sunCore from '../assets/icons/sun-core.webp?inline'
 import moon from '../assets/icons/moon.webp?inline'
 import snowflake from '../assets/icons/snowflake.webp?inline'
 import flake from '../assets/icons/flake.webp?inline'
+import drop from '../assets/icons/drop.webp?inline'
 import fogBar from '../assets/icons/fog-bar.webp?inline'
 import therm from '../assets/icons/therm.webp?inline'
 
-// 3D renders, all but the drops and the bolts (scripts/icon-renders.py makes those in
+// 3D renders, all but the bolts and the drops' splashes (scripts/icon-renders.py makes those in
 // assets/icons). They're inlined so they come with the icon, and so the launch screen's saved
 // copies (bootWeather.js) can carry them.
 const ART = {
   cloud, puff, storm, stormPuff, lit, cloudHeavy, puffHeavy,
-  sunRays, sunCore, moon, snowflake, flake, fogBar, therm,
+  sunRays, sunCore, moon, snowflake, flake, drop, fogBar, therm,
 }
 
 function Art({ name, ...box }) {
@@ -129,9 +130,9 @@ export function SunRainGlyph({ u }) {
       <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(22 25.2) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
       </g>
       <g className="wi-part wi-part--drops">
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(10 25.2) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(16 25.8) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(22 25.2) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(10 25.2) scale(0.84)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(16 25.8) scale(0.84)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(22 25.2) scale(0.84)" /></g>
       </g>
       <g className="wi-part wi-part--splashes">
       <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(10 25.2) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
@@ -155,25 +156,19 @@ export function RainGlyph({ u }) {
       <CloudArt name="puff" x="8.33" y="4.24" width="8.55" height="8.55" />
       </g>
       <g className="wi-part wi-part--pools">
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(7.8 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(11.9 26.6) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(16 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(20.1 26.6) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(24.2 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(8.6 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(15.8 26.8) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(23 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
       </g>
       <g className="wi-part wi-part--drops">
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(7.8 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(11.9 26.6) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(16 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(20.1 26.6) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(24.2 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(8.6 24) scale(1.02)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(15.8 26.8) scale(1.02)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(23 24) scale(1.02)" /></g>
       </g>
       <g className="wi-part wi-part--splashes">
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(7.8 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 1.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M-2.65 -0.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0" transform="translate(11.9 26.6) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M0.9 0.1a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.2 1.4a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M3 2.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0" transform="translate(16 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.25 0.6a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0M1.2 2.2a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(20.1 26.6) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 2.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.6 2.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0" transform="translate(24.2 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(8.6 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 1.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M-2.65 -0.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0" transform="translate(15.8 26.8) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M0.9 0.1a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.2 1.4a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M3 2.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0" transform="translate(23 24) scale(1.02)" fill={`url(#${u}-drop)`} /></g>
       </g>
       <g className="wi-part wi-part--body">
       <CloudArt name="cloud" x="1.58" y="1.49" width="28.74" height="18.75" />
@@ -197,8 +192,8 @@ export function RainLightGlyph({ u }) {
       <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(19.6 24.2) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
       </g>
       <g className="wi-part wi-part--drops">
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(12.6 23.4) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(19.6 24.2) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(12.6 23.4) scale(0.8)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(19.6 24.2) scale(0.8)" /></g>
       </g>
       <g className="wi-part wi-part--splashes">
       <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(12.6 23.4) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
@@ -222,28 +217,19 @@ export function RainHeavyGlyph({ u }) {
       <CloudArt name="puffHeavy" x="8.33" y="4.24" width="8.55" height="8.55" />
       </g>
       <g className="wi-part wi-part--pools">
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(7.6 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(11 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(14.4 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(18 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(21.3 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(24.7 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(8.4 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(15.6 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(22.8 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
       </g>
       <g className="wi-part wi-part--drops">
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(7.6 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(11 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(14.4 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(18 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(21.3 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(24.7 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(8.4 24.2) scale(1.22)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(15.6 27.2) scale(1.22)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(22.8 24.2) scale(1.22)" /></g>
       </g>
       <g className="wi-part wi-part--splashes">
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(7.6 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 1.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M-2.65 -0.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0" transform="translate(11 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M0.9 0.1a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.2 1.4a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M3 2.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0" transform="translate(14.4 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.25 0.6a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0M1.2 2.2a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(18 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 2.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.6 2.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0" transform="translate(21.3 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.55 2a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0M-0.05 0.2a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0M1.8 2.4a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0" transform="translate(24.7 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(8.4 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 1.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M-2.65 -0.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0" transform="translate(15.6 27.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M0.9 0.1a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.2 1.4a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M3 2.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0" transform="translate(22.8 24.2) scale(1.22)" fill={`url(#${u}-drop)`} /></g>
       </g>
       <g className="wi-part wi-part--body">
       <CloudArt name="cloudHeavy" x="1.58" y="1.49" width="28.74" height="18.75" />
@@ -272,13 +258,13 @@ export function RainSteadyGlyph({ u }) {
       <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(24.7 23.4) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
       </g>
       <g className="wi-part wi-part--drops">
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(7.3 23.4) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(10.2 26.6) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(13.1 23.4) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(16 26.6) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(18.9 23.4) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(21.8 26.6) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(24.7 23.4) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(7.3 23.4) scale(0.8)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(10.2 26.6) scale(0.8)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(13.1 23.4) scale(0.8)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(16 26.6) scale(0.8)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(18.9 23.4) scale(0.8)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(21.8 26.6) scale(0.8)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(24.7 23.4) scale(0.8)" /></g>
       </g>
       <g className="wi-part wi-part--splashes">
       <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(7.3 23.4) scale(0.8)" fill={`url(#${u}-drop)`} /></g>
@@ -373,28 +359,19 @@ export function StormGlyph({ u }) {
         <radialGradient id={`${u}-drop`} cx="0.68" cy="0.5" r="0.8"><stop stopColor="var(--wi-8DBEFF, #8DBEFF)"/><stop offset="0.5" stopColor="var(--wi-5590F8, #5590F8)"/><stop offset="1" stopColor="var(--wi-3565DC, #3565DC)"/></radialGradient>
       </defs>
       <g className="wi-part wi-part--pools">
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(6.9 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(9.4 27.4) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(11.8 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(20.2 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(21.9 27.4) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(23.9 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(7.8 24.6) scale(0.9)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(15.6 27.4) scale(0.9)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(23.4 24.6) scale(0.9)" fill={`url(#${u}-drop)`} /></g>
       </g>
       <g className="wi-part wi-part--drops">
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(6.9 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(9.4 27.4) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(11.8 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(20.2 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(21.9 27.4) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote"><path d="M0 -3.9C0.5 -3.9 2.35 -0.6 2.35 1.05A2.35 2.35 0 0 1 -2.35 1.05C-2.35 -0.6 -0.5 -3.9 0 -3.9Z" transform="translate(23.9 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(7.8 24.6) scale(0.9)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(15.6 27.4) scale(0.9)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(23.4 24.6) scale(0.9)" /></g>
       </g>
       <g className="wi-part wi-part--splashes">
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(6.9 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 1.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M-2.65 -0.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0" transform="translate(9.4 27.4) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M0.9 0.1a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.2 1.4a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M3 2.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0" transform="translate(11.8 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.25 0.6a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0M1.2 2.2a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(20.2 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 2.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.6 2.4a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0" transform="translate(21.9 27.4) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
-      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.55 2a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0M-0.05 0.2a0.55 0.55 0 1 0 1.1 0a0.55 0.55 0 1 0 -1.1 0M1.8 2.4a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0" transform="translate(23.9 24.2) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(7.8 24.6) scale(0.9)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 1.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M-2.65 -0.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0" transform="translate(15.6 27.4) scale(0.9)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M0.9 0.1a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.2 1.4a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M3 2.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0" transform="translate(23.4 24.6) scale(0.9)" fill={`url(#${u}-drop)`} /></g>
       </g>
       <g className="wi-part wi-part--mist">
       <CloudArt name="stormPuff" x="8.96" y="5" width="7.42" height="7.42" />

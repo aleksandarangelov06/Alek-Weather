@@ -3,7 +3,7 @@ import { POUR } from '../../utils/spring'
 import { clock, dayWord, holdUnits, waitWords } from '../../utils/stormBrief'
 import { glassWords, hasGlass } from '../../utils/stormGlass'
 import { intensity, SEEN } from '../../utils/stormScene'
-import { spanStatus } from '../../utils/stormSpan'
+import { saidFor, spanStatus } from '../../utils/stormSpan'
 import { naiveMinutes } from '../web/webData'
 import { StormGlass } from './StormGlass'
 import './StormSoFar.css'
@@ -34,13 +34,12 @@ const when = (iso) => `${dayWord(iso, 'short')} ${clock(iso)}`
  */
 export function StormSoFar({ brief: b, span, nowIso, units, rate, animate }) {
   const [ref, seen] = useSeen()
-  const { past } = spanStatus(span, nowIso)
+  const { past, said } = spanStatus(span, nowIso)
   const shown = seen || !animate
   const glass = hasGlass(b)
   // With no end in the forecast there's nothing to be a share of.
   const point = span.open ? `${waitWords(naiveMinutes(nowIso) - naiveMinutes(span.from))} in`
-    : past >= 1 ? 'Winding down'
-    : `${Math.round(past * 100)}% through${b.onset ? '' : ' the warning'}`
+    : saidFor(b, said)
   const falling = rate >= SEEN[b.kind === 'snow' ? 'snow' : 'rain']
   const words = holdUnits(point)
   return (

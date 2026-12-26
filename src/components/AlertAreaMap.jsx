@@ -23,7 +23,7 @@ export function AlertAreaMap({ alert, location, timezone, onClose }) {
   // Out of the small map or the button that opened it, and back into it.
   const pageRef = useRef(null)
   const leaving = useRef(0)
-  useLayoutEffect(() => { growPage(pageRef.current, { heavy: true }) }, [])
+  useLayoutEffect(() => { growPage(pageRef.current) }, [])
   const leave = useEffectEvent(() => {
     if (leaving.current) return
     if (!canShrink(pageRef.current)) { onClose(); return }

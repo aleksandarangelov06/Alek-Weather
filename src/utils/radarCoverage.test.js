@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { WORLD_RADAR, autoRadar, betterRadar, frameAt, nextFrame, sitesNear } from './radarCoverage'
+import { WORLD_RADAR, autoRadar, betterRadar, frameAt, sitesNear } from './radarCoverage'
 
 const LWX = { id: 'LWX', lat: 38.975, lon: -77.478 }
 const BOX = { id: 'BOX', lat: 41.956, lon: -71.137 }
@@ -13,22 +13,6 @@ describe('sitesNear', () => {
     expect(sitesNear(sites, baltimore).map((s) => s.site.id)).toEqual(['LWX'])
     expect(sitesNear(sites, { lat: 40.71, lon: -74.01 }).map((s) => s.site.id)).toEqual(['BOX', 'LWX'])
     expect(sitesNear(sites, paris)).toEqual([])
-  })
-})
-
-describe('nextFrame', () => {
-  const frames = ['auto', 'auto', 'hrrr', 'hrrr'].map((src) => ({ src }))
-  it('plays into the forecast where there is one', () => {
-    expect(nextFrame(frames, 1, true)).toBe(2)
-    expect(nextFrame(frames, 3, true)).toBe(0)
-  })
-  it('goes round the observed frames where there is none', () => {
-    expect(nextFrame(frames, 1, false)).toBe(0)
-    expect(nextFrame(frames, 2, false)).toBe(0)
-  })
-  it('still moves through a forecast-only list', () => {
-    expect(nextFrame(frames.slice(2), 1, false)).toBe(0)
-    expect(nextFrame(frames.slice(2), 0, false)).toBe(1)
   })
 })
 

@@ -1,8 +1,8 @@
 import { Play } from 'lucide-react'
 import { RadarBackdrop } from './RadarBackdrop'
+import { RadarKey } from './RadarKey'
 import { RadarRing } from './RadarRing'
 import { inMrmsDomain } from '../utils/mrms'
-import { RADAR_LEGEND, RADAR_RAMP } from '../utils/radarLegend'
 
 const isDesktop = () => document.documentElement.dataset.shell === 'desktop'
 
@@ -46,13 +46,9 @@ export function RadarLoadingFill({ loading = true }) {
               <span className="radar-time-src" role="status">{loading ? 'Loading radar' : 'No radar available'}</span>
             </div>
           </div>
-          <div className="radar-legend radar-legend--dock" aria-hidden="true">
-            <span className="radar-legend-lbl">Light</span>
-            <div className="radar-legend-ramp" style={{ background: RADAR_RAMP }} />
-            <span className="radar-legend-lbl">Heavy</span>
-          </div>
+          <RadarKey className="radar-legend--dock" />
         </div>
-        <Rail past={60} wide />
+        <Rail past={40} wide />
       </div>
     </div>
   )
@@ -65,7 +61,7 @@ export function RadarLoadingCard({ location, onOpen = null }) {
   const homeCard = !!onOpen // as in WeatherRadar: the legend sits by the play button
   const us = inMrmsDomain(location.latitude, location.longitude)
   // A best guess at how much of the timeline will be forecast.
-  const past = us ? 60 : 100
+  const past = us ? 40 : 100
   return (
     <div className="card radar-card radar-card--loading" aria-busy="true">
       <div className="radar-header">
@@ -86,13 +82,7 @@ export function RadarLoadingCard({ location, onOpen = null }) {
             <div className="radar-big-time">--:--</div>
             <span className="radar-time-kind">{'\u00a0'}</span>
           </div>
-          {homeCard && (
-            <div className="radar-legend radar-legend--home" aria-hidden="true">
-              <span className="radar-legend-lbl">Light</span>
-              <div className="radar-legend-ramp" style={{ background: RADAR_RAMP }} />
-              <span className="radar-legend-lbl">Heavy</span>
-            </div>
-          )}
+          {homeCard && <RadarKey className="radar-legend--home" />}
           <div className="radar-row-actions">
             <PlayLoading size={22} />
           </div>
@@ -100,13 +90,7 @@ export function RadarLoadingCard({ location, onOpen = null }) {
         <Rail past={past} />
         {!homeCard && (
           <>
-            <div className="radar-legend">
-              <span className="radar-legend-lbl">Light</span>
-              <div className="radar-legend-blocks">
-                {RADAR_LEGEND.map((color) => <div key={color} className="radar-legend-block" style={{ background: color }} />)}
-              </div>
-              <span className="radar-legend-lbl">Heavy</span>
-            </div>
+            <RadarKey />
             <p className="radar-source" aria-hidden="true">{'\u00a0'}</p>
             {/* The last line holds the one that names the radar. */}
           </>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import L from 'leaflet'
 import { MRMS_BASE, MRMS_FRAMES, fetchLiveTimes, inLiveMrms, liveMrmsFrames, mrmsImageUrl } from '../utils/mrms'
-import { HrrrLayer, RETRY_MS, setLayerOpacity } from '../utils/hrrrLayer'
+import { HrrrLayer, RETRY_MS, inSlice, paint, setLayerOpacity } from '../utils/hrrrLayer'
+import { partOf, readRainViewer } from '../utils/hrrrCore'
 import { windowReach } from '../utils/windowReach'
 import { zoomLevels } from '../utils/zoomLevels'
 import { scrubFrames } from '../utils/scrubFrames'
@@ -141,9 +142,12 @@ export const HRRR_TILE_URL = (min) =>
 
 export const HRRR_STEP_MIN    = 15         // model output cadence
 
-export const HRRR_MAX_MIN     = 360        // last step we'll ever request from a run
+export const HRRR_MAX_MIN     = 540        // last step we'll ever request from a run: the horizon, and a run up to 4 hours old
 
-export const HRRR_HORIZON_SEC = 3 * 3600   // don't extend the timeline past now + 3h
+export const HRRR_HORIZON_SEC = 5 * 3600   // don't extend the timeline past now + 5h
+
+// How far the timeline looks back, from the newest scan.
+export const PAST_SEC         = 3600
 
 // HRRR domain (approximate CONUS bounds); outside it the tiles are blank.
 export const inHrrrDomain = (lat, lon) => lat >= 21 && lat <= 53 && lon >= -134 && lon <= -60
@@ -156,7 +160,7 @@ export const RADAR_NATIVE_MAX = 7 // RainViewer's 512px radar tiles cap here; hi
 
 export const HOME_ZOOM        = 8
 
-export const RADAR_OPACITY     = 0.65
+export { RADAR_OPACITY } from '../utils/radarColors'
 
 export const RADAR_WINDOW      = 2 // frames either side of current kept attached to the map
 
@@ -175,9 +179,6 @@ export function cachedFeed(lat, lon, source, site) {
   return hit && Date.now() - hit.at < FEED_CACHE_MS ? hit.feed : null
 }
 
-
-
-export { RADAR_LEGEND, RADAR_RAMP } from '../utils/radarLegend'
 
 export const TICK_W   = 16
 
@@ -214,7 +215,19 @@ export function isMouseWheel(e) {
 
 // RainViewer's tiles, by address, so any frame can be drawn at once (scrubFrames.js).
 const RV_KEPT_MAX = 240
-const rvImages = new Map() // url -> { img, loading }, img null until it is in
+const RV_SIZE = 512
+const rvImages = new Map() // url -> { rec, loading }, rec undefined until it is in, null if clear
+
+// Read in RainViewer's colors, to be drawn in the radar's own (radarColors.js).
+let rvCtx = null
+function readTile(img) {
+  const { naturalWidth: w, naturalHeight: h } = img
+  rvCtx ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  if (rvCtx.canvas.width !== w || rvCtx.canvas.height !== h) Object.assign(rvCtx.canvas, { width: w, height: h })
+  rvCtx.clearRect(0, 0, w, h)
+  rvCtx.drawImage(img, 0, 0)
+  return readRainViewer(rvCtx.getImageData(0, 0, w, h).data, w, h)
+}
 
 function rvImage(url) {
   let entry = rvImages.get(url)
@@ -223,15 +236,14 @@ function rvImage(url) {
     rvImages.set(url, entry)
     return entry
   }
-  entry = { img: null, loading: null }
+  entry = { rec: undefined, loading: null }
   // Held back while the server is standing down (see tileTrip).
   entry.loading = waitForTileHost(url).then(() => new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => {
       noteTileSuccess(url)
-      entry.img = img
-      resolve(img)
+      inSlice(null, () => (entry.rec = readTile(img))).then(resolve, reject)
     }
     img.onerror = () => {
       noteTileFailure(url)
@@ -250,7 +262,10 @@ export const RainViewerLayer = L.GridLayer.extend({
   ...zoomLevels(L.GridLayer),
   ...windowReach,
   ...scrubFrames,
-  _kind: 'rv',
+  // On the same tiles as the other radars, so its frames and the forecast's can stand in for
+  // each other (scrubFrames.js). RainViewer's own are twice the size: each makes four.
+  _kind: 'field',
+  _tellsSnow: () => true,
 
   _updateOpacity: setLayerOpacity,
 
@@ -259,23 +274,28 @@ export const RainViewerLayer = L.GridLayer.extend({
     L.GridLayer.prototype.initialize.call(this, options)
   },
 
-  _tileUrl({ x, y, z }) {
-    return L.Util.template(this._url, { x, y, z: z + this.options.zoomOffset })
+  // Where a tile is found: RainViewer's address, and the square of it.
+  _from({ x, y, z }) {
+    const sz = Math.min(z - 1, RADAR_NATIVE_MAX)
+    const up = 2 ** (z - sz)
+    const size = RV_SIZE / up
+    return {
+      url: L.Util.template(this._url, { x: Math.floor(x / up), y: Math.floor(y / up), z: sz }),
+      part: { x: (x % up) * size, y: (y % up) * size, size },
+    }
   },
 
   _picture(coords) {
-    return rvImages.get(this._tileUrl(coords))?.img ?? undefined
+    const { url, part } = this._from(coords)
+    return partOf(rvImages.get(url)?.rec, RV_SIZE, part)
   },
 
   _warmTile(coords) {
-    return rvImage(this._tileUrl(coords)).loading
+    const { url, part } = this._from(coords)
+    return rvImage(url).loading.then((rec) => partOf(rec, RV_SIZE, part))
   },
 
-  _paint(tile, img) {
-    const ctx = tile.getContext('2d', { willReadFrequently: true })
-    ctx.clearRect(0, 0, tile.width, tile.height)
-    if (img) ctx.drawImage(img, 0, 0, tile.width, tile.height)
-  },
+  _paint: paint,
 
   createTile(coords, done) {
     const tile = L.DomUtil.create('canvas', 'leaflet-tile')
@@ -283,8 +303,8 @@ export const RainViewerLayer = L.GridLayer.extend({
     tile.width = size.x
     tile.height = size.y
     const load = (attempt) => {
-      this._warmTile(coords).then((img) => {
-        this._put(tile, coords, img)
+      this._warmTile(coords).then((rec) => {
+        this._put(tile, coords, rec)
         done(null, tile)
       }, (err) => {
         done(err, tile)
@@ -361,6 +381,20 @@ export function irisGeometry(box) {
 // first frames of the opening waited for it. The same as .radar-iris--arm in 13-radar.css.
 const UNSEEN = 0.01
 
+/**
+ * Undoes what a back swipe does to `frame`, which fills the window: still shrunk under the finger
+ * as the map starts to close, but full size again by the time it lands (predictiveBack.js).
+ */
+export function unscaled(frame) {
+  const at = frame.getBoundingClientRect()
+  const s = at.width / frame.offsetWidth || 1
+  return (r) => {
+    const left = (r.left - at.left) / s, top = (r.top - at.top) / s
+    const width = r.width / s, height = r.height / s
+    return { left, top, width, height, right: left + width, bottom: top + height }
+  }
+}
+
 // Keyframes for the full map (`full`) growing out of the card's (`card`), or shrinking back.
 // Both show the same spot at the same zoom, so a window the shape of the card's map opens to the
 // whole layer while the layer slides from the card's centre to its own: nothing is scaled,
@@ -370,11 +404,13 @@ const UNSEEN = 0.01
 // outside it: slid apart, what they both still show is the card's shape. Its corners are square,
 // as round ones cost another full-screen pass each; the fade covers that. Only sliding is left to animate, which goes on smoothly while the page is busy. A
 // clip-path is redrawn by the page itself, so it froze and jumped, and blinked out on closing.
-// `clips` has the frames for each box, outermost first.
-export function growFrames({ layer, card, full, opening }) {
-  const l = layer.getBoundingClientRect()
+// `clips` has the frames for each box, outermost first. `away`: the map has been moved off the
+// card's spot, so there is nothing to line up and it fades into the card over most of the way.
+export function growFrames({ frame, layer, card, full, opening, away = false }) {
+  const inFrame = unscaled(frame)
+  const l = inFrame(layer.getBoundingClientRect())
   const c = card.getBoundingClientRect()
-  const f = full.getBoundingClientRect()
+  const f = inFrame(full.getBoundingClientRect())
   if (!c.width || !f.width) return null
   // The card may still be springing back from the tap: its own size, about its centre.
   const w = card.offsetWidth, h = card.offsetHeight
@@ -397,7 +433,7 @@ export function growFrames({ layer, card, full, opening }) {
   // A short cross-fade at the card's end hides what differs there (its rain line).
   return opening
     ? { clips, slide, fade: [{ opacity: UNSEEN }, { opacity: 1, offset: 0.2 }, { opacity: 1 }] }
-    : { clips, slide, fade: [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }] }
+    : { clips, slide, fade: [{ opacity: 1 }, { opacity: 1, offset: away ? 0.25 : 0.8 }, { opacity: 0 }] }
 }
 
 // Holds the page's endless animations (the weather icons) while the map covers it: each frame

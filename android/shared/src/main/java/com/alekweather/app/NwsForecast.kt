@@ -409,16 +409,20 @@ object NwsForecast {
         "tsra_hi" to 95,
         "snow" to 71,
         "snow_showers" to 85, "snow_showers_hi" to 85,
-        "fzra" to 67, "sleet" to 77, "blizzard" to 75,
-        "tornado" to 99, "hurricane" to 99,
+        "fzra" to 67, "rain_fzra" to 67, "snow_fzra" to 67,
+        "sleet" to 77, "rain_sleet" to 77,
+        "rain_snow" to 71, "snow_sleet" to 71, "blizzard" to 75,
+        "tornado" to 99, "hurricane" to 99, "tropical_storm" to 65,
     )
 
     /** Most severe first. Mirrors NWS_ICON_PRIORITY in useWeather.js. */
     private val ICON_PRIORITY = listOf(
         "tornado", "hurricane", "tsra", "tsra_sct", "tsra_hi",
         "blizzard",
+        "fzra", "rain_fzra", "snow_fzra", "tropical_storm",
+        "sleet", "rain_sleet", "snow_sleet", "rain_snow",
         "rain", "rain_showers", "rain_showers_hi",
-        "snow", "snow_showers", "snow_showers_hi", "fzra", "sleet",
+        "snow", "snow_showers", "snow_showers_hi",
         "drizzle", "ice_fog", "fog", "haze", "dust", "smoke",
         "ovc", "wind_ovc", "bkn", "wind_bkn", "sct", "wind_sct",
         "few", "wind_few", "skc", "wind_skc", "hot", "cold",

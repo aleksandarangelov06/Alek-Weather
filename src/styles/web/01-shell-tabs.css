@@ -81,14 +81,17 @@
   mask-image: linear-gradient(#000 74%, transparent);
   pointer-events: none;
 }
+/* Hidden until the page scrolls. A page too short to scroll has no scroll timeline, so the
+   animation never applies there and this opacity is what shows. */
 @supports (animation-timeline: scroll()) {
   .app:not(.app--web-radar) > .app-header--tabs::before {
+    opacity: 0;
     animation: header-veil-in linear both;
     animation-timeline: scroll(root);
     animation-range: 0 56px;
   }
 }
-@keyframes header-veil-in { from { opacity: 0; } }
+@keyframes header-veil-in { from { opacity: 0; } to { opacity: 1; } }
 
 .app-title--handed-off {
   position: absolute;
@@ -777,10 +780,6 @@
 @keyframes web-page-in {
   0%        { opacity: 0; transform: translateY(6px); }
   40%, 100% { opacity: 1; transform: none; }
-}
-
-:root[data-shell="desktop"] {
-  scrollbar-gutter: stable;
 }
 
 /* Top-level cards only: a card nested in another rides in with its parent. */

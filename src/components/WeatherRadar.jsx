@@ -9,15 +9,16 @@ import { reachWindow, tilesOnMap } from '../utils/windowReach'
 import { nearestLeft } from '../utils/scrubFrames'
 import { addBasemap } from '../utils/basemap'
 import { RadarRain } from './RadarRain'
+import { RadarKey } from './RadarKey'
 import { RadarRing } from './RadarRing'
 import { RadarStorms } from './RadarStorms'
 import { RadarBackdrop } from './RadarBackdrop'
 import { RadarLoadingCard, RadarLoadingFill } from './RadarLoadingCard'
 import { RadarPlacePick } from './RadarPlacePick'
-import { ForecastGap, RadarSwitch } from './RadarSwitch'
+import { RadarSwitch } from './RadarSwitch'
 import { RadarPicker } from './RadarPicker'
 import { warmGlass } from '../utils/warmGlass'
-import { autoRadar, frameAt, nearestSite, nextFrame } from '../utils/radarCoverage'
+import { autoRadar, frameAt, nearestSite } from '../utils/radarCoverage'
 
 // The longest the loading backdrop waits on the base map.
 const BACKDROP_MAX_MS = 6000
@@ -39,8 +40,8 @@ const PICKER_OUT_MS = 220
 // How good each source of observed radar is, to tell a fallback from the one asked for.
 const RADAR_RANK = { rv: 0, mrms: 1, nexrad: 2, auto: 2 }
 import { fetchWithin } from '../utils/fetchTimeout'
-import { releasePress, springFrom } from '../utils/tactilePress'
-import { RADAR_LIST_TIMEOUT_MS, FRAMES_URL, MRMS_SRC_MAX_ZOOM, MrmsLayer, fetchMrmsFrames, NEXRAD_SRC_MAX_ZOOM, AUTO_HD_ZOOM, fetchNexradFrames, pairAutoFrames, drawnSrc, drawnTime, layerKey, HRRR_META_URL, HRRR_TILE_URL, HRRR_STEP_MIN, HRRR_MAX_MIN, HRRR_HORIZON_SEC, inHrrrDomain, MAP_MIN_ZOOM, MAP_MAX_ZOOM, RADAR_NATIVE_MAX, HOME_ZOOM, RADAR_OPACITY, RADAR_WINDOW, SCRUB_SETTLE_MS, ZOOM_SETTLE_MS, feedCache, feedKey, cachedFeed, RADAR_LEGEND, RADAR_RAMP, TICK_W, TAP_SLOP, WIDE_TRACK_MQ, clampIdx, useMediaQuery, idxAcrossTrack, WHEEL_PX_MOUSE, WHEEL_PX_TRACKPAD, isMouseWheel, RainViewerLayer, fmtTime, fmtHour, fmtRelative, WINDOW_IN_MS, WINDOW_IN_LEAD_MS, WINDOW_OUT_MS, CHROME_IN_MS, CHROME_OUT_MS, IRIS_OUT_MS, WINDOW_IN_EASE, WINDOW_OUT_EASE, FADE_FRAMES, SETTLE_MAX_MS, homeAlready, irisGeometry, growFrames, pausePageAnimations, snapshot, revealAnimates } from './radarSources'
+import { flattenCard, releasePress, springFrom } from '../utils/tactilePress'
+import { RADAR_LIST_TIMEOUT_MS, FRAMES_URL, MRMS_SRC_MAX_ZOOM, MrmsLayer, fetchMrmsFrames, NEXRAD_SRC_MAX_ZOOM, AUTO_HD_ZOOM, fetchNexradFrames, pairAutoFrames, drawnSrc, drawnTime, layerKey, HRRR_META_URL, HRRR_TILE_URL, HRRR_STEP_MIN, HRRR_MAX_MIN, HRRR_HORIZON_SEC, PAST_SEC, inHrrrDomain, MAP_MIN_ZOOM, MAP_MAX_ZOOM, RADAR_NATIVE_MAX, HOME_ZOOM, RADAR_OPACITY, RADAR_WINDOW, SCRUB_SETTLE_MS, ZOOM_SETTLE_MS, feedCache, feedKey, cachedFeed, TICK_W, TAP_SLOP, WIDE_TRACK_MQ, clampIdx, useMediaQuery, idxAcrossTrack, WHEEL_PX_MOUSE, WHEEL_PX_TRACKPAD, isMouseWheel, RainViewerLayer, fmtTime, fmtHour, fmtRelative, WINDOW_IN_MS, WINDOW_IN_LEAD_MS, WINDOW_OUT_MS, CHROME_IN_MS, CHROME_OUT_MS, IRIS_OUT_MS, WINDOW_IN_EASE, WINDOW_OUT_EASE, FADE_FRAMES, SETTLE_MAX_MS, homeAlready, irisGeometry, growFrames, pausePageAnimations, snapshot, revealAnimates } from './radarSources'
 import { fetchRadarSites } from '../utils/mapLayers'
 import { IrisShell } from './RadarIrisShell'
 import { nearbyRain, nearbyRainText } from '../utils/nearbyRain'
@@ -216,7 +217,7 @@ export function WeatherRadar({
           key: f.path,
           src: 'rv',
           time: f.time,
-          url: `${data.host}${f.path}/512/{z}/{x}/{y}/2/1_0.png`,
+          url: `${data.host}${f.path}/512/{z}/{x}/{y}/2/1_1.png`,
         })
         try {
           rvPast = (data.radar.past ?? []).map(mk)
@@ -227,12 +228,14 @@ export function WeatherRadar({
       const mrmsPast = mrmsRes.status === 'fulfilled' ? mrmsRes.value : []
       const nexradPast = nexradRes.status === 'fulfilled' ? nexradRes.value : []
       const nexradPick = source === 'auto' ? pairAutoFrames(nexradPast, mrmsPast) : nexradPast
-      const past = source === 'rainviewer'
+      const all = source === 'rainviewer'
         ? (rvPast.length > 0 ? rvPast : mrmsPast)
         : nexradPick.length > 0 ? nexradPick
         : mrmsPast.length > 0 ? mrmsPast
         : rvPast
-      const newest = past[past.length - 1]
+      const newest = all[all.length - 1]
+      // RainViewer keeps its two hours: over most of the world there is no forecast after them.
+      const past = newest && newest.src !== 'rv' ? all.filter((f) => f.time >= newest.time - PAST_SEC) : all
 
       const futFrames = []
       if (hrrrRes.status === 'fulfilled' && hrrrRes.value) {
@@ -324,11 +327,14 @@ export function WeatherRadar({
     onSource?.(sourceSite ? { site: sourceSite } : sourceMosaic ? { mosaic: sourceMosaic } : null)
   }, [onSource, sourceSite, sourceMosaic])
 
-  // One timeline: observed frames, then the forecast's (US only).
+  // Whether the forecast reaches where the map is.
+  const [forecastHere, setForecastHere] = useState(true)
+  // One timeline: observed frames, then the forecast's, while the map is somewhere it covers.
   const { frames, pastCount } = useMemo(() => {
     const { past, cast, fut } = feed
-    return { frames: [...past, ...cast, ...fut], pastCount: past.length }
-  }, [feed])
+    const seen = [...past, ...cast]
+    return { frames: forecastHere || !seen.length ? [...seen, ...fut] : seen, pastCount: past.length }
+  }, [feed, forecastHere])
   // The frame list as of the last render, for the radar's back handler.
   const framesRef = useRef(frames)
   useEffect(() => { framesRef.current = frames })
@@ -444,8 +450,6 @@ export function WeatherRadar({
   }, [rainMap])
   useEffect(() => () => onMapRef.current?.(null), [])
 
-  // Whether the forecast reaches where the map is.
-  const [forecastHere, setForecastHere] = useState(true)
   useEffect(() => {
     if (!rainMap) return
     const look = () => {
@@ -536,17 +540,18 @@ export function WeatherRadar({
       if (src === 'mrms') {
         layer = new MrmsLayer('', {
           ...opts, timeRange: frame.range, run: Number(frame.range.split(',')[1]) / 1000,
+          kindTime: Number(frame.range.split(',')[1]),
           srcMaxZoom: MRMS_SRC_MAX_ZOOM,
         })
       } else if (src === 'nexrad') {
         layer = new HrrrLayer(frame.url, {
-          ...opts, run: frame.time, srcMaxZoom: NEXRAD_SRC_MAX_ZOOM,
+          ...opts, run: frame.time, srcMaxZoom: NEXRAD_SRC_MAX_ZOOM, kindTime: frame.time * 1000,
         })
       } else if (src === 'hrrr') {
         layer = new HrrrLayer(frame.url, { ...opts, run: frame.run })
       } else {
         layer = new RainViewerLayer(frame.url, {
-          ...opts, tileSize: 512, zoomOffset: -1, maxNativeZoom: RADAR_NATIVE_MAX + 1,
+          ...opts, maxNativeZoom: RADAR_NATIVE_MAX + 1,
         })
       }
       layer.on('loading', () => { layer._radarLoaded = false }) // more to come, after a pan
@@ -640,9 +645,8 @@ export function WeatherRadar({
     attachAndShow()
     if (dragging || narrow) return
 
-    const upNext = getLayer(frames[nextFrame(frames, idx, forecastHere)], true)
+    const upNext = getLayer(frames[(idx + 1) % frames.length], true)
     if (upNext !== layer) primeLayer(upNext, playing)
-    getLayer(frames[(idx + 1) % frames.length], true)
     const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 16))
     const cancelIdle = window.cancelIdleCallback ?? clearTimeout
     let d = 2
@@ -653,19 +657,19 @@ export function WeatherRadar({
     }
     if (d <= win) handle = idle(next, { timeout: 300 })
     return () => cancelIdle(handle)
-  }, [mapReady, frames, idx, playing, hd, dragging, windowMoving, zooming, forecastHere, syncTiles, fill, layerFor])
+  }, [mapReady, frames, idx, playing, hd, dragging, windowMoving, zooming, syncTiles, fill, layerFor])
 
   useEffect(() => {
     if (!playing || frames.length === 0) return
     let holds = 0
     const id = setInterval(() => {
       if (document.hidden || zoomMoving.current) return
-      const next = nextFrame(frames, idx, forecastHere)
+      const next = (idx + 1) % frames.length
       const layer = layerCache.current.get(layerKey(frames[next], hd))
       if (layer?._radarLoaded || ++holds >= 4) setIdx(next)
     }, 450)
     return () => clearInterval(id)
-  }, [playing, frames, idx, hd, forecastHere])
+  }, [playing, frames, idx, hd])
 
   // At rest, the next wider view is made ready, so zooming out has rain to show at once.
   const mapResting = (expanded || fill) && active && !phase && !playing && !dragging && !zooming && !tilesBusy
@@ -688,7 +692,6 @@ export function WeatherRadar({
       clearTimeout(timer)
       timer = setTimeout(() => {
         const left = new Set(frames.keys())
-        if (!forecastHere) frames.forEach((f, i) => { if (f.src === 'hrrr') left.delete(i) })
         const fetchNext = async () => {
           while (mine === round && left.size) {
             if (!dragging) await new Promise((r) => { (window.requestIdleCallback ?? setTimeout)(r, { timeout: 500 }) })
@@ -715,7 +718,7 @@ export function WeatherRadar({
       rainMap.off('movestart', stop)
       rainMap.off('moveend', start)
     }
-  }, [warming, rainMap, frames, forecastHere, layerFor, dragging])
+  }, [warming, rainMap, frames, layerFor, dragging])
 
   const expand = () => {
     // Everything read from the page comes before anything that changes it, so it is laid out once.
@@ -723,6 +726,7 @@ export function WeatherRadar({
     pageScroll.current = window.scrollY
     scrollPinned.current = true
     const el = cardRef.current
+    const down = flattenCard(el)
     const cs = el && getComputedStyle(el)
     cardBorders.current = cs
       ? [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth]
@@ -737,7 +741,7 @@ export function WeatherRadar({
     baseTileRef.current?.getMaplibreMap()?.redraw()
     holdClone.current = el ? snapshot(el) : null
     snapFrameTime.current = frames[idx]?.time ?? null
-    stillPress.current = releasePress(el?.querySelector('.radar-map-wrap'))
+    stillPress.current = down * releasePress(el?.querySelector('.radar-map-wrap'))
     history.pushState({ overlay: 'radar' }, '')
     if (!animates) { setExpanded(true); return }
     setRevealStyle(irisGeometry({ width: window.innerWidth, height: window.innerHeight }))
@@ -812,6 +816,13 @@ export function WeatherRadar({
     return () => cancelAnimationFrame(frame)
   }, [phase])
 
+  // Moved or zoomed off the card's spot. Flying it back as it shrank left holes in the rain.
+  const stopAway = useEffectEvent(() => {
+    const map = mapInst.current
+    if (!map || homeAlready(map, [location.latitude, location.longitude])) return false
+    map.stop()
+    return true
+  })
   useLayoutEffect(() => {
     if (phase !== 'in' && phase !== 'out') return
     const circle = irisCircleRef.current
@@ -829,7 +840,9 @@ export function WeatherRadar({
     const card = placeholderRef.current?.querySelector('.radar-map-wrap')
     const inner = irisInnerRef.current
     const grow = card && inner && mapRef.current
-      ? growFrames({ layer: circle, card, full: mapRef.current, opening })
+      ? growFrames({
+          frame: irisFrameRef.current, layer: circle, card, full: mapRef.current, opening, away: !opening && stopAway(),
+        })
       : null
     const boxes = [circle, circle.querySelector('.radar-iris-clip')]
     const anims = grow
@@ -843,18 +856,6 @@ export function WeatherRadar({
     if (opening) anims[0].onfinish = () => setPhase('chrome')
     return () => anims.forEach(a => a.cancel())
   }, [phase])
-
-  useEffect(() => {
-    if (phase !== 'out') return
-    const map = mapInst.current
-    if (!map) return
-    const home = [location.latitude, location.longitude]
-    if (homeAlready(map, home)) return
-    map.flyTo(home, HOME_ZOOM, { duration: IRIS_OUT_MS / 1000, easeLinearity: 0.5 })
-    // Opening another place unmounts the radar mid-flight, and its map is removed
-    // before this runs. Leaflet throws if a removed map is told to stop.
-    return () => { if (mapInst.current === map) map.stop() }
-  }, [phase, location.latitude, location.longitude])
 
   useEffect(() => {
     if (phase !== 'chrome') return
@@ -1126,8 +1127,6 @@ export function WeatherRadar({
     ? shownTime : null
   const stormNote = stormsShown ? ' · Arrows show where storms are heading' : ''
 
-  const forecastGap = !forecastHere && frames[idx]?.src === 'hrrr'
-
   const irisOn = !!revealStyle && (phase === 'arm' || phase === 'in' || phase === 'out')
   const irisFramed = !!revealStyle && (expanded || irisOn)
   const irisC =
@@ -1242,11 +1241,8 @@ export function WeatherRadar({
       )}
 
       {/* Automatic changes by itself, so this is for a radar picked by hand. */}
-      {/* Not while another radar's frames are on their way, or over the forecast, which has none. */}
-      {fullSize && rainMap && active && !phase && forecastGap && (
-        <ForecastGap onObserved={() => setIdx(startIdx)} />
-      )}
-      {fullSize && rainMap && active && !phase && !forecastGap && !automatic && (
+      {/* Not while another radar's frames are on their way. */}
+      {fullSize && rainMap && active && !phase && !automatic && (
         <RadarSwitch
           map={rainMap}
           shownSite={newestPast && feed.key === feedKey(lat, lon, source, feedSite) && drawnSrc(newestPast, hd) === 'nexrad' ? sourceSite : null}
@@ -1287,11 +1283,7 @@ export function WeatherRadar({
                 <span className="radar-time-src">{isForecast ? sourceName : `Observed · ${sourceName}${stormNote}`}</span>
               </div>
             </div>
-            <div className="radar-legend radar-legend--dock" aria-label="Precipitation intensity, light to heavy">
-              <span className="radar-legend-lbl">Light</span>
-              <div className="radar-legend-ramp" style={{ background: RADAR_RAMP }} />
-              <span className="radar-legend-lbl">Heavy</span>
-            </div>
+            <RadarKey className="radar-legend--dock" />
           </div>
         ) : (
           <div className="radar-main-row">
@@ -1303,11 +1295,7 @@ export function WeatherRadar({
             </div>
             {homeCard && (
               // With no rain about, only while other frames are looked through: they may have some.
-              <div className={`radar-legend radar-legend--home${nearbyClear && !shownPlaying && shownIdx === startIdx ? ' is-off' : ''}`} aria-hidden="true">
-                <span className="radar-legend-lbl">Light</span>
-                <div className="radar-legend-ramp" style={{ background: RADAR_RAMP }} />
-                <span className="radar-legend-lbl">Heavy</span>
-              </div>
+              <RadarKey className={`radar-legend--home${nearbyClear && !shownPlaying && shownIdx === startIdx ? ' is-off' : ''}`} />
             )}
             <div className="radar-row-actions">
               <div className="radar-play">
@@ -1384,15 +1372,7 @@ export function WeatherRadar({
         {/* Fill carries both of these in the dock's top row instead. */}
         {!fill && !homeCard && (
           <>
-            <div className="radar-legend">
-              <span className="radar-legend-lbl">Light</span>
-              <div className="radar-legend-blocks">
-                {RADAR_LEGEND.map((color, i) => (
-                  <div key={i} className="radar-legend-block" style={{ background: color }} />
-                ))}
-              </div>
-              <span className="radar-legend-lbl">Heavy</span>
-            </div>
+            <RadarKey />
 
             <p className="radar-source">{sourceName}</p>
           </>

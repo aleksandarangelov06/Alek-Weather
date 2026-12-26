@@ -113,6 +113,8 @@ const FROZEN = [
   'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
   'opacity', 'stop-color', 'stop-opacity', 'color', 'filter',
 ]
+// Where its parts sit when still ("At rest" in 05-current.css).
+const POSED = ['translate', 'scale', 'transform-box', 'transform-origin']
 
 /** An icon's viewBox with the room around it that its picture has. */
 export function viewBoxWithPad(svg) {
@@ -123,7 +125,8 @@ export function viewBoxWithPad(svg) {
 
 /**
  * A standalone copy of an icon on the page, as SVG source. With `only`, just those of its
- * shapes; the elements in `solid` are drawn at full opacity.
+ * shapes, and the groups they're in unposed, as those move; the elements in `solid` are drawn at
+ * full opacity.
  */
 export function freezeIcon(svg, px, { only = null, solid = null } = {}) {
   const copy = svg.cloneNode(true)
@@ -132,7 +135,8 @@ export function freezeIcon(svg, px, { only = null, solid = null } = {}) {
   from.forEach((el, i) => {
     const css = getComputedStyle(el)
     const own = to[i].getAttribute('style')
-    to[i].setAttribute('style', [own, ...FROZEN.map((p) => `${p}:${css.getPropertyValue(p)}`)].filter(Boolean).join(';'))
+    const posed = i > 0 && (!only || !el.children.length)
+    to[i].setAttribute('style', [own, ...(posed ? [...FROZEN, ...POSED] : FROZEN).map((p) => `${p}:${css.getPropertyValue(p)}`)].filter(Boolean).join(';'))
     if (solid?.has(el)) to[i].style.opacity = '1'
   })
   if (only) from.forEach((el, i) => { if (!el.children.length && !el.closest('defs') && !only.has(el)) to[i].remove() })
@@ -164,7 +168,7 @@ async function drawIcon(source, px) {
   })
 }
 
-const DRAWING = 5 // up by one when the icons or their motion change, so saved ones are drawn again
+const DRAWING = 9 // up by one when the icons or their motion change, so saved ones are drawn again
 
 /** How saved art is drawn. Anything drawn another way, or by another version, is done again. */
 export const artKey = ({ effects, dark, motion }) => [

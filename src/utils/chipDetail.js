@@ -1,5 +1,6 @@
 // The hours and days behind a Briefing chip, for the page it opens (ChipDetails.jsx).
 // Pure, so it can be tested (chipDetail.test.js).
+import { dayRain } from './weatherCodes'
 
 /** Heads-up lines judged against the date's normals: their page is the Averages. */
 const AVERAGES_IDS = new Set(['warm-normal', 'cold-normal', 'record-high', 'record-low'])
@@ -74,7 +75,7 @@ export function chipWeek({ item, daily, dateStr }) {
     key: date,
     when: new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' }),
     on: date === dateStr,
-    value: daily[field]?.[i] ?? null,
+    value: (metric === 'rain' ? dayRain(daily, i) : daily[field]?.[i]) ?? null,
   }))
   return { metric, rows }
 }

@@ -32,11 +32,11 @@
 
 .ws-layout {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  gap: 28px;
+  grid-template-columns: 212px minmax(0, 1fr);
+  gap: 40px;
   align-items: start;
   width: 100%;
-  max-width: 1480px;
+  max-width: 1180px;
   margin-inline: auto;
 }
 
@@ -46,8 +46,33 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px !important;
   margin-bottom: 0;
+}
+/* A plain list on the page, not a card of its own. */
+.web-settings-page .ws-nav.ws-nav {
+  background: none !important;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+.ws-nav-list { display: flex; flex-direction: column; gap: 2px; }
+.ws-nav .settings-search {
+  height: 40px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  gap: 12px;
+  border-width: 1px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+.ws-nav .settings-search:focus-within { border-color: var(--accent); }
+.ws-nav .settings-search input { width: 100%; font-size: 14.5px; }
+.ws-nav .settings-search input::placeholder { color: var(--text-secondary); }
+@media (pointer: coarse) {
+  .ws-nav .settings-search input { font-size: 16px; } /* any smaller and an iPad zooms in on it */
 }
 
 .ws-nav-item {
@@ -55,7 +80,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border: none;
   border-radius: 10px;
   background: none;
@@ -109,9 +134,6 @@
   to   { opacity: 1; transform: none; }
 }
 
-/* Search: a field and its results, no wider than they read well. */
-.ws-search { max-width: 640px; }
-
 .ws-content-head {
   padding: 2px 4px 0;
 }
@@ -127,29 +149,35 @@
   gap: 16px;
   min-width: 0;
 }
+/* One column of groups, every page the same width. */
+.ws-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+}
+.ws-section { min-width: 0; }
 /* By the room beside the list, not the window's. */
 @container ws (min-width: 820px) {
   .ws-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container ws (min-width: 760px) {
+  .ws-group--pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ws-group--pair > .ws-row + .ws-row { border-top: 0; border-left: 1px solid var(--border); }
 }
 
 .ws-content-title {
   margin: 0;
   font-family: var(--font-display), var(--font);
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
-.ws-content-desc {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-.sky-lvl-slight .ws-content-head,
-.sky-lvl-medium .ws-content-head,
-.sky-lvl-dark .ws-content-head,
-.sky-lvl-darkest .ws-content-head {
+.sky-lvl-slight .web-settings-page :is(.ws-content-head, .ws-group-title, .ws-group-desc),
+.sky-lvl-medium .web-settings-page :is(.ws-content-head, .ws-group-title, .ws-group-desc),
+.sky-lvl-dark .web-settings-page :is(.ws-content-head, .ws-group-title, .ws-group-desc),
+.sky-lvl-darkest .web-settings-page :is(.ws-content-head, .ws-group-title, .ws-group-desc) {
   --text-primary: #fff; --temp-light: 0;
   --text-secondary: rgba(255, 255, 255, 0.82);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -171,12 +199,15 @@
   --border: rgba(255, 255, 255, 0.14);
   --hover-medium: rgba(255, 255, 255, 0.12);
 }
+/* Dark: a lighter pane of the sky itself. A flat gray card looks pasted onto a blue night. */
 [data-theme="dark"] :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .settings-card {
-  background: var(--card-bg);
+  background: rgb(255 255 255 / 0.075);
+  box-shadow: none;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) :is(.sky-lvl-slight, .sky-lvl-medium, .sky-lvl-dark, .sky-lvl-darkest) .web-settings-page .settings-card {
-    background: var(--card-bg);
+    background: rgb(255 255 255 / 0.075);
+  box-shadow: none;
   }
 }
 
@@ -217,34 +248,19 @@
 
 .ws-group-title {
   margin: 0;
-  padding: 16px 22px 4px;
-  font-size: 15px;
-  font-weight: 650;
+  padding: 0 4px 8px;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-primary);
 }
-
-/* A control for the whole card, on its title's line. */
-.ws-group-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 24px;
-  padding: 12px 22px;
-  border-radius: inherit;
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
-  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
-}
-.ws-group-head .ws-group-title { padding: 0; }
-.ws-group-head + .ws-row { border-top: 1px solid var(--border); }
 
 .ws-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 13px 22px;
+  min-height: 52px;
+  padding: 9px 20px;
 }
 
 .ws-row + :is(.ws-row, .ws-sources) {
@@ -293,7 +309,7 @@
   color: var(--text-secondary);
 }
 
-.ws-group-desc { margin: 0; padding: 0 22px 4px; }
+.ws-group-desc { margin: -4px 0 0; padding: 0 4px 8px; }
 .ws-group .color-key { padding-inline: 22px; }
 
 .ws-row-control {
@@ -394,12 +410,10 @@
 
   .ws-nav {
     position: static;
-    flex-direction: row;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
+  .ws-nav-list { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
 
-  .ws-nav::-webkit-scrollbar { display: none; }
+  .ws-nav-list::-webkit-scrollbar { display: none; }
 
   .ws-nav-item {
     width: auto;

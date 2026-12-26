@@ -11,7 +11,7 @@ const BOXES = {
   ],
 }
 const COUNTRY_NAMES = {
-  canada: 'CA', norway: 'NO', norge: 'NO', germany: 'DE', deutschland: 'DE',
+  canada: 'CA', norway: 'NO', 'svalbard and jan mayen': 'NO', norge: 'NO', germany: 'DE', deutschland: 'DE',
   'united states': 'US', 'united states of america': 'US', usa: 'US',
 }
 // The US and the territories NWS issues alerts for.
@@ -21,7 +21,8 @@ const inBox = (b, lat, lon) => lat >= b.south && lat <= b.north && lon >= b.west
 
 function countryOf(loc) {
   const code = String(loc?.country_code ?? '').trim().toUpperCase()
-  if (code) return code
+  // Svalbard has a code of its own, but MET Norway's alerts cover it.
+  if (code) return code === 'SJ' ? 'NO' : code
   const name = String(loc?.country ?? '').trim()
   if (name) return name.length === 2 ? name.toUpperCase() : COUNTRY_NAMES[name.toLowerCase()] ?? name
   const { latitude: lat, longitude: lon } = loc ?? {}
@@ -186,7 +187,9 @@ const DWD_GROUPS = {
 
 export function fromGermany(f) {
   const p = f?.properties ?? {}
-  if (p.MSGTYPE === 'Cancel' || p.STATUS === 'Test') return null
+  if (p.MSGTYPE === 'Cancel' || p.STATUS === 'Test' || /^TEST/i.test(p.EVENT ?? '')) return null
+  // An early notice that severe weather may come: a watch, in the NWS's words.
+  const early = /^VORABINFORMATION/i.test(p.EVENT ?? '')
   const group = String(p.EC_GROUP ?? '').split(';')[0].trim().toUpperCase()
   const code = Number(p.EC_II)
   let name = DWD_GROUPS[group] ?? titleCase(String(p.EVENT ?? '').toLowerCase())
@@ -195,7 +198,7 @@ export function fromGermany(f) {
   const severity = p.SEVERITY ?? 'Unknown'
   if (name === 'Thunderstorm' && (severity === 'Severe' || severity === 'Extreme')) name = 'Severe Thunderstorm'
   if (name === 'Wind' && severity === 'Extreme') name = 'Extreme Wind'
-  const event = `${name} ${severity === 'Minor' ? 'Advisory' : 'Warning'}`
+  const event = `${name} ${early ? 'Watch' : severity === 'Minor' ? 'Advisory' : 'Warning'}`
   const names = String(p.PARAMETERNAME ?? '').split(';')
   const values = String(p.PARAMETERVALUE ?? '').split(';')
   const figures = names.map((n, i) => (n.trim() && values[i]?.trim() ? `${n.trim()}: ${values[i].trim()}` : null)).filter(Boolean)
@@ -205,7 +208,7 @@ export function fromGermany(f) {
     source: 'dwd',
     senderName: 'Deutscher Wetterdienst',
     event,
-    severity,
+    severity: early ? 'Moderate' : severity,
     certainty: p.CERTAINTY,
     area: p.AREADESC,
     description: [figures.length ? `Forecast: ${figures.join('; ')}.` : '', p.HEADLINE, p.DESCRIPTION]
@@ -234,11 +237,20 @@ async function germanyAlerts({ latitude: lat, longitude: lon }, get) {
 
 const SOURCES = { CA: canadaAlerts, NO: norwayAlerts, DE: germanyAlerts }
 
-export const hasWorldAlerts = (loc) => !!SOURCES[countryOf(loc)]
+// Without a country, a place near the border (Toronto) sits in the US box and Canada's both, so
+// Canada is asked too: its alerts carry their own areas, and only one over the place counts.
+function sourceOf(loc) {
+  const country = countryOf(loc)
+  const named = String(loc?.country_code ?? '').trim() || String(loc?.country ?? '').trim()
+  if (country === 'US' && !named && BOXES.CA.some((b) => inBox(b, loc.latitude, loc.longitude))) return SOURCES.CA
+  return SOURCES[country]
+}
+
+export const hasWorldAlerts = (loc) => !!sourceOf(loc)
 export const hasNwsAlerts = (loc) => NWS_CODES.has(countryOf(loc))
 
 export async function fetchWorldAlerts(loc, get) {
-  const source = SOURCES[countryOf(loc)]
+  const source = sourceOf(loc)
   if (!source) return []
   try {
     return (await source(loc, get)).filter(Boolean)

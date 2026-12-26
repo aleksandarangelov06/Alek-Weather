@@ -6,6 +6,8 @@
 //
 // Temperatures are °F, wind mph, rain and snow inches, as the forecast comes.
 
+import { dayRain } from './weatherCodes'
+
 const MAX_ITEMS = 3
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v)
@@ -91,7 +93,7 @@ export function dayHeadsUp({ daily, dayIdx = 0, yesterday = null, normals = null
 
   // Precipitation, snow before rain: the week's wettest day, and a real amount.
   const snowArr = daily?.snowfall_sum ?? []
-  const rainArr = daily?.precipitation_sum ?? []
+  const rainArr = (daily?.precipitation_sum ?? []).map((_, i) => dayRain(daily, i))
   const snow = snowArr[dayIdx], rain = rainArr[dayIdx]
   if (finite(snow) && snow >= 1 && snow >= Math.max(...weekOf(snowArr))) {
     out.push({

@@ -17,7 +17,7 @@ import { isChristmas } from '../../utils/christmas'
 import { buildBriefing, placeNow } from '../../utils/briefing'
 import { isSnowing } from '../../utils/conditions'
 import { resolveStyle } from '../../utils/alertStyle'
-import { getDayInfo, liveWeatherCode, tempInk, toTemp } from '../../utils/weatherCodes'
+import { dayRain, getDayInfo, liveWeatherCode, tempInk, toTemp } from '../../utils/weatherCodes'
 import { rainEnds } from '../../utils/rainSoon'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import {
@@ -522,7 +522,7 @@ function DaysList({ weather, unit, colorCoding, onOpenDay }) {
     <div className="wm-days-wrap" ref={ref} style={{ '--wm-plot-h': `${DAYS_PLOT_H}px` }}>
       <ol className="wm-days">
         {daily.time.slice(0, n).map((date, i) => {
-          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : daily.precipitation_sum?.[i])
+          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i))
           const chance = daily.precipitation_probability_max?.[i] ?? 0
           const name = i === 0 ? 'Today' : weekdayLabel(date, timezone)
           return (
@@ -532,7 +532,7 @@ function DaysList({ weather, unit, colorCoding, onOpenDay }) {
                 className={i === 0 ? 'is-today' : undefined}
                 aria-current={i === 0 ? 'date' : undefined}
                 onClick={(e) => { e.stopPropagation(); onOpenDay(i) }}
-                aria-label={`${name}: ${info.label}, high ${toTemp(highs[i], unit)}°, low ${toTemp(lows[i], unit)}°, ${chance}% chance of rain. Open`}
+                aria-label={`${name}: ${info.label}, high ${toTemp(highs[i], unit)}°, low ${toTemp(lows[i], unit)}°, ${chance}% chance of precipitation. Open`}
               >
                 <span className="wm-day-name">{name}</span>
                 <span className="wm-day-icon"><WeatherIcon id={info.icon} alt="" hat={isChristmas(date)} /></span>

@@ -2,8 +2,9 @@ import { ChevronRight, Search, X } from 'lucide-react'
 import { searchSettings } from '../../utils/settingsSearch'
 import { SUB_VIEW_TITLES } from './settingsData'
 
-/** The search page's field. Ready to type in, unless it's come back to with a search in it. */
-export function SettingsSearchField({ query, onQuery, onEnter }) {
+/** The search field. `focused`: ready to type in as it opens, unless it's come back to with a
+    search in it. */
+export function SettingsSearchField({ query, onQuery, onEnter, focused = true }) {
   return (
     <label className="search-bar settings-search">
       <Search size={18} className="search-icon" aria-hidden="true" />
@@ -14,7 +15,7 @@ export function SettingsSearchField({ query, onQuery, onEnter }) {
         placeholder="Search settings"
         aria-label="Search settings"
         value={query}
-        autoFocus={!query}
+        autoFocus={focused && !query}
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') { e.currentTarget.blur(); onEnter() }

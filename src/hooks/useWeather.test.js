@@ -245,6 +245,17 @@ describe('confirmCurrentCode', () => {
   })
 })
 
+describe('mixed winter icons', () => {
+  const icon = (path) => parseNWSIcon(`https://api.weather.gov/icons/land/day/${path}?size=small`)
+  it('puts ice before plain rain and snow', () => {
+    expect(icon('rain,80/fzra,60')).toBe('fzra')
+    expect(icon('rain,80/rain_fzra,60')).toBe('rain_fzra')
+    expect(icon('snow,80/rain_sleet,60')).toBe('rain_sleet')
+    expect(pickMoreSevere('rain', 'snow_fzra')).toBe('snow_fzra')
+    expect(pickMoreSevere('rain_snow', 'bkn')).toBe('rain_snow')
+  })
+})
+
 describe('nwsPeriodIcon', () => {
   const period = (icons, shortForecast) => ({ icon: `https://api.weather.gov/icons/land/day/${icons}?size=medium`, shortForecast })
 

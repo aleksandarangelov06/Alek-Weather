@@ -9,7 +9,7 @@ import { detailColor } from '../../utils/colorCoding'
 import { dayWindow, direction, rateActivities, scoreColor, scoreLabel } from '../../utils/todayOutlook'
 import { WeatherIcon } from '../WeatherIcon'
 import {
-  formatHour, formatTime, getUVLabel, getDayInfo, getWeatherInfo, nowcastHourlyCode,
+  formatHour, formatTime, getUVLabel, dayRain, getDayInfo, getWeatherInfo, nowcastHourlyCode,
   tempInk, tempStyle, toTemp,
   FIRM_DAYS,
 } from '../../utils/weatherCodes'
@@ -234,7 +234,7 @@ function WeekBoard({ daily, timezone, unit, colorCoding, selected, onSelect, gro
     <div className="web-board" ref={ref} style={{ '--board-n': n, '--board-plot-h': `${BOARD_PLOT_H}px` }}>
       <div className="web-board-cols" role="tablist" aria-label="Day" onKeyDown={onKeyDown}>
         {daily.time.map((date, i) => {
-          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : daily.precipitation_sum?.[i])
+          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i))
           const chance = daily.precipitation_probability_max?.[i] ?? 0
           const isSel = selected === i
           return (
@@ -313,7 +313,7 @@ function DayStats({ weather, i, units, colorCoding, withChance, list }) {
   return (
     <div className={`web-day-stats${list ? ' web-day-stats--list' : ''}`}>
       {withChance && (
-        <DayStat icon={Umbrella} label="Chance of rain" value={`${daily.precipitation_probability_max?.[i] ?? 0}%`} />
+        <DayStat icon={Umbrella} label="Chance of rain or snow" value={`${daily.precipitation_probability_max?.[i] ?? 0}%`} />
       )}
       <DayStat icon={Droplets} label="Precipitation" value={formatPrecip(daily.precipitation_sum?.[i], units)} />
       <DayStat icon={Wind} label="Max wind" value={formatWind(daily.wind_speed_10m_max?.[i], units)} />
@@ -423,7 +423,7 @@ function HourChart({ weather, date, unit, colorCoding, grow }) {
               <span className="web-hc-readout-rain"><Droplets size={12} aria-hidden="true" />{h.chance}%</span>
             </>
           ) : (
-            <span className="web-hc-hint">{hasRain ? 'Point at an hour for details' : 'No rain expected · point at an hour for details'}</span>
+            <span className="web-hc-hint">{hasRain ? 'Point at an hour for details' : 'No rain or snow expected · point at an hour for details'}</span>
           )}
         </div>
       </div>
@@ -438,7 +438,7 @@ function HourChart({ weather, date, unit, colorCoding, grow }) {
         </div>
 
         {width > 0 && (
-          <svg width={width} height={HC_H} role="img" aria-label="Hourly temperature and chance of rain">
+          <svg width={width} height={HC_H} role="img" aria-label="Hourly temperature and chance of rain or snow">
             <defs>
               <linearGradient id="web-hc-fill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" style={{ stopColor: ink(max) }} stopOpacity="0.24" />
@@ -506,7 +506,7 @@ function DayView({ weather, i, onSelect, unit, units, colorCoding, airQuality, g
   const { daily, timezone } = weather
   const date = daily.time[i]
   const n = daily.time.length
-  const info = getDayInfo(daily.weather_code[i], i === 0 ? null : daily.precipitation_sum?.[i])
+  const info = getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i))
   const low = daily.temperature_2m_min[i]
   const high = daily.temperature_2m_max[i]
   const rel = weekdayLabel(date, timezone)
@@ -583,7 +583,7 @@ function ChartKey() {
     <div className="web-chart-key web-board-key wm-head-key" aria-hidden="true">
       <span className="web-chart-key-item"><span className="web-chart-key-line" />High</span>
       <span className="web-chart-key-item"><span className="web-chart-key-line web-chart-key-line--dashed" />Low</span>
-      <span className="web-chart-key-item"><Droplets size={12} className="web-board-key-drop" />Chance of rain</span>
+      <span className="web-chart-key-item"><Droplets size={12} className="web-board-key-drop" />Chance of rain or snow</span>
     </div>
   )
 }
@@ -642,7 +642,7 @@ export function DailyPage({ weather, unit, units, colorCoding, airQuality = null
 
       <div className="card web-days-card">
         {daily.time.map((date, i) => {
-          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : daily.precipitation_sum?.[i])
+          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i))
           const chance = daily.precipitation_probability_max?.[i] ?? 0
           const low = daily.temperature_2m_min[i]
           const high = daily.temperature_2m_max[i]

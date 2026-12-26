@@ -16,7 +16,7 @@ const EDGE = 120
 const EDGE_SPEED = 0.7 // px a ms, at the very edge
 const TOP_ROOM = 96    // the header
 const SETTLE = { duration: 420, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
-const ASIDE = 'translate 0.26s cubic-bezier(0.2, 0, 0, 1)'
+const ASIDE = 'translate 0.26s cubic-bezier(0.2, 0, 0, 1), opacity 0.2s ease'
 
 // Things with a hold or a drag of their own.
 const NOT_FROM = '[role="dialog"], [aria-modal="true"], .radar-expanded, input, select, textarea'
@@ -32,6 +32,7 @@ const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matc
 function lift(column, card) {
   column.dataset.arranging = ''
   card.dataset.held = ''
+  document.documentElement.toggleAttribute('data-card-drag', true)
 }
 
 /**
@@ -67,6 +68,7 @@ export function useCardArrange({ on, movable, onMove }) {
     const done = () => {
       delete el.dataset.arranging
       delete card.dataset.held
+      document.documentElement.removeAttribute('data-card-drag')
     }
     if (reduced()) { done(); return }
     let back = null
@@ -108,12 +110,16 @@ export function useCardArrange({ on, movable, onMove }) {
     // `from`: how far down the card was, for the light on it to spring up along with it.
     const open = (card, x, y, held, from = null) => {
       getSelection()?.removeAllRanges()
-      // Its place at rest: the card itself is still springing.
-      const r = card.getBoundingClientRect()
-      const [width, height] = [card.offsetWidth, card.offsetHeight]
+      // Its place at rest: the card itself is still springing, and tipped towards the finger.
+      const r = column.getBoundingClientRect()
+      const inside = card.offsetParent === column
       setMenu({
         id: card.dataset.block, x, y, held, from,
-        card: { top: r.top + (r.height - height) / 2, left: r.left + (r.width - width) / 2, width, height },
+        card: {
+          top: r.top + card.offsetTop - (inside ? 0 : column.offsetTop),
+          left: r.left + card.offsetLeft - (inside ? 0 : column.offsetLeft),
+          width: card.offsetWidth, height: card.offsetHeight,
+        },
       })
     }
 

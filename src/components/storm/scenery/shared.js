@@ -18,15 +18,15 @@ export function seeded(seed) {
 // Heights are in view heights from the bottom; x is too, from the middle of the view.
 export const hillAt = (x, horizon) => horizon + 0.034 * Math.sin(x * 1.5 + 0.5) + 0.010 * Math.sin(x * 4.1 + 1)
 
-/** How high the snow lies on it, for a `pile` of 0 to 1. */
-export const pileAt = (x, pile) => pile * (0.030 + 0.0065 * Math.sin(x * 7 + 1) + 0.0030 * Math.sin(x * 17 + 2))
-
 /** The waterline: a dune at `spot`, running down to the left. A cold coast has a headland. */
 export function shoreAt(x, horizon, spot, warm) {
   const t = x - spot
   return horizon - 0.018 - 0.15 * (1 - Math.exp(-2.6 * Math.max(0, 0.06 - t))) + 0.005 * Math.sin(x * 5)
     + (1 - warm) * 0.040 * smooth(-0.13, 0.02, t)
 }
+
+/** How much the waves move that line, 0 to 1: washed() in the shader. */
+export const washedAt = (x, spot, warm) => lerp(1 - smooth(-0.25, -0.15, x - spot), 1 - smooth(-0.05, 0.10, x - spot), warm)
 
 // The air at the horizon, which anything far off fades into.
 function airColor({ day, cloud, dark }) {
@@ -38,6 +38,18 @@ function airColor({ day, cloud, dark }) {
   return mix(open, grey, over).map((v, k) => 255 * (v * lerp(1, 0.82, dark) + dusk * glow[k]))
 }
 
+/** Whether a storm this bad takes the power out: gusts that bring down lines, a tornado, or a blizzard. */
+export const powerOut = ({ gust, funnel, snow }) => gust >= 58 || funnel > 0.5 || (snow >= 0.85 && gust >= 45)
+
+const FLICKER = [[0, 0.10], [0.28, 0.40], [0.52, 0.80], [0.92, 1.0]] // when they're off, in seconds
+export const FLICKER_S = 1.3
+/** The lights `age` seconds after the power fails (`out`) or comes back, 0 to 1. */
+export function powerAt(out, age) {
+  if (age >= FLICKER_S) return out ? 0 : 1
+  const off = FLICKER.some(([from, to]) => age >= from && age < to)
+  return out ? (off ? 0.12 : 0.85) : off ? 0.6 : 0
+}
+
 /** Everything a scene needs to draw itself this moment. */
 export function lightOn(now, { w, h, horizon, time, sway }) {
   const over = smooth(0.6, 1, now.cloud)
@@ -47,8 +59,8 @@ export function lightOn(now, { w, h, horizon, time, sway }) {
   const air = airColor(now)
   return {
     ...now, w, h, horizon, time, sway, air,
-    // Lamps and windows: on from dusk, and in a storm dark enough to need them.
-    lamps: clamp(Math.max(1 - now.day * 1.6, (now.dark - 0.6) * 0.8)),
+    // Lamps and windows: on from dusk, and in a storm dark enough to need them, while there's power.
+    lamps: clamp(Math.max(1 - now.day * 1.6, (now.dark - 0.6) * 0.8)) * (now.power ?? 1),
     /** A color as it looks out there; `far` is how much of the air is in the way. */
     tint(rgb, far = 0, alpha = 1) {
       const haze = clamp(far + now.fog * lerp(0.35, 1, clamp(far * 2.5)))
@@ -57,32 +69,73 @@ export function lightOn(now, { w, h, horizon, time, sway }) {
     },
     /** The hill's height on the screen, in px from the top, at `px` across. */
     hill: (px) => h * (1 - hillAt((px - w / 2) / h, horizon)),
-    /** The top of the snow on it, the same way. */
-    snowTop: (px) => h * (1 - hillAt((px - w / 2) / h, horizon) - pileAt((px - w / 2) / h, now.pile)),
   }
 }
 
+const PARTS = 4 // of a picture for later, drawn in one frame
+const FADE_S = 0.5
+
 /**
  * A picture that only changes with the light, kept between frames. `top` and `bottom` are
- * the band of the view it fills, from the top; `paint(ctx, env)` draws it in view px.
+ * the band of the view it fills, from the top; `paint(ctx, env)` draws it in view px, and as a
+ * generator it can stop between any two parts. `always`: it looks the same in any light.
+ *
+ * New light doesn't redraw it on the way there, which would be every frame. It's drawn once as
+ * it will be (`env.to`), a little each frame, and then faded in over the old one.
  */
-export function keptLayer(top, bottom, paint) {
-  const canvas = document.createElement('canvas')
-  const ctx = canvas.getContext('2d')
-  let drawn = ''
+export function keptLayer(top, bottom, paint, always = false) {
+  const makeSheet = () => {
+    const canvas = document.createElement('canvas')
+    return { canvas, ctx: canvas.getContext('2d'), key: '' }
+  }
+  let shown = makeSheet()
+  let next = null
+  let job = null   // what's left to draw of `next`
+  let fade = 0
+  let size = ''
+  const keyOf = (env) => (always ? 'always' : [env.day, env.dark, env.cloud, env.fog, env.ground, env.roof, env.power ?? 1].map((v) => Math.round(v * 50)).join())
+  const begin = (sheet, env, dpr) => {
+    const { canvas, ctx } = sheet
+    const [w, h] = [Math.round(env.w * dpr), Math.round((bottom - top) * env.h * dpr)]
+    // Setting the size clears it, and lets go of anything left from a drawing cut short.
+    canvas.width = w
+    canvas.height = h
+    ctx.setTransform(dpr, 0, 0, dpr, 0, -top * env.h * dpr)
+    sheet.key = keyOf(env)
+    return paint(ctx, env)
+  }
   return (onto, env) => {
     const { w, h } = env
+    const to = env.to ?? env
     const dpr = onto.getTransform().a
-    const step = (v) => Math.round(v * 50)
-    const key = [w, h, dpr, step(env.day), step(env.dark), step(env.cloud), step(env.fog), step(env.ground), step(env.roof)].join()
-    if (key !== drawn) {
-      drawn = key
-      canvas.width = Math.round(w * dpr)
-      canvas.height = Math.round((bottom - top) * h * dpr)
-      ctx.setTransform(dpr, 0, 0, dpr, 0, -top * h * dpr)
-      paint(ctx, env)
+    const fits = [w, h, dpr].join()
+    const put = ({ canvas }) => onto.drawImage(canvas, 0, top * h, w, canvas.height / dpr)
+    if (size !== fits || (!env.dt && shown.key !== keyOf(to))) {
+      size = fits
+      job = null
+      fade = 0
+      const all = begin(shown, to, dpr)
+      if (all) while (!all.next().done);
+    } else if (job) {
+      for (let k = 0; k < PARTS && job; k++) if (job.next().done) job = null
+      // The browser puts off the work until a picture is used, which would be all of it at once.
+      // Using a corner of it, out of view, has this frame's share done now.
+      onto.drawImage(next.canvas, 0, 0, 1, 1, -9, -9, 1, 1)
+      if (!job) fade = 0.001
+    } else if (fade) {
+      fade += env.dt / FADE_S
+      if (fade >= 1) { [shown, next] = [next, shown]; fade = 0 }
+    } else if (shown.key !== keyOf(to)) {
+      next ??= makeSheet()
+      job = begin(next, to, dpr) ?? null
+      if (!job) fade = 0.001
     }
-    onto.drawImage(canvas, 0, top * h, w, canvas.height / dpr)
+    put(shown)
+    if (!fade) return
+    const alpha = onto.globalAlpha
+    onto.globalAlpha = alpha * fade
+    put(next)
+    onto.globalAlpha = alpha
   }
 }
 

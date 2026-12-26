@@ -1,5 +1,5 @@
 // The sky, the clouds and the ground, for one fragment of the view. Heights are measured in
-// view heights from the bottom; hill(), pileAt() and shore() are matched in scenery/shared.js, which
+// view heights from the bottom; hill() and shore() are matched in scenery/shared.js, which
 // stands things on them. Each kind of place gets only its own ground.
 //
 // Three passes: the lie of the ground (its slow, broad patterns, in a small picture of their
@@ -235,7 +235,8 @@ void main() {
   float x = p.x - .5 * uAspect;
   air();
   lie = texture2D(uLie, vec2(x / uAspect + .5, sqrt(max(0., crestAt(x) - p.y)) / ${DEEPEST}));
-  vec3 col = near(texture2D(uSky, gl_FragCoord.xy / uRes).rgb, p, x);
+  vec3 col = near(behind(texture2D(uSky, gl_FragCoord.xy / uRes).rgb, p, x), p, x);
+  col = stand(col, p, x);
   col += (hash(gl_FragCoord.xy + fract(uTime)) - .5) / 255.;
   gl_FragColor = vec4(col, 1.);
 }`
@@ -319,8 +320,9 @@ vec3 meadow(float x, float d, out float cover) {
 // Green hills, one behind the other.
 const HILL = `
 float hill(float x) { return uHorizon + .034 * sin(x * 1.5 + .5) + .010 * sin(x * 4.1 + 1.); }
-float pileAt(float x) { return uPile * (.030 + .0065 * sin(x * 7. + 1.) + .0030 * sin(x * 17. + 2.)); }
-float crestAt(float x) { return hill(x) + pileAt(x); }
+// Snow lies in drifts on it but never raises it: a storm goes by in seconds here, and the hill would
+// be seen to grow.
+float crestAt(float x) { return hill(x); }
 // Drifts: long backs with a sharp lip, as wind leaves them. A calm fall only rolls a little.
 float drift(vec2 q) {
   float n = 1. - abs(noise(q + .4 * noise(q * 1.7 + 5.)) * 2. - 1.);
@@ -364,7 +366,7 @@ vec3 near(vec3 col, vec2 p, float x) {
 }
 `
 const FAR_HILL = `
-float farHill(float x) { return uHorizon + .030 + .010 * uPile + .016 * sin(x * 2.3 + 2.4) + .008 * sin(x * 6.7); }
+float farHill(float x) { return uHorizon + .030 + .016 * sin(x * 2.3 + 2.4) + .008 * sin(x * 6.7); }
 vec3 beyond(vec3 col, vec2 p, float x) {
   float inFar = smoothstep(px, -px, p.y - farHill(x));
   if (inFar <= 0.) return col;
@@ -373,69 +375,33 @@ vec3 beyond(vec3 col, vec2 p, float x) {
 }
 `
 
-// Mountains: a far range with snow on it and a wooded one in front.
-const RANGES = `
-float crest(float x, float seed) {
-  float s = 0., a = .5, f = 1.;
-  for (int i = 0; i < 5; i++) {
-    float n = 1. - abs(noise(vec2(x * f + seed, seed * 1.73 + float(i) * 7.1)) * 2. - 1.);
-    s += a * n * n;
-    f *= 2.07;
-    a *= .46;
-  }
-  return s;
-}
-float peak(float x, float at, float tall, float steep) {
-  float d = abs(x - at);
-  return tall - steep * d / (1. + 1.4 * d);
-}
-float peaks(float x) {
-  float h = max(max(peak(x, -.035, .232, .95), peak(x, .150, .186, 1.05)), max(peak(x, -.195, .150, .80), peak(x, -.40, .172, .72)));
-  h = max(h, max(max(peak(x, -.63, .150, .62), peak(x, .345, .222, .90)), max(peak(x, .56, .180, .80), peak(x, .80, .205, .70))));
-  return uHorizon + h - .036 + .092 * crest(x * 4.6 + 2.35, 4.2);
-}
-float woods(float x) { return uHorizon + .002 + .085 * crest(x * 2.3 + 8.4, 9.1); }
-vec3 beyond(vec3 col, vec2 p, float x) {
-  float top = peaks(x);
-  float in_ = smoothstep(px, -px, p.y - top);
-  if (in_ > 0.) {
-    float down = top - p.y;
-    // Which way the rock faces, from how the crest above it leans: broad planes lower down.
-    float wide = .006 + down * .42;
-    float wander = (noise(vec2(x * 13., p.y * 17.)) - .5) * .05;
-    float lean = (peaks(x + wander - wide) - peaks(x + wander + wide)) / wide;
-    float rough = heap(vec2(x * 11. + down * 5., p.y * 15.)) - heap(vec2(x * 11. + down * 5. + .22, p.y * 15. + .16));
-    float light = clamp(.50 + lean * .55 + rough * 1.15, 0., 1.);
-    float up = p.y - uHorizon;
-    vec3 rock = mix(vec3(.17, .22, .31), vec3(.58, .57, .56), light) * glow;
-    vec3 slope = mix(vec3(.10, .20, .19), vec3(.30, .44, .30), light) * glow;
-    rock = mix(slope, rock, smoothstep(.045, .115, up + (rough + lean * .1) * .10));
-    vec3 snow = mix(vec3(.48, .60, .80), vec3(.99, .99, 1.), light) * snowGlow;
-    float lies = mix(.112, -.02, uGround);
-    float cover = smoothstep(lies - .012, lies + .030, up + rough * .11 + (noise(vec2(x * 42., p.y * 26.)) - .5) * .05);
-    vec3 g = mix(rock, snow, cover * (1. - .55 * smoothstep(.72, 1., abs(lean)) * (1. - uGround)));
-    g = mix(g, g * vec3(.62, .84, 1.20), (1. - uDay) * .8);
-    g += uFlash * .25 * vec3(.6, .7, .9);
-    // The air between, thickest at the foot, and cloud down over the tops in bad weather.
-    g = mix(g, low, clamp(mix(.16, .97, uFog) + .34 * exp(-max(0., up) * 15.), 0., 1.));
-    float lid = over * smoothstep(.10, .25, up + (fbm(vec2(x * 3. + uDrift, p.y * 6.)) - .5) * .26) * mix(.35, .90, storm);
-    col = mix(col, g, in_ * (1. - lid));
-  }
-  float edge = woods(x);
-  // Tree tops along the ridge.
-  float trees = .0075 * abs(fract(x * 62. + noise(vec2(x * 40., 1.)) * 1.4) * 2. - 1.) * (.5 + noise(vec2(x * 90., 5.)));
-  float inWoods = smoothstep(px, -px, p.y - edge - trees);
-  if (inWoods > 0.) {
-    float d = edge - p.y;
-    float n = noise(vec2(x * 120., p.y * 95.)) * .6 + noise(vec2(x * 34., p.y * 30.)) * .4;
-    vec3 g = mix(vec3(.07, .19, .16), vec3(.21, .40, .23), n) * glow;
-    g = mix(g, vec3(.80, .87, .95) * snowGlow, clamp(uGround * 1.2, 0., 1.) * smoothstep(.36, .62, n) * .85);
-    g = mix(g, g * vec3(.62, .84, 1.20), (1. - uDay) * .8);
-    g += uFlash * .18 * vec3(.6, .7, .9);
-    g = mix(g, low, clamp(mix(.14, .93, uFog) + .18 * smoothstep(.0, .07, d), 0., 1.));
-    col = mix(col, g, inWoods);
-  }
-  return col;
+// Mountains: the Tetons, from a picture of how their ground lies (scripts/storm-range.py, which
+// SPAN and RISE have to match). Red is the light it takes, green its height, blue how level it is.
+const RANGE = `
+uniform sampler2D uRange;
+const float SPAN = 2.2, RISE = .2;
+vec3 peaks(vec3 col, vec2 p, float x) {
+  float up = p.y - uHorizon + .012;
+  if (up < 0. || up > RISE) return col;
+  // On a view wider than the picture it turns round at the ends and comes back.
+  vec4 land = texture2D(uRange, vec2(1. - abs(mod(x / SPAN + .5, 2.) - 1.), up / RISE));
+  if (land.a < .004) return col;
+  // Under cloud no side has the sun, and the shapes are softer.
+  float light = mix(.56, land.r, mix(1., .62, over));
+  float high = land.g + (noise(vec2(x * 90., p.y * 120.)) - .5) * .04;
+  vec3 rock = mix(vec3(.17, .20, .24), vec3(.66, .63, .60), light);
+  vec3 woods = mix(vec3(.10, .17, .16), vec3(.38, .45, .32), light);
+  vec3 g = mix(woods, rock, smoothstep(.36, .56, high - (land.b - .75) * .25)) * glow;
+  // Snow keeps to the tops and the gentler ground, then to all but the cliffs.
+  float lies = mix(smoothstep(.50, .70, high + (land.b - .70) * .55), smoothstep(.30, .56, land.b + high * .12), uGround);
+  g = mix(g, mix(vec3(.44, .55, .72), vec3(.98, .985, .995), min(1., light * 1.12)) * snowGlow, lies);
+  g = mix(g, g * vec3(.62, .84, 1.20), (1. - uDay) * .8);
+  g += uFlash * .25 * vec3(.6, .7, .9);
+  // The air between, thickest at the foot. At night it's thin, or it would grey them out.
+  float haze = .20 + .10 * over + .36 * exp(-land.g * 6.5);
+  g = mix(g, low, clamp(haze * mix(.55, 1., uDay) + uFog * mix(.45, .80, max(uDay, uFog)), 0., 1.));
+  // Cloud comes down over the tops in bad weather.
+  return mix(col, g, land.a * (1. - .55 * over * storm * smoothstep(.62, 1., land.g)));
 }
 `
 
@@ -446,6 +412,11 @@ float shore(float x) {
   float t = x - uSpot;
   return uHorizon - .018 - .15 * (1. - exp(-2.6 * max(0., .06 - t))) + .005 * sin(x * 5.)
     + (1. - uWarm) * .040 * smoothstep(-.13, .02, t);
+}
+// Where waves run up the shore: the open beach, and not a headland, whose edge has to lie still.
+float washed(float x) {
+  float t = x - uSpot;
+  return mix(1. - smoothstep(-.25, -.15, t), 1. - smoothstep(-.05, .10, t), uWarm);
 }
 `
 const SEA = `
@@ -481,7 +452,7 @@ vec3 beyond(vec3 col, vec2 p, float x) {
   float bend = noise(vec2(x * 5.5, 2.)) * 3.2 + noise(vec2(x * 19., uTime * .25)) * 1.1;
   float roll = .5 + .5 * sin(s * mix(150., 96., uGust) + bend + uTime * (.75 + .55 * uGust));
   float surf = pow(roll, mix(9., 3.6, uGust)) * exp(-s * mix(30., 13., uGust)) * smoothstep(.22, .55, noise(vec2(x * 30., s * 90. + uTime * .6)) + .22);
-  sea = mix(sea, foam, clamp(surf * (.75 + .5 * uGust), 0., .95));
+  sea = mix(sea, foam, clamp(surf * (.75 + .5 * uGust), 0., .95) * mix(washed(x), 1., uWarm));
   sea += uFlash * .25 * vec3(.6, .7, .9);
   sea = mix(sea, low, mix(.05, .90, uFog) * exp(-down * mix(24., 3., uFog)));
   return mix(col, sea, in_);
@@ -489,23 +460,47 @@ vec3 beyond(vec3 col, vec2 p, float x) {
 `
 const BEACH = `
 float crestAt(float x) { return shore(x); }
-vec3 near(vec3 col, vec2 p, float x) {
-  // The last of each wave, sliding up the sand and back.
+// Dry sand is all small heaps and dents, from feet and wind.
+float heaps(vec2 at) {
+  float big = noise(at * 13.), small = noise(at * 31. + 7.);
+  return big * .40 + (1. - abs(small * 2. - 1.)) * .20 + noise(at * 70.) * .13;
+}
+// How high the water stands now: the last of each wave, sliding up the sand and back.
+float waterline(float x) {
   float wash = .0045 * (1. + 1.6 * uGust) * sin(uTime * (.75 + .55 * uGust) + noise(vec2(x * 5.5, 2.)) * 3.2);
+  return shore(x) + (wash + .004 * (noise(vec2(x * 26., uTime * .2)) - .5)) * washed(x);
+}
+vec3 near(vec3 col, vec2 p, float x) {
   float line = shore(x);
-  float edge = line + (wash + .004 * (noise(vec2(x * 26., uTime * .2)) - .5)) * smoothstep(.10, -.05, x - uSpot);
+  float edge = waterline(x);
   float in_ = smoothstep(px, -px, p.y - edge);
   if (in_ <= 0.) return col;
-  float down = max(0., edge - p.y);
-  float grain = noise(gl_FragCoord.xy * .9) * .5 + noise(vec2(x * 160., down * 420.)) * .5;
-  float dunes = fbm(vec2(x * 4.2, down * 13.));
-  vec3 dry = mix(vec3(.64, .60, .52), vec3(.95, .84, .62), uWarm);
-  vec3 sand = dry * (.80 + .30 * dunes + .12 * (grain - .5)) * mix(1.04, .86, smoothstep(.0, .3, down));
-  // Ripples the wind leaves, running across it.
-  sand *= 1. - .06 * smoothstep(.45, .75, noise(vec2(x * 9. + dunes * 3., down * 120.))) * smoothstep(.02, .06, down);
+  // The sand lies still: it's measured from the shoreline, and only the foam from the wave.
+  float lies = line - p.y;
+  float down = max(0., lies);
+  // Where this is on the ground, so that what lies there gets smaller as it goes away from us.
+  float under = max(.02, uHorizon + .045 - p.y);
+  vec2 at = vec2(x, 1.) * (.2 / under);
+  float close = smoothstep(.05, .26, under);
+  // Grains: a few dark or pale ones among the rest.
+  float speck = hash(floor(gl_FragCoord.xy));
+  float grain = speck * .5 + noise(gl_FragCoord.xy * .45) * .5;
+  float dunes = fbm(at * 3.2);
+  // The light comes in low from the right and catches one side of every heap.
+  float damp = exp(-down * 26.);
+  float relief = (heaps(at) - heaps(at + vec2(.016, -.007))) * mix(.35, 1., close) * (1. - damp);
+  vec3 dry = mix(vec3(.76, .67, .52), vec3(.95, .82, .60), uWarm);
+  vec3 sand = dry * (.84 + .20 * dunes);
+  sand *= 1. + clamp(relief * 1.5, -.20, .18) * mix(1., .75, over);
+  sand *= 1. + (grain - .5) * mix(.10, .24, close);
+  sand *= 1. - .22 * step(.985, speck) * close;
+  // The tide's last line: weed and bits of shell.
+  float tide = (noise(vec2(x * 7., 4.)) - .5) * .035 + .052;
+  float litter = smoothstep(.007, .0, abs(down - tide)) * smoothstep(.56, .74, noise(at * vec2(60., 46.)));
   float beach = smoothstep(.12, -.02, x - uSpot);
   float wet = exp(-max(0., line - p.y - .004) * mix(70., 34., uGust)) * beach;
   sand = mix(sand, dry * .46 + low * .16, wet * .85);
+  sand = mix(sand, vec3(.27, .22, .15), litter * beach * .55);
   // A cold headland is grass, down to the rocks.
   float turf = (1. - uWarm) * smoothstep(-.13, -.03, x - uSpot + (dunes - .5) * .12) * smoothstep(.16, .03, down - (dunes - .5) * .1);
   if (turf > .01) {
@@ -513,11 +508,11 @@ vec3 near(vec3 col, vec2 p, float x) {
     sand = mix(sand, meadow(x, down, tips) * vec3(1.06, .98, 1.10), turf);
   }
   vec3 g = sand * glow;
-  vec3 snowy = vec3(.90, .94, 1.) * (.92 + .12 * dunes) * snowGlow;
+  vec3 snowy = vec3(.90, .94, 1.) * (.92 + .12 * dunes + relief * .25) * snowGlow;
   g = mix(g, snowy, smoothstep(.10, .45, uGround * 1.3 - (dunes * .6 + grain * .2)) * (1. - wet));
   g = mix(g, g * vec3(.62, .84, 1.20), (1. - uDay) * .9);
   // Foam at the very edge.
-  float froth = smoothstep(.009, .0, down) * beach * (.55 + .45 * noise(vec2(x * 90., uTime * .5)));
+  float froth = smoothstep(.009, .0, edge - p.y) * beach * mix(washed(x), 1., uWarm) * (.55 + .45 * noise(vec2(x * 90., uTime * .5)));
   g = mix(g, mix(vec3(.42, .52, .64), vec3(.98), uDay) * mix(1., .80, storm), froth * .85);
   g += uFlash * .20 * vec3(.6, .7, .9);
   g = mix(g, low, mix(.03, .80, uFog) * exp(-down * mix(12., 2.4, uFog)));
@@ -525,12 +520,53 @@ vec3 near(vec3 col, vec2 p, float x) {
 }
 `
 
+// What the pier's legs do to the ground at their feet: ripples, foam and a reflection where there's
+// water at this moment, and a shadow where it's sand. The legs themselves are drawn over this
+// (scenery/coast.js), where legsOf() says what each one's three numbers are. `uPier` is how far
+// right and how far down any of it reaches.
+const LEGS = 45
+const PILES = `
+uniform vec3 uLegs[${LEGS}];
+uniform vec2 uPier;
+vec3 stand(vec3 col, vec2 p, float x) {
+  if (p.y > uHorizon || x > uPier.x || p.y < uPier.y) return col;
+  float mirror = 0., foam = 0., shade = 0.;
+  for (int i = 0; i < ${LEGS}; i++) {
+    vec3 leg = uLegs[i];
+    // Measured in half widths, from the middle of the foot.
+    vec2 q = vec2(x - leg.x, leg.y - p.y) / abs(leg.z);
+    if (abs(q.x) > 5. || q.y < -2. || q.y > 12.) continue;
+    float seed = leg.x * 61.;
+    float ring = length(vec2(q.x, q.y / .34));
+    // The waves pull the reflection from side to side, more the further down it reaches.
+    float pull = (sin(q.y * 2.6 - uTime * 2.1 + seed) * .6 + sin(q.y * 5.3 + uTime * 3.3) * .4) * min(q.y * .16, .7) * (1. + uGust);
+    mirror = max(mirror, smoothstep(1.15, .65, abs(q.x + pull)) * step(0., q.y) * exp(-q.y * .24));
+    float wide = 1.42 + .20 * sin(uTime * 1.7 + seed);
+    float torn = .55 + .45 * sin(q.x * 3.1 + uTime * 1.3 + seed) * sin(q.x * 1.7 - uTime * .9);
+    foam = max(foam, smoothstep(.55, .0, abs(ring - wide)) * torn + smoothstep(1.35, .95, ring) * .55);
+    // Away from the light, and close round the foot.
+    float dim = smoothstep(1., .1, length(vec2((q.x + 1.9) / 2.9, q.y / .42)));
+    shade = max(shade, step(0., leg.z) * max(dim * .42, smoothstep(1.7, .9, ring) * .40));
+  }
+  if (mirror + foam + shade < .004) return col;
+  float above = p.y - waterline(x);
+  float water = smoothstep(-px, px, above);
+  // A shadow shows on dry sand. Close to the water it's lost in the wet and the foam.
+  float dry = smoothstep(.004, .024, -above);
+  float clearAir = 1. - .75 * uFog;
+  col = mix(col, col * vec3(.40, .38, .38), mirror * .72 * water * clearAir);
+  col = mix(col, mix(vec3(.42, .52, .64), vec3(.97, .99, 1.), uDay) * mix(1., .80, storm), clamp(foam, 0., 1.) * .62 * water * clearAir);
+  return col * (1. - shade * dry * clearAir);
+}
+`
+
 /** The shaders for a kind of place (utils/stormPlace.js), in the order they're drawn. */
 export function shadersFor({ kind, peaks }) {
   const coast = kind === 'coast'
+  const behind = !coast && peaks ? `${RANGE}\n#define behind peaks\n` : '\n#define behind(col, p, x) col\n'
   return {
     lie: COMMON + LIE,
-    sky: COMMON + (coast ? SHORE + SEA : peaks ? RANGES : FAR_HILL) + FUNNEL + SKY,
-    ground: COMMON + (coast ? SHORE + GRASS + BEACH : GRASS + HILL) + GROUND,
+    sky: COMMON + (coast ? SHORE + SEA : FAR_HILL) + FUNNEL + SKY,
+    ground: COMMON + (coast ? SHORE + GRASS + BEACH + PILES : `${GRASS}${HILL}\n#define stand(col, p, x) col\n`) + behind + GROUND,
   }
 }

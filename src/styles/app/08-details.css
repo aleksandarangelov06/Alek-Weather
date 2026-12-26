@@ -352,7 +352,7 @@ html[data-page-shrinks] .app:has(> .search-overlay--main.closing) > :not(.search
 }
 
 .app:has(> .detail-page--open) > :not(.detail-page) {
-  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
+  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards, detailPageHide 0s 0.16s forwards;
 }
 .app:has(> .detail-page.closing) > :not(.detail-page) {
   animation: detailPageUnderOut 0.2s cubic-bezier(0, 0, 0.2, 1) backwards;
@@ -362,7 +362,9 @@ html[data-page-shrinks] .app:has(> .search-overlay--main.closing) > :not(.search
 html[data-pb-page] .app:has(> .detail-page) > :not(.detail-page) {
   animation: none;
 }
-@keyframes detailPageUnder    { to   { opacity: 0; visibility: hidden; } }
+/* Two, so the fade can run on the GPU: with visibility in it, the forecast is redrawn every frame. */
+@keyframes detailPageUnder    { to   { opacity: 0; } }
+@keyframes detailPageHide     { to   { visibility: hidden; } }
 @keyframes detailPageUnderOut { from { opacity: 0; } }
 
 /* The page scrolls on its own; the forecast behind it shouldn't. */

@@ -2,8 +2,10 @@
 // easing from one to the next. The sky and ground are a shader; what stands on the ground
 // (scenery/), rain, snow and lightning go on a second canvas in front.
 import { LOW_END } from '../../utils/device'
+import { makeStreakSprite } from '../../utils/rainStreak'
+import rangeUrl from './range.webp'
 import { makeScenery } from './scenery'
-import { lerp, lightOn } from './scenery/shared'
+import { FLICKER_S, lerp, lightOn, powerAt, powerOut } from './scenery/shared'
 import { shadersFor, VERTEX } from './skyShader'
 
 const SKY_FPS = LOW_END ? 15 : 30
@@ -18,7 +20,15 @@ let level = LOW_END ? 2 : 0
 const LATE_MS = 24    // a frame that took longer than this was late
 const SETTLE_S = 2    // the page is still loading at first, which says nothing about the sky
 const EASE_S = 0.7
-const MAX_DROPS = LOW_END ? 110 : 240
+// Rain at three depths, as on the home screen (WeatherCanvas.jsx): a fine haze far off, clear
+// streaks, and a few close by, wide, fast and out of focus. `count` is a downpour's. Speeds are view
+// heights a second, lengths view heights.
+const RAIN = [
+  { count: LOW_END ? 90 : 190, alpha: 0.34, speed: [0.95, 1.35], len: [0.020, 0.040], width: 1.8 },
+  { count: LOW_END ? 36 : 76, alpha: 0.52, speed: [1.6, 2.2], len: [0.050, 0.086], width: 3.8 },
+  { count: LOW_END ? 7 : 14, alpha: 0.24, speed: [2.7, 3.5], len: [0.12, 0.20], width: 9 },
+]
+const RAIN_TONES = { day: [226, 236, 246], night: [186, 204, 232] }
 const MAX_DEBRIS = LOW_END ? 18 : 34
 const MAX_FLAKES = LOW_END ? 120 : 260
 const UNIFORMS = ['uRes', 'uHorizon', 'uTime', 'uDrift', 'uDay', 'uCloud', 'uDark', 'uLoom', 'uFog', 'uGround', 'uPile', 'uBlown', 'uSlush', 'uFunnel', 'uTouch', 'uFlash', 'uFlashX', 'uSway', 'uGust', 'uSpot', 'uWarm', 'uAspect', 'uCut']
@@ -62,9 +72,21 @@ function makeTexture(gl) {
   }
 }
 
+// The mountains' picture, asked for once. `null` while it's on its way; without it there are none.
+let range = null
+let asked = null
+function askForRange() {
+  asked ??= new Promise((done) => {
+    const img = new Image()
+    img.onload = () => { range = img; done() }
+    img.onerror = () => { range = new ImageData(1, 1); done() }
+    img.src = rangeUrl
+  })
+}
+
 // The lie of the ground and the sky are drawn small into textures, then the ground over them
 // at full size. `ready()` is null if it can't be drawn at all.
-function makeSky(canvas, shaders) {
+function makeSky(canvas, shaders, peaks, legs) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' })
   if (!gl) return null
   const later = gl.getExtension('KHR_parallel_shader_compile')
@@ -77,9 +99,11 @@ function makeSky(canvas, shaders) {
   const lie = makeTexture(gl)
   const sky = makeTexture(gl)
   let passes = null
+  if (peaks) askForRange()
 
   const ready = () => {
     if (passes) return true
+    if (peaks && !range) return false
     if (later && !programs.every((p) => gl.getProgramParameter(p, later.COMPLETION_STATUS_KHR))) return false
     if (!programs.every((p) => gl.getProgramParameter(p, gl.LINK_STATUS))) {
       if (import.meta.env.DEV && !gl.isContextLost()) console.error(programs.flatMap((p) => gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s))).join('\n'))
@@ -89,6 +113,14 @@ function makeSky(canvas, shaders) {
     gl.useProgram(programs[2])
     gl.uniform1i(gl.getUniformLocation(programs[2], 'uSky'), 0)
     gl.uniform1i(gl.getUniformLocation(programs[2], 'uLie'), 1)
+    if (peaks) {
+      gl.uniform1i(gl.getUniformLocation(programs[2], 'uRange'), 2)
+      gl.activeTexture(gl.TEXTURE2)
+      makeTexture(gl)
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, range)
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+    }
     return true
   }
   const pass = ({ program, at }, target, [w, h], values) => {
@@ -99,6 +131,16 @@ function makeSky(canvas, shaders) {
     for (const [name, v] of Object.entries(values)) gl.uniform1f(at[name], v)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
+  // Where the pier stands goes by the shape of the view.
+  let legsFor = 0
+  const placeLegs = (aspect) => {
+    if (!legs || legsFor === aspect) return
+    legsFor = aspect
+    const all = legs(aspect)
+    gl.useProgram(programs[2])
+    gl.uniform3fv(gl.getUniformLocation(programs[2], 'uLegs'), all.flat())
+    gl.uniform2f(gl.getUniformLocation(programs[2], 'uPier'), Math.max(...all.map(([x, , r]) => x + Math.abs(r) * 5)), Math.min(...all.map(([, y, r]) => y - Math.abs(r) * 12)))
+  }
   const bind = (unit, texture) => {
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -107,6 +149,7 @@ function makeSky(canvas, shaders) {
     gl,
     ready,
     draw(skySize, values) {
+      placeLegs(values.uAspect)
       gl.activeTexture(gl.TEXTURE0)
       lie.fit(LIE_PX)
       sky.fit(skySize)
@@ -149,8 +192,10 @@ function bolt(x, y0, y1) {
  */
 export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, coveredFrom, onSky, onShown }) {
   const shaders = shadersFor(place)
+  const peaks = !!place.peaks && place.kind !== 'coast'
   const scenery = makeScenery(place, wide)
-  let sky = makeSky(skyCanvas, shaders)
+  const legs = scenery.legs && ((aspect) => scenery.legs(horizon, aspect))
+  let sky = makeSky(skyCanvas, shaders, peaks, legs)
   const ctx = front.getContext('2d')
   let now = null
   let goal = null
@@ -163,6 +208,7 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
   let time = rand(0, 40)
   let drift = rand(0, 60)
   let sway = 0
+  let turned = FLICKER_S // seconds since the power went or came back
   let strike = null // { x, age, paths }
   let nextStrike = 2.5
   let lost = false
@@ -171,7 +217,10 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
   let late = 0         // the share of frames lately that were late
   let settle = SETTLE_S
   let waiting = 0
-  const drops = Array.from({ length: MAX_DROPS }, () => ({ x: Math.random(), y: Math.random(), z: rand(0.35, 1) }))
+  const drops = RAIN.map((layer) => Array.from({ length: layer.count }, () => ({
+    x: Math.random(), y: rand(0, 1.1), speed: rand(...layer.speed), len: rand(...layer.len), width: layer.width * rand(0.75, 1.3), alpha: layer.alpha * rand(0.55, 1.1),
+  })))
+  const streaksOf = { day: makeStreakSprite(RAIN_TONES.day), night: makeStreakSprite(RAIN_TONES.night) }
   const flakes = Array.from({ length: MAX_FLAKES }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() ** 1.6, sway: rand(0, 6.28) }))
 
   // What a gale carries past: leaves and scraps, and streaks of blown rain or dust.
@@ -187,7 +236,7 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
     onSky?.(false)
   }
   const onRestored = () => {
-    sky = makeSky(skyCanvas, shaders)
+    sky = makeSky(skyCanvas, shaders, peaks, legs)
     lost = false
     skyCanvas.style.visibility = ''
     onSky?.(!!sky)
@@ -271,27 +320,27 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
   }
 
   const drawRain = (dt) => {
-    const count = Math.round(MAX_DROPS * now.rain)
-    if (!count) return
-    const lean = Math.min(1.15, now.gust / 85)
-    ctx.lineCap = 'round'
-    ctx.strokeStyle = `rgba(${now.day > 0.5 ? '235,246,255' : '176,200,228'},${0.2 + 0.22 * now.rain})`
-    for (const near of [false, true]) {
-      ctx.lineWidth = near ? 1.5 : 0.9
-      ctx.beginPath()
-      for (let k = 0; k < count; k++) {
-        const d = drops[k]
-        d.y += (dt * (0.9 + d.z * 1.5))
-        d.x += (dt * (0.9 + d.z * 1.5) * lean * h) / w / 2
-        if (d.y > 1.05) { d.y = -0.08; d.x = rand(-0.3, 1) }
+    if (now.rain < 0.01) return
+    // Straight down, until there's wind enough to drive it.
+    const lean = Math.min(0.9, Math.max(0, now.gust - 20) / 70)
+    const streak = now.day > 0.5 ? streaksOf.day : streaksOf.night
+    ctx.save()
+    ctx.transform(1, 0, lean, 1, 0, 0)
+    for (const layer of drops) {
+      const falling = layer.length * now.rain
+      layer.forEach((d, k) => {
+        if (k >= falling) return
+        d.y += dt * d.speed
+        d.x += (dt * d.speed * lean * h) / w
+        if (d.y - d.len > 1) { d.y = rand(-0.1, 0); d.x = Math.random() }
         if (d.x > 1.05) d.x -= 1.1
-        if ((d.z > 0.72) !== near) continue
-        const len = h * 0.032 * (0.5 + d.z)
-        ctx.moveTo(d.x * w, d.y * h)
-        ctx.lineTo(d.x * w - len * lean, d.y * h - len)
-      }
-      ctx.stroke()
+        // The last ones come and go softly as it picks up or eases.
+        ctx.globalAlpha = Math.min(1, d.alpha * Math.min(1, (falling - k) / 6))
+        const [y, len] = [d.y * h, d.len * h]
+        ctx.drawImage(streak, d.x * w - lean * y - d.width / 2, y - len, d.width, len)
+      })
     }
+    ctx.restore()
   }
 
   const drawSnow = (dt) => {
@@ -374,24 +423,27 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
     }
   }
 
-  // Whatever stands on the hill stands in the snow, not on it: what's below the top of the
-  // snow is taken away, and the snow behind shows.
+  // Whatever stands on the hill stands in the snow, not on it: what's in front of the ridge is
+  // taken away as the snow comes, and the snow behind shows.
   const bury = (env) => {
-    if (now.pile < 0.01) return
-    ctx.fillStyle = '#000' // solid, or what's under it would show faintly
+    if (now.ground < 0.01) return
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, now.ground)
     ctx.globalCompositeOperation = 'destination-out'
+    ctx.fillStyle = '#000'
     ctx.beginPath()
     ctx.moveTo(0, h)
-    for (let x = 0; x < w + 6; x += 6) ctx.lineTo(x, env.snowTop(x))
+    for (let x = 0; x < w + 6; x += 6) ctx.lineTo(x, env.hill(x))
     ctx.lineTo(w + 6, h)
     ctx.fill()
-    ctx.globalCompositeOperation = 'source-over'
+    ctx.restore()
   }
 
   const paint = (dt) => {
     ctx.clearRect(0, 0, w, h)
     drawBolt()
-    const env = lightOn(now, { w, h, horizon, time, sway })
+    const view = { w, h, horizon, time, sway }
+    const env = { ...lightOn(now, view), dt, to: lightOn(goal, view) }
     scenery.draw(ctx, env)
     if (sky && place.kind !== 'coast') bury(env)
     drawWind(dt)
@@ -402,6 +454,8 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
   const step = (dt) => {
     const t = 1 - Math.exp(-dt / EASE_S)
     for (const key of Object.keys(goal)) now[key] = lerp(now[key], goal[key], t)
+    turned += dt
+    now.power = powerAt(!goal.power, turned)
     time += dt
     drift += dt * (0.006 + now.gust * 0.00045)
     sway += dt * (0.25 + now.gust * 0.035)
@@ -470,8 +524,10 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
 
   return {
     set(scene, jump = false) {
-      goal = { ...scene }
-      if (jump || !now) now = { ...scene }
+      const power = powerOut(scene) ? 0 : 1
+      if (goal && goal.power !== power) turned = 0
+      goal = { ...scene, power }
+      if (jump || !now) { now = { ...goal }; turned = FLICKER_S }
     },
     resize,
     moved() { look = 0 },

@@ -173,5 +173,8 @@ export function spanStatus({ from, to, open }, nowIso) {
   return { said, past }
 }
 
+/** `said` for a brief: under a warning there are two clocks, so it says which one this is. */
+export const saidFor = (b, said) => (b.phase === 'act' ? said.replace(/^Ends/, b.onset ? 'Storm ends' : 'Warning ends') : said)
+
 /** The phase it's in, or null before, after, or with only the one. */
 export const phaseAt = (span, nowIso) => span.phases.find((p) => p.name && p.from <= nowIso && nowIso < p.to) ?? null

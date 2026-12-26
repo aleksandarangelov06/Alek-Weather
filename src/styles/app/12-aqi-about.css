@@ -503,14 +503,15 @@ button.reorder-row-action:focus-visible {
   /* The cards trade places; the page doesn't scroll to follow one. */
   overflow-anchor: none;
 }
-.weather-right > .sortable-block { border-radius: 22px; transition: background 0.2s ease; }
-.weather-right[data-arranging] > .sortable-block:not(:empty) {
-  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
-}
+.weather-right > .sortable-block { border-radius: 22px; transition: background 0.2s ease, opacity 0.2s ease; }
+/* As with its menu up: the one card stands out and the rest step back. */
+.weather-right[data-arranging] > .sortable-block:not([data-held]) { opacity: 0.45; }
+.app-header { transition: opacity 0.18s ease; }
+:root:is([data-card-menu], [data-card-drag]) .app-header { opacity: 0; }
 /* Blurs what it passes over, so both stay readable. */
 .weather-right[data-arranging] > .sortable-block[data-held] {
   z-index: 10;
-  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 13%, transparent);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
@@ -532,10 +533,19 @@ button.reorder-row-action:focus-visible {
   --splash-menu-icon: var(--text-secondary);
   --splash-menu-rule: transparent;
   --splash-menu-press: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  padding: 6px;
   border-radius: 22px;
+  outline: none;
   -webkit-backdrop-filter: blur(32px) brightness(0.8);
   backdrop-filter: blur(32px) brightness(0.8);
   box-shadow: none;
+}
+/* Its corners follow the menu's, so a press fills it neatly. */
+:root[data-shell="mobile"][data-platform] .card-menu .splash-menu-item {
+  gap: 14px;
+  padding: 0 18px 0 14px;
+  border-radius: 16px;
+  font-size: 15px;
 }
 :root[data-shell="mobile"][data-platform]:has(.app.sky-active) .card-menu > .splash-menu.splash-menu {
   --splash-menu-bg: rgb(170 198 228 / 0.2);
@@ -546,8 +556,8 @@ button.reorder-row-action:focus-visible {
 .card-menu-light {
   position: absolute;
   border-radius: 22px;
-  background: rgb(255 255 255 / 0.1);
-  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.5);
+  background: rgb(255 255 255 / 0.13);
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.55);
   animation: splash-menu-fade 0.18s ease both;
 }
 

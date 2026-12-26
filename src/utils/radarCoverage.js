@@ -21,20 +21,6 @@ export function distanceKm(a, b) {
   return 12742 * Math.asin(Math.min(1, Math.sqrt(h)))
 }
 
-/**
- * The frame playback goes to after `idx`. Forecast frames are passed over where the forecast has
- * nothing to draw (`forecastHere` false), unless they're all there is.
- */
-export function nextFrame(frames, idx, forecastHere) {
-  const n = frames.length
-  if (!forecastHere) {
-    for (let d = 1; d <= n; d++) {
-      if (frames[(idx + d) % n].src !== 'hrrr') return (idx + d) % n
-    }
-  }
-  return (idx + 1) % n
-}
-
 /** The frame closest to a time (unix seconds): where the timeline stays when the radar changes. */
 export function frameAt(frames, time) {
   let best = 0

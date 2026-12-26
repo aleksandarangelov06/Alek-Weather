@@ -319,6 +319,28 @@
 .hourly-tl--sky .hourly-tl-run--snow       { --run-ground: #a3a8f6; --run-on: #0f1333; }
 .hourly-tl--sky .hourly-tl-run--snow-heavy { --run-ground: #7c83ec; --run-on: #090c26; }
 .hourly-tl--sky .hourly-tl-run--storm      { --run-ground: #8b5cf6; --run-on: #fff; }
+/* On dark, quieter fills with light words, so the bands don't outshine the readings. The
+   heaviest rain, snow and storms keep their full color, and so does sun: dimmed, gold turns brown. */
+:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--partly { --run-ground: #55657c; --run-on: #eef2ff; }
+:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--overcast { --run-ground: #465264; --run-on: #eef2ff; }
+:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--fog { --run-ground: #596168; --run-on: #eef2ff; }
+:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--maybe { --run-ground: #34506f; --run-on: #eef2ff; }
+:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--rain-light { --run-ground: #3b5c96; --run-on: #eef2ff; }
+:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--rain { --run-ground: #3567bd; --run-on: #eef2ff; }
+:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--ice { --run-ground: #1f7384; --run-on: #eef2ff; }
+:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--snow-light { --run-ground: #4d5285; --run-on: #eef2ff; }
+:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--snow { --run-ground: #5b61a8; --run-on: #eef2ff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--partly { --run-ground: #55657c; --run-on: #eef2ff; }
+  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--overcast { --run-ground: #465264; --run-on: #eef2ff; }
+  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--fog { --run-ground: #596168; --run-on: #eef2ff; }
+  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--maybe { --run-ground: #34506f; --run-on: #eef2ff; }
+  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--rain-light { --run-ground: #3b5c96; --run-on: #eef2ff; }
+  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--rain { --run-ground: #3567bd; --run-on: #eef2ff; }
+  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--ice { --run-ground: #1f7384; --run-on: #eef2ff; }
+  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--snow-light { --run-ground: #4d5285; --run-on: #eef2ff; }
+  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--snow { --run-ground: #5b61a8; --run-on: #eef2ff; }
+}
 .hourly-tl--sky .hourly-tl-run-label { color: var(--run-on); }
 /* Wraps between words, to two lines (three in a tall band): a band always has room for its longest word. */
 .hourly-tl-run-label {

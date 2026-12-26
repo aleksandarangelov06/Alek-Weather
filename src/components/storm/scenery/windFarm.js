@@ -44,7 +44,7 @@ function lamp(ctx, env, x, y, len, housing, tone) {
 function turbine(ctx, env, [across, hub, blade], angle, near) {
   const { w, h, day, dark, fog } = env
   const x = across * w
-  const y = lerp(env.hill(x), env.snowTop(x), 0.65) - hub * h // up with the snow, so the blades clear it
+  const y = env.hill(x) - hub * h
   const len = blade * h
   const lit = lerp(0.66, 1, day) * lerp(1, 0.8, dark)
   const haze = fog * lerp(0.75, 0.25, near)

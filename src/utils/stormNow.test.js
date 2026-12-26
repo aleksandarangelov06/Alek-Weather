@@ -30,8 +30,8 @@ describe('stormNow', () => {
   })
   it('keeps the snow within what is reported', () => {
     const at = (code, snow) => stormNow({ weather: place({ snow: { 17: snow } }), liveCode: code, start: 16, time: '' }).snow
-    expect(at(71, 2)).toBe(0.3)
-    expect(at(75, 0)).toBeGreaterThan(0.7)
+    expect(at(71, 2)).toBe(0.078)
+    expect(at(75, 0)).toBeGreaterThan(0.314)
     expect(at(75, 1.5)).toBe(1.5)
     expect(at(3, 1.5)).toBe(0)
   })

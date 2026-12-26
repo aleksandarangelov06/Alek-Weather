@@ -1,11 +1,12 @@
 import { Fragment, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, Pause, Play, Plus } from 'lucide-react'
 import { IS_PHONE } from '../../utils/device'
 import { UNIT_GROUPS, UNIT_GROUP_KEYS } from '../../utils/units'
 import { MAX_CARD_TRANSPARENCY } from '../../utils/appearance'
 import { systemSeed, SYSTEM_SEED } from '../../utils/materialTheme'
 import { APP_ICONS, canChooseAppIcon, currentAppIcon, setAppIcon } from '../../utils/appIcons'
 import { WeatherIcon } from '../WeatherIcon'
+import { useIconStop } from '../../hooks/useIconStop'
 import { ReorderList } from '../ReorderListLazy'
 import { tileMeta } from '../detailTileMeta'
 import { DEFAULT_TILE_ORDER, isDefaultTileOrder, moveTile } from '../../utils/detailTiles'
@@ -339,11 +340,12 @@ const ICON_PREVIEW_IDS = [
   ['snow', 'Snow'], ['storm', 'Thunderstorm'], ['moon', 'Clear night'],
 ]
 
-export function IconSetPreview() {
+export function IconSetPreview({ playing }) {
+  const { ref, cell } = useIconStop(playing)
   return (
-    <div className="icon-set-preview" aria-hidden="true">
+    <div className="icon-set-preview" aria-hidden="true" ref={ref}>
       {ICON_PREVIEW_IDS.map(([id, label]) => (
-        <span key={id} className="icon-set-preview-cell" title={label}>
+        <span key={id} {...cell} title={label}>
           <WeatherIcon id={id} />
         </span>
       ))}
@@ -355,21 +357,30 @@ const ALL_ICONS = [
   ['sun', 'Clear'], ['sunSmall', 'Mostly Clear'], ['moon', 'Clear Night'],
   ['sunCloud', 'Partly Cloudy'], ['cloud', 'Overcast'], ['fog', 'Fog'],
   ['sunRain', 'Showers'], ['rainLight', 'Light Rain'], ['rain', 'Rain'],
-  ['rainSteady', 'Steady Rain'], ['rainHeavy', 'Heavy Rain'], ['storm', 'Thunderstorm'], ['stormStrong', 'Heavy Thunderstorm'],
+  ['rainHeavy', 'Heavy Rain'], ['storm', 'Thunderstorm'], ['stormStrong', 'Heavy Thunderstorm'],
   ['snowLight', 'Light Snow'], ['snow', 'Snow'], ['snowHeavy', 'Heavy Snow'],
 ]
 
-// Every weather icon in the chosen style, large and by name.
-export function IconStyleView({ iconSet, onIconSetChange }) {
+// Every weather icon in the chosen style, large and by name. The button only plays or pauses
+// them here: Animated Icons is the setting.
+export function IconStyleView({ iconSet, onIconSetChange, iconMotion }) {
+  const [canMove] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [playing, setPlaying] = useState(iconMotion && canMove)
+  const { ref, cell } = useIconStop(playing)
   return (
     <div className="card settings-card">
       <SettingRow label="Icon Style">
+        {canMove && (
+          <button type="button" className="icon-play-btn" onClick={() => { haptic('tap'); setPlaying(!playing) }} aria-label={playing ? 'Pause icons' : 'Play icons'}>
+            {playing ? <Pause size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" /> : <Play size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" />}
+          </button>
+        )}
         <SegmentedControl value={iconSet} onChange={onIconSetChange} options={ICON_SET_OPTIONS} />
       </SettingRow>
-      <div className="icon-gallery">
+      <div className="icon-gallery" ref={ref}>
         {ALL_ICONS.map(([id, label]) => (
           <div key={id} className="icon-gallery-item">
-            <span className="icon-set-preview-cell"><WeatherIcon id={id} /></span>
+            <span {...cell}><WeatherIcon id={id} /></span>
             <span>{label}</span>
           </div>
         ))}
@@ -395,7 +406,7 @@ function IconsSection({ iconSet, onIconSetChange, iconMotion, onIconMotionChange
             )}
           </div>
         </div>
-        <IconSetPreview />
+        <IconSetPreview playing={iconMotion} />
         <SettingRow label="Animated Icons">
           <Toggle id="toggle-icon-motion" checked={iconMotion} onChange={onIconMotionChange} />
         </SettingRow>

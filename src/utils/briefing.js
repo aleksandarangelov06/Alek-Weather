@@ -5,6 +5,7 @@ import { hourlyAsNow, nowcastEnd, RAIN_CODES, SNOW_CODES, THUNDER_CODES } from '
 
 const FREEZING_CODES = new Set([56, 57, 66, 67])
 const FOG_CODES = new Set([45, 48])
+const SLEET = 77
 const SHOWER_CODES = new Set([80, 81, 82])
 const DRIZZLE_CODES = new Set([51, 53, 55])
 
@@ -152,9 +153,9 @@ function wetKindOf(code) {
   return null
 }
 
-const KIND_RANK = { storm: 5, ice: 4, snow: 3, rain: 2, showers: 2, drizzle: 1 }
+const KIND_RANK = { storm: 5, ice: 4, sleet: 3.5, snow: 3, rain: 2, showers: 2, drizzle: 1 }
 
-/** An hour's precipitation: { kind, sure } when likely or possible, else null. */
+/** An hour's precipitation: { kind, sure } when likely or possible, else null. Sleet counts as snow here. */
 export function hourWet(hourly, i) {
   const code = hourly.weather_code?.[i]
   const pop = hourly.precipitation_probability?.[i]
@@ -168,9 +169,25 @@ export function hourWet(hourly, i) {
   return null
 }
 
+/** The same with sleet by its own name, for the Briefing's words. */
+function wetOf(hourly, i) {
+  const wet = hourWet(hourly, i)
+  return wet && hourly.weather_code?.[i] === SLEET ? { ...wet, kind: 'sleet' } : wet
+}
+
 const worstKind = (wets) => wets.reduce((a, w) => (!a || KIND_RANK[w.kind] > KIND_RANK[a] ? w.kind : a), null)
 
-const accessoryFor = (kind) => (kind === 'snow' || kind === 'ice' ? 'boots' : 'umbrella')
+// The worst of these names a spell only when it's at least half of it. In fewer hours it gets
+// its own time instead: one hour of thunder doesn't make ten hours of rain "Storms".
+const ASIDES = ['storm', 'ice', 'sleet']
+function mainKind(wets) {
+  const worst = worstKind(wets)
+  if (!ASIDES.includes(worst)) return worst
+  const others = wets.filter(w => w.kind !== worst)
+  return others.length && (wets.length - others.length) * 2 < wets.length ? mainKind(others) : worst
+}
+
+const accessoryFor = (kind) => (kind === 'snow' || kind === 'ice' || kind === 'sleet' ? 'boots' : 'umbrella')
 
 /**
  * Boots or an umbrella for heading out now, from what's falling this hour, else in the next
@@ -179,8 +196,8 @@ const accessoryFor = (kind) => (kind === 'snow' || kind === 'ice' ? 'boots' : 'u
  * @param soon the next few hours, from the one under way; `all` runs to the end of the day
  */
 function headingOut(hourly, soon, all) {
-  const wetAt = (list) => list.map(i => hourWet(hourly, i)).filter(Boolean)
-  const first = soon.length ? hourWet(hourly, soon[0]) : null
+  const wetAt = (list) => list.map(i => wetOf(hourly, i)).filter(Boolean)
+  const first = soon.length ? wetOf(hourly, soon[0]) : null
   if (first?.sure) return [first]
   const near = wetAt(soon)
   return near.length ? near : wetAt(all).filter(w => accessoryFor(w.kind) === 'umbrella')
@@ -207,6 +224,7 @@ function skyOf(hourly, idx) {
   }
   const avg = n ? sum / n : 1.5
   const isDay = day >= n / 2
+  if (n && idx.filter(i => FOG_CODES.has(hourly.weather_code?.[i])).length >= n / 2) return { id: 'fog', isDay, word: 'Foggy' }
   if (avg < 1.2) return { id: 'clear', isDay, word: isDay ? 'Sunny' : 'Clear' }
   if (avg < 2.3) return { id: 'partly', isDay, word: isDay ? 'Partly sunny' : 'Partly cloudy' }
   return { id: 'cloudy', isDay, word: 'Cloudy' }
@@ -214,8 +232,8 @@ function skyOf(hourly, idx) {
 
 const gustAt = (hourly, i) => hourly.wind_gusts_10m?.[i] ?? hourly.wind_speed_10m?.[i] ?? 0
 
-const PART_WET_WORD = { storm: 'Storms', ice: 'Icy', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
-const MAYBE_WORD = { storm: 'Storms possible', ice: 'Ice possible', snow: 'Maybe snow' }
+const PART_WET_WORD = { storm: 'Storms', ice: 'Icy', sleet: 'Sleet', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
+const MAYBE_WORD = { storm: 'Storms possible', ice: 'Ice possible', sleet: 'Maybe sleet', snow: 'Maybe snow' }
 
 /** One part of the day: temperature, one word, and an icon key. */
 function summarizePart(hourly, idx, part) {
@@ -223,7 +241,7 @@ function summarizePart(hourly, idx, part) {
   const feels = idx.map(i => feelsAt(hourly, i))
   // The number you'd plan by: the morning's chill, the afternoon's warmth, the evening's middle.
   const how = part.id === 'morning' || part.id === 'overnight' ? 'min' : part.id === 'afternoon' ? 'max' : 'mean'
-  const wets = idx.map(i => hourWet(hourly, i)).filter(Boolean)
+  const wets = idx.map(i => wetOf(hourly, i)).filter(Boolean)
   const sure = wets.filter(w => w.sure)
   const sky = skyOf(hourly, idx)
   const gust = Math.max(0, ...idx.map(i => gustAt(hourly, i)))
@@ -233,11 +251,11 @@ function summarizePart(hourly, idx, part) {
   if (sure.length) {
     const kind = worstKind(sure)
     word = PART_WET_WORD[kind]
-    icon = kind === 'showers' ? 'rain' : kind
+    icon = kind === 'showers' ? 'rain' : kind === 'sleet' ? 'snow' : kind
   } else if (wets.length) {
     const kind = worstKind(wets)
     word = MAYBE_WORD[kind] ?? 'Maybe rain'
-    icon = kind === 'snow' ? 'snow' : kind === 'storm' ? 'storm' : 'drizzle'
+    icon = kind === 'snow' || kind === 'sleet' ? 'snow' : kind === 'storm' ? 'storm' : 'drizzle'
   } else if (foggy) {
     word = 'Foggy'; icon = 'fog'
   } else if (gust >= 30) {
@@ -282,13 +300,13 @@ function rangeText(fromLabel, toLabel) {
   return same ? `${fromLabel.replace(/ (AM|PM)$/, '')} to ${toLabel}` : `${fromLabel} to ${toLabel}`
 }
 
-const WET_NOUN = { storm: 'Storms', ice: 'Freezing rain', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
-const MAYBE_NOUN = { storm: 'storms', ice: 'freezing rain', snow: 'snow', rain: 'rain', showers: 'showers', drizzle: 'drizzle' }
+const WET_NOUN = { storm: 'Storms', ice: 'Freezing rain', sleet: 'Sleet', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
+const MAYBE_NOUN = { storm: 'storms', ice: 'freezing rain', sleet: 'sleet', snow: 'snow', rain: 'rain', showers: 'showers', drizzle: 'drizzle' }
 
 /** Rain that turns to snow, or the other way: "Rain until 7 AM, then snow from 1 to 6 PM." */
 function changeStory(hourly, [a, b], start, end, slack = 1) {
   const times = hourly.time
-  const noun = (run) => WET_NOUN[worstKind(run.hours.map(x => x.w))]
+  const noun = (run) => WET_NOUN[mainKind(run.hours.map(x => x.w))]
   const a0 = a.hours[0].i, a1 = a.hours.at(-1).i
   const b0 = b.hours[0].i, b1 = b.hours.at(-1).i
   const joined = b0 - a1 <= 2
@@ -301,31 +319,56 @@ function changeStory(hourly, [a, b], start, end, slack = 1) {
   return `${noun(a)} ${lead}, then ${lowerFirst(noun(b))}${when}.`
 }
 
+/** Storms, ice or sleet in only some of a wet spell, each with its time: "storms around 3 PM". */
+function asideNotes(hourly, idx, day) {
+  const sure = idx.map(i => ({ i, w: wetOf(hourly, i) })).filter(x => x.w?.sure)
+  return ASIDES.flatMap(kind => {
+    const at = sure.filter(x => x.w.kind === kind).map(x => x.i)
+    if (!at.length) return []
+    const a = at[0], b = at.at(-1)
+    const when = b - a + 1 !== at.length ? 'at times'
+      : day === 'today' && a === idx[0] ? `until ${hourAfter(hourly.time, b)}`
+      : at.length === 1 ? `around ${hourLabel(hourly.time[a])}`
+      : `from ${rangeText(hourLabel(hourly.time[a]), hourAfter(hourly.time, b))}`
+    return [{ noun: MAYBE_NOUN[kind], when }]
+  })
+}
+
+/** The spell's sentence, with any storms or ice it doesn't name itself. Arguments as spellStory's. */
+function precipStory(hourly, idx, partList, day, ...rest) {
+  const line = spellStory(hourly, idx, partList, day, ...rest)
+  const extra = line ? asideNotes(hourly, idx, day).filter(x => !line.toLowerCase().includes(x.noun)) : []
+  if (!extra.length) return line
+  const text = extra.map(x => `${x.noun} ${x.when}`).join(' and ')
+  return line.includes(', then') ? `${line} ${cap(text)}.` : `${line.slice(0, -1)}, ${text}.`
+}
+
 /** When precipitation comes and goes, in one sentence; null on a dry day. `wholeDay` when it
     covers a day from its start, so a dry morning is worth naming. `slack`: how many hours in it
     can start and still count as falling now; 0 when the first hour is known, not forecast.
     `startSaid`: the rain card above already says when it starts. `wetEnds`: when what's falling
     now stops, by the 15-minute forecast. */
-function precipStory(hourly, idx, partList, day, underway, throughout = underway ? 'for the rest of the day' : 'most of the day', wholeDay = false, slack = 1, startSaid = false, wetEnds = null) {
+function spellStory(hourly, idx, partList, day, underway, throughout = underway ? 'for the rest of the day' : 'most of the day', wholeDay = false, slack = 1, startSaid = false, wetEnds = null) {
   const times = hourly.time
-  const wet = idx.map(i => ({ i, w: hourWet(hourly, i) }))
+  const wet = idx.map(i => ({ i, w: wetOf(hourly, i) }))
   const sure = wet.filter(x => x.w?.sure)
+  const isSnowy = (x) => x.w.kind === 'snow' || x.w.kind === 'sleet'
   if (sure.length) {
     const start = idx[0], end = idx[idx.length - 1]
     // Rain and snow are told apart, each with its own hours.
     const runs = []
     for (const x of sure) {
-      const snow = x.w.kind === 'snow'
+      const snow = isSnowy(x)
       if (runs.at(-1)?.snow === snow) runs.at(-1).hours.push(x)
       else runs.push({ snow, hours: [x] })
     }
     if (runs.length === 2) return changeStory(hourly, runs, start, end, slack)
     const noun = runs.length > 2
-      ? `${WET_NOUN[worstKind(sure.filter(x => x.w.kind !== 'snow').map(x => x.w))]} and snow`
-      : WET_NOUN[worstKind(sure.map(x => x.w))]
+      ? `${WET_NOUN[mainKind(sure.filter(x => !isSnowy(x)).map(x => x.w))]} and snow`
+      : WET_NOUN[mainKind(sure.map(x => x.w))]
     let first = sure[0].i, last = sure[sure.length - 1].i
     // A storm's less likely hours count too: the chip and the Storm Center time it by them all.
-    const stormy = (i) => wet.some(x => x.i === i && x.w?.kind === 'storm')
+    const stormy = (i) => noun === WET_NOUN.storm && wet.some(x => x.i === i && x.w?.kind === 'storm')
     if (stormy(first)) while (stormy(first - 1)) first--
     if (stormy(last)) while (stormy(last + 1)) last++
     const span = last - first + 1
@@ -564,7 +607,7 @@ export function outfitPlan({ hourly, dateStr, fromHour = 0, live = false }) {
     feels: feelsAt(hourly, last + 1) ?? feelsAt(hourly, last),
   } : null
   const shown = end ? [...hours, end].map(h => h.feels) : []
-  const wets = all.map(i => ({ i, w: hourWet(hourly, i) })).filter(x => x.w)
+  const wets = all.map(i => ({ i, w: wetOf(hourly, i) })).filter(x => x.w)
   // Whichever the first wet hour wants comes first.
   const wet = [...new Set(wets.map(x => accessoryFor(x.w.kind)))].map(accessory => {
     const group = wets.filter(x => accessoryFor(x.w.kind) === accessory)

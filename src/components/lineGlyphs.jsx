@@ -35,11 +35,11 @@ const POOL = 'M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0'
 const SPLASH = 'M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0'
 const DROPS = {
   rainLight: [[12.6, 25.6], [19.6, 26.6]],
-  rain: [[6.6, 25.2], [11.3, 27.6], [16, 25.2], [20.7, 27.6], [25.4, 25.2]],
-  rainHeavy: [[6, 25.2], [10, 28.2], [14, 25.2], [18, 28.2], [22, 25.2], [26, 28.2]],
+  rain: [[9, 25.2], [16, 27.4], [23, 25.2]],
+  rainHeavy: [[8.4, 25.2], [15.7, 28], [23, 25.2]],
   rainSteady: [[6.4, 24.6], [9.6, 27.8], [12.8, 24.6], [16, 27.8], [19.2, 24.6], [22.4, 27.8], [25.6, 24.6]],
   sunRain: [[10.6, 27], [16.6, 28.2], [22.6, 27]],
-  storm: [[4.4, 25.2], [7.8, 28.4], [11.2, 25.2], [20.8, 25.2], [24.2, 28.4], [27.6, 25.2]],
+  storm: [[7.6, 25.6], [15.6, 28.2], [23.8, 25.6]],
 }
 
 const FLAKE = 'M-0 -3L0 3M-2.6 -1.5L2.6 1.5M-2.6 1.5L2.6 -1.5'
@@ -53,7 +53,7 @@ function Cloud({ d = CLOUD, heavy = false }) {
 }
 
 // How big the drops are: the harder it comes down, the bigger.
-const DROP_SIZE = { rainLight: 0.72, rainSteady: 0.72, sunRain: 0.76, rain: 0.9, rainHeavy: 1.04, storm: 0.92, stormStrong: 1.02 }
+const DROP_SIZE = { rainLight: 0.72, rainSteady: 0.72, sunRain: 0.76, rain: 0.9, rainHeavy: 1.04, storm: 0.92 }
 
 function Drops({ id, at = DROPS[id] }) {
   const place = ([x, y]) => `translate(${x} ${y}) scale(${DROP_SIZE[id]})`
@@ -96,12 +96,12 @@ const Bolt = () => (
 
 const Storm = ({ strong }) => (
   <>
-    <Drops id={strong ? 'stormStrong' : 'storm'} at={DROPS.storm.slice(strong ? 3 : 0)} />
+    <Drops id="storm" />
     <Cloud heavy />
     <g className="wi-part wi-part--glow" opacity="0"><path className="li-lit" d={CLOUD} /></g>
     <Bolt />
     {strong && (
-      <g transform="translate(-5.4 4.4) scale(0.82)">
+      <g transform="translate(-1.2 4.4) scale(0.82)">
         <g className="wi-part wi-part--hang wi-part--hang-second">
           <g className="wi-part wi-part--bolt"><path className="li-solid li-bolt" d={STORM_BOLT} /></g>
         </g>

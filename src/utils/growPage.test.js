@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardFrame, clipFrames, stillFrames } from './growPage'
+import { boxFrame, cardFrame, clipFrames, stillFrames } from './growPage'
 
 const page = { width: 400, height: 800 }
 
@@ -31,6 +31,16 @@ describe('cardFrame', () => {
 
   it('never clips by less than nothing for a card taller than the page', () => {
     expect(cardFrame({ left: 0, top: 0, width: 400, height: 900 }, page).clipPath).toContain('0px 0px 0px 0px')
+  })
+})
+
+describe('boxFrame', () => {
+  it('shows as much of the page as the clip it stands in for', () => {
+    const { clipPath } = cardFrame({ left: 20, top: 300, width: 100, height: 50 }, page, 10)
+    expect(boxFrame(clipPath, page.height)).toEqual({ height: '200px', borderRadius: '40px' })
+    expect(boxFrame('inset(0px 0px 0px 0px round 0px)', 800)).toEqual({ height: '800px', borderRadius: '0px' })
+    // As browsers shorten it.
+    expect(boxFrame('inset(0px round 12px)', 800)).toEqual({ height: '800px', borderRadius: '12px' })
   })
 })
 

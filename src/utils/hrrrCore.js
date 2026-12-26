@@ -1,7 +1,9 @@
+import { FORECAST_SNOW_DB, HAIL, HAIL_INDEX, RAIN, RAIN_STEPS, SNOW, SNOW_STEPS, rainIndex, snowIndex } from './radarColors'
+
 export const T = 256 // source and screen tile size, CSS px
 
 export const NODATA_DBZ = -20
-export const MIN_DBZ = -9.25 // weaker than this, a pixel is left clear
+const MIN_DBZ = SNOW_STEPS[0][0] // weaker than this nothing has a color
 
 const IEM_RAMP =
   '00000085718f85728f86738d87758b87768b887789897987897a878a7b858b7d848b7e848c7f828d81808d82808e837e' +
@@ -23,8 +25,8 @@ const IEM_RAMP =
 
 export const idxToDbz = (i) => (i - 1) * 0.5 - 32
 
-export const RV_MIN = -10
-export const RV_RAMP =
+const RV_MIN = -10
+const RV_RAMP =
   '6361591466635a1969665c1e6c685d246f6b5f29726e612e75706234787364397c75653e7f786744827b6949857d6a4e' +
   '88806c548b826d598e856f5e928871649e93756eaa9e7978b6a97e82c2b4828ccec08796d2c48ba0d6c88faadacc93b4' +
   'ded097be88ddeeff6cd1ebff51c5e8ff36bae5ff1baee2ff00a3e0ff009ad5ff0091caff0088bfff007fb4ff0077aaff' +
@@ -154,7 +156,9 @@ function blur(f, w, h, k) {
   }
 }
 
-export function renderField({ gx, gy, span, bx, by, bw, bh, kernel }, sources, W, H) {
+// `kinds`: what is falling (decodeKinds), and the square of it this tile covers, { data, x, y, span },
+// with `forecast` for the model's, whose snow is made up for being weak.
+export function renderField({ gx, gy, span, bx, by, bw, bh, kernel }, sources, W, H, kinds = null) {
   const field = new Float32Array(bw * bh).fill(NODATA_DBZ)
   let hit = false
   for (const { tx, ty, data } of sources) {
@@ -172,6 +176,8 @@ export function renderField({ gx, gy, span, bx, by, bw, bh, kernel }, sources, W
       }
     }
   }
+  const snowDb = kinds?.forecast ? FORECAST_SNOW_DB : 0
+  const least = MIN_DBZ - snowDb
   if (!hit) return null // nothing falling anywhere near: the tile stays clear
 
   blur(field, bw, bh, kernel)
@@ -202,10 +208,15 @@ export function renderField({ gx, gy, span, bx, by, bw, bh, kernel }, sources, W
       const top = field[k] + (field[k + 1] - field[k]) * fx
       const bot = field[k + bw] + (field[k + bw + 1] - field[k + bw]) * fx
       const val = top + (bot - top) * fy
-      if (val < MIN_DBZ) continue
-      // Back to the nearest 0.5 dBZ index: round((val + 32) * 2) + 1.
-      const idx = ((val + 32) * 2 + 1.5) | 0
-      out[o + i] = idx > 255 ? 255 : idx
+      if (val < least) continue
+      let idx = rainIndex(val)
+      if (kinds?.data) {
+        const ku = kinds.x + ((i + 0.5) / W) * kinds.span
+        const kv = kinds.y + ((j + 0.5) / H) * kinds.span
+        if (shareOf(kinds.data, SNOW, ku, kv) > 0.5) idx = snowIndex(val + snowDb)
+        else if (val >= RAIN_STEPS[0][0] && shareOf(kinds.data, HAIL, ku, kv) > 0.5) idx = HAIL_INDEX
+      }
+      out[o + i] = idx
       any = true
     }
     if (any) {
@@ -221,22 +232,124 @@ const RV_DBZ = Array.from({ length: RV_RAMP.length / 8 }, (_, k) => [
   (byte(RV_RAMP, k * 8) << 16) | (byte(RV_RAMP, k * 8 + 2) << 8) | byte(RV_RAMP, k * 8 + 4),
   RV_MIN + k,
 ])
-const dbzCache = new Map()
+// Its see-through rain colors: [alpha, dBZ].
+const RV_FAINT = RV_DBZ.map(([, dbz], k) => [byte(RV_RAMP, k * 8 + 6), dbz]).filter(([a]) => a < 250)
+const rvCache = new Map()
 
-// A color off the map, which every radar paints in RainViewer's ramp, back to dBZ.
-export function colorDbz(r, g, b) {
-  const q = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
-  const hit = dbzCache.get(q)
-  if (hit !== undefined) return hit
+// One of RainViewer's colors as a drawn pixel's number (radarColors.js). It paints snow in blues
+// of its own: more solid up to 10 dBZ, then darker.
+function rvIndex(r, g, b, a) {
+  // See-through ones are the weakest, and the more so the more they are. A canvas keeps their
+  // color only roughly, enough to tell snow's blue from rain's tan.
+  if (a < 250) {
+    if (b > r) return snowIndex(a / 12.75 - 10)
+    return rainIndex(RV_FAINT.reduce((x, y) => (Math.abs(y[0] - a) < Math.abs(x[0] - a) ? y : x))[1])
+  }
+  if (b >= 250 && r <= 207 && r < g) return snowIndex(g >= 159 ? 10 + (255 - g) / 6.4 : 25 + (159 - g) / 3.2)
   let best = 0
   let bestD = Infinity
   for (const [c, dbz] of RV_DBZ) {
-    const dr = (c >> 16) - r
-    const dg = ((c >> 8) & 255) - g
-    const db = (c & 255) - b
-    const d = dr * dr + dg * dg + db * db
+    const d = ((c >> 16) - r) ** 2 + (((c >> 8) & 255) - g) ** 2 + ((c & 255) - b) ** 2
     if (d < bestD) { bestD = d; best = dbz }
   }
-  dbzCache.set(q, best)
-  return best
+  return rainIndex(best)
+}
+
+/** A RainViewer tile's pixels as a drawn tile, like renderField's. */
+export function readRainViewer(px, W, H) {
+  const out = new Uint8Array(W * H)
+  const all = new Uint32Array(px.buffer, px.byteOffset, W * H)
+  let first = -1
+  let last = -1
+  for (let i = 0; i < out.length; i++) {
+    const c = all[i]
+    if (c >>> 24 === 0) continue
+    let idx = rvCache.get(c)
+    if (idx === undefined) {
+      if (rvCache.size > 4000) rvCache.clear()
+      rvCache.set(c, idx = rvIndex(c & 255, (c >> 8) & 255, (c >> 16) & 255, c >>> 24))
+    }
+    out[i] = idx
+    if (first < 0) first = i
+    last = i
+  }
+  if (first < 0) return null
+  const y0 = Math.floor(first / W)
+  const y1 = Math.floor(last / W) + 1
+  return { y0, rows: y1 - y0, data: out.slice(y0 * W, y1 * W) }
+}
+
+/** A square of a drawn tile `W` wide, `size` across from (x, y), as a tile of its own. */
+export function partOf(rec, W, { x, y, size }) {
+  if (!rec) return rec // clear, or not in yet
+  const out = new Uint8Array(T * T)
+  const step = size / T
+  let first = -1
+  let last = -1
+  for (let j = 0; j < T; j++) {
+    const row = y + Math.floor(j * step) - rec.y0
+    if (row < 0 || row >= rec.rows) continue
+    for (let i = 0; i < T; i++) {
+      const v = rec.data[row * W + x + Math.floor(i * step)]
+      if (!v) continue
+      out[j * T + i] = v
+      if (first < 0) first = j
+      last = j
+    }
+  }
+  if (first < 0) return null
+  return { y0: first, rows: last - first + 1, data: out.slice(first * T, (last + 1) * T) }
+}
+
+// What is falling where, off the two type maps: NOAA's mosaic, with a color a kind (snow grey,
+// hail purple, the rest kinds of rain), and the forecast's, with rain in greens and snow in
+// blues. Only drawn where something falls, so the rest takes after the nearest that is: the
+// radar is smoothed out past it. Null for a tile with nothing on it.
+export function decodeKinds(px, forecast) {
+  const out = new Uint8Array(T * T)
+  const far = new Uint16Array(T * T).fill(60000)
+  let any = false
+  for (let i = 0, j = 0; i < out.length; i++, j += 4) {
+    if (px[j + 3] < 128) continue
+    const r = px[j], g = px[j + 1], b = px[j + 2]
+    if (forecast) out[i] = b > g && g > r ? SNOW : RAIN
+    else if (r > 180 && g > 180 && b > 180) out[i] = SNOW
+    else out[i] = r > 120 && b > 120 && g < 40 ? HAIL : RAIN
+    far[i] = 0
+    any = true
+  }
+  if (!any) return null
+  // Two sweeps, each pixel taking its nearer neighbor's kind. Hail doesn't spread.
+  const from = (i, k, step) => {
+    if (far[k] + step >= far[i]) return
+    far[i] = far[k] + step
+    out[i] = out[k] === HAIL ? RAIN : out[k]
+  }
+  for (let y = 0, i = 0; y < T; y++) {
+    for (let x = 0; x < T; x++, i++) {
+      if (x) from(i, i - 1, 2)
+      if (y) from(i, i - T, 2)
+      if (x && y) from(i, i - T - 1, 3)
+      if (y && x < T - 1) from(i, i - T + 1, 3)
+    }
+  }
+  for (let y = T - 1, i = T * T - 1; y >= 0; y--) {
+    for (let x = T - 1; x >= 0; x--, i--) {
+      if (x < T - 1) from(i, i + 1, 2)
+      if (y < T - 1) from(i, i + T, 2)
+      if (x < T - 1 && y < T - 1) from(i, i + T + 1, 3)
+      if (y < T - 1 && x) from(i, i + T - 1, 3)
+    }
+  }
+  return out
+}
+
+// How much of the four pixels around (u, v) is `kind`, so its edge comes out smooth.
+function shareOf(kinds, kind, u, v) {
+  const x = Math.max(0, Math.min(T - 1, u - 0.5)), y = Math.max(0, Math.min(T - 1, v - 0.5))
+  const x0 = Math.min(T - 2, x | 0), y0 = Math.min(T - 2, y | 0)
+  const fx = x - x0, fy = y - y0
+  const k = y0 * T + x0
+  return (kinds[k] === kind ? (1 - fx) * (1 - fy) : 0) + (kinds[k + 1] === kind ? fx * (1 - fy) : 0)
+    + (kinds[k + T] === kind ? (1 - fx) * fy : 0) + (kinds[k + T + 1] === kind ? fx * fy : 0)
 }

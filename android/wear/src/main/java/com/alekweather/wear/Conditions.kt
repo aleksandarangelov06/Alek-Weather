@@ -27,7 +27,7 @@ object Conditions {
         71 to Entry("Light Snow", R.drawable.wx_snow_light),
         73 to Entry("Moderate Snow", R.drawable.wx_snow),
         75 to Entry("Heavy Snow", R.drawable.wx_snow_heavy),
-        77 to Entry("Snow Grains", R.drawable.wx_snow_light),
+        77 to Entry("Sleet", R.drawable.wx_snow_light),
         80 to Entry("Light Showers", R.drawable.wx_sun_rain, R.drawable.wx_rain),
         81 to Entry("Moderate Showers", R.drawable.wx_rain),
         82 to Entry("Violent Showers", R.drawable.wx_storm),

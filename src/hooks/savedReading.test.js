@@ -19,7 +19,7 @@ describe('loadLastReading', () => {
 
   it('leaves a current one its own time', () => {
     const updated = Date.now() - 1000
-    saved({ updated, rules: 4 })
+    saved({ updated, rules: 7 })
     expect(loadLastReading(place).updated).toBe(updated)
   })
 })

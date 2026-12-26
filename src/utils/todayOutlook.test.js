@@ -179,6 +179,18 @@ describe('dayHazards', () => {
     expect(storm.detail).toMatch(/60% chance/)
   })
 
+  it('calls rain heavy at times when only some of its hours are', () => {
+    const label = (heavy) => {
+      const hourly = makeHourly({ weather_code: (t, i, v) => {
+        const h = Number(t.slice(11, 13))
+        return t.startsWith('2026-11-08') && h >= 12 && h < 16 ? (h < 12 + heavy ? 65 : 61) : v
+      }, precipitation_probability: (t) => (t.startsWith('2026-11-08') && t.slice(11, 13) >= '12' && t.slice(11, 13) < '16' ? 80 : 0) })
+      return dayHazards(hourly, today(hourly)).find(h => h.id === 'rain').label
+    }
+    expect(label(1)).toBe('Heavy rain at times')
+    expect(label(3)).toBe('Heavy rain')
+  })
+
   it('totals the snow and drops the dry line', () => {
     const hourly = makeHourly({
       weather_code: (t, i, v) => (t.startsWith('2026-11-08') && t.slice(11, 13) >= '18' ? 73 : v),

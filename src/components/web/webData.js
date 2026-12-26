@@ -2,7 +2,7 @@ import { pressureHours } from '../../utils/conditions'
 
 export function currentHourIndex(hourly, timezone) {
   const now = new Date()
-  const hour = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone })
+  const hour = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone }).replace(/^24$/, '00')
   const day = now.toLocaleDateString('en-CA', { timeZone: timezone })
   const idx = hourly.time.findIndex((t) => t.startsWith(`${day}T${hour}`))
   return idx === -1 ? 0 : idx

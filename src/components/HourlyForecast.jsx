@@ -17,7 +17,7 @@ export const HourlyForecast = memo(function HourlyForecast({ hourly, timezone, u
   const now = new Date()
   const currentHourStr = now.toLocaleString('en-CA', {
     hour: '2-digit', hour12: false, timeZone: timezone,
-  })
+  }).replace(/^24$/, '00')
   const todayStr = now.toLocaleDateString('en-CA', { timeZone: timezone })
   const startIdx = hourly.time.findIndex((t) => t.startsWith(`${todayStr}T${currentHourStr}`))
   const start = startIdx === -1 ? 0 : startIdx

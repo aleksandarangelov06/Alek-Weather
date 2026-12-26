@@ -144,7 +144,7 @@
 }
 /* The graph changes the sky, so both fit on the first screen: 262px is the hour's reading and the graph's panel. */
 .sc--mobile.has-graph .sc-hero { min-height: calc(100svh - 52px - 262px - var(--sa-top, 0px) - var(--sa-bottom, 0px)); }
-.sc--mobile.is-calm .sc-hero { min-height: calc(100svh - 170px - var(--sa-top, 0px)); }
+.sc--mobile.is-calm .sc-hero { min-height: calc(100svh - 238px - var(--sa-top, 0px)); }
 .sc--desk .sc-hero { align-self: start; max-width: 600px; padding: 4px 0 0; }
 
 .sc-lockup { display: flex; align-items: center; gap: 20px; }

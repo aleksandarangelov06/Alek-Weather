@@ -1,5 +1,5 @@
 import { stormLevel } from '../../utils/stormRisk'
-import { phaseAt, spanStatus, SPAN_NAMES, stormSpan } from '../../utils/stormSpan'
+import { phaseAt, saidFor, spanStatus, SPAN_NAMES, stormSpan } from '../../utils/stormSpan'
 import { clock, dayWord, holdUnits, spanWords, whenWords } from '../../utils/stormBrief'
 import { useMeasure } from '../web/chartUtils'
 import { curve } from './plot'
@@ -62,16 +62,18 @@ function StormSwell({ span, phase, past, nowIso }) {
 
 const PHASE_NOW = { Building: 'Still building', Heaviest: 'At its heaviest now', Strongest: 'At its strongest now', Easing: 'Easing now' }
 
-/** The storm at a glance: how long until it starts or ends, how bad it gets, and how far along it is. */
-export function StormGlance({ brief, nowIso, children }) {
+/** The storm at a glance: how long until it starts or ends, how bad it gets, and how far along it is.
+    `timed` when the card above it has just said when it ends: then it leads with how it's going. */
+export function StormGlance({ brief, nowIso, timed = false, children }) {
   const span = stormSpan(brief)
   const status = span && spanStatus(span, nowIso)
   const phase = span && phaseAt(span, nowIso)
+  const going = phase && PHASE_NOW[phase.name]
+  const head = timed ? going : status && holdUnits(saidFor(brief, status.said))
   return (
     <>
-      {/* Under a warning there are two clocks, so it says which one this is. */}
-      {status && <h3>{holdUnits(brief.phase === 'act' ? status.said.replace(/^Ends/, brief.onset ? 'Storm ends' : 'Warning ends') : status.said)}</h3>}
-      <p>{phase && `${PHASE_NOW[phase.name]}. `}{stormLevel(brief.severity).label} risk, {Math.round(brief.severity)} out of 100.</p>
+      {head && <h3>{head}</h3>}
+      <p>{going && !timed && `${going}. `}{stormLevel(brief.severity).label} risk, {Math.round(brief.severity)} out of 100.</p>
       {children}
       {span && <StormSwell span={span} phase={phase} past={status.past} nowIso={nowIso} />}
     </>

@@ -63,6 +63,10 @@ describe('stormSentence', () => {
   it('says what is left once it is under way', () => {
     expect(read({ snow: SNOW }, [], 97, CM)).toMatchObject({ say: '3 cm more snow', when: 'Until 3 AM' })
   })
+  it('ends when the last of it falls, not when most of it has', () => {
+    const tail = { ...SNOW, 100: 0.06, 101: 0.06 }
+    expect(read({ snow: tail }, [], 97, CM).when).toBe('Until 5 AM')
+  })
   it('leads with what to do under a warning', () => {
     const s = read({}, [alert('Tornado Warning', 10, 11, '', 'Extreme')], 10)
     expect(s.say).toBe('Take shelter now')

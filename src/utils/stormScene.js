@@ -16,8 +16,10 @@ const clamp = (v) => Math.min(1, Math.max(0, v))
 // ── How hard ──
 // Where light, medium and heavy each stop, and the top of the graph. Rain follows the AMS
 // classes (rainRate.js); wind, the 40 and 58 mph a wind advisory and a severe gust begin at.
+// Snow goes by the forecast's own codes, moderate from 0.2 cm an hour and heavy from 0.8, so the
+// graph agrees with the "Heavy snow" said above it and in the rest of the app.
 const SCALES = {
-  snow: { names: ['Light', 'Med', 'Heavy'], stops: [0.3, 0.7, 2] },
+  snow: { names: ['Light', 'Med', 'Heavy'], stops: [0.078, 0.314, 2] },
   wind: { names: ['Breezy', 'Strong', 'Damaging'], stops: [40, 58, 90] },
   rain: { names: ['Light', 'Med', 'Heavy'], stops: [0.1, 0.3, 1.5] },
 }

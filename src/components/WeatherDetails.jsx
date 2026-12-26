@@ -25,8 +25,9 @@ import { aqiDriver, pollutantReadings } from '../utils/airQuality'
 import { STORM_KIND_NAME, STORM_THRESHOLDS, stormHours, stormLevel, stormNote, stormPeak } from '../utils/stormRisk'
 import { smoothPath, useMeasure } from './web/chartUtils'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { formatMinutes, formatSpan, isoMinutes, sunTimes } from '../utils/sunTimes'
+import { formatMinutes, formatSpan, isoMinutes, sunMinutes, sunTimes } from '../utils/sunTimes'
 import { getMoonInfo } from '../utils/moon'
+import { precipNote } from '../utils/precipNote'
 import { DetailedMoon } from './DetailedMoon'
 import { SunPath } from './SunPath'
 
@@ -283,11 +284,9 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const sunset  = formatTime(daily.sunset[0], timezone)
 
   const sunProgress = (() => {
-    const toMinutes = (iso) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16)
     const localNow = new Date().toLocaleString('sv', { timeZone: timezone })
     const nowMinutes = +localNow.slice(11, 13) * 60 + +localNow.slice(14, 16)
-    const rise = toMinutes(daily.sunrise[0])
-    const set  = toMinutes(daily.sunset[0])
+    const { rise, set } = sunMinutes(daily.sunrise[0], daily.sunset[0])
     if (set <= rise) return 0 // polar day/night — no meaningful arc
     return (nowMinutes - rise) / (set - rise)
   })()
@@ -320,7 +319,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
 
   // Hourly window
   const now = new Date()
-  const currentHourStr = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone })
+  const currentHourStr = now.toLocaleString('en-CA', { hour: '2-digit', hour12: false, timeZone: timezone }).replace(/^24$/, '00')
   const todayStr = now.toLocaleDateString('en-CA', { timeZone: timezone })
   const startIdx = hourly ? hourly.time.findIndex(t => t.startsWith(`${todayStr}T${currentHourStr}`)) : -1
   const hStart = startIdx === -1 ? 0 : startIdx
@@ -334,7 +333,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const uvCurrent = uvValues.length > 0 ? (uvValues[0] ?? current.uv_index) : current.uv_index
   const uv = getUVLabel(uvCurrent)
   // UV > 7 is "Very High"/"Extreme" — swap the sun for a warning symbol.
-  const uvHigh = uvCurrent > 7
+  const uvHigh = Math.round(uvCurrent) > 7
 
   const sunTint = (p) => pageColors ? sunColor(p) : 'var(--text-primary)'
   const sunUp = sunProgress >= 0 && sunProgress <= 1
@@ -371,7 +370,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
     : nowMin < sun.set ? { mins: sun.set - nowMin, label: 'until sunset' }
     : { mins: 1440 - nowMin + riseTomorrow, label: 'until sunrise' }
   const dayLen = sun.set - sun.rise
-  const moon = getMoonInfo()
+  const moon = getMoonInfo(new Date(), timezone)
   const moonAge = Math.round(moon.phase * 29.53)
   const moonDate = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: timezone })
   const moonDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`)
@@ -401,11 +400,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
   const popNow    = popSeries[0] ?? 0
   const popInfo   = getPrecipInfo(popNow)
   const popPeak   = Math.max(0, ...popSeries.filter(v => v != null))
-  const rainAt    = popSeries.findIndex(v => v != null && v >= 50)
-  const precipNote = rainAt === 0 ? 'Rain is likely right now.'
-    : rainAt > 0 ? `Rain likely from around ${formatHour(hourlyTimes[rainAt], timezone)}.`
-    : popPeak >= 20 ? `A slight chance of showers; up to ${popPeak}% later.`
-    : 'No rain expected in the next 24 hours.'
+  const popNote   = precipNote({ hourly, start: hStart, liveCode: liveCode ?? current.weather_code, hour: (t) => formatHour(t, timezone) })
   const stormAll  = hourly ? stormHours(hourly, hStart, Infinity, current.severe_storm) : []
   const stormDay  = stormAll.slice(0, 24)
   const stormNow  = stormAll[0] ?? null
@@ -659,7 +654,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
       case 'precip':
         return (
           <>
-            <Lead text={`${Math.round(popNow)}% chance right now.`} note={precipNote} />
+            <Lead text={`${Math.round(popNow)}% chance right now.`} note={popNote} />
             <HourChart
               title="Chance of rain or snow" max={100} format={pct} color={ink('var(--cond-blue)')}
               {...hours(hourly?.precipitation_probability, getPrecipInfo, i => hourly?.precipitation?.[i + 1] || null)}
@@ -712,7 +707,7 @@ export const WeatherDetails = memo(function WeatherDetails({ latitude, longitude
               />
             )}
             <Facts items={[
-              { label: 'Rain now', value: `${Math.round(popNow)}%` },
+              { label: 'Chance now', value: `${Math.round(popNow)}%` },
               { label: 'Gusts now', value: stormGust != null ? formatWind(stormGust, units) : null },
               { label: 'Storm energy', value: stormNow.cape != null ? `${Math.round(stormNow.cape).toLocaleString('en-US')} J/kg` : null },
             ]} />

@@ -60,7 +60,7 @@ export function settingsIndex(on) {
     { label: 'Enhanced Accuracy', view: 'radar', words: 'radar current conditions' },
     { label: 'Sensitivity', view: 'radar', words: 'radar light balanced strong', ...(!on.enhanced && { row: 'Enhanced Accuracy' }) },
     { label: 'Precipitation', view: null, words: 'rain snow card nowcast graph' },
-    on.storm && { label: 'Storm Center', view: 'storm', words: 'show hide always background scene scenery city coast beach mountains lighthouse wind farm' },
+    on.storm && { label: 'Storm Center', view: 'storm', words: 'show hide always background scene scenery city coast beach mountains lighthouse wind farm preview weather event' },
     on.storm && { label: 'School Closures', view: 'storm', words: 'storm center snow day', ...(on.stormOff && { row: 'Show Storm Center' }) },
     on.tiles && { label: 'Detail Tiles', view: 'detailtiles', words: 'details order hide humidity wind uv pressure visibility air quality clothing activities' },
     on.updates && { label: 'App Updates', view: null, words: 'version upgrade automatic check' },
@@ -74,7 +74,7 @@ export function settingsIndex(on) {
 
 /** The same for the Web style: `view` is the section it's in. */
 export function webSettingsIndex(on) {
-  const color = (label, words) => ({ label, view: 'appearance', words: `color coding ${words}`, ...(!on.coloring && { row: 'Color coding' }) })
+  const color = (label, words) => ({ label, view: 'colors', words: `color coding ${words}`, ...(!on.coloring && { row: 'Color coding' }) })
   return [
     { label: 'Color scheme', view: 'appearance', words: 'theme dark light mode night system' },
     on.styles && { label: 'App style', view: 'appearance', words: 'design ios android web default theme' },
@@ -82,17 +82,17 @@ export function webSettingsIndex(on) {
     { label: 'Icon style', view: 'appearance', words: 'icons 3d 2d color outline line weather' },
     { label: 'Weather effects', view: 'appearance', words: 'animations animated sky rain background motion' },
     { label: 'Animated icons', view: 'appearance', words: 'icons motion animations' },
-    { label: 'Color coding', view: 'appearance', words: 'colors colours severity' },
+    { label: 'Color coding', view: 'colors', words: 'colors colours severity' },
     color('Hourly Forecast', 'temperature'),
     color('Daily Forecast', 'temperature'),
     { ...color('Glow', 'temperature hot cold'), ...(on.coloring && !on.colorTemps && { row: 'Hourly Forecast' }) },
     color('Briefing', 'conditions hazards'),
     color('Details', 'conditions tiles'),
-    { label: 'Units', view: 'forecast', words: 'imperial metric measurement', row: 'Temperature' },
+    { label: 'Units', view: 'forecast', words: 'imperial metric measurement', row: 'All units' },
     { label: 'Temperature', view: 'forecast', words: 'units fahrenheit celsius degrees f c' },
     ...unitEntries('forecast'),
     { label: 'Precipitation chart', view: 'forecast', words: 'rain snow card nowcast graph' },
-    { label: 'Storm Center', view: 'storm', words: 'show hide always background scene scenery city coast beach mountains lighthouse wind farm' },
+    { label: 'Storm Center', view: 'storm', words: 'show hide always background scene scenery city coast beach mountains lighthouse wind farm preview weather event' },
     { label: 'School closures', view: 'storm', words: 'storm center snow day', ...(on.stormOff && { row: 'Show Storm Center' }) },
     on.nearby && { label: 'Open to nearby place', view: 'forecast', words: 'location gps start home launch current' },
     { label: 'Forecast source', view: 'sources', words: 'sources model european gfs ecmwf accuracy data automatic' },

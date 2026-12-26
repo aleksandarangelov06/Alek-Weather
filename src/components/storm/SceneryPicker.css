@@ -1,0 +1,92 @@
+/* The Storm Center's scenery: the button at its foot, and the panel it opens over the scene. */
+
+.sc .sc-scenery {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-shadow: none;
+}
+.sc--desk .sc-scenery:hover { filter: brightness(1.12); }
+.sc--mobile .sc-scenery {
+  border: 0;
+  background: rgb(255 255 255 / 0.14);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  font-weight: 500;
+  transition: scale 0.15s ease;
+}
+.sc--mobile .sc-scenery:active { scale: 0.96; }
+
+.sc--mobile .sc-foot { display: grid; justify-items: center; gap: 24px; }
+.sc--mobile .sc-foot p { justify-self: stretch; }
+.sc--desk .sc-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+
+/* The page steps aside, so the whole scene shows. */
+.sc { transition: opacity 0.25s ease; }
+.sc.is-away { opacity: 0; pointer-events: none; }
+
+.sc.sc-dress {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 12px calc(12px + var(--sa-bottom, 0px));
+}
+.sc.sc-dress .sc-dress-panel {
+  width: 100%;
+  max-width: 480px;
+  padding: 16px 18px 18px;
+  border-radius: 30px;
+  color: var(--text-primary);
+  outline: none;
+  animation: sc-dress-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.sc--desk.sc-dress .sc-dress-panel { max-width: 860px; border-radius: 24px; }
+@keyframes sc-dress-in { from { opacity: 0; translate: 0 24px; } }
+
+.sc-dress header { display: flex; align-items: center; justify-content: space-between; }
+.sc-dress h3 { font-family: var(--sc-face); font-size: 20px; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; }
+.sc-dress p { margin-top: 12px; font-size: 14px; color: var(--text-secondary); }
+.sc .sc-dress-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.sc-dress-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sc .sc-dress-options button {
+  min-height: 44px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+@media (hover: hover) {
+  .sc .sc-dress-options button:hover,
+  .sc .sc-dress-close:hover { background: color-mix(in srgb, var(--text-primary) 18%, transparent); }
+}
+.sc .sc-dress-options button[aria-checked="true"] { background: var(--accent); color: var(--md-on-primary, var(--bg, #fff)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sc, .sc--mobile .sc-scenery { transition: none; }
+  .sc.sc-dress .sc-dress-panel { animation: none; }
+}

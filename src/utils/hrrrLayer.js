@@ -4,9 +4,9 @@ import { windowReach } from './windowReach'
 import { scrubFrames } from './scrubFrames'
 import { storedTile, storeTile } from './tileStore'
 import { fade, tilesInView, zoomLevels } from './zoomLevels'
-import { T, MIN_DBZ, RV_MIN, RV_RAMP, idxToDbz, decodePixels, gaussian, renderField, sourcesWithFallback } from './hrrrCore'
-
-export { colorDbz } from './hrrrCore'
+import { T, decodePixels, gaussian, renderField, sourcesWithFallback } from './hrrrCore'
+import { LUT } from './radarColors'
+import { inLiveMrms, precipTypeUrl } from './mrms'
 
 const SRC_MAX_ZOOM = 7
 
@@ -16,21 +16,10 @@ const MIN_BLUR_PX = 0.6
 
 const COARSE_BELOW = 7
 
-const byte = (s, at) => parseInt(s.slice(at, at + 2), 16)
-const pack = (r, g, b, a) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0
-
-// Every radar is painted in RainViewer's colors, whichever service its data came from.
-const LUT = new Uint32Array(256)
-for (let i = 1; i < 256; i++) {
-  const dbz = idxToDbz(i)
-  if (dbz < MIN_DBZ) continue
-  const k = Math.min(Math.floor(dbz), 65) - RV_MIN
-  if (k >= 0) {
-    const o = k * 8
-    LUT[i] = pack(byte(RV_RAMP, o), byte(RV_RAMP, o + 2), byte(RV_RAMP, o + 4), byte(RV_RAMP, o + 6))
-  }
-}
-
+// The type maps (rain, snow, hail) are about 2 km a pixel here, as fine as they get.
+const KIND_MAX_ZOOM = 6
+// How far out to look for what is falling, where the forecast doesn't say.
+const KIND_MIN_ZOOM = 2
 
 let scratchCtx = null
 function scratch() {
@@ -102,7 +91,8 @@ function pump() {
   else pumping = false
 }
 
-function inSlice(layer, work) {
+/** Runs `work` among the other tiles' on the page, a few milliseconds a turn. */
+export function inSlice(layer, work) {
   return new Promise((resolve, reject) => {
     jobs.push({ layer, run: () => { try { resolve(work()) } catch (err) { reject(err) } } })
     if (pumping) return
@@ -206,9 +196,13 @@ function heldSet(key, rec) {
   }
 }
 
-function paint(tile, rec) {
-  // Kept in ordinary memory: RadarRain reads every tile in view several times a second, and
-  // each read from the graphics chip made it stop and copy.
+/** Puts a drawn tile on its canvas. */
+export function paint(tile, rec) {
+  tile._paints = (tile._paints ?? 0) + 1 // tells RadarRain there is something new to read
+  // An empty tile costs the screen as much to lay over the map as a full one.
+  tile.style.visibility = rec ? '' : 'hidden'
+  // Kept in ordinary memory: RadarRain reads the tiles in view, and each read from the graphics
+  // chip made it stop and copy.
   const ctx = tile.getContext('2d', { willReadFrequently: true })
   ctx.clearRect(0, 0, tile.width, tile.height)
   if (!rec) return
@@ -249,6 +243,35 @@ export const HrrrLayer = L.GridLayer.extend({
 
   _sourceUrl(z, x, y) {
     return L.Util.template(this._url, { z, x, y })
+  },
+
+  // Where to see what is falling over a tile: { url, forecast }, or null if nothing says.
+  _kindUrl(z, x, y) {
+    if (this.options.kindTime) {
+      const url = precipTypeUrl(z, x, y, this.options.kindTime)
+      return url && { url, forecast: false }
+    }
+    return this._url.includes('REFD') ? { url: L.Util.template(this._url.replace('REFD', 'REFP'), { z, x, y }), forecast: true } : null
+  },
+
+  _tellsSnow() {
+    const c = this._map?.wrapLatLng(this._map.getCenter())
+    if (!this.options.kindTime) return true
+    return !!c && inLiveMrms(c.lat, c.lng)
+  },
+
+  // That, and the square of it the tile covers.
+  _kindFor({ x, y, z }, from = Math.min(z, KIND_MAX_ZOOM)) {
+    const n = 2 ** z
+    const up = 2 ** (z - from)
+    const wx = ((x % n) + n) % n
+    const kx = Math.floor(wx / up), ky = Math.floor(y / up)
+    const kind = this._kindUrl(from, kx, ky)
+    if (!kind) return null
+    // The forecast's comes as coarse as its strengths do (_draw): a quarter of the tiles to fetch.
+    if (kind.forecast && from === z && z < this.options.coarseBelow && z > KIND_MIN_ZOOM) return this._kindFor({ x, y, z }, z - 1)
+    const wider = kind.forecast && from > KIND_MIN_ZOOM ? this._kindFor({ x, y, z }, from - 1) : null
+    return { ...kind, x: ((wx - kx * up) * T) / up, y: ((y - ky * up) * T) / up, span: T / up, wider }
   },
 
   // The coarser source tile covering source tile (x, y) at zoom z, and which
@@ -330,7 +353,7 @@ export const HrrrLayer = L.GridLayer.extend({
 
   // Everything a tile's ramp indices depend on (see "Finished tiles, kept").
   _tileKey({ x, y, z }, width) {
-    return `${this.options.run}|${this._url}|${z}/${x}/${y}|${width}|${this.options.blurKm}`
+    return `typed2|${this.options.run}|${this._url}|${z}/${x}/${y}|${width}|${this.options.blurKm}`
   },
 
   async _load(tile, coords, key) {
@@ -397,11 +420,13 @@ export const HrrrLayer = L.GridLayer.extend({
       try {
         const msg = await inWorker(w, {
           type: 'render', id, layer: L.stamp(this), key, run,
-          geom: { gx, gy, span, bx, by, bw, bh, kernel }, want: sources,
+          geom: { gx, gy, span, bx, by, bw, bh, kernel }, want: sources, kind: this._kindFor(coords),
           W: tile.width, H: tile.height,
         })
         if (msg.cancelled || !tile.isConnected) return
         keep(msg.rec, msg.complete)
+        // Shown as rain for want of its type: asked for again.
+        if (msg.untyped && msg.complete && !tile.ahead) this._retry(tile, coords, key, attempt)
         return
       } finally {
         tile._hrrrJob = 0

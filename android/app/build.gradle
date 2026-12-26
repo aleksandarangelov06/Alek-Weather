@@ -22,8 +22,8 @@ android {
         minSdk 26
         targetSdk 35
         // Keep versionName in step with ANDROID_VERSION in src/utils/version.js.
-        versionCode 35
-        versionName "3.5"
+        versionCode 36
+        versionName "3.6"
 
         resourceConfigurations += ['en']
     }

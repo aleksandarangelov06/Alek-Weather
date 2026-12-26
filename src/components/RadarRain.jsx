@@ -60,6 +60,10 @@ async function fetchPhaseField(b) {
 }
 
 const MASK_MS = 180
+// The drops go while the map moves, and come back this long after: drawing them, and reading the
+// map for where they fall, held up the drag.
+const MOVE_REST_MS = 160
+const DROPS_FADE = 'opacity 0.18s ease'
 
 const canOffload = () =>
   typeof Worker !== 'undefined' &&
@@ -140,6 +144,8 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
     let field = null, fetching = false, alive = true
     let hasEcho = false, failedAt = 0
     let running = false
+    let moving = false, restTimer = 0
+    canvas.style.transition = DROPS_FADE
 
     const panOrigin = () => {
       const p = map.containerPointToLayerPoint([0, 0])
@@ -183,15 +189,15 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
         if (msg.type === 'echo') onEcho(msg.echo)
         else if (msg.type === 'tainted') { tainted = true; hasEcho = false }
       }
-      const view = () => worker.postMessage({ type: 'view', origin: panOrigin(), zoom: map.getZoom() })
+      const view = () => !moving && worker.postMessage({ type: 'view', origin: panOrigin(), zoom: map.getZoom() })
       map.on('move zoomend viewreset', view)
       view()
       backend = {
         resize: (w, h, dpr) => worker.postMessage({ type: 'resize', w, h, dpr }),
         fallback: (fb) => worker.postMessage({ type: 'fallback', fb }),
         run: (on) => { if (on) view(); worker.postMessage({ type: 'run', on }) },
-        mask: (parts, place, fb, origin) => {
-          if (copying) return
+        busy: () => copying,
+        mask: (parts, place, fb, origin, typed) => {
           copying = true
           const copies = parts.map((p) =>
             tileCopy(p.el, p.w, p.h).then((bmp) => ({ x: p.x, y: p.y, w: p.w, h: p.h, bmp }), () => null))
@@ -200,7 +206,7 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
               const ok = got.filter(Boolean)
               if (!alive) { ok.forEach((c) => c.bmp.close()); return }
               worker.postMessage(
-                { type: 'tiles', parts: ok, mw, mh, origin, place, fb },
+                { type: 'tiles', parts: ok, mw, mh, origin, place, fb, typed },
                 ok.map((c) => c.bmp),
               )
             })
@@ -228,7 +234,7 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
           if (on && !raf) { rain.reset(); raf = requestAnimationFrame(draw) }
           else if (!on && raf) { cancelAnimationFrame(raf); raf = 0 }
         },
-        mask: (parts, place, fb, origin) => {
+        mask: (parts, place, fb, origin, typed) => {
           const c = mctx.canvas
           if (c.width !== mw || c.height !== mh) { c.width = mw; c.height = mh }
           mctx.clearRect(0, 0, mw, mh)
@@ -242,7 +248,7 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
             rain.clearMask()
             return
           }
-          const m = classifyMask(px, mw, mh, place, fb)
+          const m = classifyMask(px, mw, mh, place, fb, typed)
           rain.setMask({ mask: m.mask, kind: m.kind, wet: m.wet, mw, mh }, origin)
           onEcho(m.echo)
         },
@@ -261,16 +267,31 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
       backend.resize(W, H, Math.min(2, window.devicePixelRatio || 1))
     }
 
+    // Everything the mask is made from, so it isn't made again while nothing has changed.
+    let made = null
+    const changed = (layer, tiles) => {
+      const at = panOrigin()
+      const now = [layer?._leaflet_id, layer?.options.opacity, at.x, at.y, map.getZoom(), W, H, field?.at, fallback.current]
+      for (const key in tiles) now.push(key, tiles[key].el._paints ?? 0)
+      const said = now.join()
+      if (said === made) return false
+      made = said
+      return true
+    }
+
     const buildMask = () => {
       if (tainted) return
       const layer = getLayer()
       const tiles = layer?._tiles
+      if (backend.busy?.() || !changed(layer, tiles)) return
       const parts = []
+      const typed = !!layer?._tellsSnow?.()
       if (tiles && layer.options.opacity > 0) {
         const base = canvas.getBoundingClientRect()
         for (const key in tiles) {
           const el = tiles[key].el
           if (!(el instanceof HTMLCanvasElement) && (!el?.complete || !el.naturalWidth)) continue
+          if (el.style.visibility === 'hidden') continue // nothing on it (paint)
           const r = el.getBoundingClientRect()
           if (r.right < base.left || r.left > base.right || r.bottom < base.top || r.top > base.bottom) continue
           parts.push({
@@ -287,17 +308,18 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
         for (let y = 0; y < mh; y++) lats[y] = map.containerPointToLatLng([0, (y + 0.5) * MASK_PX]).lat
         place = { field, lats, lngs }
       }
-      backend.mask(parts, place, fallback.current, panOrigin())
+      backend.mask(parts, place, fallback.current, panOrigin(), typed)
     }
 
     let onScreen = true
-    const active = () => alive && onScreen && !document.hidden && !pausedRef.current
+    const active = () => alive && onScreen && !document.hidden && !pausedRef.current && !moving
     const sync = () => {
       const on = active()
       if (on === running) return
       running = on
-      if (on) buildMask()
       backend.run(on)
+      made = null
+      if (on) buildMask()
     }
     syncRef.current = sync
     const io = new IntersectionObserver(([entry]) => {
@@ -305,6 +327,24 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
       sync()
     })
     io.observe(canvas)
+    const onMove = () => {
+      clearTimeout(restTimer)
+      if (moving) return
+      moving = true
+      canvas.style.opacity = '0'
+      sync()
+    }
+    const onRest = () => {
+      if (!moving) return
+      clearTimeout(restTimer)
+      restTimer = setTimeout(() => {
+        moving = false
+        canvas.style.opacity = ''
+        sync()
+      }, MOVE_REST_MS)
+    }
+    map.on('movestart zoomstart', onMove)
+    map.on('moveend', onRest)
     document.addEventListener('visibilitychange', sync)
 
     resize()
@@ -324,6 +364,10 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
       clearInterval(timer)
       clearInterval(refreshTimer)
       clearTimeout(fieldTimer)
+      clearTimeout(restTimer)
+      map.off('movestart zoomstart', onMove)
+      map.off('moveend', onRest)
+      canvas.style.opacity = ''
       map.off('moveend', onMoveEnd)
       ro.disconnect()
       io.disconnect()

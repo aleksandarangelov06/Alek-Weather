@@ -142,6 +142,27 @@ class NotifyLogicTest {
         assertEquals("Heavy Rain Past 6 PM", NotifyLogic.rainTitle("Heavy Rain", true, event, true))
     }
 
+    @Test fun aSpellIsNamedByAllItsHours() {
+        fun name(vararg codes: Int?, worst: Int = 65) = NotifyLogic.spellName(codes.toList(), worst, "Worst")
+        assertEquals("Worst", name(65, 65, 61).label)
+        assertEquals(NotifyLogic.SpellName("Rain", partlyHeavy = true), name(61, 65, null, 61))
+        assertEquals("Snow Showers", name(85, 86, 85, worst = 86).label)
+        assertEquals(NotifyLogic.SpellName("Rain", 3, "Snow", true), name(65, 63, null, 71, 71))
+        assertEquals("Rain and Snow", name(61, 71, 61, worst = 71).label)
+        assertEquals("Worst", name(61, 95, 71, worst = 95).label)
+    }
+
+    @Test fun rainThatTurnsToSnowSaysSo() {
+        val event = RainEvent(at(7, 0), at(7, 13), 60)
+        val turn = at(7, 4) to "Snow"
+        assertEquals("Rain at 12 AM, Then Snow", NotifyLogic.rainTitle("Rain", false, event, false, turn))
+        assertEquals("Rain Until 4 AM, Then Snow", NotifyLogic.rainTitle("Rain", true, event, false, turn))
+        assertEquals(
+            "Starts around 12 AM and ends around 1 PM. Turns to snow around 4 AM.",
+            NotifyLogic.rainBody(false, event, false, null, null, turn),
+        )
+    }
+
     @Test fun rainBodySaysWhenAndHowLikely() {
         val event = RainEvent(at(7, 15), at(7, 21), 60)
         assertEquals(
@@ -359,6 +380,34 @@ class NotifyLogicTest {
         assertFalse(NotifyLogic.soonFizzled(slots(0.0, 0.5, 0.0, 0.0), now))
         // No data says nothing.
         assertFalse(NotifyLogic.soonFizzled(emptyList(), now))
+    }
+
+    @Test fun aSmallChanceIsOnlyPossible() {
+        assertTrue(NotifyLogic.onlyPossible(20))
+        assertFalse(NotifyLogic.onlyPossible(40))
+        assertFalse(NotifyLogic.onlyPossible(null))
+        // Quiet hours hold it back, and it's news again once likely.
+        val maybe = NotifyLogic.spellSeverity(95, true)
+        assertTrue(maybe < NotifyLogic.QUIET_BYPASS_SEVERITY)
+        assertTrue(NotifyLogic.spellSeverity(95, false) > maybe)
+        assertEquals(25, NotifyLogic.spellSeverity(25, true))
+        val event = NotifyLogic.RainEvent(now, now.plusHours(3), maybe)
+        assertTrue(NotifyLogic.rainBody(false, event, false, null, 20, unsure = true).startsWith("Could start around"))
+        assertTrue(NotifyLogic.rainBody(false, event, false, null, 20, unsure = true).contains(" and end around"))
+    }
+
+    @Test fun tomorrowSaysHowLikelyRainIs() {
+        assertEquals(" with rain", NotifyLogic.tomorrowWet("rain", 40))
+        assertEquals(" with a 30% chance of rain", NotifyLogic.tomorrowWet("rain", 30))
+        assertEquals(" with an 18% chance of snow", NotifyLogic.tomorrowWet("snow", 18))
+        assertEquals(" with snow", NotifyLogic.tomorrowWet("snow", null))
+    }
+
+    @Test fun snowIsHeavyAtLessWater() {
+        assertEquals("Heavy", NotifyLogic.soonIntensity(1.0, NotifyLogic.Kind.SNOW))
+        assertEquals("Moderate", NotifyLogic.soonIntensity(1.0))
+        val ice = NotifyLogic.SoonRain(now, 10, 0.3, NotifyLogic.Kind.ICE)
+        assertTrue(NotifyLogic.soonBody(ice, stormsLater = false).startsWith("Light freezing rain"))
     }
 
     @Test fun soonFollowsTheAmountSetting() {

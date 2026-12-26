@@ -1,13 +1,17 @@
 import { memo, useEffect, useRef } from 'react'
-import { LOW_END } from '../utils/device'
+import { IS_PHONE, LOW_END } from '../utils/device'
+import { makeStreakSprite } from '../utils/rainStreak'
 import { sceneFor } from '../utils/weatherScene'
 import { precipTier } from '../utils/weatherCodes'
 import { newTilt, recentre, stepTilt } from '../utils/tilt'
+import { isPageMoving } from '../utils/growPage'
 
 const REF_FRAME_MS = 1000 / 74
 // Capped so the first frame after a pause doesn't teleport every particle.
 const MAX_STEP = 3
 const TARGET_FPS = LOW_END ? 30 : 60
+// Clouds and fog drift a few pixels a second, so on phones half the frames look the same.
+const DRIFT_FPS = IS_PHONE ? 30 : TARGET_FPS
 
 const isRainScene = (scene) => scene === 'rain' || scene === 'downpour' || scene === 'storm'
 const isCloudScene = (scene) => scene === 'overcast' || scene === 'partly'
@@ -66,29 +70,6 @@ function makeFlakeSprite([r, g, b]) {
   grad.addColorStop(1, `rgba(${r},${g},${b},0)`)
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, FLAKE_PX, FLAKE_PX)
-  return c
-}
-
-// One streak of rain, drawn at every size: soft across, faint at the tail and brightest just
-// above its rounded lower end, as a falling drop blurs in a photo.
-const STREAK_W = 16, STREAK_H = 128
-function makeStreakSprite([r, g, b]) {
-  const c = document.createElement('canvas')
-  c.width = STREAK_W
-  c.height = STREAK_H
-  const ctx = c.getContext('2d')
-  const img = ctx.createImageData(STREAK_W, STREAK_H)
-  for (let y = 0; y < STREAK_H; y++) {
-    const t = (y + 0.5) / STREAK_H
-    const along = t < 0.86 ? Math.pow(t / 0.86, 1.7) : Math.cos((t - 0.86) / 0.14 * Math.PI / 2)
-    for (let x = 0; x < STREAK_W; x++) {
-      const off = ((x + 0.5) / STREAK_W - 0.5) * 2
-      const i = (y * STREAK_W + x) * 4
-      img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b
-      img.data[i + 3] = Math.round(255 * along * Math.exp(-off * off * 4.5) * (1 - off * off))
-    }
-  }
-  ctx.putImageData(img, 0, 0)
   return c
 }
 
@@ -427,6 +408,7 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
       ' .radar-iris:not(.radar-iris--on) > .radar-iris-circle .radar-expanded,' +
       ' .radar-iris--on'
 
+    const targetFps = isCloudScene(scene) || scene === 'fog' ? DRIFT_FPS : TARGET_FPS
     let displayMs = 1000 / 60
     let lastTick = 0, lastDraw = 0, ticks = 0
 
@@ -516,8 +498,9 @@ export const WeatherCanvas = memo(function WeatherCanvas({ code, gyro = true, ho
         if (dt > 0 && dt < 50) displayMs += (dt - displayMs) * 0.1
       }
       lastTick = now
-      const stride = Math.max(1, Math.floor(1000 / displayMs / TARGET_FPS + 0.1))
-      if (++ticks % stride) return
+      const stride = Math.max(1, Math.floor(1000 / displayMs / targetFps + 0.1))
+      // Half as often while a page opens or closes over it, to leave the phone room for that.
+      if (++ticks % (targetFps > 30 && isPageMoving() ? stride * 2 : stride)) return
 
       if (coverCheckIn-- <= 0) {
         coverCheckIn = 4

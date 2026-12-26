@@ -123,6 +123,20 @@ export function bounceFrom(el, from) {
   return from
 }
 
+/**
+ * Puts the forecast card around `el` flat at once, still down or springing up from a longer press.
+ * While it moves, anything full screen inside it is held to the card's box instead of the
+ * window's. Returns how far down it was.
+ */
+export function flattenCard(el) {
+  const card = el?.closest('.sortable-block')
+  const anims = card?.getAnimations?.() ?? []
+  if (!anims.length) return 1
+  const s = parseFloat(stateOf(card).scale)
+  anims.forEach((a) => a.cancel())
+  return Number.isFinite(s) ? s : 1
+}
+
 export function releasePress(el) {
   const p = el && live.get(el)
   if (!p) return 1

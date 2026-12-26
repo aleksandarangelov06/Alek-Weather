@@ -96,7 +96,8 @@ export function getVisibilityNote(miles) {
   return 'Clear; distant objects look sharp.'
 }
 
-export function getUVNote(uv) {
+export function getUVNote(value) {
+  const uv = Math.round(value)
   if (uv < 3)  return 'Low risk; no protection needed.'
   if (uv < 6)  return 'Moderate; sunscreen is recommended.'
   if (uv < 8)  return 'High; wear sunscreen and a hat.'

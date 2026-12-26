@@ -1,7 +1,7 @@
 import { memo, useState, useRef, useEffect } from 'react'
 import { Droplet, Snowflake, Sunrise, Sunset } from 'lucide-react'
 import {
-  FROST_FROM, GLOW_FROM, SNOW_CODES, getDayInfo, liveWeatherCode, precipTier, tempInk, tempRamp, tempStyle, toTemp,
+  FROST_FROM, GLOW_FROM, SNOW_CODES, dayRain, getDayInfo, liveWeatherCode, precipTier, tempInk, tempRamp, tempStyle, toTemp,
 } from '../utils/weatherCodes'
 import { LandingIcon } from './LandingIcon'
 import { WeatherIcon } from './WeatherIcon'
@@ -11,7 +11,7 @@ import { PAGE_OUT_MS } from '../utils/growPage'
 import { DetailCover } from './DetailCover'
 import { HourMetricChips, HourTimeline } from './HourTimeline'
 import { hourMetrics } from '../utils/hourTimeline'
-import { dayEvent, dayNote, wetAmount, wetLine, wetSpan } from '../utils/dayPage'
+import { dayEvent, dayNote, kindAmount, spellEvent, wetLine, wetSpan } from '../utils/dayPage'
 import { placeNow } from '../utils/briefing'
 import { isChristmas } from '../utils/christmas'
 import { dayWindow } from '../utils/todayOutlook'
@@ -154,7 +154,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
     return LIGHT_RAIN.has(code) && pop != null && pop < PRECIP_SHOW_AT && !raining ? OVERCAST : code
   })
 
-  const infos = codes.map((code, i) => getDayInfo(code, daily.time[i] === todayStr ? null : daily.precipitation_sum?.[i]))
+  const infos = codes.map((code, i) => getDayInfo(code, daily.time[i] === todayStr ? null : dayRain(daily, i)))
 
   // Today's chance is for the hours left, not a shower that's been and gone.
   const popsLeft = (hourly?.time ?? []).flatMap((t, i) => {
@@ -171,6 +171,10 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
   const leftUntil = (key, to) => (hourly?.time ?? []).reduce((sum, t, i) => (
     i < to && t.slice(0, 13) >= `${todayStr}T${hourStr}` ? sum + (hourly[key]?.[i + 1] || 0) : sum), 0)
 
+  // The same for a day to come, from its midnight.
+  const fellUntil = (key, date, to) => (hourly?.time ?? []).reduce((sum, t, i) => (
+    i < to && t.startsWith(date) ? sum + (hourly[key]?.[i + 1] || 0) : sum), 0)
+
   // When each day's rain or snow falls, and how much. The list gives the chance, as the
   // hours do; the time and the amount are on the day's page. An official snow total goes first. A dry day has neither.
   const rains = daily.time.map((date, i) => {
@@ -181,17 +185,25 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
     const { when = null, to = null, turn = null } = (timed && wetSpan(hourly, date, today ? Number(hourStr) : null, today ? fallingNow : null)) || {}
     // The official amount, on a day still to come.
     const official = !today && date === snowDate ? snowWords : null
-    const amount = official ?? (when && i < TIMED_DAYS ? wetAmount({
+    // The mark goes by the day's own name, as its icon does, so the two can't disagree. An
+    // official snow total is always snow, and so is snow falling now on a day that's otherwise dry.
+    // A small chance on a dry day is of snow when it never gets above freezing.
+    const dryDay = precipTier(codes[i]) === 0
+    const snowy = SNOW_CODES.has(today && fallingNow && dryDay ? liveCode : codes[i]) || (dryDay && !(today && fallingNow) && maxTemps[i] <= 32)
+    const amount = official ?? (when && i < TIMED_DAYS ? kindAmount({
       precip: today ? leftToday('precipitation') : daily.precipitation_sum?.[i],
       snow: today ? leftToday('snowfall') : daily.snowfall_sum?.[i],
-    }, units) : null)
-    const pageAmount = today && to != null
-      ? wetAmount({ precip: leftUntil('precipitation', to), snow: leftUntil('snowfall', to) }, units)
+    }, snowy, units) : null)
+    // On a day that changes, the amount beside the first kind is only that kind's. An official
+    // total is the snow's, so it stays when the snow comes first.
+    const pageAmount = !today && turn && !(official && turn === 'rain')
+      ? kindAmount({ precip: fellUntil('precipitation', date, to), snow: fellUntil('snowfall', date, to) }, turn === 'rain', units)
+      : today && to != null
+      ? kindAmount({ precip: leftUntil('precipitation', to), snow: leftUntil('snowfall', to) }, turn ? turn === 'rain' : snowy, units)
       : amount
     const popShown = today && popsLeft.length ? Math.max(...popsLeft) : pop
     const chance = popShown >= PRECIP_SHOW_AT ? `${Math.round(popShown)}%` : null
-    const snow = (daily.snowfall_sum?.[i] ?? 0) >= 0.1
-    return { when, turn, amount, pageAmount, official, chance, brief: official ?? chance ?? amount ?? when, Icon: snow ? Snowflake : Droplet }
+    return { when, to, turn, amount, pageAmount, official, chance, brief: official ?? chance ?? amount ?? when, Icon: official != null || snowy ? Snowflake : Droplet }
   })
   const anyWet = rains.some(r => r.brief)
   // The day column fits the longest rain entry under it, so the icons and bars line up.
@@ -321,7 +333,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
   // Rain that turns to snow is named by what's falling first, whichever the day's own name is.
   const openEvent = di === -1 ? null
     : openRain.turn && SNOW_CODES.has(codes[di]) === (openRain.turn === 'snow') ? (openRain.turn === 'snow' ? 'Rain' : 'Snow')
-    : openWet || !openRain.when ? dayEvent(codes[di]) : null
+    : openWet || !openRain.when ? spellEvent(hourly, expanded, codes[di], expanded === todayStr ? Number(hourStr) : null, openRain.to) : null
   const openLine = di === -1 ? '' : wetLine({ event: openEvent, when: openRain.when, amount: openRain.pageAmount, turn: openRain.turn })
   const openIdx = di !== -1 ? dayIndices(expanded) : []
   const isToday = di !== -1 && expanded === todayStr
@@ -347,6 +359,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
     openPop = whole('precipitation_probability_max') ?? most('precipitation_probability')
     note = dayNote(metric.id, {
       official: openRain.official,
+      rainy: precipTier(codes[di]) > 0 && !SNOW_CODES.has(codes[di]),
       pop: openPop,
       precip: whole('precipitation_sum') ?? total('precipitation'),
       snow: whole('snowfall_sum') ?? total('snowfall'),

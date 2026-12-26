@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { nowcastHourlyCode, precipTier, livePrecipRate, radarForSnow, matchRainCodes, reconcileDryCodes, skyCode, SNOW_CODES, startOfHourCodes } from '../utils/weatherCodes'
+import { nowcastHourlyCode, precipTier, livePrecipRate, radarForSnow, matchRainCodes, nameLikelyHours, reconcileDryCodes, skyCode, SNOW_CODES, startOfHourCodes } from '../utils/weatherCodes'
 import { gridHourly, gridHourlySpans, localHourKey } from '../utils/nwsGrid'
 import { layNwsAmounts } from '../utils/nwsAmounts'
 import { sampleRadar, radarVerdict } from './useRadarPrecip'
@@ -85,15 +85,20 @@ const NWS_ICON_TO_WMO = {
   tsra_hi: 95,
   snow: 71,
   snow_showers: 85, snow_showers_hi: 85,
-  fzra: 67, sleet: 77, blizzard: 75,
-  tornado: 99, hurricane: 99,
+  fzra: 67, rain_fzra: 67, snow_fzra: 67,
+  sleet: 77, rain_sleet: 77,
+  rain_snow: 71, snow_sleet: 71, blizzard: 75,
+  tornado: 99, hurricane: 99, tropical_storm: 65,
 }
 
 const NWS_ICON_PRIORITY = [
   'tornado', 'hurricane', 'tsra', 'tsra_sct', 'tsra_hi',
   'blizzard',
+  // Ice comes before plain rain or snow, so a day with both never hides it.
+  'fzra', 'rain_fzra', 'snow_fzra', 'tropical_storm',
+  'sleet', 'rain_sleet', 'snow_sleet', 'rain_snow',
   'rain', 'rain_showers', 'rain_showers_hi',
-  'snow', 'snow_showers', 'snow_showers_hi', 'fzra', 'sleet',
+  'snow', 'snow_showers', 'snow_showers_hi',
   'drizzle', 'ice_fog', 'fog', 'haze', 'dust', 'smoke',
   'ovc', 'wind_ovc', 'bkn', 'wind_bkn', 'sct', 'wind_sct',
   'few', 'wind_few', 'skc', 'wind_skc', 'hot', 'cold',
@@ -1022,6 +1027,7 @@ export async function loadForecast(loc, { lite = false, quick = false, onCurrent
 
   startOfHourCodes(data)
   reconcileDryCodes(data)
+  nameLikelyHours(data)
   matchRainCodes(data)
   markFog(data)
   dailyRangeFromHours(data)
@@ -1142,6 +1148,7 @@ async function overlayNws(data, nwsChain, alertsPromise, checkRain = null) {
     } catch { /* non-fatal */ }
   }
   reconcileDryCodes(data)
+  nameLikelyHours(data)
   matchRainCodes(data)
   dailyRangeFromHours(data)
   confirmCurrentCode(data, alertFeatures)
@@ -1197,9 +1204,9 @@ const SHARED_READINGS_KEY = 'alek-weather-readings'
 const LEGACY_READING_KEY = 'alek-weather-last-reading'
 const MAX_READINGS = 5
 const LAST_READING_MAX_AGE_MS = 24 * 60 * 60 * 1000
-// Raise this when the way an hour or a day is named changes (matchRainCodes, alignDailyWithHourly): the names are
+// Raise this when the way an hour or a day is named changes (matchRainCodes, nameLikelyHours, alignDailyWithHourly): the names are
 // saved with the reading, so one from before is shown but counts as stale, and is fetched again.
-const READING_RULES = 4
+const READING_RULES = 7
 
 const readingKey = (loc) => `${loc.latitude.toFixed(2)},${loc.longitude.toFixed(2)}`
 

@@ -1,4 +1,4 @@
-import { colorDbz } from './hrrrCore'
+import { echoOf } from './radarColors'
 
 export const MASK_PX = 6
 const AREA_PER_DROP = 420
@@ -43,15 +43,18 @@ function snowWetness(tempF) {
   return Math.max(0, Math.min(1, (tempF - POWDER_F) / (WET_F - POWDER_F)))
 }
 
-export function classifyMask(px, mw, mh, place, fb) {
+// `typed`: the radar's own colors tell snow from rain. Without, the conditions there do.
+export function classifyMask(px, mw, mh, place, fb, typed = false) {
   const mask = new Float32Array(mw * mh)
+  const kind = new Uint8Array(mw * mh) // 1 = snow
   let echo = false
   for (let i = 0, j = 0; i < mask.length; i++, j += 4) {
     if (px[j + 3] < ECHO_MIN_ALPHA) continue
-    mask[i] = strengthOf(colorDbz(px[j], px[j + 1], px[j + 2]))
+    const { dbz, snow } = echoOf(px[j], px[j + 1], px[j + 2])
+    mask[i] = strengthOf(dbz)
+    if (typed && snow) kind[i] = 1
     echo = true
   }
-  const kind = new Uint8Array(mw * mh) // 1 = snow
   const wet = new Float32Array(mw * mh).fill(0.5) // snow only: see snowWetness
   if (place?.field) {
     const { field, lats, lngs } = place
@@ -59,12 +62,14 @@ export function classifyMask(px, mw, mh, place, fb) {
       for (let x = 0; x < mw; x++) {
         const i = y * mw + x
         if (mask[i] <= 0) continue // no echo, nothing to decide
-        const sc = scoreAt(field, lats[y], lngs[x])
-        kind[i] = Number.isNaN(sc) ? (fb ? 1 : 0) : sc <= 0 ? 1 : 0
+        if (!typed) {
+          const sc = scoreAt(field, lats[y], lngs[x])
+          kind[i] = Number.isNaN(sc) ? (fb ? 1 : 0) : sc <= 0 ? 1 : 0
+        }
         if (kind[i]) wet[i] = snowWetness(tempAt(field, lats[y], lngs[x]))
       }
     }
-  } else if (fb) {
+  } else if (fb && !typed) {
     kind.fill(1)
   }
   return { mask, kind, wet, echo }
@@ -137,7 +142,8 @@ export function createRain(ctx) {
     },
     clearMask() { mask = null },
     // After a pause: no catch-up step for the time it was stopped.
-    reset() { lastFrame = 0 },
+    // The map may be anywhere by now: the drops stay put, and wait for a mask made there.
+    reset() { lastFrame = 0; lastOrigin = null; lastZoom = null; maskOrigin = null },
     frame(now, o, zoom) {
       const step = lastFrame ? Math.min(MAX_STEP, (now - lastFrame) / FRAME_MS) : 1
       lastFrame = now
@@ -147,7 +153,7 @@ export function createRain(ctx) {
         const dx = lastOrigin.x - o.x, dy = lastOrigin.y - o.y
         if (dx || dy) for (const d of drops) { d.x += dx; d.y += dy }
       }
-      if (zoom !== lastZoom) maskOrigin = null
+      if (lastZoom !== null && zoom !== lastZoom) maskOrigin = null
       lastOrigin = o
       lastZoom = zoom
       if (!mask || !maskOrigin) return

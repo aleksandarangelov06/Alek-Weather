@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { dayEvent, dayNote, wetAmount, wetLine, wetSpan, wetWhen } from './dayPage'
-import { METRICS, hourText, pillPlaces, rowChances, rowHeights, rowRuns, skyRuns, threadPaths, timelineRows } from './hourTimeline'
+import { dayEvent, dayNote, kindAmount, spellEvent, wetAmount, wetLine, wetSpan, wetWhen } from './dayPage'
+import { METRICS, freshChances, hourText, pillPlaces, rowChances, rowHeights, rowRuns, settledCode, skyRuns, threadPaths, timelineRows } from './hourTimeline'
 import { WEATHER_LABELS } from './weatherCodes'
 
 const DAY = '2026-12-22', NEXT = '2026-12-23'
@@ -29,6 +29,25 @@ describe('dayEvent', () => {
   })
 })
 
+describe('spellEvent', () => {
+  const day = (code) => makeHourly((h, i) => (code(i) ? { pop: 80, code: code(i) } : {}))
+  it('says heavy at times unless most of the hours are', () => {
+    const snow = day((i) => (i === 6 || i === 16 ? 75 : i >= 3 && i < 19 ? 85 : 0))
+    expect(spellEvent(snow, DAY, 75, 3, 19)).toBe('Snow, heavy at times')
+    expect(spellEvent(day((i) => (i < 5 ? 75 : i < 8 ? 71 : 0)), DAY, 75)).toBe('Heavy Snow')
+    expect(spellEvent(snow, DAY, 71)).toBe('Light Snow')
+  })
+  it('counts only the rain before it turns to snow', () => {
+    const mixed = (heavy) => day((i) => (i < heavy ? 65 : i < 4 ? 63 : i < 13 ? 71 : 0))
+    expect(spellEvent(mixed(2), DAY, 65, null, 4)).toBe('Rain, heavy at times')
+    expect(spellEvent(mixed(3), DAY, 65, null, 4)).toBe('Heavy Rain')
+  })
+  it('counts past midnight tonight, but not the hours gone by', () => {
+    const night = day((i) => (i < 20 ? 65 : i < 22 ? 65 : i < 28 ? 61 : 0))
+    expect(spellEvent(night, DAY, 65, 20, 28)).toBe('Rain, heavy at times')
+  })
+})
+
 describe('wetWhen', () => {
   const wet = { pop: 60, code: 61 }
   // Wet at the given [from, to) hours, counted from the first day's midnight.
@@ -41,6 +60,11 @@ describe('wetWhen', () => {
     expect(wetWhen(at([0, 40]), DAY, 9, true)).toBe('All day')
     expect(wetWhen(at([0, 40]), DAY, 21, true)).toBe('All night')
     expect(wetWhen(at([14, 15], [20, 22]), DAY, 14, true)).toBe('On and off')
+  })
+  it('says when rain turns to snow on a day to come', () => {
+    const turns = (from, at, end) => makeHourly((h, i) => (i >= from && i < end ? { pop: 77, code: i < at ? 65 : 71 } : {}))
+    expect(wetSpan(turns(0, 4, 13), DAY)).toEqual({ when: 'Until 4 AM, then snow', to: 4, turn: 'snow' })
+    expect(wetSpan(turns(15, 20, 24), DAY)).toEqual({ when: 'From 3 PM, snow from 8 PM', to: 20, turn: 'snow' })
   })
   it('says when rain turns to snow, tonight or after midnight', () => {
     const turns = (at, end) => makeHourly((h, i) => (i >= 10 && i < end ? { pop: 90, code: i < at ? 61 : 71 } : {}))
@@ -175,6 +199,15 @@ describe('wetAmount', () => {
   })
 })
 
+describe('kindAmount', () => {
+  it('gives a rainy day its rain, not its little snow', () => {
+    const day = { precip: 1, snow: 0.7 }
+    expect(kindAmount(day, false, { precip: 'mm' })).toBe('22.9 mm')
+    expect(kindAmount(day, true, { precip: 'mm' })).toBe('1.8 cm')
+    expect(dayNote('precip', { ...day, pop: 80, rainy: true }, { precip: 'mm' })).toBe('80% chance, 22.9 mm of rain, 1.8 cm of snow')
+  })
+})
+
 describe('pillPlaces', () => {
   const temp = METRICS.find((m) => m.id === 'temp')
   it('puts hours that show the same number in the same place', () => {
@@ -196,6 +229,19 @@ describe('pillPlaces', () => {
 describe('threadPaths', () => {
   it('starts and ends at a pill, and each row picks up where the last left off', () => {
     expect(threadPaths([0, 0.5, 1])).toEqual(['M 0 50 Q 0 50 25 100', 'M 25 0 Q 50 50 75 100', 'M 75 0 Q 100 50 100 50'])
+  })
+})
+
+describe('settledCode', () => {
+  it('is cloud for light rain with a chance too low to show, and leaves the rest', () => {
+    expect([settledCode(61, 18), settledCode(61, 20), settledCode(61, null), settledCode(63, 10), settledCode(71, 10)]).toEqual([3, 61, 61, 63, 71])
+  })
+})
+
+describe('freshChances', () => {
+  it('gives a chance once until it changes or a new band starts', () => {
+    const runs = [{ start: 0, end: 4 }, { start: 4, end: 6 }]
+    expect(freshChances([null, 92, 92, 60, 60, 60], runs)).toEqual([null, 92, null, 60, 60, null])
   })
 })
 
