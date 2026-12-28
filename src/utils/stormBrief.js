@@ -2,6 +2,7 @@
 // measured over one window, so no two can disagree.
 import { alertTier, HAZARD_ALERTS, isPointAlert, isStormAlert, SPELL_GAP, sortAlerts, stormCenterAlert, stormCenterState, WET_RAIN, WET_SNOW } from './stormCenter'
 import { hourWet } from './briefing'
+import { hailInches } from './alertLine'
 import { officialAmount } from './officialForecast'
 import { rainAt } from './rainRate'
 import { FREEZING_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
@@ -246,6 +247,7 @@ export function stormBrief({ weather, alerts, liveCode, start, now, toMs }) {
     total,
     fallen,
     gustMax: gusts.length ? Math.max(...gusts) : null,
+    hail: Math.max(0, ...related.map((a) => hailInches(a.properties) ?? 0)) || null, // inches
     official: officialAmount(related, windy ? 'gust' : kind === 'ice' ? 'ice' : kind === 'snow' ? 'snow' : 'rain'),
   }
 }

@@ -3,20 +3,21 @@
 // all free and keyless through Open-Meteo.
 import { deadline } from './fetchTimeout'
 import { assertOpenMeteoQuota } from './openMeteoQuota'
-import { reconcileDryCodes } from './weatherCodes'
+import { localHourKey } from './nwsGrid'
+import { matchRainCodes, meltedCode, reconcileDryCodes, startOfHourCodes } from './weatherCodes'
 
 export const FORECAST_SOURCE_KEY = 'alek-weather-forecast-source'
 export const AUTO_SOURCE = 'auto'
 
 // `model` is Open-Meteo's name for it. Only ones that give a chance of rain: without it the
-// app can't tell a likely shower from an unlikely one.
+// app can't tell a likely shower from an unlikely one. `made`: what the model calls itself.
 export const FORECAST_SOURCES = [
   { id: AUTO_SOURCE, name: 'Automatic' },
-  { id: 'ecmwf', name: 'European model', model: 'ecmwf_ifs' }, // ECMWF, 15 days
-  { id: 'noaa',  name: 'US model',       model: 'gfs_seamless' }, // NOAA HRRR and GFS, 15 days
-  { id: 'dwd',   name: 'German model',   model: 'icon_seamless' }, // DWD ICON, 7 days
-  { id: 'gem',   name: 'Canadian model', model: 'gem_seamless' }, // Environment Canada GEM, 10 days
-  { id: 'ukmo',  name: 'UK model',       model: 'ukmo_seamless' }, // Met Office, 7 days
+  { id: 'ecmwf', name: 'European model', model: 'ecmwf_ifs', made: 'ECMWF IFS' }, // ECMWF, 15 days
+  { id: 'noaa',  name: 'US model',       model: 'gfs_seamless', made: 'HRRR and GFS' }, // NOAA HRRR and GFS, 15 days
+  { id: 'dwd',   name: 'German model',   model: 'icon_seamless', made: 'DWD ICON' }, // DWD ICON, 7 days
+  { id: 'gem',   name: 'Canadian model', model: 'gem_seamless', made: 'GEM' }, // Environment Canada GEM, 10 days
+  { id: 'ukmo',  name: 'UK model',       model: 'ukmo_seamless', made: 'Met Office UM' }, // Met Office, 7 days
 ]
 const MODELS = FORECAST_SOURCES.filter((s) => s.model)
 
@@ -60,37 +61,36 @@ const COMPARE_URL = 'https://api.open-meteo.com/v1/forecast'
 const COMPARE_TIMEOUT_MS = 12000
 const COMPARE_TTL_MS = 15 * 60 * 1000
 const BEST = 'best_match'
-const FIELDS = { code: 'weather_code', max: 'temperature_2m_max', min: 'temperature_2m_min', pop: 'precipitation_probability_max' }
-const compared = new Map() // place → { at, days }
+const HOUR_FIELDS = ['temperature_2m', 'weather_code', 'precipitation_probability', 'precipitation']
+const compared = new Map() // place → { at, read }
 
-/** What `daily` says for each of its dates: { date: { code, max, min, pop } }. */
-export function sourceDays(daily, suffix = '') {
-  const out = {}
-  daily?.time?.forEach((date, i) => {
-    const day = Object.fromEntries(Object.entries(FIELDS).map(([k, field]) => [k, daily[field + suffix]?.[i] ?? null]))
-    if (day.max != null && day.min != null) out[date] = day
-  })
-  return out
+/** What a source's own `hourly` says for the hour it is now, before any station or radar: { code, temp }, or null. */
+export function sourceNow(hourly, timezone, at = new Date()) {
+  const i = hourly?.time?.indexOf(localHourKey(at, timezone)) ?? -1
+  const temp = hourly?.temperature_2m?.[i]
+  const code = hourly?.weather_code?.[i]
+  if (temp == null || code == null) return null
+  return { temp, code: meltedCode(code, { temperature_2m: temp, relative_humidity_2m: hourly.relative_humidity_2m?.[i] }) }
 }
 
-/** Every model's today and tomorrow in one request: { [source id]: sourceDays }. */
+/** Every model's hours in one request, named as the forecast shows them: { [source id]: { hourly, timezone } }. */
 export async function compareSources(loc) {
   const key = `${loc.latitude.toFixed(2)},${loc.longitude.toFixed(2)}`
   const hit = compared.get(key)
-  if (hit && Date.now() - hit.at < COMPARE_TTL_MS) return hit.days
+  if (hit && Date.now() - hit.at < COMPARE_TTL_MS) return hit.read
   assertOpenMeteoQuota()
   const models = [BEST, ...MODELS.map((s) => s.model)]
   const res = await fetch(
-    `${COMPARE_URL}?latitude=${loc.latitude}&longitude=${loc.longitude}&daily=${Object.values(FIELDS).join(',')}`
-    + `&temperature_unit=fahrenheit&timezone=auto&forecast_days=2&models=${models.join(',')}`,
+    `${COMPARE_URL}?latitude=${loc.latitude}&longitude=${loc.longitude}&hourly=${HOUR_FIELDS.join(',')}`
+    + `&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto&forecast_days=2&models=${models.join(',')}`,
     { signal: deadline(COMPARE_TIMEOUT_MS) })
   if (!res.ok) throw new Error(`Open-Meteo comparison returned ${res.status}`)
-  const { daily } = await res.json()
+  const { hourly, timezone } = await res.json()
   const read = (model) => {
-    const own = { time: daily.time, ...Object.fromEntries(Object.values(FIELDS).map((f) => [f, daily[`${f}_${model}`]?.slice()])) }
-    return sourceDays(reconcileDryCodes({ daily: own }).daily)
+    const own = { time: hourly.time, ...Object.fromEntries(HOUR_FIELDS.map((f) => [f, hourly[`${f}_${model}`]?.slice()])) }
+    return { hourly: matchRainCodes(reconcileDryCodes(startOfHourCodes({ hourly: own }))).hourly, timezone }
   }
-  const days = Object.fromEntries([[AUTO_SOURCE, read(BEST)], ...MODELS.map((s) => [s.id, read(s.model)])])
-  compared.set(key, { at: Date.now(), days })
-  return days
+  const all = Object.fromEntries([[AUTO_SOURCE, read(BEST)], ...MODELS.map((s) => [s.id, read(s.model)])])
+  compared.set(key, { at: Date.now(), read: all })
+  return all
 }

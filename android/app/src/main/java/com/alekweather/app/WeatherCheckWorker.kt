@@ -308,8 +308,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val codes = hourly.optJSONArray("weather_code") ?: return
         val probs = hourly.optJSONArray("precipitation_probability")
 
-        val nowHour = LocalTime.now(zone).hour
-        val nowKey = "${today}T%02d:00".format(Locale.US, nowHour)
+        val clock = LocalTime.now(zone)
+        val nowKey = "${today}T%02d:00".format(Locale.US, clock.hour)
         var start = -1
         for (i in 0 until times.length()) {
             if (times.optString(i).startsWith(nowKey)) { start = i; break }
@@ -320,14 +320,10 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         if (span <= 0) return
         val wet = BooleanArray(span) { PRECIP.containsKey(codes.optInt(start + it, -1)) }
 
-        var peak = -1
-        for (j in 0 until span) {
-            if (!wet[j]) continue
-            if (peak == -1 || severityAt(codes, start + j) > severityAt(codes, start + peak)) peak = j
-        }
-        if (peak == -1) {
-            // Dry for the next 12 hours: an earlier "rain on the way" no longer holds.
-            withdraw(store, RAIN_TAG)
+        val peak = NotifyLogic.rainPeak(List(span) { severityAt(codes, start + it) }, clock.minute)
+        if (peak == null) {
+            // Nothing close enough yet: an earlier "rain on the way" no longer holds.
+            RAIN_TAGS.forEach { withdraw(store, it) }
             return
         }
         val worst = PRECIP[codes.optInt(start + peak, -1)] ?: return
@@ -350,7 +346,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         if (worst.severity < NotifyLogic.minSeverity(store.rainLevel) ||
             !NotifyLogic.likelyEnough(worst.severity, peakProb)
         ) {
-            withdraw(store, RAIN_TAG)
+            RAIN_TAGS.forEach { withdraw(store, it) }
             return
         }
 
@@ -365,9 +361,14 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val event = NotifyLogic.RainEvent(spellStart, spellEnd, NotifyLogic.spellSeverity(worst.severity, unsure))
         val (news, remember) = NotifyLogic.rainDecision(store.rainEvent, event)
 
-        val underway = from <= 0
+        // A storm on its way during milder rain: the text is about when the storm gets here.
+        val stormFrom = if (from > 0 || worst.severity < NotifyLogic.QUIET_BYPASS_SEVERITY) 0
+        else (0..peak).first { severityAt(codes, start + it) >= NotifyLogic.QUIET_BYPASS_SEVERITY }
+        val underway = from <= 0 && stormFrom == 0
         val openEnded = to == span - 1
-        val first = maxOf(from, 0)
+        val first = maxOf(from, stormFrom)
+        val told = if (stormFrom == 0) event
+        else event.copy(start = parseHour(times.optString(start + stormFrom)) ?: spellStart)
         val name = NotifyLogic.spellName(
             (first..to).map { j -> codes.optInt(start + j, -1).takeIf { wet[j] } },
             codes.optInt(start + peak, -1), worst.label,
@@ -378,11 +379,15 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val heaviestAt = parseHour(times.optString(start + peak))?.takeIf {
             name.partlyHeavy || (!mixed && peak - first >= 2 && severityAt(codes, start + first) < worst.severity)
         }
-        val title = NotifyLogic.rainTitle(if (unsure) "${name.label} Possible" else name.label, underway, event, openEnded, turn)
-        val body = NotifyLogic.rainBody(underway, event, openEnded, heaviestAt, if (unsure) worstProb else peakProb, turn, unsure)
+        val title = NotifyLogic.rainTitle(if (unsure) "${name.label} Possible" else name.label, underway, told, openEnded, turn)
+        val body = NotifyLogic.rainBody(underway, told, openEnded, heaviestAt, if (unsure) worstProb else peakProb, turn, unsure)
 
         // Rain starting soon has already spoken for this spell; only something severe adds to it.
         val severe = event.severity >= NotifyLogic.QUIET_BYPASS_SEVERITY
+        // Storms have a notice of their own. One spell has one notice, so it takes over from the other.
+        val tag = if (severe) STORM_TAG else RAIN_TAG
+        val otherTag = if (severe) RAIN_TAG else STORM_TAG
+        val takesOver = WeatherNotifier.isShowing(applicationContext, otherTag) || store.isWithdrawn(otherTag)
         val soonSpoke = store.types.contains("soon") && !store.isWithdrawn(SOON_TAG) &&
             NotifyLogic.sameRain(event, store.soonStart)
         if (soonSpoke && !(news && severe)) {
@@ -393,7 +398,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             // Left unremembered, it notifies after quiet hours if still on the way.
             if (!severe && store.isQuietNow()) return
             if (soonSpoke) WeatherNotifier.cancel(applicationContext, SOON_TAG)
-        } else if (!quietUpdateDue(store, RAIN_TAG, title, body)) {
+        } else if (!takesOver && !quietUpdateDue(store, tag, title, body)) {
             store.rainEvent = remember
             return
         }
@@ -405,8 +410,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         }
         WeatherNotifier.post(
             applicationContext,
-            RAIN_TAG,
-            WeatherNotifier.CHANNEL_RAIN,
+            tag,
+            if (severe) WeatherNotifier.CHANNEL_STORM else WeatherNotifier.CHANNEL_RAIN,
             title,
             body,
             worst.icon,
@@ -415,9 +420,10 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             silent = !news,
             place = store.notifyPlaceName,
             picture = RainGraph.draw(applicationContext, "Chance each hour", bars, percent = true, labelEvery = 3),
-            actions = listOf(radarAction(RAIN_TAG, lat, lon)),
+            actions = listOf(radarAction(tag, lat, lon)),
         )
-        store.setWithdrawn(RAIN_TAG, false)
+        WeatherNotifier.cancel(applicationContext, otherTag)
+        RAIN_TAGS.forEach { store.setWithdrawn(it, false) }
         store.rainEvent = remember
     }
 
@@ -534,7 +540,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             actions = listOf(radarAction(SOON_TAG, lat, lon)),
         )
         // One rain, one notification: this takes over from the hourly notice about it.
-        if (spell != null) WeatherNotifier.cancel(applicationContext, RAIN_TAG)
+        if (spell != null) RAIN_TAGS.forEach { WeatherNotifier.cancel(applicationContext, it) }
         store.setWithdrawn(SOON_TAG, false)
         store.soonStart = soon.start
         planDue(applicationContext, startsAt)
@@ -741,6 +747,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             THUNDER_CODES.contains(code) -> "thunderstorms"
             FREEZING_CODES.contains(code) -> "freezing rain"
             code == 77 -> "sleet"
+            code == 68 -> "rain and snow"
             SNOW_CODES.contains(code) -> "snow"
             SHOWER_CODES.contains(code) -> "showers"
             RAIN_CODES.contains(code) -> "rain"
@@ -749,6 +756,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         val condition = when {
             falls != null -> NotifyLogic.tomorrowWet(falls, chance)
             FOG_CODES.contains(code) -> " and foggy"
+            code in 4..6 -> " and hazy"
             code == 3 -> " and overcast"
             code == 2 -> " and partly cloudy"
             code == 0 || code == 1 -> " and mostly sunny"
@@ -890,6 +898,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         private val PRECIP = mapOf(
             99 to Precip(100, "Severe Thunderstorms", R.drawable.ic_note_storm),
+            97 to Precip(99, "Hail", R.drawable.ic_note_storm),
             96 to Precip(98, "Heavy Thunderstorms", R.drawable.ic_note_storm),
             95 to Precip(95, "Thunderstorms", R.drawable.ic_note_storm),
             67 to Precip(90, "Freezing Rain", R.drawable.ic_note_ice),
@@ -897,6 +906,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             57 to Precip(80, "Freezing Drizzle", R.drawable.ic_note_ice),
             56 to Precip(75, "Light Freezing Drizzle", R.drawable.ic_note_ice),
             82 to Precip(70, "Violent Downpours", R.drawable.ic_note_rain),
+            76 to Precip(68, "Blizzard", R.drawable.ic_note_snow),
             75 to Precip(65, "Heavy Snow", R.drawable.ic_note_snow),
             86 to Precip(63, "Heavy Snow Showers", R.drawable.ic_note_snow),
             65 to Precip(60, "Heavy Rain", R.drawable.ic_note_rain),
@@ -906,6 +916,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             55 to Precip(40, "Heavy Drizzle", R.drawable.ic_note_rain),
             71 to Precip(30, "Light Snow", R.drawable.ic_note_snow),
             85 to Precip(28, "Light Snow Showers", R.drawable.ic_note_snow),
+            68 to Precip(27, "Rain and Snow", R.drawable.ic_note_snow),
             77 to Precip(26, "Sleet", R.drawable.ic_note_snow),
             61 to Precip(25, "Light Rain", R.drawable.ic_note_rain),
             80 to Precip(24, "Light Showers", R.drawable.ic_note_rain),
@@ -924,8 +935,8 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
         /** Codes that describe tomorrow in one phrase, for the daily summary. */
         private val RAIN_CODES = setOf(51, 53, 55, 61, 63, 65)
         private val SHOWER_CODES = setOf(80, 81, 82)
-        private val SNOW_CODES = setOf(71, 73, 75, 77, 85, 86)
-        private val THUNDER_CODES = setOf(95, 96, 99)
+        private val SNOW_CODES = setOf(68, 71, 73, 75, 76, 77, 85, 86)
+        private val THUNDER_CODES = setOf(95, 96, 97, 99)
         private val FREEZING_CODES = setOf(56, 57, 66, 67)
         private val FOG_CODES = setOf(45, 48)
 
@@ -934,6 +945,10 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
 
         /** One notification for precipitation, replaced as the forecast changes. */
         private const val RAIN_TAG = "rain-forecast"
+
+        /** Its louder counterpart for severe precipitation; only one of the two is up at a time. */
+        private const val STORM_TAG = "storm-forecast"
+        private val RAIN_TAGS = listOf(RAIN_TAG, STORM_TAG)
 
         /** One notification for rain starting soon. */
         private const val SOON_TAG = "rain-soon"
@@ -987,7 +1002,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Worker(co
             // About 5 km; a nudge within town is the same weather.
             if (kotlin.math.abs(lat - oldLat) < 0.05 && kotlin.math.abs(lon - oldLon) < 0.05) return
             WorkManager.getInstance(context).cancelUniqueWork(SOON_WORK)
-            (listOf(RAIN_TAG, SOON_TAG) + CONDITIONS.map { conditionTag(it) })
+            (RAIN_TAGS + SOON_TAG + CONDITIONS.map { conditionTag(it) })
                 .forEach { WeatherNotifier.cancel(context, it) }
             store.forgetForecasts(CONDITIONS)
             store.markNotifiedDate("froze", "")

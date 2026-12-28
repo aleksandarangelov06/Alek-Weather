@@ -54,10 +54,13 @@ export function useBootScreen({ hasSavedCity, weather, error, settled = true }) 
     }
     const lift = () => {
       root.dataset.boot = 'lifting'
+      // With LoadingScreen behind it, the same words are there already: they stay put.
+      const reveal = !document.querySelector('.loading-screen')
       const flight = flyLaunchIcon(boot, native ? nativeBootGone() : null)
+      boot.classList.toggle('boot--reveal', reveal)
       boot.classList.add('boot--out')
       // The native screen starts its fade once the icon under it has been painted.
-      requestAnimationFrame(() => requestAnimationFrame(liftNativeBoot))
+      requestAnimationFrame(() => requestAnimationFrame(() => liftNativeBoot(reveal)))
       // The sky's animation (held by data-boot) and the background loading start after the
       // icon has landed, so neither takes frames from it.
       const landed = Promise.race([flight.then(() => wait(LANDED_MS)), wait(FLIGHT_MAX_MS)])

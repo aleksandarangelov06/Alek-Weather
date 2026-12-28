@@ -11,6 +11,14 @@ import moon from '../assets/icons/moon.webp?inline'
 import snowflake from '../assets/icons/snowflake.webp?inline'
 import flake from '../assets/icons/flake.webp?inline'
 import drop from '../assets/icons/drop.webp?inline'
+import iceDrop from '../assets/icons/ice-drop.webp?inline'
+import shard from '../assets/icons/shard.webp?inline'
+import moonBehind from '../assets/icons/moon-behind.webp?inline'
+import hailstone from '../assets/icons/hailstone.webp?inline'
+import pellet from '../assets/icons/pellet.webp?inline'
+import hazeBar from '../assets/icons/haze-bar.webp?inline'
+import gust from '../assets/icons/gust.webp?inline'
+import gustLow from '../assets/icons/gust-low.webp?inline'
 import fogBar from '../assets/icons/fog-bar.webp?inline'
 import therm from '../assets/icons/therm.webp?inline'
 
@@ -19,17 +27,18 @@ import therm from '../assets/icons/therm.webp?inline'
 // copies (bootWeather.js) can carry them.
 const ART = {
   cloud, puff, storm, stormPuff, lit, cloudHeavy, puffHeavy,
-  sunRays, sunCore, moon, snowflake, flake, drop, fogBar, therm,
+  sunRays, sunCore, moon, snowflake, flake, drop, iceDrop, shard, fogBar, therm,
+  moonBehind, hailstone, pellet, hazeBar, gust, gustLow,
 }
 
-function Art({ name, ...box }) {
+export function Art({ name, ...box }) {
   return <image href={ART[name]} preserveAspectRatio="none" {...box} />
 }
 
 const DARK_CLOUDS = new Set(['storm', 'stormPuff', 'lit', 'cloudHeavy', 'puffHeavy'])
 
 // The clouds and what's as pale as them, which the page's theme shades.
-function CloudArt(props) {
+export function CloudArt(props) {
   return <Art className={DARK_CLOUDS.has(props.name) ? 'wi-cloud wi-cloud--dark' : 'wi-cloud'} {...props} />
 }
 
@@ -413,6 +422,228 @@ export function FogGlyph() {
       <g className="wi-part wi-part--bars">
       <g className="wi-mote"><CloudArt name="fogBar" x="3.4" y="12.9" width="20" height="20" /></g>
       <g className="wi-mote"><CloudArt name="fogBar" x="9.4" y="17" width="20" height="20" /></g>
+      </g>
+    </>
+  )
+}
+
+// Behind a cloud at night: the sun's icons with the moon in its place.
+export function MoonCloudGlyph() {
+  return (
+    <>
+      <g className="wi-part wi-part--moon">
+      <Art name="moonBehind" x="1.2" y="0.8" width="21.4" height="21.4" />
+      </g>
+      <g className="wi-part wi-part--puff">
+      <CloudArt name="puff" x="8.22" y="14.6" width="8.56" height="8.56" />
+      </g>
+      <g className="wi-part wi-part--body">
+      <CloudArt name="cloud" x="1.58" y="11.52" width="28.78" height="18.78" />
+      </g>
+    </>
+  )
+}
+
+export function MoonRainGlyph({ u }) {
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${u}-drop`} cx="0.68" cy="0.5" r="0.8"><stop stopColor="var(--wi-8DBEFF, #8DBEFF)"/><stop offset="0.5" stopColor="var(--wi-5590F8, #5590F8)"/><stop offset="1" stopColor="var(--wi-3565DC, #3565DC)"/></radialGradient>
+      </defs>
+      <g className="wi-part wi-part--moon">
+      <Art name="moonBehind" x="0" y="-0.8" width="17" height="17" />
+      </g>
+      <g className="wi-part wi-part--puff">
+      <CloudArt name="puff" x="8.23" y="6.39" width="8.58" height="8.58" />
+      </g>
+      <g className="wi-part wi-part--pools">
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(10 25.2) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(16 25.8) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(22 25.2) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
+      </g>
+      <g className="wi-part wi-part--drops">
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(10 25.2) scale(0.84)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(16 25.8) scale(0.84)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(22 25.2) scale(0.84)" /></g>
+      </g>
+      <g className="wi-part wi-part--splashes">
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(10 25.2) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 1.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M-2.65 -0.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0" transform="translate(16 25.8) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M0.9 0.1a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.2 1.4a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M3 2.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0" transform="translate(22 25.2) scale(0.84)" fill={`url(#${u}-drop)`} /></g>
+      </g>
+      <g className="wi-part wi-part--body">
+      <CloudArt name="cloud" x="1.58" y="3.31" width="28.88" height="18.84" />
+      </g>
+    </>
+  )
+}
+
+// Drizzle: the rain cloud with fine drops.
+export function DrizzleGlyph({ u }) {
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${u}-drop`} cx="0.68" cy="0.5" r="0.8"><stop stopColor="var(--wi-8DBEFF, #8DBEFF)"/><stop offset="0.5" stopColor="var(--wi-5590F8, #5590F8)"/><stop offset="1" stopColor="var(--wi-3565DC, #3565DC)"/></radialGradient>
+      </defs>
+      <g className="wi-part wi-part--puff">
+      <CloudArt name="puff" x="8.33" y="4.24" width="8.55" height="8.55" />
+      </g>
+      <g className="wi-part wi-part--pools">
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(8.6 24) scale(0.6)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(15.8 26.8) scale(0.6)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(23 24) scale(0.6)" fill={`url(#${u}-drop)`} /></g>
+      </g>
+      <g className="wi-part wi-part--drops">
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(8.6 24) scale(0.6)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(15.8 26.8) scale(0.6)" /></g>
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(23 24) scale(0.6)" /></g>
+      </g>
+      <g className="wi-part wi-part--splashes">
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(8.6 24) scale(0.6)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-3.8 1.3a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M-2.65 -0.2a0.75 0.75 0 1 0 1.5 0a0.75 0.75 0 1 0 -1.5 0" transform="translate(15.8 26.8) scale(0.6)" fill={`url(#${u}-drop)`} /></g>
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M0.9 0.1a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M2.2 1.4a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0M3 2.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0" transform="translate(23 24) scale(0.6)" fill={`url(#${u}-drop)`} /></g>
+      </g>
+      <g className="wi-part wi-part--body">
+      <CloudArt name="cloud" x="1.58" y="1.49" width="28.74" height="18.75" />
+      </g>
+    </>
+  )
+}
+
+// Rain and snow together: a drop and a flake.
+export function MixGlyph({ u }) {
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${u}-drop`} cx="0.68" cy="0.5" r="0.8"><stop stopColor="var(--wi-8DBEFF, #8DBEFF)"/><stop offset="0.5" stopColor="var(--wi-5590F8, #5590F8)"/><stop offset="1" stopColor="var(--wi-3565DC, #3565DC)"/></radialGradient>
+      </defs>
+      <g className="wi-part wi-part--puff">
+      <CloudArt name="puff" x="8.33" y="4.24" width="8.55" height="8.55" />
+      </g>
+      <g className="wi-part wi-part--pools">
+      <g className="wi-mote" opacity="0"><path d="M-2.2 3a2.2 0.65 0 1 0 4.4 0a2.2 0.65 0 1 0 -4.4 0" transform="translate(10.4 24.8) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
+      </g>
+      <g className="wi-part wi-part--drops">
+      <g className="wi-mote"><Art name="drop" x="-3.8" y="-3.9" width="7.6" height="7.6" transform="translate(10.4 24.8) scale(1.08)" /></g>
+      </g>
+      <g className="wi-part wi-part--splashes">
+      <g className="wi-mote" opacity="0"><path d="M-4 3.1h0M4 3.1h0M-2.9 2.3a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0M1.9 1.1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0" transform="translate(10.4 24.8) scale(1.08)" fill={`url(#${u}-drop)`} /></g>
+      </g>
+      <g className="wi-part wi-part--caps">
+      <g className="wi-mote"><g className="wi-sway"><CloudArt name="flake" x="16" y="21.4" width="9.4" height="9.4" /></g></g>
+      </g>
+      <g className="wi-part wi-part--body">
+      <CloudArt name="cloud" x="1.58" y="1.49" width="28.74" height="18.75" />
+      </g>
+    </>
+  )
+}
+
+// Sleet: beads of ice that bounce.
+export function SleetGlyph() {
+  return (
+    <>
+      <g className="wi-part wi-part--puff">
+      <CloudArt name="puff" x="8.33" y="4.24" width="8.55" height="8.55" />
+      </g>
+      <g className="wi-part wi-part--pellets">
+      <g className="wi-mote"><Art name="pellet" x="5.4" y="21.4" width="6.4" height="6.4" /></g>
+      <g className="wi-mote"><Art name="pellet" x="12.5" y="24" width="6.8" height="6.8" /></g>
+      <g className="wi-mote"><Art name="pellet" x="19.9" y="21.3" width="6.2" height="6.2" /></g>
+      </g>
+      <g className="wi-part wi-part--body">
+      <CloudArt name="cloud" x="1.58" y="1.49" width="28.74" height="18.75" />
+      </g>
+    </>
+  )
+}
+
+// A blizzard: the heavy cloud, with snow driven sideways on the wind.
+export function BlizzardGlyph({ u }) {
+  return (
+    <>
+      <defs>
+        <mask id={`${u}-gust1`} maskUnits="userSpaceOnUse" x="-4" y="-4" width="40" height="40"><path className="wi-draw" pathLength="1" stroke="#fff" strokeWidth="4" strokeLinecap="round" d="M3.3 23.8H16.5A2.8 2.8 0 1 1 13.7 27.1" /></mask>
+      </defs>
+      <g className="wi-part wi-part--puff">
+      <CloudArt name="puffHeavy" x="8.33" y="4.24" width="8.55" height="8.55" />
+      </g>
+      <g className="wi-part wi-part--bars">
+      <g className="wi-mote" mask={`url(#${u}-gust1)`}><Art name="gustLow" x="1.6" y="15.4" width="21" height="21" /></g>
+      </g>
+      <g className="wi-part wi-part--caps">
+      <g className="wi-mote"><g className="wi-sway"><CloudArt name="flake" x="2" y="23.4" width="8.2" height="8.2" /></g></g>
+      <g className="wi-mote"><g className="wi-sway"><CloudArt name="flake" x="21.2" y="24" width="8.4" height="8.4" /></g></g>
+      <g className="wi-mote"><g className="wi-sway"><CloudArt name="flake" x="18" y="18.4" width="7.4" height="7.4" /></g></g>
+      </g>
+      <g className="wi-part wi-part--body">
+      <CloudArt name="cloudHeavy" x="1.58" y="1.49" width="28.74" height="18.75" />
+      </g>
+    </>
+  )
+}
+
+// Smoke, haze or dust: the sun, or the moon, dim behind tan bars.
+export function HazeGlyph() {
+  return (
+    <>
+      <g className="wi-part wi-part--core">
+      <Art name="sunCore" x="4" y="0.4" width="24" height="24" />
+      </g>
+      <g className="wi-part wi-part--bars">
+      <g className="wi-mote"><Art name="hazeBar" x="2" y="6.6" width="23" height="23" /></g>
+      <g className="wi-mote"><Art name="hazeBar" x="7" y="11.6" width="23" height="23" /></g>
+      <g className="wi-mote"><Art name="hazeBar" x="4" y="16.6" width="22" height="22" /></g>
+      </g>
+    </>
+  )
+}
+
+export function HazeNightGlyph() {
+  return (
+    <>
+      <g className="wi-part wi-part--moon">
+      <Art name="moonBehind" x="6.4" y="1.4" width="19" height="19" />
+      </g>
+      <g className="wi-part wi-part--bars">
+      <g className="wi-mote"><Art name="hazeBar" x="2" y="6.6" width="23" height="23" /></g>
+      <g className="wi-mote"><Art name="hazeBar" x="7" y="11.6" width="23" height="23" /></g>
+      <g className="wi-mote"><Art name="hazeBar" x="4" y="16.6" width="22" height="22" /></g>
+      </g>
+    </>
+  )
+}
+
+// Windy: breaths of wind that curl over.
+export function WindGlyph({ u }) {
+  return (
+    <>
+      <defs>
+        <mask id={`${u}-gust1`} maskUnits="userSpaceOnUse" x="-4" y="-4" width="40" height="40"><path className="wi-draw" pathLength="1" stroke="#fff" strokeWidth="4.6" strokeLinecap="round" d="M6.5 15.6H22.9A3.5 3.5 0 1 0 19.4 11.5" /></mask>
+        <mask id={`${u}-gust2`} maskUnits="userSpaceOnUse" x="-4" y="-4" width="40" height="40"><path className="wi-draw" pathLength="1" stroke="#fff" strokeWidth="4.4" strokeLinecap="round" d="M2.5 18.6H17.6A3.2 3.2 0 1 1 14.4 22.3" /></mask>
+      </defs>
+      <g className="wi-part wi-part--bars">
+      <g className="wi-mote" mask={`url(#${u}-gust1)`}><Art name="gust" x="4.4" y="0" width="26" height="26" /></g>
+      <g className="wi-mote" mask={`url(#${u}-gust2)`}><Art name="gustLow" x="0.6" y="9" width="24" height="24" /></g>
+      </g>
+    </>
+  )
+}
+
+// Hail: the thunderstorm's cloud with round stones that come down hard and bounce high.
+export function HailGlyph() {
+  return (
+    <>
+      <g className="wi-part wi-part--pellets">
+      <g className="wi-mote"><Art name="hailstone" x="4.3" y="19.9" width="7.6" height="7.6" /></g>
+      <g className="wi-mote"><Art name="hailstone" x="11.9" y="23.2" width="8.2" height="8.2" /></g>
+      <g className="wi-mote"><Art name="hailstone" x="20" y="19.7" width="7" height="7" /></g>
+      </g>
+      <g className="wi-part wi-part--puff">
+      <CloudArt name="stormPuff" x="8.96" y="5" width="7.42" height="7.42" />
+      </g>
+      <g className="wi-part wi-part--body">
+      <CloudArt name="storm" x="1.54" y="1.49" width="28.84" height="18.82" />
       </g>
     </>
   )

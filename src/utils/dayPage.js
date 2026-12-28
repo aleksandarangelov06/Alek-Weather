@@ -104,7 +104,7 @@ export function dayEvent(code) {
 }
 
 // Heavy rain and snow, by what they're called when only some of the hours are.
-const HEAVY = { 65: 'Rain', 82: 'Showers', 75: 'Snow', 86: 'Snow Showers' }
+const HEAVY = { 65: 'Rain', 82: 'Showers', 75: 'Snow', 76: 'Snow', 86: 'Snow Showers' }
 
 /**
  * dayEvent for the line on a day's page, which sets the name beside how long it falls: "Snow,

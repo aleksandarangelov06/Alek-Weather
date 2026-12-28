@@ -49,7 +49,7 @@ import { StartScreen } from './components/StartScreen'
 import { LoadingScreen } from './components/LoadingScreen'
 import { BootWeatherMemory } from './components/BootWeatherMemory'
 import { heroIcon, launchIcon } from './utils/bootWeather'
-import { liveWeatherCode, getWeatherInfo, precipTier, toTemp } from './utils/weatherCodes'
+import { currentInfo, liveWeatherCode, getWeatherInfo, precipTier, toTemp } from './utils/weatherCodes'
 import { isSnowing } from './utils/conditions'
 import { WeatherIcon } from './components/WeatherIcon'
 import { setIconSet } from './utils/iconSet'
@@ -81,6 +81,7 @@ import { syncNotificationSettings, syncWidgets, notificationPlace, notificationT
 import { widgetReading } from './utils/widgetReading'
 import { useLeaving } from './hooks/useLeaving'
 import { useGrow } from './hooks/useGrow'
+import { syncCovered } from './utils/coverForecast'
 import { PAGE_OUT_MS } from './utils/growPage'
 import { armPageTransition } from './utils/pageTransition'
 import { installTactilePress } from './utils/tactilePress'
@@ -141,6 +142,7 @@ function App() {
   const patchTest = (patch) => setTesting(t => t && { ...t, ...patch })
   const darkMode = testing?.darkMode ?? display.darkMode
   const weatherAnimations = testing ? testing.effects : display.weatherAnimations
+  const radarFx = weatherAnimations && display.radarAnimations
   const {
     unit, units, materialColor, cardTransparency, nowcastMode, stormCenter, gyroscope, haptics, iconMotion, iconSet, colorCoding, webHome,
   } = display
@@ -160,7 +162,7 @@ function App() {
   // The same, for the magnifier's sweep and the search overlay.
   const [searchSweeping, setSearchSweeping] = useState(false)
   const searchOpenTimer = useRef(null)
-  const [subView, setSubView] = useState(null) // null | 'colorcoding' | 'radar' | 'units' | 'theme' | 'iconstyle' | 'notifications' | 'detailtiles' | 'sources' | 'storm' | 'whatsnew'
+  const [subView, setSubView] = useState(null) // null | 'colorcoding' | 'units' | 'theme' | 'iconstyle' | 'notifications' | 'detailtiles' | 'sources' | 'storm' | 'whatsnew'
   const isDesktop = useMediaQuery(TWO_COLUMNS_MQ)
   const [storedTab, storeWebTab] = useWebTab()
   // The Map layout has no Radar tab: Home is the map.
@@ -977,7 +979,7 @@ function App() {
 
   // The browser tab reads "48° Cloudy · College Park · Alek Weather".
   const tabTemp = weather?.current?.temperature_2m
-  const tabCond = weather ? getWeatherInfo(liveCode, !weather.current.is_day, weather.current.severe_storm).label : null
+  const tabCond = weather ? currentInfo(liveCode, weather.current).label : null
   const tabPlace = location?.name
   useEffect(() => {
     document.title = weather && tabPlace && Number.isFinite(tabTemp)
@@ -1074,6 +1076,8 @@ function App() {
     if (splashSkyTone) root.dataset.splashSky = splashSkyTone
     else delete root.dataset.splashSky
   }, [splashSkyTone])
+  // After every change here: which pages are open, and what's over the forecast.
+  useLayoutEffect(syncCovered)
 
   const splashOwnsSky = !webLayout && !!splashSkyC && (splashPhase === 'visible' || !weather)
   const stageSky = splashOwnsSky
@@ -1111,7 +1115,7 @@ function App() {
     hourly:  <HourlyForecast skyColors={colorCoding.sky} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.hourly} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />,
     daily:   <DailyForecast skyColors={colorCoding.sky} snowDate={officialSnow?.date} snowWords={officialSnow?.words} daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} colorCoding={colorCoding.daily} pageColors={colorCoding.pages} glow={colorCoding.glow} frost={colorCoding.frost} current={weather.current} minutely={weather.minutely_15} radarClear={radarClear} />,
     details: <WeatherDetails latitude={weather.latitude} longitude={weather.longitude} current={weather.current} liveCode={liveCode} daily={weather.daily} hourly={weather.hourly} timezone={weather.timezone} unit={unit} units={units} airQuality={airQuality} colorCoding={colorCoding.details} pageColors={colorCoding.pages} order={shownTiles} onStormCenter={webLayout || !brandEvent ? null : openStormCenter} />,
-    radar:   <WeatherRadar location={location} timezone={weather.timezone} source={radarSource} sky={weatherAnimations ? skyC : ''} rainFx={weatherAnimations && webLayout} snow={isSnowing(weather.current)} dry={precipTier(liveCode) === 0} metric={units?.visibility === 'km'} unit={unit} onOpenPlace={openRadarPlace} onSourceChange={changeRadarSource} />,
+    radar:   <WeatherRadar location={location} timezone={weather.timezone} source={radarSource} sky={weatherAnimations ? skyC : ''} rainFx={radarFx && webLayout} snow={isSnowing(weather.current)} dry={precipTier(liveCode) === 0} metric={units?.visibility === 'km'} unit={unit} onOpenPlace={openRadarPlace} onSourceChange={changeRadarSource} />,
     nowcast: webLayout
       ? <PrecipNowcast minutely={weather.minutely_15} currentTime={weather.current.time} mode={nowcastMode} current={weather.current} radarClear={radarClear} radarTrend={radarTrend} />
       : <RainSoon info={rainTile} hourly={weather.hourly} timezone={weather.timezone} units={units} />,
@@ -1262,6 +1266,8 @@ function App() {
     onColorSettingChange: display.changeColorSetting,
     weatherAnimations,
     onWeatherAnimationsChange: testing ? (v) => patchTest({ effects: v }) : display.changeWeatherAnimations,
+    radarAnimations: display.radarAnimations,
+    onRadarAnimationsChange: display.changeRadarAnimations,
     iconMotion,
     onIconMotionChange: display.changeIconMotion,
     iconSet,
@@ -1280,12 +1286,8 @@ function App() {
     onForecastSourceChange: chooseForecastSource,
     forecastSourceState: !sourceStale ? 'ready' : sourceMissed === forecastSource ? 'failed' : 'loading',
     sourceWeather: weather,
-    sourceRadarClear: radarClear,
     sourceLocation: location,
-    radarSource,
-    onRadarSourceChange: changeRadarSource,
     radarOutsideUs: !!location && !inMrmsDomain(location.latitude, location.longitude),
-    onRadarHelpOpen: () => openHelp('radar'),
     installPrompt,
     onInstall: handleInstall,
     notifyEnabled,
@@ -1360,8 +1362,10 @@ function App() {
       refreshFailed={refreshFailed}
       colorCoding={colorCoding}
       weatherAnimations={weatherAnimations}
+      radarFx={radarFx}
       nowcastMode={nowcastMode}
       radarSource={radarSource}
+      onRadarSourceChange={changeRadarSource}
       hasActiveAlert={hasActiveAlert}
       places={cities}
       home={home}
@@ -1496,7 +1500,7 @@ function App() {
             </span>
           )}
           {docksHero && weather && (() => {
-            const now = getWeatherInfo(liveCode, !weather.current.is_day, weather.current.severe_storm)
+            const now = currentInfo(liveCode, weather.current)
             const t = toTemp(weather.current.temperature_2m, unit)
             return (
               <span className="header-now-wrap">
@@ -1902,7 +1906,6 @@ function App() {
           onDismiss={dismissSettings}
           subView={subView}
           onColorCodingOpen={() => openSubView('colorcoding')}
-          onRadarOpen={() => openSubView('radar')}
           onUnitsOpen={() => openSubView('units')}
           onThemeOpen={() => openSubView('theme')}
           onIconStyleOpen={() => openSubView('iconstyle')}

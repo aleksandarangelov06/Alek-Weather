@@ -44,6 +44,8 @@ export function useDisplaySettings() {
   const [stormCenter, changeStormCenter] = usePersistentSetting(STORM_MODE_KEY, (raw) => (raw === 'on' || raw === 'off' ? raw : 'auto'))
   const [webHome, changeWebHome] = usePersistentSetting(WEB_HOME_KEY, (raw) => (raw === 'map' ? 'map' : 'forecast'))
   const [weatherAnimations, changeWeatherAnimations] = usePersistentSetting('alek-weather-animations', onByDefault)
+  // Rain and snow falling on the radar map. Off with the weather effects, too.
+  const [radarAnimations, changeRadarAnimations] = usePersistentSetting('alek-weather-radar-animations', onByDefault)
   const [gyroscope, storeGyroscope] = usePersistentSetting('alek-weather-gyroscope', onByDefault)
   const [haptics, setHaptics] = useState(() => localStorage.getItem(HAPTICS_KEY) !== 'false')
   const [iconMotion, changeIconMotion] = usePersistentSetting(ICON_MOTION_KEY, onByDefault)
@@ -101,6 +103,7 @@ export function useDisplaySettings() {
     stormCenter, changeStormCenter,
     webHome, changeWebHome,
     weatherAnimations, changeWeatherAnimations,
+    radarAnimations, changeRadarAnimations,
     gyroscope, changeGyroscope,
     haptics, changeHaptics,
     iconMotion, changeIconMotion,

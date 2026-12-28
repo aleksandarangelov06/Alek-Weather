@@ -52,7 +52,7 @@ export function stormParts({ cape, code, pop, gust, severe = false }) {
 
   let thunder = Number.isFinite(cape) ? scale(CAPE_SCALE, cape) : 0
   if (code === 95) thunder = Math.max(thunder, 50)
-  if (code === 96 || code === 99) thunder = Math.max(thunder, 70)
+  if (code >= 96 && code <= 99) thunder = Math.max(thunder, 70)
   if (severe) thunder = Math.max(thunder, 80)
 
   // A thunderstorm hour's rain counts as moderate; the thunder part covers the rest.

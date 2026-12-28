@@ -17,7 +17,10 @@ import { settleBootPlace } from './utils/bootWeather.js'
 import { offerWebUpdate } from './utils/webUpdate.js'
 import { installSampleForecast } from './utils/sampleForecast.js'
 
-if (import.meta.env.DEV) installSampleForecast()
+if (import.meta.env.DEV) {
+  installSampleForecast()
+  import('./utils/buildTag.js').then((m) => m.showBuildTag())
+}
 
 const opensInWeb = initialPlatformTheme() === 'web'
 // Set before the first paint, so Default's type and colors don't flash in after the Android look.

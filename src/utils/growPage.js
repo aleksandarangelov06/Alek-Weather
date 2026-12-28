@@ -2,6 +2,7 @@
 // The page is scaled and clipped to the card's box, and springs from there to the whole screen.
 // Opened any other way, as from a notification, it keeps the plain fade.
 
+import { syncCovered } from './coverForecast'
 import { spring } from './spring'
 
 const OPENERS = [
@@ -20,8 +21,10 @@ const SHRINK = { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'f
 // frame instead: with both showing, the words are drawn twice, go bold, and seem to flash.
 const HANDOFF_MS = 70
 const CLOSE_MS = SHRINK.duration + HANDOFF_MS
+// The longest a move waits for the phone to have drawn its first frame.
+const WAIT_MS = 120
 /** How long a closed page stays up for: all of that, and a moment for it to start. */
-export const PAGE_OUT_MS = CLOSE_MS + 130
+export const PAGE_OUT_MS = CLOSE_MS + WAIT_MS + 80
 const FULL = { transform: 'translate(0px, 0px) scale(1)', clipPath: 'inset(0px 0px 0px 0px round 0px)' }
 
 let tapped = null           // the card last tapped: { el, at }
@@ -31,16 +34,30 @@ let movingUntil = 0
 /** Whether a page is on its way in or out, for the sky to go easy on the phone meanwhile. */
 export const isPageMoving = () => performance.now() < movingUntil
 
+const STEADY_MS = 22
+
+/** Whether frames, at these times, have come steadily enough for a move to start. */
+export function isSteady(times) {
+  const [a, b, c] = times.slice(-3)
+  if (times.at(-1) - times[0] >= WAIT_MS) return true
+  return times.length >= 3 && b - a < STEADY_MS && c - b < STEADY_MS
+}
+
 /**
  * Starts a page's animations once its first frame is on the screen. Drawing that takes a moment,
- * which would otherwise come out of the start of the move.
+ * which would otherwise come out of the start of the move, so it waits for frames to come steadily.
  */
 function setOff(page, anims, ms) {
-  movingUntil = performance.now() + ms + 100
+  movingUntil = performance.now() + ms + WAIT_MS + 100
   anims.forEach((a) => a.pause())
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (pages.get(page)?.anims === anims) anims.forEach((a) => a.play())
-  }))
+  const times = []
+  const next = (now) => {
+    if (pages.get(page)?.anims !== anims) return
+    times.push(now)
+    if (isSteady(times)) anims.forEach((a) => a.play())
+    else requestAnimationFrame(next)
+  }
+  requestAnimationFrame(next)
 }
 
 /** Notes which card each tap is on, before the tap opens anything. */
@@ -52,6 +69,10 @@ export function watchOpeners() {
     tapped = el ? { el, at: performance.now() } : null
   }, true)
 }
+
+/** The card `page` is about to open from, if it was tapped just now. */
+export const openerOf = (page) => (tapped && performance.now() - tapped.at < TAP_FRESH_MS && canMove()
+  && onScreen(tapped.el) && !page.contains(tapped.el) ? tapped.el : null)
 
 /** The transform (about the page's middle) and clip that put a `width` by `height` page in `box`. */
 export function cardFrame(box, { width, height }, radius = 0) {
@@ -133,6 +154,19 @@ function skyCopy() {
   return patch
 }
 
+/** A copy of `layer`, to go inside a page. */
+function patchOf(layer) {
+  const patch = document.createElement('div')
+  patch.setAttribute('data-sky-patch', '')
+  patch.setAttribute('aria-hidden', 'true')
+  const copy = layer.cloneNode(true)
+  copy.style.animation = 'none'
+  // On its own in there, it would hide itself for want of its page (15-controls-platform.css).
+  copy.style.visibility = 'visible'
+  patch.append(copy)
+  return patch
+}
+
 function sheetOf(color) {
   const sheet = document.createElement('div')
   sheet.setAttribute('data-sky-patch', '')
@@ -178,23 +212,6 @@ export function stillFrames(a, b) {
   })
 }
 
-const CLIP_STEPS = 16
-
-/**
- * What a page shows of itself on its way from `a` to `b`, as clips for something behind it that
- * fills the screen. Each is { left, top, s, h, r }: where the page is and its scale, then how
- * much of its height shows and its corners, before scaling. Those multiply, so it goes in steps.
- */
-export function clipFrames(a, b, { width, height }) {
-  return Array.from({ length: CLIP_STEPS + 1 }, (_, i) => {
-    const at = (key) => a[key] + (b[key] - a[key]) * (i / CLIP_STEPS)
-    const s = at('s')
-    const right = width - at('left') - width * s
-    const bottom = height - at('top') - at('h') * s
-    return { clipPath: `inset(${at('top')}px ${right}px ${bottom}px ${at('left')}px round ${Math.max(0, at('r') * s)}px)` }
-  })
-}
-
 const sizeOf = (page) => ({ width: page.offsetWidth, height: page.offsetHeight })
 
 function clipOfCard(card, page) {
@@ -237,8 +254,11 @@ function ghostOf(card, page, box) {
   return ghost
 }
 
-// On <html>, for the forecast's own fade to wait for the page (08-details.css).
-const markShrinking = (on) => document.documentElement.toggleAttribute('data-page-shrinks', on)
+// For the forecast to be there already, with no fade of its own.
+function markShrinking(on, page) {
+  page.toggleAttribute('data-shrinks', on)
+  syncCovered()
+}
 
 function stop(page) {
   const { anims = [], extras = [], under } = pages.get(page) ?? {}
@@ -255,6 +275,7 @@ function forget(page) {
   stop(page)
   pages.delete(page)
   delete page.dataset.grows
+  page.classList.remove('is-grown')
 }
 
 // Settings has a sky of its own under it, which goes with it.
@@ -276,27 +297,38 @@ const moveAndClip = (page, from, to, timing) => {
 }
 
 // A round clip is drawn as a mask the size of the screen, again every frame, which froze phones
-// for a moment. A detail page is cut to size instead: as tall as what shows of it, with round
-// corners of its own. It looks the same, and its words are held at their full height meanwhile.
-const isBoxed = (page) => page.matches('.detail-page')
-const wordsOf = (page) => page.querySelector(':scope > .detail-page-scroll')
+// for a moment. These pages are cut to size instead: as tall as what shows of them, with round
+// corners of their own. It looks the same, and their words are held at their full height meanwhile.
+const isBoxed = (page) => page.matches('.detail-page, .settings-page, .search-overlay--main, .explore, .sc-sheet, .alert-map-overlay')
+const wordsOf = (page) => page.querySelectorAll(
+  ':scope > :is(.detail-page-scroll, .ss, .sc-sheet-scroll, .storm-intro, .alert-map), .sc-backdrop')
+// What's laid from the page's foot, and would ride up on its edge.
+const footOf = (page) => page.querySelector(':scope > .alert-map-plate')
 
 function box(page) {
-  const words = wordsOf(page)
-  const high = words?.offsetHeight
+  // All measured before any is set.
+  const words = [...wordsOf(page)].map((el) => [el, el.offsetHeight])
+  const foot = footOf(page)
+  const footEnd = foot && foot.offsetTop + foot.offsetHeight
   // It's scaled about the middle of the whole page, however much of it shows.
-  page.style.transformOrigin = `${page.offsetWidth / 2}px ${page.offsetHeight / 2}px`
-  page.style.overflow = 'clip'
-  if (!words) return
-  words.style.flex = 'none'
-  words.style.height = `${high}px`
+  // Important, or a back swipe's own ([data-pb]) wins, and it lands well above its card.
+  page.style.setProperty('transform-origin', `${page.offsetWidth / 2}px ${page.offsetHeight / 2}px`, 'important')
+  // Settings scrolls by itself, and `clip` would send it back to its top.
+  page.style.overflow = page.matches('.settings-page') ? 'hidden' : 'clip'
+  for (const [el, high] of words) {
+    el.style.flex = 'none'
+    el.style.height = `${high}px`
+  }
+  // By its own foot still: it can lose a line on the way.
+  if (foot) Object.assign(foot.style, { top: `${footEnd}px`, bottom: 'auto', translate: '0 -100%' })
 }
 
 function unbox(page) {
   if (!isBoxed(page)) return
   page.style.transformOrigin = page.style.overflow = ''
-  const words = wordsOf(page)
-  if (words) words.style.flex = words.style.height = ''
+  for (const el of wordsOf(page)) el.style.flex = el.style.height = ''
+  const foot = footOf(page)
+  if (foot) foot.style.top = foot.style.bottom = foot.style.translate = ''
 }
 
 /** The height and corners that show the same of a `height` tall page as an inset() from cardFrame. */
@@ -309,6 +341,9 @@ export function boxFrame(clipPath, height) {
 // These fade their own content in, by their styles.
 const FADES_ITSELF = '.detail-page, .settings-page, .search-overlay'
 
+/** The card `page` grew out of. */
+export const cardOf = (page) => pages.get(page)?.card
+
 /** Whether closing `page` will shrink it into its card. */
 export function canShrink(page) {
   const card = pages.get(page)?.card
@@ -320,9 +355,12 @@ export function canShrink(page) {
     && !(document.querySelector('.splash-bg') && !document.querySelector('.sky-layer'))
 }
 
-export function growPage(page) {
-  markShrinking(false)
+/** `picture`: a map's small picture inside the page, { el, end }, which grows into the full map. */
+export function growPage(page, { picture = null } = {}) {
+  markShrinking(false, page)
   stop(page)
+  // Before anything here is measured: Explore's class has search wait under it (ExplorePage.css).
+  page.classList.add('is-grown')
   const card = tapped && performance.now() - tapped.at < TAP_FRESH_MS ? tapped.el : null
   if (!canMove() || !onScreen(card) || page.contains(card) || Math.abs(page.offsetWidth - window.innerWidth) > 2) {
     forget(page)
@@ -332,16 +370,21 @@ export function growPage(page) {
   const { backgroundColor, transform, clipPath } = lookOf(card, page)
   const timing = { duration: GROW.ms, easing: GROW.easing }
   const { height } = sizeOf(page)
+  const start = clipOfCard(card, page)
   const anims = moveAndClip(page, { transform, clipPath }, FULL, timing)
   if (!page.matches(FADES_ITSELF)) {
     for (const part of page.children) {
+      if (part === picture?.el) continue
       anims.push(part.animate([{ opacity: 0 }, {}], { duration: 200, delay: 50, easing: 'ease-out', fill: 'backwards' }))
     }
   }
   // From the card's color to the page's own, which takes over once it has landed.
   const extras = [sheetOf(getComputedStyle(page).backgroundColor), sheetOf(backgroundColor)]
+  // Its sky goes inside it too, held still, where the page's own edges cut it.
+  const under = underOf(page)
+  const sky = under && patchOf(under)
   const blend = { duration: 220, easing: 'ease-out', fill: 'both' }
-  layUnder(page, extras, height)
+  layUnder(page, sky ? [sky, ...extras] : extras, height)
   anims.push(
     extras[0].animate([{ opacity: 0 }, { opacity: 1 }], blend),
     extras[1].animate([{ opacity: 1 }, { opacity: 0 }], blend),
@@ -349,28 +392,35 @@ export function growPage(page) {
   anims[0].onfinish = () => {
     unbox(page)
     giveColorBack(page)
+    if (under) under.style.visibility = ''
     extras.forEach((el) => el.remove())
+    page.dispatchEvent(new Event('landed')) // useLanded
   }
-  const sky = underOf(page)
   if (sky) {
-    const full = { left: 0, top: 0, s: 1, h: page.offsetHeight, r: 0 }
-    anims.push(
-      sky.animate(clipFrames(clipOfCard(card, page), full, sizeOf(page)), timing),
-      sky.animate([{ opacity: 1 }, { opacity: 1 }], timing),
-    )
+    anims.push(sky.animate(stillFrames(start, { left: 0, top: 0, s: 1 }), timing))
+    under.style.visibility = 'hidden'
+    extras.push(sky)
   }
-  pages.set(page, { card, anims, extras })
+  pages.set(page, { card, anims, extras, under })
+  if (picture) {
+    const { el, end } = picture
+    anims.push(el.animate([
+      { transform: `translate(0px, 0px) scale(${1 / start.s})` },
+      { transform: `translate(${end.x}px, ${end.y}px) scale(${end.scale})` },
+    ], { ...timing, fill: 'both' }))
+  }
   setOff(page, anims, GROW.ms)
 }
 
 /**
  * From wherever it is now: open, still growing, or partway through a back swipe. Its words give
  * way to the card's on the way, so what lands is the card, and the real one takes over in place.
- * `picture`: a map going back into its own small picture, which needs none of that.
+ * `picture`: a map going back into its own small picture, which needs none of that. It's the
+ * picture inside the page, as for growPage, or `true` where there's none to show.
  */
 export function shrinkPage(page, { picture = false } = {}) {
   const shrinks = canShrink(page)
-  markShrinking(shrinks)
+  markShrinking(shrinks, page)
   if (!shrinks) {
     forget(page)
     return
@@ -408,16 +458,31 @@ export function shrinkPage(page, { picture = false } = {}) {
   const to = clipOfCard(card, page)
   stop(page)
 
+  // What never stops in it, as in the Storm Center, has the whole page drawn again every frame.
+  for (const a of page.getAnimations({ subtree: true })) {
+    if (a.effect.getComputedTiming().iterations === Infinity) a.pause()
+  }
+
   // Its words are drawn once and scaled, not drawn again at every size on the way.
   page.style.willChange = 'transform'
   const fade = { duration: SHRINK.duration, fill: 'forwards' }
-  const words = [...page.children].slice(picture ? 1 : 0)
+  const words = [...page.children].filter((el, i) => (picture ? (picture.el ? el !== picture.el : i > 0) : true))
   const anims = [
     ...moveAndClip(page, now, { transform, clipPath }, SHRINK),
     ...words.map((part) => part.animate(
       [{ opacity: 1 }, { opacity: 1, offset: 0.1 }, { opacity: 0, offset: 0.42 }, { opacity: 0 }], fade,
     )),
   ]
+  if (picture?.el) {
+    const { el, end } = picture
+    anims.push(
+      el.animate([
+        { transform: `translate(${end.x}px, ${end.y}px) scale(${end.scale})` },
+        { transform: `translate(0px, 0px) scale(${1 / to.s})` },
+      ], SHRINK),
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out', fill: 'both' }),
+    )
+  }
   if (picture) {
     anims.push(page.animate(
       [{ opacity: 1 }, { opacity: 1, offset: SHRINK.duration / CLOSE_MS }, { opacity: 0 }],

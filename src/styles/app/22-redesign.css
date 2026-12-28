@@ -286,7 +286,7 @@
 .hourly-tl-run--mainly     { --run-c: var(--hrl-mainly); }
 .hourly-tl-run--partly     { --run-c: var(--hrl-partly); }
 .hourly-tl-run--overcast   { --run-c: var(--hrl-overcast); }
-.hourly-tl-run--fog        { --run-c: var(--hrl-fog); }
+:is(.hourly-tl-run--fog, .hourly-tl-run--haze)        { --run-c: var(--hrl-fog); }
 .hourly-tl-run--rain-light { --run-c: var(--hrl-rain-light); }
 .hourly-tl-run--rain       { --run-c: var(--hrl-rain); }
 .hourly-tl-run--rain-heavy { --run-c: var(--hrl-rain-heavy); }
@@ -301,7 +301,7 @@
 .hourly-tl-run:is(.hourly-tl-run--rain-light, .hourly-tl-run--snow-light) { --run-tint: 20%; }
 .hourly-tl-run:is(.hourly-tl-run--rain, .hourly-tl-run--snow, .hourly-tl-run--ice) { --run-tint: 30%; }
 .hourly-tl-run:is(.hourly-tl-run--rain-heavy, .hourly-tl-run--snow-heavy, .hourly-tl-run--storm) { --run-tint: 40%; }
-.hourly-tl-run:is(.hourly-tl-run--sunny, .hourly-tl-run--clear, .hourly-tl-run--mainly, .hourly-tl-run--partly, .hourly-tl-run--overcast, .hourly-tl-run--fog) { --run-tint: 60%; }
+.hourly-tl-run:is(.hourly-tl-run--sunny, .hourly-tl-run--clear, .hourly-tl-run--mainly, .hourly-tl-run--partly, .hourly-tl-run--overcast, .hourly-tl-run--fog, .hourly-tl-run--haze) { --run-tint: 60%; }
 /* Color coding (Settings): filled with the weather's own flat color, as the temperature pills
    are, and the words in whichever ink reads on it. Rain, snow, ice and storms have the rain
    card's and the Storm Center's colors (.sc-graph), deeper the more falls. */
@@ -309,7 +309,7 @@
 .hourly-tl--sky .hourly-tl-run--sunny      { --run-ground: #f7bd50; --run-on: #2a1e00; }
 .hourly-tl--sky .hourly-tl-run--partly     { --run-ground: #a9b8cb; --run-on: #111a26; }
 .hourly-tl--sky .hourly-tl-run--overcast   { --run-ground: #7f8ea4; --run-on: #0d1420; }
-.hourly-tl--sky .hourly-tl-run--fog        { --run-ground: #949da6; --run-on: #0f151b; }
+.hourly-tl--sky :is(.hourly-tl-run--fog, .hourly-tl-run--haze)        { --run-ground: #949da6; --run-on: #0f151b; }
 .hourly-tl--sky .hourly-tl-run--maybe      { --run-ground: #44688f; --run-on: #fff; }
 .hourly-tl--sky .hourly-tl-run--rain-light { --run-ground: #8db0ff; --run-on: #06182c; }
 .hourly-tl--sky .hourly-tl-run--rain       { --run-ground: #5b8cff; --run-on: #04152a; }
@@ -323,7 +323,7 @@
    heaviest rain, snow and storms keep their full color, and so does sun: dimmed, gold turns brown. */
 :root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--partly { --run-ground: #55657c; --run-on: #eef2ff; }
 :root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--overcast { --run-ground: #465264; --run-on: #eef2ff; }
-:root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--fog { --run-ground: #596168; --run-on: #eef2ff; }
+:root[data-theme="dark"] .hourly-tl--sky :is(.hourly-tl-run--fog, .hourly-tl-run--haze) { --run-ground: #596168; --run-on: #eef2ff; }
 :root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--maybe { --run-ground: #34506f; --run-on: #eef2ff; }
 :root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--rain-light { --run-ground: #3b5c96; --run-on: #eef2ff; }
 :root[data-theme="dark"] .hourly-tl--sky .hourly-tl-run--rain { --run-ground: #3567bd; --run-on: #eef2ff; }
@@ -333,7 +333,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--partly { --run-ground: #55657c; --run-on: #eef2ff; }
   :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--overcast { --run-ground: #465264; --run-on: #eef2ff; }
-  :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--fog { --run-ground: #596168; --run-on: #eef2ff; }
+  :root:not([data-theme]) .hourly-tl--sky :is(.hourly-tl-run--fog, .hourly-tl-run--haze) { --run-ground: #596168; --run-on: #eef2ff; }
   :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--maybe { --run-ground: #34506f; --run-on: #eef2ff; }
   :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--rain-light { --run-ground: #3b5c96; --run-on: #eef2ff; }
   :root:not([data-theme]) .hourly-tl--sky .hourly-tl-run--rain { --run-ground: #3567bd; --run-on: #eef2ff; }

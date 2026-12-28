@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { usePersistentSetting, onByDefault } from './usePersistentSetting'
 import { RADAR_ENHANCED_KEY, RADAR_SENSITIVITY, RADAR_SENSITIVITY_KEY } from './useRadarPrecip'
 
-// Settings > Radar: the source and Enhanced accuracy with its sensitivity.
+// The radar map's source, chosen on the map, and Enhanced accuracy with its sensitivity (Settings > Sources).
 
 const RADAR_SOURCE_KEY = 'alek-weather-radar-source' // 'rainviewer' | 'auto' | 'mrms' | 'nexrad'
 const RADAR_SOURCES = ['rainviewer', 'auto', 'mrms', 'nexrad']

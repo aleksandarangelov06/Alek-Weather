@@ -50,6 +50,9 @@ internal class BootOverlay(
         private const val FADE_MS = 220L
         /** Quicker: the page's icon sets off when it's over. */
         private const val LIFT_MS = 160L
+        /** The words go first when the forecast is behind them: words showing through words look muddled. */
+        private const val WORDS_MS = 110L
+        private const val WORDS_LEAD_MS = 90L
 
         private const val ICON_DP = 136f
         /** The saved icons have this much room around them (ART_PAD_DP in bootWeather.js). */
@@ -179,12 +182,13 @@ internal class BootOverlay(
             .withEndAction { removeView(old) }
     }
 
-    /** Fades the screen out; [onGone] runs once it has. */
-    fun lift(onGone: () -> Unit) {
+    /** Fades the screen out; [onGone] runs once it has. With [wordsFirst], the words go ahead of the rest. */
+    fun lift(wordsFirst: Boolean, onGone: () -> Unit) {
         if (lifting) return
         lifting = true
         isClickable = false
-        animate().alpha(0f).setDuration(LIFT_MS).setInterpolator(EASE).withLayer().withEndAction(onGone)
+        if (wordsFirst) scene.name.animate().alpha(0f).setDuration(WORDS_MS).setInterpolator(EASE).withLayer()
+        animate().alpha(0f).setStartDelay(if (wordsFirst) WORDS_LEAD_MS else 0L).setDuration(LIFT_MS).setInterpolator(EASE).withLayer().withEndAction(onGone)
     }
 
     private fun px(dp: Float) = dp * density

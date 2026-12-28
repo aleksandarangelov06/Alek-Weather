@@ -22,6 +22,7 @@ describe('freshReports', () => {
     expect(weather('+TSRA').map((w) => w.weather)).toEqual(['thunderstorms', 'rain'])
     expect(weather('VCTS')).toEqual([])
     expect(weather(null)).toEqual([])
+    expect(weather('+TSRAGR').map((w) => w.weather)).toEqual(['thunderstorms', 'hail', 'rain'])
     expect(weather('-PL')).toBeUndefined()
   })
   it('asks for all of them at once, and does without when the feed is down', async () => {

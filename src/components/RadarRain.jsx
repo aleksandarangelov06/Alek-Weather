@@ -59,7 +59,7 @@ async function fetchPhaseField(b) {
   return { s, n, w, e, val, temp, at: Date.now() }
 }
 
-const MASK_MS = 180
+const MASK_MS = 80 // looks for a change this often, so the drops keep up with the radar playing
 // The drops go while the map moves, and come back this long after: drawing them, and reading the
 // map for where they fall, held up the drag.
 const MOVE_REST_MS = 160
@@ -259,9 +259,10 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
     backend.fallback(fallback.current)
 
     const resize = () => {
-      const box = canvas.getBoundingClientRect()
-      W = Math.max(1, Math.round(box.width))
-      H = Math.max(1, Math.round(box.height))
+      // Its laid-out size, not its size on screen: a page grows into place as it opens, and the
+      // smaller size it had on the way was kept, which stretched the drops off their echoes.
+      W = Math.max(1, canvas.clientWidth)
+      H = Math.max(1, canvas.clientHeight)
       mw = Math.ceil(W / MASK_PX)
       mh = Math.ceil(H / MASK_PX)
       backend.resize(W, H, Math.min(2, window.devicePixelRatio || 1))
@@ -271,7 +272,7 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
     let made = null
     const changed = (layer, tiles) => {
       const at = panOrigin()
-      const now = [layer?._leaflet_id, layer?.options.opacity, at.x, at.y, map.getZoom(), W, H, field?.at, fallback.current]
+      const now = [layer?._leaflet_id, layer?._upZoom, layer?.options.opacity, at.x, at.y, map.getZoom(), W, H, field?.at, fallback.current]
       for (const key in tiles) now.push(key, tiles[key].el._paints ?? 0)
       const said = now.join()
       if (said === made) return false
@@ -288,16 +289,20 @@ export function RadarRain({ map, getLayer, snow = false, paused = false }) {
       const typed = !!layer?._tellsSnow?.()
       if (tiles && layer.options.opacity > 0) {
         const base = canvas.getBoundingClientRect()
+        // Screen px to the map's own, for a page still growing into place (see resize).
+        const px = MASK_PX * (base.width / W || 1), py = MASK_PX * (base.height / H || 1)
         for (const key in tiles) {
-          const el = tiles[key].el
+          const { el, coords } = tiles[key]
+          // Another zoom's, on the map but out of sight (zoomLevels.js).
+          if (layer._upZoom !== undefined && coords.z !== layer._upZoom) continue
           if (!(el instanceof HTMLCanvasElement) && (!el?.complete || !el.naturalWidth)) continue
           if (el.style.visibility === 'hidden') continue // nothing on it (paint)
           const r = el.getBoundingClientRect()
           if (r.right < base.left || r.left > base.right || r.bottom < base.top || r.top > base.bottom) continue
           parts.push({
             el,
-            x: (r.left - base.left) / MASK_PX, y: (r.top - base.top) / MASK_PX,
-            w: r.width / MASK_PX, h: r.height / MASK_PX,
+            x: (r.left - base.left) / px, y: (r.top - base.top) / py,
+            w: r.width / px, h: r.height / py,
           })
         }
       }

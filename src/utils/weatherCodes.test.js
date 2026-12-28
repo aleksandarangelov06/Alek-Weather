@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { wetBulbC, precipIsSnow, codeForDbz, getDayInfo, liveWeatherCode, nameLikelyHours, liveWeatherSource, reconcileDryCodes, startOfHourCodes, tempInk, tempOnInk, tempRamp } from './weatherCodes'
+import { wetBulbC, precipIsSnow, codeForDbz, getDayInfo, liveWeatherCode, nameLikelyHours, liveWeatherSource, reconcileDryCodes, startOfHourCodes, tempInk, tempOnInk, tempRamp, withWind, currentInfo } from './weatherCodes'
 
 describe('wet-bulb rain or snow', () => {
   it('matches a saturated wet-bulb to the air temperature', () => {
@@ -33,7 +33,7 @@ describe('getDayInfo', () => {
     expect(getDayInfo(63).icon).toBe('rain')
   })
   it('leaves storms, snow, ice and dry skies alone', () => {
-    for (const [code, icon] of [[95, 'storm'], [71, 'snowLight'], [73, 'snow'], [75, 'snowHeavy'], [67, 'rain'], [82, 'storm'], [3, 'cloud']]) {
+    for (const [code, icon] of [[95, 'storm'], [71, 'snowLight'], [73, 'snow'], [75, 'snowHeavy'], [67, 'freezing'], [82, 'rainHeavy'], [3, 'cloud']]) {
       expect(getDayInfo(code, 2).icon).toBe(icon)
     }
   })
@@ -209,5 +209,19 @@ describe('numbers on a temperature color', () => {
         expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(4)
       })
     }
+  })
+})
+
+describe('withWind', () => {
+  const sunny = { label: 'Clear Sky', icon: 'sun' }
+  it('calls a very windy dry sky windy', () => {
+    expect(withWind(sunny, 0, 31).label).toBe('Windy')
+    expect(withWind(sunny, 3, 18, 46)).toEqual({ label: 'Windy', icon: 'wind' })
+    expect(currentInfo(2, { wind_speed_10m: 32, wind_gusts_10m: 40 }).icon).toBe('wind')
+  })
+  it('leaves calmer skies, and anything falling, alone', () => {
+    expect(withWind(sunny, 0, 25, 38)).toBe(sunny)
+    expect(withWind(sunny, 61, 40, 60)).toBe(sunny)
+    expect(withWind(sunny, 0)).toBe(sunny)
   })
 })

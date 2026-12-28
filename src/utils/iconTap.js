@@ -21,12 +21,14 @@ export function tapMoves(id) {
   if (id === 'storm' || id === 'stormStrong') return ['strike', 'surge']
   if (id === 'sun' || id === 'snowflake') return ['spin']
   if (id === 'moon' || id === 'therm') return ['rock']
-  if (id === 'snow' || id === 'snowLight' || id === 'snowHeavy') return ['shake', 'surge']
-  if (id === 'fog') return ['part']
+  if (id === 'snow' || id === 'snowLight' || id === 'snowHeavy' || id === 'blizzard' || id === 'mix') return ['shake', 'surge']
+  if (id === 'sleet' || id === 'hail') return ['push', 'surge']
+  if (id === 'fog' || id === 'haze' || id === 'hazeNight' || id === 'wind') return ['part']
   if (id === 'sunCloud' || id === 'sunSmall') return ['spin', 'push']
-  if (id === 'cloud') return ['push']
+  if (id === 'moonRain') return ['push', 'pour', 'surge']
+  if (id === 'cloud' || id === 'moonCloud') return ['push']
   if (id === 'sunRain') return ['spin', 'pour', 'surge']
-  if (id === 'rain' || id === 'rainLight' || id === 'rainHeavy' || id === 'rainSteady') return ['pour', 'surge']
+  if (id === 'rain' || id === 'rainLight' || id === 'rainHeavy' || id === 'rainSteady' || id === 'freezing' || id === 'drizzle') return ['pour', 'surge']
   return []
 }
 
@@ -141,7 +143,7 @@ const surges = new WeakMap()
 
 /** The drops or flakes already falling speed up for a moment. */
 function surge(svg) {
-  const falling = all(svg, ':is(.wi-part--drops, .wi-part--pools, .wi-part--splashes, .wi-part--caps) .wi-mote:not([data-extra])')
+  const falling = all(svg, ':is(.wi-part--drops, .wi-part--pools, .wi-part--splashes, .wi-part--caps, .wi-part--pellets) .wi-mote:not([data-extra]), .wi-mote:not([data-extra]) :is(.wi-part--ice, .wi-part--shard)')
     .flatMap(drop => drop.getAnimations().filter(a => a.animationName))
   const rate = (r) => falling.forEach(a => a.updatePlaybackRate(r))
   clearTimeout(surges.get(svg))
@@ -175,7 +177,11 @@ function pour(svg) {
     const x = from + nextSpot(svg) * width
     extra.firstElementChild.setAttribute('transform', `translate(${x} ${drop.y + between(-0.8, 0.8)})${drop.rest} scale(${between(0.8, 1.1)})`)
     extra.style.setProperty('--wi-rise', drop.rise)
-    dropOnce(group, extra, 'wi-drop', EXTRA_FALL_MS * between(0.9, 1.2), (i / count) * 440 + between(0, 60))
+    const ms = EXTRA_FALL_MS * between(0.9, 1.2)
+    const delay = (i / count) * 440 + between(0, 60)
+    const ice = extra.querySelector('.wi-part--ice')
+    if (ice) ice.style.animation = `wi-freeze ${ms}ms linear ${delay}ms 1 both`
+    dropOnce(group, extra, ice ? 'wi-drop-ice' : 'wi-drop', ms, delay)
   }
   all(svg, '.wi-part--body').forEach(cloud => push(cloud, 0, 1))
 }

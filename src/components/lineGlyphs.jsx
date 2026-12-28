@@ -1,3 +1,4 @@
+import { SHARDS, shardPath } from './iceShards'
 import { STORM_BOLT } from './stormBolt'
 
 // The line icons: the color set's shapes in outline, with a soft tint inside. They share its
@@ -39,6 +40,9 @@ const DROPS = {
   rainHeavy: [[8.4, 25.2], [15.7, 28], [23, 25.2]],
   rainSteady: [[6.4, 24.6], [9.6, 27.8], [12.8, 24.6], [16, 27.8], [19.2, 24.6], [22.4, 27.8], [25.6, 24.6]],
   sunRain: [[10.6, 27], [16.6, 28.2], [22.6, 27]],
+  drizzle: [[9, 25.2], [16, 27.6], [23, 25.2]],
+  mix: [[10.4, 25.6]],
+  moonRain: [[10.6, 27], [16.6, 28.2], [22.6, 27]],
   storm: [[7.6, 25.6], [15.6, 28.2], [23.8, 25.6]],
 }
 
@@ -53,7 +57,7 @@ function Cloud({ d = CLOUD, heavy = false }) {
 }
 
 // How big the drops are: the harder it comes down, the bigger.
-const DROP_SIZE = { rainLight: 0.72, rainSteady: 0.72, sunRain: 0.76, rain: 0.9, rainHeavy: 1.04, storm: 0.92 }
+const DROP_SIZE = { rainLight: 0.72, rainSteady: 0.72, drizzle: 0.55, sunRain: 0.76, moonRain: 0.76, mix: 0.95, rain: 0.9, rainHeavy: 1.04, storm: 0.92 }
 
 function Drops({ id, at = DROPS[id] }) {
   const place = ([x, y]) => `translate(${x} ${y}) scale(${DROP_SIZE[id]})`
@@ -92,6 +96,57 @@ const Bolt = () => (
   <g className="wi-part wi-part--hang">
     <g className="wi-part wi-part--bolt"><path className="li-solid li-bolt" d={STORM_BOLT} /></g>
   </g>
+)
+
+const MOON_BEHIND = {
+  moonCloud: 'M6.2 13.4A6.7 6.7 0 0 1 14.2 3.6A5.2 5.2 0 0 0 12.3 12.2',
+  moonRain: 'M5.2 10.5A5.5 5.5 0 0 1 11.7 2.5A4.2 4.2 0 0 0 9.7 8.9',
+}
+const MoonBehind = ({ id, sun }) => (
+  <>
+    <g className="wi-part wi-part--moon"><path className="li-shape li-moon" d={MOON_BEHIND[id]} /></g>
+    <Cloud d={BEHIND[sun].cloud} />
+  </>
+)
+
+const Bars = ({ at }) => (
+  <g className="wi-part wi-part--bars">
+    {at.map((d) => <g className="wi-mote" key={d}><path className="li-stroke li-fog" d={d} /></g>)}
+  </g>
+)
+const Gusts = ({ at }) => (
+  <g className="wi-part wi-part--bars">
+    {at.map((d) => <g className="wi-mote" key={d}><path className="li-stroke li-fog wi-draw" pathLength="1" d={d} /></g>)}
+  </g>
+)
+const HAZE_BARS = ['M4.6 19.4H20.4', 'M10.6 24H27', 'M7 28.6H21.4']
+
+// Freezing rain: the drops turn to ice as they fall, and shatter (FreezingGlyph.jsx).
+const Freezing = () => (
+  <>
+    <Cloud />
+    <g className="wi-part wi-part--drops">
+      {DROPS.rain.map(([x, y]) => (
+        <g className="wi-mote" key={x}>
+          <g transform={`translate(${x} ${y}) scale(${DROP_SIZE.rain})`}>
+            <path className="li-solid li-rain" d={DROP} />
+            <g className="wi-part wi-part--ice"><path className="li-solid li-snow" d={DROP} /></g>
+          </g>
+        </g>
+      ))}
+    </g>
+    <g className="wi-part wi-part--splashes">
+      {DROPS.rain.map(([x, y]) => (
+        <g className="wi-mote" key={x}>
+          {SHARDS.map((s) => (
+            <g className="wi-part wi-part--shard" key={s.x} opacity="0" style={shardPath(s)}>
+              <polygon className="li-solid li-snow" points="-0.4,0.3 0.05,-0.42 0.42,0.24" transform={`translate(${x + s.x} ${y + s.y}) rotate(${s.turn}) scale(${s.size * 0.8})`} />
+            </g>
+          ))}
+        </g>
+      ))}
+    </g>
+  </>
 )
 
 const Storm = ({ strong }) => (
@@ -155,11 +210,64 @@ const GLYPHS = {
   rain: () => <><Cloud /><Drops id="rain" /></>,
   rainSteady: () => <><Cloud heavy /><Drops id="rainSteady" /></>,
   rainHeavy: () => <><Cloud heavy /><Drops id="rainHeavy" /></>,
+  drizzle: () => <><Cloud /><Drops id="drizzle" /></>,
+  moonCloud: () => <MoonBehind id="moonCloud" sun="sunCloud" />,
+  moonRain: () => <><MoonBehind id="moonRain" sun="sunRain" /><Drops id="moonRain" /></>,
+  mix: () => (
+    <>
+      <Cloud />
+      <Drops id="mix" />
+      <g className="wi-part wi-part--caps">
+        <g className="wi-mote"><g className="wi-sway"><path className="li-stroke li-fine li-snow" d={FLAKE} transform="translate(20.8 26) scale(1.2)" /></g></g>
+      </g>
+    </>
+  ),
+  sleet: () => (
+    <>
+      <Cloud />
+      <g className="wi-part wi-part--pellets">
+        {FLAKES.map(([x, y]) => <g className="wi-mote" key={x}><circle className="li-solid li-snow" cx={x} cy={y - 0.4} r="1.9" /></g>)}
+      </g>
+    </>
+  ),
+  blizzard: () => (
+    <>
+      <Cloud heavy />
+      <g className="wi-part wi-part--caps">
+        {[[7.4, 22.9], [25, 28.2], [18.8, 23.2]].map(([x, y]) => (
+          <g className="wi-mote" key={x}><g className="wi-sway"><path className="li-stroke li-fine li-snow" d={FLAKE} transform={`translate(${x} ${y}) scale(0.85)`} /></g></g>
+        ))}
+      </g>
+      <Gusts at={['M4 27H15.6A1.7 1.7 0 1 1 13.9 28.7']} />
+    </>
+  ),
+  haze: () => (
+    <>
+      <g className="wi-part wi-part--core"><path className="li-shape li-sun" d="M8.9 15.4A7.2 7.2 0 1 1 23.1 15.4" /></g>
+      <Bars at={HAZE_BARS} />
+    </>
+  ),
+  hazeNight: () => (
+    <>
+      <g className="wi-part wi-part--moon"><path className="li-shape li-moon" d="M9.7 15.2A7.6 7.6 0 0 1 18.9 4.3A5.9 5.9 0 0 0 18.9 15.4" /></g>
+      <Bars at={HAZE_BARS} />
+    </>
+  ),
+  wind: () => <Gusts at={['M6 13.4H22.4A3.6 3.6 0 1 0 18.8 9.8', 'M3.6 19.4H18A3.6 3.6 0 1 1 14.4 23']} />,
+  freezing: () => <Freezing />,
   snowLight: () => <Snow size={0.8} />,
   snow: () => <Snow size={1.12} />,
   snowHeavy: () => <Snow size={0.92} heavy />,
   snowflake: () => (
     <g className="wi-part wi-part--body"><path className="li-stroke li-snow" d="M16.73 15.8L16.73 3.8M16.73 8.6L13.98 6.12M16.73 8.6L19.48 6.12M16.73 15.8L27.12 9.8M22.97 12.2L23.73 8.58M22.97 12.2L26.48 13.34M16.73 15.8L27.12 21.8M22.97 19.4L26.48 18.26M22.97 19.4L23.73 23.02M16.73 15.8L16.73 27.8M16.73 23L19.48 25.48M16.73 23L13.98 25.48M16.73 15.8L6.34 21.8M10.49 19.4L9.73 23.02M10.49 19.4L6.98 18.26M16.73 15.8L6.34 9.8M10.49 12.2L6.98 13.34M10.49 12.2L9.73 8.58" /></g>
+  ),
+  hail: () => (
+    <>
+      <g className="wi-part wi-part--pellets">
+        {[[8, 24, 2.5], [16, 27.4, 2.7], [23.6, 23.8, 2.3]].map(([x, y, r]) => <g className="wi-mote" key={x}><circle className="li-solid li-snow" cx={x} cy={y} r={r} /></g>)}
+      </g>
+      <Cloud heavy />
+    </>
   ),
   storm: () => <Storm />,
   stormStrong: () => <Storm strong />,

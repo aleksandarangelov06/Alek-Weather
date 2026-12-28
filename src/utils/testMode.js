@@ -21,11 +21,16 @@ export const TEST_SKIES = [
   { id: 'rain',      label: 'Rain',          code: 63, span: [-3, 8],  temp: [38, 80], rain: 0.15, seen: 4, gust: 20 },
   { id: 'downpour',  label: 'Heavy rain',    code: 65, span: [-3, 8],  temp: [42, 84], rain: 0.5, seen: 1.5, gust: 28 },
   { id: 'thunder',   label: 'Thunderstorm',  code: 95, span: [-1, 5],  temp: [62, 92], rain: 0.4, seen: 2, gust: 42, cape: 2800 },
-  { id: 'hail',      label: 'Hail',          code: 99, span: [-1, 4],  temp: [66, 94], rain: 0.8, seen: 1, gust: 60, cape: 4200 },
+  { id: 'hail',      label: 'Hail',          code: 97, span: [-1, 4],  temp: [66, 94], rain: 0.8, seen: 1, gust: 60, cape: 4200 },
   { id: 'ice',       label: 'Freezing rain', code: 67, span: [-3, 7],  temp: [24, 31], rain: 0.08, seen: 3 },
+  { id: 'sleet',     label: 'Sleet',         code: 77, span: [-3, 7],  temp: [27, 33], rain: 0.05, seen: 3 },
+  { id: 'mix',       label: 'Rain and snow', code: 68, span: [-3, 7],  temp: [32, 36], rain: 0.05, seen: 3 },
   { id: 'snowLight', label: 'Light snow',    code: 71, span: [-3, 6],  temp: [18, 31], snow: 0.08, seen: 3 },
   { id: 'snow',      label: 'Snow',          code: 73, span: [-4, 8],  temp: [16, 31], snow: 0.35, seen: 1.2, gust: 20 },
   { id: 'snowHeavy', label: 'Heavy snow',    code: 75, span: [-5, 10], temp: [14, 30], snow: 1.1, seen: 0.4, gust: 28 },
+  { id: 'blizzard',  label: 'Blizzard',      code: 76, span: [-5, 11], temp: [10, 26], snow: 1.6, seen: 0.15, gust: 54, wind: 36 },
+  { id: 'smoke',     label: 'Smoke',         code: 4,  span: [-24, 30], seen: 2 },
+  { id: 'windy',     label: 'Windy',         code: 1,  span: [-24, 30], gust: 52, wind: 34 },
 ]
 
 const SKY = Object.fromEntries(TEST_SKIES.map((s) => [s.id, s]))
@@ -34,7 +39,7 @@ const SKY = Object.fromEntries(TEST_SKIES.map((s) => [s.id, s]))
 // it, over `hours` from now.
 export const TEST_STORMS = [
   { id: 'snow',      label: 'Heavy snow',          sky: 'snowHeavy' },
-  { id: 'blizzard',  label: 'Blizzard',            sky: 'snowHeavy', span: [-5, 11], snow: 1.6, seen: 0.15, gust: 54, wind: 36,
+  { id: 'blizzard',  label: 'Blizzard',            sky: 'blizzard', span: [-5, 11], snow: 1.6, seen: 0.15, gust: 54, wind: 36,
     alert: { event: 'Blizzard Warning', hours: [-5, 11], what: 'Blizzard conditions. Total snow accumulations between 14 and 20 inches. Winds gusting as high as 55 mph.' } },
   { id: 'ice',       label: 'Ice storm',           sky: 'ice', rain: 0.12, gust: 34,
     alert: { event: 'Ice Storm Warning', hours: [-3, 8], what: 'Significant icing. Total ice accumulations of one quarter to one half of an inch.' } },
@@ -45,7 +50,7 @@ export const TEST_STORMS = [
   { id: 'tornado',   label: 'Tornado warning',     sky: 'hail', gust: 72,
     alert: { event: 'Tornado Warning', hours: [-0.2, 0.75], severity: 'Extreme', parameters: { tornadoDetection: ['OBSERVED'] }, what: 'A tornado.' } },
   { id: 'severe',    label: 'Severe thunderstorm', sky: 'hail', gust: 64,
-    alert: { event: 'Severe Thunderstorm Warning', hours: [-0.2, 1], what: '60 mph wind gusts and quarter size hail.' } },
+    alert: { event: 'Severe Thunderstorm Warning', hours: [-0.2, 1], parameters: { maxHailSize: ['1.00'] }, what: '60 mph wind gusts and quarter size hail.' } },
   { id: 'flood',     label: 'Flash flood',         sky: 'downpour', rain: 1.3,
     alert: { event: 'Flash Flood Warning', hours: [-0.5, 4], what: 'Flash flooding caused by heavy rain.' } },
   { id: 'hurricane', label: 'Hurricane',           sky: 'downpour', span: [-6, 16], temp: [74, 86], rain: 1.4, seen: 0.5, gust: 98, wind: 74,
@@ -92,7 +97,9 @@ function tempShift(temps, spec, from, to) {
 }
 
 // A lighter version of the same weather, for the edges of a storm.
-const EASIER = { 65: 61, 63: 61, 75: 71, 73: 71, 99: 95 }
+const EASIER = { 65: 61, 63: 61, 75: 71, 73: 71, 76: 73, 97: 95, 99: 95 }
+// Hail is only ever seen, not forecast: its hours are severe storms.
+const FORECAST_AS = { 97: 99 }
 const QUIET_SKY = [2, 1, 3, 2, 0, 1]
 
 function dailyFrom(live, hourly, by) {
@@ -143,7 +150,7 @@ function paint(live, spec, start) {
     soil_temperature_0cm: shift(live.hourly.soil_temperature_0cm, by),
     weather_code: ahead('weather_code', (f, _, i) => (f <= 0 && i >= start && i < from ? 3 // clouding over ahead of it
       : f <= 0 ? QUIET_SKY[Math.floor(i / 9) % QUIET_SKY.length]
-      : f < 0.6 ? EASIER[spec.code] ?? spec.code : spec.code)),
+      : f < 0.6 ? EASIER[spec.code] ?? spec.code : FORECAST_AS[spec.code] ?? spec.code)),
     precipitation_probability: ahead('precipitation_probability', (f) => (f > 0 && wet ? Math.round(70 + 25 * f) : 0)),
     precipitation: row('precipitation', (f) => f * (spec.rain ?? (spec.snow ?? 0) / 10)),
     snowfall,
@@ -155,6 +162,7 @@ function paint(live, spec, start) {
     relative_humidity_2m: row('relative_humidity_2m', (f, v) => (f > 0 && (wet || spec.damp) ? spec.damp ?? 92 : Math.min(v ?? 55, 70))),
     cape: row('cape', (f) => f * (spec.cape ?? 0)),
   }
+  delete hourly.ice_accumulation // the real place's, not this storm's
   if (live.hourly.pressure_msl) hourly.pressure_msl = row('pressure_msl', (f, v) => (f > 0 && spec.gust ? 1008 - f * spec.gust * 0.4 : v))
 
   const slot = new Map(times.map((t, i) => [t.slice(0, 13), i]))
@@ -180,7 +188,7 @@ function paint(live, spec, start) {
     temperature_2m: plus(live.current.temperature_2m),
     apparent_temperature: plus(live.current.apparent_temperature),
     dew_point_2m: plus(live.current.dew_point_2m),
-    weather_code: at('weather_code'),
+    weather_code: at('weather_code') === FORECAST_AS[spec.code] ? spec.code : at('weather_code'),
     // Taken as seen, so the radar and the minute by minute don't talk it out of it.
     weather_code_confirmed: true,
     weather_code_source: null,
@@ -194,7 +202,7 @@ function paint(live, spec, start) {
     visibility: at('visibility'),
     snow_depth: at('snow_depth'),
     pressure_msl: at('pressure_msl') ?? live.current.pressure_msl,
-    severe_storm: spec.code === 99,
+    severe_storm: spec.code >= 97,
     radar_dbz: null, radar_trend: null, radar_reason: null,
     test: true,
   }
@@ -259,5 +267,5 @@ export function testScene(test) {
 export function testSplash(cond, test) {
   const sky = SKY[shownSky(test)]
   const isDay = test.time === 'auto' ? cond.isDay : test.time !== 'night'
-  return sky ? { ...cond, code: sky.code, isDay, severe: sky.code === 99, headline: null } : { ...cond, isDay }
+  return sky ? { ...cond, code: sky.code, isDay, severe: sky.code >= 97, headline: null } : { ...cond, isDay }
 }

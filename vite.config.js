@@ -2,6 +2,7 @@ import process from 'node:process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { buildStamp } from './scripts/buildStamp.js'
 
 const base = process.env.VITE_BASE_PATH ?? '/'
 
@@ -39,6 +40,7 @@ export default defineConfig({
   base,
   plugins: [
     cspPlugin,
+    buildStamp(),
     react(),
     VitePWA({
       registerType: 'prompt',

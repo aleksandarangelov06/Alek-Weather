@@ -1,6 +1,6 @@
 import { memo, useEffect, useReducer, useRef, useState } from 'react'
 import { Bookmark, RefreshCw, House } from 'lucide-react'
-import { getWeatherInfo, liveWeatherCode, toTemp, tempStyle } from '../utils/weatherCodes'
+import { currentInfo, liveWeatherCode, toTemp, tempStyle } from '../utils/weatherCodes'
 import { ChangingIcon } from './ChangingIcon'
 import { tapIcon } from '../utils/iconTap'
 import { haptic } from '../utils/haptics'
@@ -86,7 +86,7 @@ export const CurrentWeather = memo(function CurrentWeather({ tempRef = null, hid
     weekday: 'long', month: 'long', day: 'numeric', ...tzOpts,
   })
 
-  const info = getWeatherInfo(liveWeatherCode(current, minutely, radarClear), !current.is_day, current.severe_storm)
+  const info = currentInfo(liveWeatherCode(current, minutely, radarClear), current)
   const temp = toTemp(current.temperature_2m, unit)
 
   const currentTempStyle = tempStyle(current.temperature_2m, colorCoding, 1, glow, frost)

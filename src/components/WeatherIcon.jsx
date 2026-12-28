@@ -2,7 +2,9 @@ import { useId } from 'react'
 import {
   SunGlyph, MoonGlyph, SunSmallGlyph, SunCloudGlyph, CloudGlyph,
   SunRainGlyph, RainGlyph, RainLightGlyph, RainHeavyGlyph, RainSteadyGlyph, SnowGlyph, SnowLightGlyph, SnowHeavyGlyph, SnowflakeGlyph, StormGlyph, ThermGlyph, FogGlyph,
+  MoonCloudGlyph, MoonRainGlyph, DrizzleGlyph, MixGlyph, SleetGlyph, HailGlyph, BlizzardGlyph, HazeGlyph, HazeNightGlyph, WindGlyph,
 } from './weatherGlyphs'
+import { FreezingGlyph } from './FreezingGlyph'
 import { STORM_BOLT } from './stormBolt'
 import { LineGlyph } from './lineGlyphs'
 import { SantaHat } from './SantaHat'
@@ -19,6 +21,7 @@ const GLYPHS = {
   rainLight: RainLightGlyph,
   rainHeavy: RainHeavyGlyph,
   rainSteady: RainSteadyGlyph,
+  freezing: FreezingGlyph,
   snow: SnowGlyph,
   snowLight: SnowLightGlyph,
   snowHeavy: SnowHeavyGlyph,
@@ -26,6 +29,16 @@ const GLYPHS = {
   storm: StormGlyph,
   therm: ThermGlyph,
   fog: FogGlyph,
+  moonCloud: MoonCloudGlyph,
+  moonRain: MoonRainGlyph,
+  drizzle: DrizzleGlyph,
+  mix: MixGlyph,
+  sleet: SleetGlyph,
+  hail: HailGlyph,
+  blizzard: BlizzardGlyph,
+  haze: HazeGlyph,
+  hazeNight: HazeNightGlyph,
+  wind: WindGlyph,
 }
 
 function SecondBolt({ u }) {
@@ -48,7 +61,11 @@ function SecondBolt({ u }) {
 
 // Intensity variants also carry their family's class, so the family's colors
 // and motion apply to them too.
-const FAMILY = { rainLight: 'rain', rainHeavy: 'rain', rainSteady: 'rain', snowLight: 'snow', snowHeavy: 'snow' }
+const FAMILY = {
+  rainLight: 'rain', rainHeavy: 'rain', rainSteady: 'rain', freezing: 'rain', drizzle: 'rain',
+  snowLight: 'snow', snowHeavy: 'snow', blizzard: 'snow',
+  moonCloud: 'sunCloud', moonRain: 'sunRain', haze: 'fog', hazeNight: 'fog', wind: 'fog',
+}
 
 /** `hat` puts a Santa hat on it, for Christmas Day in the daily forecast. */
 export function WeatherIcon({ id, alt = '', className = '', hat = false }) {

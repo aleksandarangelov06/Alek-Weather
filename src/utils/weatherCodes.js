@@ -1,31 +1,38 @@
 const codes = {
   0:  { label: 'Clear Sky',               icon: 'sun',       nightIcon: 'moon'     },
   1:  { label: 'Mainly Clear',            icon: 'sunSmall',  nightIcon: 'moon'     },
-  2:  { label: 'Partly Cloudy',           icon: 'sunCloud',  nightIcon: 'cloud'    },
+  2:  { label: 'Partly Cloudy',           icon: 'sunCloud',  nightIcon: 'moonCloud'},
   3:  { label: 'Overcast',               icon: 'cloud'                             },
+  // The WMO's own codes for these. Open-Meteo never sends them; they come from the NWS and stations.
+  4:  { label: 'Smoke',                   icon: 'haze',      nightIcon: 'hazeNight' },
+  5:  { label: 'Haze',                    icon: 'haze',      nightIcon: 'hazeNight' },
+  6:  { label: 'Dust',                    icon: 'haze',      nightIcon: 'hazeNight' },
   45: { label: 'Foggy',                  icon: 'fog'                               },
   48: { label: 'Rime Fog',              icon: 'fog'                               },
-  51: { label: 'Light Drizzle',          icon: 'sunRain',   nightIcon: 'rain'     },
-  53: { label: 'Moderate Drizzle',       icon: 'sunRain',   nightIcon: 'rain'     },
-  55: { label: 'Heavy Drizzle',          icon: 'rain'                              },
-  56: { label: 'Light Freezing Drizzle', icon: 'rain'                              },
-  57: { label: 'Freezing Drizzle',       icon: 'rain'                              },
+  51: { label: 'Light Drizzle',          icon: 'drizzle' },
+  53: { label: 'Moderate Drizzle',       icon: 'drizzle' },
+  55: { label: 'Heavy Drizzle',          icon: 'drizzle' },
+  56: { label: 'Light Freezing Drizzle', icon: 'freezing'                              },
+  57: { label: 'Freezing Drizzle',       icon: 'freezing'                              },
   61: { label: 'Light Rain',             icon: 'rainLight'                         },
   63: { label: 'Moderate Rain',          icon: 'rain'                              },
   65: { label: 'Heavy Rain',             icon: 'rainHeavy'                         },
-  66: { label: 'Light Freezing Rain',    icon: 'rain'                              },
-  67: { label: 'Freezing Rain',          icon: 'rain'                              },
+  66: { label: 'Light Freezing Rain',    icon: 'freezing'                              },
+  67: { label: 'Freezing Rain',          icon: 'freezing'                              },
+  68: { label: 'Rain and Snow',          icon: 'mix'                               },
   71: { label: 'Light Snow',             icon: 'snowLight'                         },
   73: { label: 'Moderate Snow',          icon: 'snow'                              },
   75: { label: 'Heavy Snow',             icon: 'snowHeavy'                         },
-  77: { label: 'Sleet',                  icon: 'snowLight'                         },
-  80: { label: 'Light Showers',          icon: 'sunRain',   nightIcon: 'rain'     },
+  76: { label: 'Blizzard',               icon: 'blizzard'                          },
+  77: { label: 'Sleet',                  icon: 'sleet'                         },
+  80: { label: 'Light Showers',          icon: 'sunRain',   nightIcon: 'moonRain' },
   81: { label: 'Moderate Showers',       icon: 'rain'                              },
-  82: { label: 'Violent Showers',        icon: 'storm'                             },
+  82: { label: 'Violent Showers',        icon: 'rainHeavy'                             },
   85: { label: 'Light Snow Showers',     icon: 'snowLight'                         },
   86: { label: 'Heavy Snow Showers',     icon: 'snowHeavy'                         },
   95: { label: 'Thunderstorm',           icon: 'storm'                             },
   96: { label: 'Heavy Thunderstorm',     icon: 'stormStrong'                       },
+  97: { label: 'Hail',                   icon: 'hail'                              }, // the app's own: seen falling, never forecast
   99: { label: 'Severe Thunderstorm',    icon: 'stormStrong'                       },
 }
 
@@ -40,15 +47,19 @@ export function getWeatherInfo(code, isNight = false, severe = false) {
   return { label, icon }
 }
 
-export const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99])
-export const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86])
-export const THUNDER_CODES = new Set([95, 96, 99])
+export const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 97, 99])
+/** Mixed rain and snow counts as snow, as it did when it was called light snow. */
+export const SNOW_CODES = new Set([68, 71, 73, 75, 76, 77, 85, 86])
+/** What makes the air itself hazy, by the names the NWS and stations give it. */
+export const AIR_CODES = { smoke: 4, haze: 5, dust: 6 }
+export const isHazy = (code) => code >= 4 && code <= 6
+export const THUNDER_CODES = new Set([95, 96, 97, 99])
 export const FREEZING_CODES = new Set([56, 57, 66, 67])
 
 // 0 none · 1 light · 2 moderate · 3 heavy · 4 severe
 const PRECIP_TIER = {
-  51: 1, 53: 2, 55: 2, 56: 1, 57: 2, 61: 1, 63: 2, 65: 3, 66: 1, 67: 2, 71: 1, 73: 2, 75: 3, 77: 1,
-  80: 1, 81: 2, 82: 4, 85: 1, 86: 3, 95: 4, 96: 4, 99: 4,
+  51: 1, 53: 2, 55: 2, 56: 1, 57: 2, 61: 1, 63: 2, 65: 3, 66: 1, 67: 2, 68: 1, 71: 1, 73: 2, 75: 3, 76: 3, 77: 1,
+  80: 1, 81: 2, 82: 4, 85: 1, 86: 3, 95: 4, 96: 4, 97: 4, 99: 4,
 }
 export function precipTier(code) { return PRECIP_TIER[code] ?? 0 }
 
@@ -89,6 +100,19 @@ export function getDayInfo(code, inches = null) {
   return { ...info, icon: precipTier(code) < 2 ? 'rainLight' : 'rainHeavy' }
 }
 
+// Wind strong enough to be what the day is about: "very windy" in the notifications too.
+const WINDY_MPH = 30
+const WINDY_GUST_MPH = 45
+
+/** A dry sky's name and icon, or "Windy" where the wind (mph) is what you'd notice. */
+export function withWind(info, code, wind, gust) {
+  return code <= DRY_CODE && (wind >= WINDY_MPH || gust >= WINDY_GUST_MPH) ? { label: 'Windy', icon: 'wind' } : info
+}
+
+/** The weather now, `code`, by name and icon: withWind for `current`. */
+export const currentInfo = (code, current) => withWind(
+  getWeatherInfo(code, !current.is_day, current.severe_storm), code, current.wind_speed_10m, current.wind_gusts_10m)
+
 /** A plain rain or shower code, raised to suit `rate` (in/h). Never lowered; ice, snow and thunder stay. */
 function codeForRain(code, rate) {
   const showers = SHOWERS.has(code)
@@ -103,7 +127,7 @@ const HOUR_SNOW = [[1, 75, 86], [0.5, 73, 85]] // [at least, as snow, as showers
 
 /** A snow code, raised to suit `rate` (inches of snow an hour). Never lowered; sleet stays. */
 function codeForSnow(code, rate) {
-  if (!SNOW_CODES.has(code) || code === 77) return code
+  if (!SNOW_CODES.has(code) || code === 77 || code === 68) return code
   const [, asSnow, asShowers] = HOUR_SNOW.find(([least]) => rate >= least) ?? []
   const to = code === 85 || code === 86 ? asShowers : asSnow
   return precipTier(to) > precipTier(code) ? to : code
@@ -299,6 +323,20 @@ export function precipIsSnow(current) {
   return current?.temperature_2m != null && current.temperature_2m <= SNOW_AIR_F
 }
 
+// Above this wet-bulb temperature (or air temperature without a humidity) snow, sleet and ice
+// have melted before they land.
+const THAW_WET_BULB_C = 2.5
+const THAW_AIR_F = 40
+const MELTED = { 56: 51, 57: 53, 66: 61, 67: 63, 68: 61, 71: 61, 73: 63, 75: 65, 76: 65, 77: 61, 85: 80, 86: 81 }
+
+/** A forecast's code for `current`, with snow, sleet and ice as rain where the air is too warm for them. */
+export function meltedCode(code, current) {
+  if (MELTED[code] == null) return code
+  const tw = wetBulbC(current)
+  const warm = tw != null ? tw > THAW_WET_BULB_C : current?.temperature_2m > THAW_AIR_F
+  return warm ? MELTED[code] : code
+}
+
 /** What the radar should look for here: snow where the weather already says so, though it's a
     degree or two too warm by the thermometer. Snow's echo is far fainter than rain's. */
 export const radarForSnow = (current) => SNOW_CODES.has(current?.weather_code) || precipIsSnow(current)
@@ -382,6 +420,7 @@ export function liveWeatherCode(current, minutely, radarClear = null) {
     return precipTier(code) > 0 ? drySky(current) : code
   }
   if (radarClear === false) {
+    if (current.radar_hail) return 97
     const dbz = current.radar_dbz
     if (precipTier(code) > 0) {
       // A station or a warning keeps its own intensity; a forecast takes the radar's.
@@ -396,7 +435,7 @@ export function liveWeatherCode(current, minutely, radarClear = null) {
   if (current.weather_code_confirmed) return code
   const rate = livePrecipRate(current, minutely)
   if (rate == null) return code
-  if (code === 95 || code === 96 || code === 99) {
+  if (THUNDER_CODES.has(code)) {
     return rate < PRECIP_RATE.TRACE ? drySky(current) : code
   }
   const fam = CODE_FAMILY[code]

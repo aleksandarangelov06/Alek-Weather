@@ -18,7 +18,7 @@ import {
 } from './settings/sections'
 import {
   NotificationsView, DetailTilesView, ColorCodingView, ThemeView, UnitsView,
-  RadarSettingsView, IconStyleView,
+  RadarAccuracy, IconStyleView,
 } from './settings/subViews'
 import { SettingsSearchField, SettingsResults } from './settings/SettingsSearch'
 import { SourcesView } from './settings/SourcesView'
@@ -27,7 +27,7 @@ import { WhatsNewView } from './settings/WhatsNewView'
 import { WebSettings } from './settings/WebSettings'
 import {
   themeViewProps, unitsViewProps, radarViewProps,
-  isMobileDevice, radarSourceName, sourcesViewProps, SUB_VIEW_TITLES,
+  isMobileDevice, sourcesViewProps, SUB_VIEW_TITLES,
   STORM_CENTER_OPTIONS, STORM_CENTER_DESC,
 } from './settings/settingsData'
 
@@ -50,7 +50,7 @@ function LinkRow({ label, value, current, onOpen }) {
 
 // `split`: the sub-page named by `current` is open beside this list, so its rows only link
 // there, without the controls that would show twice.
-function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, nowcastMode, onNowcastModeChange, stormCenter, onStormCenterChange, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onStormOpen, onWhatsNewOpen, forecastSource, platformTheme, haptics, onHapticsChange, installPrompt, onInstall, openTo, openToNote, openToOff, onOpenToChange, colorSettings, radarSource, radarOutsideUs, notifyEnabled, notifyPermission, detailTileOrder, detailTilesHidden, onSecret }) {
+function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, nowcastMode, onNowcastModeChange, stormCenter, onStormCenterChange, onColorCodingOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onStormOpen, onWhatsNewOpen, forecastSource, platformTheme, haptics, onHapticsChange, installPrompt, onInstall, openTo, openToNote, openToOff, onOpenToChange, colorSettings, notifyEnabled, notifyPermission, detailTileOrder, detailTilesHidden, onSecret }) {
   return (
     <>
       <div className="settings-group-label">General</div>
@@ -126,8 +126,6 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
       <div className="settings-group-label">Forecast</div>
       <div className="card settings-card">
         {onSourcesOpen && <LinkRow label="Sources" value={sourceInfo(forecastSource).name} current={current === 'sources'} onOpen={onSourcesOpen} />}
-        {/* Outside the US it's always RainViewer. */}
-        <LinkRow label="Radar" value={radarSourceName(radarOutsideUs ? 'rainviewer' : radarSource)} current={current === 'radar'} onOpen={onRadarOpen} />
         <InfoRow label="Precipitation" info="The rain and snow card. Auto shows it only when something is falling or due within two hours.">
           <SegmentedControl
             value={nowcastMode}
@@ -212,7 +210,7 @@ function StormView({ mode, onModeChange, location, animations }) {
 
 const onMainList = (subView) => !subView || subView === 'search'
 
-export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onIconStyleOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onStormOpen, onWhatsNewOpen, onSearchOpen, onSubViewBack, ...bodyProps }) {
+export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, subView, onColorCodingOpen, onUnitsOpen, onThemeOpen, onIconStyleOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onStormOpen, onWhatsNewOpen, onSearchOpen, onSubViewBack, ...bodyProps }) {
   const [peeking, setPeeking] = useState(false)
   useEffect(() => {
     if (!peeking) return
@@ -314,7 +312,7 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
     if (entry.view === null) { if (!split) onSubViewBack(); return }
     const open = {
       units: onUnitsOpen, theme: onThemeOpen, iconstyle: onIconStyleOpen, notifications: onNotificationsOpen, colorcoding: onColorCodingOpen,
-      sources: onSourcesOpen, storm: onStormOpen, radar: onRadarOpen, detailtiles: onDetailTilesOpen, whatsnew: onWhatsNewOpen,
+      sources: onSourcesOpen, storm: onStormOpen, detailtiles: onDetailTilesOpen, whatsnew: onWhatsNewOpen,
     }[entry.view]
     opener(entry.view, open)()
   }
@@ -339,7 +337,6 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
       split={split}
       current={!split ? null : view === 'iconstyle' ? 'theme' : view}
       onColorCodingOpen={opener('colorcoding', onColorCodingOpen)}
-      onRadarOpen={opener('radar', onRadarOpen)}
       onUnitsOpen={opener('units', onUnitsOpen)}
       onThemeOpen={opener('theme', onThemeOpen)}
       onNotificationsOpen={opener('notifications', onNotificationsOpen)}
@@ -379,7 +376,7 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   } else if (view === 'whatsnew') {
     body = <WhatsNewView />
   } else if (view === 'sources') {
-    body = <SourcesView {...sourcesViewProps(bodyProps)} />
+    body = <SourcesView {...sourcesViewProps(bodyProps)}><RadarAccuracy {...radarViewProps(bodyProps)} /></SourcesView>
   } else if (view === 'storm') {
     body = <StormView mode={bodyProps.stormCenter} onModeChange={bodyProps.onStormCenterChange} location={bodyProps.sourceLocation} animations={bodyProps.weatherAnimations} />
   } else if (view === 'colorcoding') {
@@ -390,8 +387,6 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
     body = <IconStyleView {...themeViewProps(bodyProps)} />
   } else if (view === 'units') {
     body = <UnitsView {...unitsViewProps(bodyProps)} />
-  } else if (view === 'radar') {
-    body = <RadarSettingsView {...radarViewProps(bodyProps)} />
   } else if (view === 'notifications') {
     body = (
       <NotificationsView
@@ -503,7 +498,7 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   )
 }
 
-export function SettingsPill({ expanded, onToggle, subView, onColorCodingOpen, onRadarOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onSubViewBack, ...bodyProps }) {
+export function SettingsPill({ expanded, onToggle, subView, onColorCodingOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onSubViewBack, ...bodyProps }) {
   let body
   if (subView === 'colorcoding') {
     body = <ColorCodingView settings={bodyProps.colorSettings} onChange={bodyProps.onColorSettingChange} onBack={onSubViewBack} />
@@ -511,8 +506,6 @@ export function SettingsPill({ expanded, onToggle, subView, onColorCodingOpen, o
     body = <ThemeView {...themeViewProps(bodyProps)} onBack={onSubViewBack} />
   } else if (subView === 'units') {
     body = <UnitsView {...unitsViewProps(bodyProps)} onBack={onSubViewBack} />
-  } else if (subView === 'radar') {
-    body = <RadarSettingsView {...radarViewProps(bodyProps)} onBack={onSubViewBack} />
   } else if (subView === 'notifications') {
     body = (
       <NotificationsView
@@ -535,7 +528,7 @@ export function SettingsPill({ expanded, onToggle, subView, onColorCodingOpen, o
       />
     )
   } else {
-    body = <SettingsBody {...bodyProps} onColorCodingOpen={onColorCodingOpen} onRadarOpen={onRadarOpen} onUnitsOpen={onUnitsOpen} onThemeOpen={onThemeOpen} onNotificationsOpen={onNotificationsOpen} />
+    body = <SettingsBody {...bodyProps} onColorCodingOpen={onColorCodingOpen} onUnitsOpen={onUnitsOpen} onThemeOpen={onThemeOpen} onNotificationsOpen={onNotificationsOpen} />
   }
 
   return (

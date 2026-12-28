@@ -6,6 +6,21 @@
 // `on`: a note for only the Android app ('android') or only the web ('web').
 export const RELEASES = [
   {
+    date: '2026-12-27',
+    android: '3.7',
+    web: '4.1.7',
+    notes: [
+      { text: 'Smoother page opening and closing.', on: 'android' },
+      { text: 'Cleaner loading screen.' },
+      { text: 'New icons for hail, sleet, freezing rain, blizzards, haze and wind.' },
+      { text: 'Ice buildup in Storm Center.' },
+      { text: 'Redrawn rain and snow on the radar.' },
+      { text: 'Simpler Sources page.' },
+      { text: 'Separate storm notifications with their own sound.', on: 'android' },
+      { text: 'Bug fixes.' },
+    ],
+  },
+  {
     date: '2026-12-26',
     android: '3.6',
     web: '4.1.6',

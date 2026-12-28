@@ -12,11 +12,12 @@ const value = (v, convert = (x) => x) => ({ value: Number.isFinite(v) ? convert(
 const toC = (f) => (f - 32) * 5 / 9
 
 const WEATHER = [
-  [/TS/, 'thunderstorms'], [/FZRA/, 'freezing_rain'], [/FZDZ/, 'freezing_drizzle'],
+  [/TS/, 'thunderstorms'], [/GR/, 'hail'], [/FZRA/, 'freezing_rain'], [/FZDZ/, 'freezing_drizzle'],
   [/SN|SG/, 'snow'], [/RA/, 'rain'], [/DZ/, 'drizzle'], [/FG|BR/, 'fog'],
+  [/FU/, 'smoke'], [/HZ/, 'haze'], [/DU|SA|DS/, 'dust'],
 ]
-// Ice pellets, hail and precipitation of an unknown kind: left to the NWS's wording.
-const UNSURE = /PL|GR|GS|UP|IC/
+// Ice pellets, small hail and precipitation of an unknown kind: left to the NWS's wording.
+const UNSURE = /PL|GS|UP|IC/
 
 /** One of the feed's reports in the shape of the NWS's, or null when it can't stand in for one. */
 export function asNwsReport(r, id) {

@@ -169,7 +169,7 @@ object WidgetRenderer {
         v.setViewVisibility(R.id.content, View.VISIBLE)
 
         val fmt = WidgetFormat(NotifyStore(context).units)
-        val label = WeatherCodes.label(snap.code)
+        val label = WeatherCodes.labelNow(snap)
         v.setContentDescription(
             root,
             "${snap.place}, ${fmt.temp(snap.tempF)}, $label" + (snap.precipNote?.let { ", ${it.full}" } ?: "") + (snap.alert?.let { ", ${it.event} in effect" } ?: ""),
@@ -318,14 +318,14 @@ object WidgetRenderer {
             v.setContentDescription(android.R.id.background, context.getString(R.string.app_name))
             return v
         }
-        v.setImageViewResource(R.id.icon, WeatherCodes.icon(snap.code, snap.isDay, lightSurface = false))
+        v.setImageViewResource(R.id.icon, WeatherCodes.iconNow(snap, false))
         val temp = WidgetFormat(NotifyStore(context).units).temp(snap.tempF)
         // The plate doesn't grow with the system font size, so neither does this.
         val sp = 16 * s / context.resources.configuration.fontScale
         v.setImageViewBitmap(R.id.temp, number(context, WidgetLook.DEFAULT, temp, sp, medium = true, color = 0xffffffff.toInt()))
         v.setContentDescription(
             android.R.id.background,
-            "${context.getString(R.string.app_name)}, $temp, ${WeatherCodes.label(snap.code)}" +
+            "${context.getString(R.string.app_name)}, $temp, ${WeatherCodes.labelNow(snap)}" +
                 (alert?.let { ", ${it.event} in effect" } ?: ""),
         )
         return v
@@ -339,7 +339,7 @@ object WidgetRenderer {
         val alert = snap.alert
         // The Big combo has room for both; elsewhere the alert takes the line's place.
         val swap = alert != null && kind != WidgetKind.COMBO
-        v.setImageViewResource(R.id.icon, WeatherCodes.icon(snap.code, snap.isDay, pal.lightSurface))
+        v.setImageViewResource(R.id.icon, WeatherCodes.iconNow(snap, pal.lightSurface))
         v.show(R.id.icon, !swap || kind == WidgetKind.COMPACT)
         v.text(context, R.id.feels, snap.age ?: snap.feelsF?.let { "Feels like ${fmt.temp(it)}" } ?: "", pal.sub)
         // The Hourly widget's one row has the alert's name there.

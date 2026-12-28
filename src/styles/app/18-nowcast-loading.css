@@ -69,13 +69,17 @@
 .boot-probe--still *,
 .boot-probe .loading-cycle-live { animation: none !important; }
 
-/* The icon, kept a moment after the loading screen goes (iconHandoff.js). */
+/* The icon, kept a moment after the loading screen goes (iconHandoff.js). In the page, so it scrolls with it. */
 .loading-cycle.loading-ghost {
-  position: fixed;
+  position: absolute;
   z-index: 5;
   display: block;
   pointer-events: none;
 }
+
+/* Its words, likewise: as they were, without coming in again. */
+.loading-ghost--words * { animation: none !important; }
+.loading-ghost--words .loading-cycle-studio { inset: 0; }
 
 /* Room for all of it from the start, so the icons don't move when the text comes. */
 .loading-cycle-text {

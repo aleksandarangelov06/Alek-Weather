@@ -253,17 +253,17 @@ class WidgetSnapshot(
         }
 
         private fun severity(code: Int): Int = when (code) {
-            95, 96, 99 -> 5
+            95, 96, 97, 99 -> 5
             56, 57, 66, 67 -> 4
-            in 71..77, 85, 86 -> 3
+            68, in 71..77, 85, 86 -> 3
             65, 82 -> 2
             else -> 1
         }
 
         private fun kindOf(code: Int): String = when (code) {
-            95, 96, 99 -> "Storms"
+            95, 96, 97, 99 -> "Storms"
             56, 57, 66, 67 -> "Freezing rain"
-            in 71..77, 85, 86 -> "Snow"
+            68, in 71..77, 85, 86 -> "Snow"
             51, 53, 55 -> "Drizzle"
             else -> "Rain"
         }
@@ -304,11 +304,11 @@ enum class SkyBand(val label: String, val icon: Int, val color: Int, val share: 
 
     companion object {
         fun of(code: Int, isDay: Boolean): SkyBand = when (code) {
-            95, 96, 99 -> STORMS
+            95, 96, 97, 99 -> STORMS
             56, 57, 66, 67 -> ICE
-            in 71..77, 85, 86 -> SNOW
+            68, in 71..77, 85, 86 -> SNOW
             in 51..65, in 80..82 -> RAIN
-            45, 48 -> FOG
+            4, 5, 6, 45, 48 -> FOG
             3 -> CLOUDY
             2 -> if (isDay) PARTLY else PARTLY_NIGHT
             else -> if (isDay) SUNNY else CLEAR
@@ -336,36 +336,51 @@ object WeatherCodes {
     private val CODES = mapOf(
         0 to Entry("Clear Sky", R.drawable.wx_sun, R.drawable.wx_moon),
         1 to Entry("Mainly Clear", R.drawable.wx_sun_small, R.drawable.wx_moon),
-        2 to Entry("Partly Cloudy", R.drawable.wx_sun_cloud, R.drawable.wx_cloud),
+        2 to Entry("Partly Cloudy", R.drawable.wx_sun_cloud, R.drawable.wx_moon_cloud),
         3 to Entry("Overcast", R.drawable.wx_cloud),
+        4 to Entry("Smoke", R.drawable.wx_haze, R.drawable.wx_haze_night),
+        5 to Entry("Haze", R.drawable.wx_haze, R.drawable.wx_haze_night),
+        6 to Entry("Dust", R.drawable.wx_haze, R.drawable.wx_haze_night),
         45 to Entry("Foggy", R.drawable.wx_fog),
         48 to Entry("Rime Fog", R.drawable.wx_fog),
-        51 to Entry("Light Drizzle", R.drawable.wx_sun_rain, R.drawable.wx_rain),
-        53 to Entry("Moderate Drizzle", R.drawable.wx_sun_rain, R.drawable.wx_rain),
-        55 to Entry("Heavy Drizzle", R.drawable.wx_rain),
-        56 to Entry("Light Freezing Drizzle", R.drawable.wx_rain),
-        57 to Entry("Freezing Drizzle", R.drawable.wx_rain),
+        51 to Entry("Light Drizzle", R.drawable.wx_drizzle),
+        53 to Entry("Moderate Drizzle", R.drawable.wx_drizzle),
+        55 to Entry("Heavy Drizzle", R.drawable.wx_drizzle),
+        56 to Entry("Light Freezing Drizzle", R.drawable.wx_freezing),
+        57 to Entry("Freezing Drizzle", R.drawable.wx_freezing),
         61 to Entry("Light Rain", R.drawable.wx_rain_light),
         63 to Entry("Moderate Rain", R.drawable.wx_rain),
         65 to Entry("Heavy Rain", R.drawable.wx_rain_heavy),
-        66 to Entry("Light Freezing Rain", R.drawable.wx_rain),
-        67 to Entry("Freezing Rain", R.drawable.wx_rain),
+        66 to Entry("Light Freezing Rain", R.drawable.wx_freezing),
+        67 to Entry("Freezing Rain", R.drawable.wx_freezing),
+        68 to Entry("Rain and Snow", R.drawable.wx_mix),
         71 to Entry("Light Snow", R.drawable.wx_snow_light),
         73 to Entry("Moderate Snow", R.drawable.wx_snow),
         75 to Entry("Heavy Snow", R.drawable.wx_snow_heavy),
-        77 to Entry("Sleet", R.drawable.wx_snow_light),
-        80 to Entry("Light Showers", R.drawable.wx_sun_rain, R.drawable.wx_rain),
+        76 to Entry("Blizzard", R.drawable.wx_blizzard),
+        77 to Entry("Sleet", R.drawable.wx_sleet),
+        80 to Entry("Light Showers", R.drawable.wx_sun_rain, R.drawable.wx_moon_rain),
         81 to Entry("Moderate Showers", R.drawable.wx_rain),
-        82 to Entry("Violent Showers", R.drawable.wx_storm),
+        82 to Entry("Violent Showers", R.drawable.wx_rain_heavy),
         85 to Entry("Light Snow Showers", R.drawable.wx_snow_light),
         86 to Entry("Heavy Snow Showers", R.drawable.wx_snow_heavy),
         95 to Entry("Thunderstorm", R.drawable.wx_storm),
         // 96/99 are the strong-thunderstorm tier, not hail; see weatherCodes.js.
         96 to Entry("Heavy Thunderstorm", R.drawable.wx_storm_strong),
+        97 to Entry("Hail", R.drawable.wx_hail),
         99 to Entry("Severe Thunderstorm", R.drawable.wx_storm_strong),
     )
 
     fun label(code: Int): String = CODES[code]?.label ?: "Unknown"
+
+    /** Whether the wind is what you'd notice under a dry sky: withWind in weatherCodes.js. */
+    private fun windy(snap: WidgetSnapshot) =
+        snap.code in 0..3 && ((snap.windMph ?: 0.0) >= 30 || (snap.gustMph ?: 0.0) >= 45)
+
+    fun labelNow(snap: WidgetSnapshot): String = if (windy(snap)) "Windy" else label(snap.code)
+
+    fun iconNow(snap: WidgetSnapshot, lightSurface: Boolean): Int =
+        if (windy(snap)) R.drawable.wx_wind else icon(snap.code, snap.isDay, lightSurface)
 
     /** [lightSurface]: fog's mist is a mid-tone there, bright everywhere else. */
     fun icon(code: Int, isDay: Boolean, lightSurface: Boolean): Int {
@@ -377,8 +392,8 @@ object WeatherCodes {
     /** The Sky style's background, matching the app's sky for this condition. */
     fun skyBackground(code: Int, isDay: Boolean): Int = when {
         code in 95..99 -> R.drawable.bg_sky_storm
-        code == 45 || code == 48 -> R.drawable.bg_sky_fog
-        code in 71..77 || code == 85 || code == 86 -> if (isDay) R.drawable.bg_sky_snow_day else R.drawable.bg_sky_snow_night
+        code == 45 || code == 48 || code in 4..6 -> R.drawable.bg_sky_fog
+        code == 68 || code in 71..77 || code == 85 || code == 86 -> if (isDay) R.drawable.bg_sky_snow_day else R.drawable.bg_sky_snow_night
         code in 51..67 || code in 80..82 -> if (isDay) R.drawable.bg_sky_rain_day else R.drawable.bg_sky_rain_night
         code == 3 -> if (isDay) R.drawable.bg_sky_overcast_day else R.drawable.bg_sky_overcast_night
         code == 2 -> if (isDay) R.drawable.bg_sky_partly_day else R.drawable.bg_sky_partly_night

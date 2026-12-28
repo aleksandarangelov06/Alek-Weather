@@ -302,8 +302,9 @@ export function WeatherRadar({
   const sourceSite = newestPast?.site ?? null
   const sourceMosaic = newestPast && !newestPast.site ? newestPast.src : null
   // The phone card's line: the nearest rain on the newest scan the map draws, read off that
-  // same frame so the words and the map always agree.
-  const nearbyFrame = !fill && newestPast ? { ...newestPast, src: drawnSrc(newestPast, hd) } : null
+  // same frame so the words and the map always agree. Not while the map is open, where the line
+  // isn't shown: zooming out changes the frame's source, and reading it again held up the zoom.
+  const nearbyFrame = !fill && !expanded && newestPast ? { ...newestPast, src: drawnSrc(newestPast, hd) } : null
   const nearbyKey = nearbyFrame ? `${nearbyFrame.key}|${nearbyFrame.src}` : null
   const [nearby, setNearby] = useState(null)
   const [nearbyRead, setNearbyRead] = useState(null) // the nearbyKey last read, found or not
@@ -695,7 +696,7 @@ export function WeatherRadar({
         const fetchNext = async () => {
           while (mine === round && left.size) {
             if (!dragging) await new Promise((r) => { (window.requestIdleCallback ?? setTimeout)(r, { timeout: 500 }) })
-            if (mine !== round) return
+            if (mine !== round || !left.size) return // another may have taken the last one meanwhile
             const shown = layerCache.current.get(activeKey.current)
             if (!shown) return
             const i = nearestLeft(left, liveCtl.current.idx)

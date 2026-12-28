@@ -17,6 +17,8 @@ export const RAIN_STEPS = [
   [42, '#f98400'],   // 0.59
 ]
 export const HAIL_COLOR = '#8001fe'
+/** Whether a pixel of NOAA's type map says hail: its purple. */
+export const isHailPixel = (r, g, b) => r > 120 && b > 120 && g < 40
 export const SNOW_STEPS = [
   [7, '#78d7eb'],    // 0.01
   [22.5, '#489ffe'], // 0.06

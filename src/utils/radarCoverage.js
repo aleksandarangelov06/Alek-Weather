@@ -14,6 +14,14 @@ const CLOSER_SHARE = 0.75
 /** RainViewer's global mosaic, picked like a station. */
 export const WORLD_RADAR = { id: null, world: true, label: 'World radar', name: 'RainViewer, worldwide' }
 
+/** The radars to choose from in the US, for the phone's sheet and the Web map's panel. */
+export const RADAR_CHOICES = [
+  { id: 'auto', label: 'Automatic', note: 'Follows the map' },
+  { id: 'mrms', label: 'National radar', note: 'NOAA MRMS' },
+  { id: 'nexrad', label: 'Nearest station', note: 'NEXRAD' },
+  { id: 'rainviewer', label: 'World radar', note: 'RainViewer' },
+]
+
 export function distanceKm(a, b) {
   const rad = Math.PI / 180
   const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +

@@ -8,7 +8,7 @@ import { THUNDER_CODES } from './weatherCodes'
 const TWILIGHT_MIN = 45     // how long the light takes to go, either side of the horizon
 const LOOM_HOURS = 30       // how far off a storm first shows on the horizon
 const DEEP_IN = 14          // inches on the ground, from where it looks no deeper
-const CLOUD = { 0: 0.12, 1: 0.3, 2: 0.55, 3: 0.88, 45: 0.8, 48: 0.8 }
+const CLOUD = { 0: 0.12, 1: 0.3, 2: 0.55, 3: 0.88, 4: 0.6, 5: 0.6, 6: 0.6, 45: 0.8, 48: 0.8 }
 
 const amount = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
 const clamp = (v) => Math.min(1, Math.max(0, v))

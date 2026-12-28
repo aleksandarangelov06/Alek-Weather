@@ -130,11 +130,18 @@ export async function nearbyRain(lat, lon, frame, { minDbz = 20, isCancelled = (
 
   // Which pixels are precipitation, by how the source colours it.
   const wet = new Uint8Array(w * h)
+  const known = new Map() // a frame has few colors, and reading one is slow
+  const mrmsWet = (r, g, b, a) => {
+    const color = ((r << 24) | (g << 16) | (b << 8) | a) >>> 0
+    let is = known.get(color)
+    if (is === undefined) known.set(color, is = (mrmsDbz(`${r} ${g} ${b} ${a}`) ?? -1) >= minDbz ? 1 : 0)
+    return is
+  }
   for (let i = 0, p = 0; p < wet.length; p++, i += 4) {
     const a = data[i + 3]
     if (!a) continue
     if (frame.src === 'rv') wet[p] = a >= RV_SOLID_ALPHA ? 1 : 0
-    else if (frame.src === 'mrms') wet[p] = (mrmsDbz(`${data[i]} ${data[i + 1]} ${data[i + 2]} ${a}`) ?? -1) >= minDbz ? 1 : 0
+    else if (frame.src === 'mrms') wet[p] = mrmsWet(data[i], data[i + 1], data[i + 2], a)
     else wet[p] = a >= 128 && iemDbz(data[i], data[i + 1], data[i + 2]) >= minDbz ? 1 : 0
   }
   const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? wet[y * w + x] : 0)

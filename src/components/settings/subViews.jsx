@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, Pause, Play, Plus } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, Pause, Play, Plus } from 'lucide-react'
 import { IS_PHONE } from '../../utils/device'
 import { UNIT_GROUPS, UNIT_GROUP_KEYS } from '../../utils/units'
 import { MAX_CARD_TRANSPARENCY } from '../../utils/appearance'
@@ -17,12 +17,12 @@ import {
 } from '../../utils/notifications'
 import { InfoRow, SettingRow, SegmentedControl, Toggle, UnitSystemControl } from './controls'
 import {
-  isMobileDevice, RADAR_SENSITIVITY_OPTIONS, ACCURACY_DESC, RADAR_SENSITIVITY_DESC, RADAR_SENSITIVITY_OUTSIDE_US, RADAR_SOURCES,
+  isMobileDevice, RADAR_SENSITIVITY_OPTIONS, ACCURACY_DESC, RADAR_SENSITIVITY_DESC, RADAR_SENSITIVITY_OUTSIDE_US,
   COLOR_TEMP_DESC, COLOR_TEMP_ROWS, COLOR_CONDITIONS_DESC, DETAIL_COLOR_OPTIONS, COLOR_KEY,
   ICON_SET_OPTIONS,
 } from './settingsData'
 
-// The pages under Settings (Notifications, Theme, Units, Radar and the rest).
+// The pages under Settings (Notifications, Theme, Units and the rest).
 
 // Enhanced accuracy at work for the place being viewed: forecast, radar, result.
 export function RadarReadout({ reading, place }) {
@@ -50,7 +50,8 @@ const NOTIFY_SUMMARY = ['tomorrow']
 const NOTIFY_SOUNDS = [
   { kind: 'severe',     label: 'Severe Weather Alerts' },
   { kind: 'alerts',     label: 'Weather Alerts' },
-  { kind: 'rain',       label: 'Rain, Snow & Storms' },
+  { kind: 'storm',      label: 'Incoming Storms' },
+  { kind: 'rain',       label: 'Rain & Snow' },
   { kind: 'soon',       label: 'Rain Starting Soon' },
   { kind: 'conditions', label: 'Freeze, Heat, Wind & Air' },
 ]
@@ -355,10 +356,14 @@ export function IconSetPreview({ playing }) {
 
 const ALL_ICONS = [
   ['sun', 'Clear'], ['sunSmall', 'Mostly Clear'], ['moon', 'Clear Night'],
-  ['sunCloud', 'Partly Cloudy'], ['cloud', 'Overcast'], ['fog', 'Fog'],
-  ['sunRain', 'Showers'], ['rainLight', 'Light Rain'], ['rain', 'Rain'],
-  ['rainHeavy', 'Heavy Rain'], ['storm', 'Thunderstorm'], ['stormStrong', 'Heavy Thunderstorm'],
+  ['sunCloud', 'Partly Cloudy'], ['moonCloud', 'Partly Cloudy Night'], ['cloud', 'Overcast'],
+  ['fog', 'Fog'], ['haze', 'Smoke & Haze'], ['hazeNight', 'Hazy Night'],
+  ['wind', 'Windy'], ['drizzle', 'Drizzle'], ['sunRain', 'Showers'],
+  ['moonRain', 'Night Showers'], ['rainLight', 'Light Rain'], ['rain', 'Rain'],
+  ['rainHeavy', 'Heavy Rain'], ['storm', 'Thunderstorm'], ['stormStrong', 'Heavy Thunderstorm'], ['hail', 'Hail'],
+  ['freezing', 'Freezing Rain'], ['sleet', 'Sleet'], ['mix', 'Rain and Snow'],
   ['snowLight', 'Light Snow'], ['snow', 'Snow'], ['snowHeavy', 'Heavy Snow'],
+  ['blizzard', 'Blizzard'],
 ]
 
 // Every weather icon in the chosen style, large and by name. The button only plays or pauses
@@ -655,49 +660,11 @@ export function UnitsView({ unit, onUnitChange, units, onUnitGroupChange, onBack
   )
 }
 
-export function RadarCoverageNote({ onHelpOpen }) {
-  return (
-    <div className="radar-coverage-note" role="note">
-      <AlertTriangle size={16} aria-hidden="true" />
-      <p>
-        MRMS, NEXRAD and the radar forecast only cover the US, so this location uses RainViewer.
-        {onHelpOpen && (
-          <>
-            {' '}
-            <button type="button" className="radar-coverage-link" onClick={onHelpOpen}>Learn why</button>
-          </>
-        )}
-      </p>
-    </div>
-  )
-}
-
-/** Every radar source with what it does, one of them chosen. */
-export function RadarSourceList({ value, onChange }) {
-  return (
-    <div role="radiogroup" aria-label="Radar source">
-      {RADAR_SOURCES.map(({ id, name, desc }) => (
-        <button key={id} type="button" role="radio" aria-checked={id === value} className="source-row source-row--plain" onClick={() => onChange(id)}>
-          <span className="source-check" aria-hidden="true">{id === value && <Check size={14} strokeWidth={3} />}</span>
-          <span className="source-name">
-            {name}
-            <span className="notify-type-desc">{desc}</span>
-          </span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-export function RadarSettingsView({ radarSource, onRadarSourceChange, radarOutsideUs, onRadarHelpOpen, radarEnhanced, onRadarEnhancedChange, radarSensitivity, onRadarSensitivityChange, radarReading, radarPlace, onBack }) {
+/** The radar's say in the current weather, under the forecasts on the Sources page. */
+export function RadarAccuracy({ radarOutsideUs, radarEnhanced, onRadarEnhancedChange, radarSensitivity, onRadarSensitivityChange, radarReading, radarPlace }) {
   return (
     <>
-      {onBack && (
-        <button className="back-btn color-coding-back" onClick={onBack} aria-label="Back to settings">
-          <ArrowLeft size={18} />
-          <span>Back</span>
-        </button>
-      )}
+      <div className="settings-group-label">Current Weather</div>
       <div className="card settings-card">
         <InfoRow label="Enhanced Accuracy" info={`${ACCURACY_DESC}.`}>
           <Toggle id="toggle-radar-enhanced" checked={radarEnhanced} onChange={onRadarEnhancedChange} />
@@ -717,13 +684,6 @@ export function RadarSettingsView({ radarSource, onRadarSourceChange, radarOutsi
         )}
         <RadarReadout reading={radarReading} place={radarPlace} />
       </div>
-      <div className="settings-group-label">Source</div>
-      {/* Outside the US it's always RainViewer, so there's nothing to choose. */}
-      {radarOutsideUs ? <RadarCoverageNote onHelpOpen={onRadarHelpOpen} /> : (
-        <div className="card settings-card">
-          <RadarSourceList value={radarSource} onChange={onRadarSourceChange} />
-        </div>
-      )}
     </>
   )
 }

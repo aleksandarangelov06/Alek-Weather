@@ -12,7 +12,7 @@ const PATHS = /^\/v1\/(forecast|archive|air-quality)$/
 const LATER = [2, 3, 61, 3, 1, 0] // six hours of each, after the first
 
 const wave = (x) => Math.cos(x * 2 * Math.PI)
-const isSnow = (code) => (code >= 71 && code <= 77) || code === 85 || code === 86
+const isSnow = (code) => (code >= 68 && code <= 77) || code === 85 || code === 86
 
 function offsetOf(timezone, lon, now) {
   if (timezone === 'auto') {

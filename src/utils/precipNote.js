@@ -7,6 +7,8 @@ const CHANCE = 20
 function kindOf(code, temp) {
   if (precipTier(code) > 0) {
     if (code === 77) return 'sleet'
+    if (code === 97) return 'hail'
+    if (code === 68) return 'rain and snow'
     if (SNOW_CODES.has(code)) return 'snow'
     if (FREEZING_CODES.has(code)) return 'freezing rain'
     return THUNDER_CODES.has(code) ? 'storms' : 'rain'

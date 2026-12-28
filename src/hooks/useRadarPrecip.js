@@ -1,4 +1,5 @@
-import { MRMS_BASE, fetchLiveTimes, inLiveMrms, inMrmsDomain, liveMrmsImageUrl } from '../utils/mrms'
+import { MRMS_BASE, fetchLiveTimes, inLiveMrms, inMrmsDomain, liveMrmsImageUrl, liveTypeUrl } from '../utils/mrms'
+import { isHailPixel } from '../utils/radarColors'
 import { fetchWithin } from '../utils/fetchTimeout'
 
 const RADAR_TIMEOUT_MS = 6000
@@ -119,18 +120,44 @@ function loadImage(url, timeoutMs) {
 // are NEIGHBOUR_KM apart: the middle, then north, south, east, west.
 const LIVE_PIXELS = [4, 1, 7, 5, 3]
 
+// The area those nine pixels cover.
+function around(lat, lon) {
+  const pts = samplePoints(lat, lon)
+  const dLat = pts[1][1] - lat, dLon = pts[3][0] - lon
+  return [lon - 1.5 * dLon, lat - 1.5 * dLat, lon + 1.5 * dLon, lat + 1.5 * dLat]
+}
+
+async function ninePixels(url) {
+  const img = await loadImage(url, LIVE_TIMEOUT_MS)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 3
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(img, 0, 0)
+  return ctx.getImageData(0, 0, 3, 3).data
+}
+
+// Hail comes only from an echo this strong, so a weaker one isn't asked about.
+const HAIL_DBZ = 50
+
+/** Hail over the spot itself, and not from a lone pixel. `px` is nine pixels of the type map. */
+export function hailOverhead(px) {
+  const hail = Array.from({ length: 9 }, (_, i) => px[i * 4 + 3] >= 128 && isHailPixel(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]))
+  return hail[4] && hail.filter(Boolean).length >= 3
+}
+
+async function sampleHail(lat, lon, sweeps) {
+  if (!(sweeps?.[0]?.points[0] >= HAIL_DBZ)) return false
+  try {
+    return hailOverhead(await ninePixels(liveTypeUrl({ bbox: around(lat, lon), size: 3 })))
+  } catch { return false }
+}
+
 async function sampleLiveMrms(lat, lon) {
   const times = (await fetchLiveTimes(LIVE_TIMEOUT_MS)).slice(-2)
   const pts = samplePoints(lat, lon)
-  const dLat = pts[1][1] - lat, dLon = pts[3][0] - lon
-  const bbox = [lon - 1.5 * dLon, lat - 1.5 * dLat, lon + 1.5 * dLon, lat + 1.5 * dLat]
+  const bbox = around(lat, lon)
   const samples = await Promise.all(times.map(async (time) => {
-    const img = await loadImage(liveMrmsImageUrl({ bbox, size: 3, time, srs: 'EPSG:4326' }), LIVE_TIMEOUT_MS)
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 3
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(img, 0, 0)
-    const px = ctx.getImageData(0, 0, 3, 3).data
+    const px = await ninePixels(liveMrmsImageUrl({ bbox, size: 3, time, srs: 'EPSG:4326' }))
     return LIVE_PIXELS.map((p, locationId) => ({
       locationId,
       attributes: { idp_validtime: time },
@@ -153,13 +180,13 @@ async function sampleMrms(lat, lon) {
   return mrmsSweeps(data?.samples, pts.length)
 }
 
-// How readily the radar overrides the forecast (Settings > Radar > Sensitivity).
+// How readily the radar overrides the forecast (Settings > Sources > Sensitivity).
 // rain/snow: the echo, in dBZ, that counts as precipitation falling here.
 // strong: the echo that counts on a single new sweep, before a second confirms it.
 // clearGap: how far under the rain/snow level a nearby echo may be while the
 // spot is still called dry. Higher clears a forecast more readily.
 export const RADAR_SENSITIVITY_KEY = 'alek-weather-radar-sensitivity'
-// How readily the radar overrides the forecast (Settings > Radar > Enhanced accuracy).
+// How readily the radar overrides the forecast (Settings > Sources > Enhanced accuracy).
 // rain/snow: the echo, in dBZ, that counts as precipitation falling here.
 // strong: the echo that counts on a single new sweep, before a second confirms it.
 // clearGap: how far under the rain/snow level a nearby echo may be while the
@@ -330,7 +357,11 @@ export async function sampleRadar(lat, lon, isCancelled = () => false) {
       sweeps ??= await sampleMrms(lat, lon)
     } catch { /* service down or malformed: RainViewer below */ }
     if (isCancelled()) return null
-    if (sweeps) return { source: 'mrms', sampledAt, sweeps }
+    if (sweeps) {
+      const hail = inLiveMrms(lat, lon) && await sampleHail(lat, lon, sweeps)
+      if (isCancelled()) return null
+      return { source: 'mrms', sampledAt, sweeps, hail }
+    }
   }
   try {
     const verdict = await sampleRainViewer(lat, lon, isCancelled)

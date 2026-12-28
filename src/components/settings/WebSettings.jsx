@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Info, Layers, ScrollText, LifeBuoy, CircleHelp, Palette, CloudLightning, CloudRain, PaintBucket, Radar as RadarIcon, Bell, RefreshCw, Trash2,
+  Info, Layers, ScrollText, LifeBuoy, CircleHelp, Palette, CloudLightning, CloudRain, PaintBucket, Bell, RefreshCw, Trash2,
 } from 'lucide-react'
 import { SHOW_APP_SETTINGS, SHOW_UPDATE_SETTINGS } from '../../utils/devShell'
 import { APP_VERSION_LABEL, ANDROID_VERSION_LABEL } from '../../utils/version'
+import { BUILD_LABEL } from '../../utils/build'
 import { showApkSetting } from '../../utils/apk'
 import { IS_PHONE, IS_DESKTOP } from '../../utils/device'
 import { UNIT_GROUPS, UNIT_GROUP_KEYS } from '../../utils/units'
@@ -19,7 +20,7 @@ import { StormBackground } from './StormView'
 import { WhatsNewView } from './WhatsNewView'
 import { StudioMark } from './StudioMark'
 import { ApkSection, UpdateSection } from './sections'
-import { RadarReadout, NotificationsView, IconSetPreview, RadarCoverageNote, RadarSourceList, ColorKey } from './subViews'
+import { RadarReadout, NotificationsView, IconSetPreview, ColorKey } from './subViews'
 import {
   useClearStorage, ABOUT_DESC, ABOUT_SOURCES, RADAR_SENSITIVITY_OPTIONS, sensitivityNote,
   sourcesViewProps, ICON_SET_OPTIONS, STORM_CENTER_OPTIONS, STORM_CENTER_DESC,
@@ -31,7 +32,7 @@ import {
 const WEB_SECTION_KEY = 'alek-weather-web-settings-section'
 
 // Sections that have since moved into another, for whoever left Settings on one.
-const MOVED_SECTIONS = { units: 'forecast', places: 'forecast', accuracy: 'radar', data: 'about' }
+const MOVED_SECTIONS = { units: 'forecast', places: 'forecast', accuracy: 'sources', radar: 'sources', data: 'about' }
 
 // `toggle`: the id of the row's switch, which clicking the words flips too. `stack`: the control
 // goes under the words, for one too wide to sit beside them.
@@ -138,10 +139,10 @@ export function WebSettings({
   darkMode, onDarkModeChange, platformTheme, onPlatformThemeChange,
   unit, onUnitChange, units, onUnitGroupChange,
   nowcastMode, onNowcastModeChange, stormCenter, onStormCenterChange, webHome, onWebHomeChange,
-  radarSource, onRadarSourceChange, radarEnhanced, onRadarEnhancedChange,
+  radarEnhanced, onRadarEnhancedChange,
   radarSensitivity, onRadarSensitivityChange, radarReading, radarPlace,
-  radarOutsideUs, onRadarHelpOpen,
-  weatherAnimations, onWeatherAnimationsChange, iconMotion, onIconMotionChange, iconSet, onIconSetChange,
+  radarOutsideUs,
+  weatherAnimations, onWeatherAnimationsChange, radarAnimations, onRadarAnimationsChange, iconMotion, onIconMotionChange, iconSet, onIconSetChange,
   colorSettings, onColorSettingChange, onHelpOpen, onHelpTipOpen,
   notifyEnabled, notifyTypes, notifyPermission, onNotifyEnabledChange, onNotifyTypeToggle, notifySummaryAt, onNotifySummaryAtChange, notifyRainLevel, onNotifyRainLevelChange, notifyAt, onNotifyAtChange, notifyPlaceName, notifyQuiet, onNotifyQuietChange, openTo, openToNote, onOpenToChange,
   onSecret, startSection, ...rest
@@ -150,8 +151,7 @@ export function WebSettings({
     { id: 'appearance', label: 'Appearance', Icon: Palette },
     { id: 'colors', label: 'Colors', Icon: PaintBucket },
     { id: 'forecast', label: 'Units & Forecast', Icon: CloudRain },
-    { id: 'sources', label: 'Forecast Source', Icon: Layers },
-    { id: 'radar', label: 'Radar', Icon: RadarIcon },
+    { id: 'sources', label: 'Sources', Icon: Layers },
     { id: 'storm', label: 'Storm Center', Icon: CloudLightning },
     ...(SHOW_APP_SETTINGS ? [{ id: 'notifications', label: 'Notifications', Icon: Bell }] : []),
     { id: 'about', label: 'App & About', Icon: Info },
@@ -190,6 +190,7 @@ export function WebSettings({
     coloring: colorSettings.on,
     colorTemps: colorsTemperatures(colorSettings),
     enhanced: radarEnhanced,
+    effects: weatherAnimations,
     stormOff: stormCenter === 'off',
     updates: SHOW_UPDATE_SETTINGS,
     help: !!onHelpOpen,
@@ -258,6 +259,11 @@ export function WebSettings({
             <WebRow label="Weather effects" desc="An animated sky behind the forecast, with rain, snow and fog to match the conditions." toggle="ws-weather-anim">
               <Toggle id="ws-weather-anim" checked={weatherAnimations} onChange={onWeatherAnimationsChange} />
             </WebRow>
+            {weatherAnimations && (
+              <WebRow label="Radar effects" desc="Rain and snow falling on the radar map." toggle="ws-radar-anim">
+                <Toggle id="ws-radar-anim" checked={radarAnimations} onChange={onRadarAnimationsChange} />
+              </WebRow>
+            )}
             <WebRow label="Animated icons" toggle="ws-icon-motion">
               <Toggle id="ws-icon-motion" checked={iconMotion} onChange={onIconMotionChange} />
             </WebRow>
@@ -315,32 +321,19 @@ export function WebSettings({
       break
     case 'sources':
       content = (
-        <SourcesView {...sourcesViewProps({ ...rest, unit })} columns />
-      )
-      break
-    case 'radar':
-      content = (
-        <WebPage>
-          <WebGroup title="Radar source">
-            {radarOutsideUs
-              ? <RadarCoverageNote onHelpOpen={onRadarHelpOpen} />
-              : <RadarSourceList value={radarSource} onChange={onRadarSourceChange} />}
-          </WebGroup>
-          <WebGroup title="Accuracy">
+        <SourcesView {...sourcesViewProps({ ...rest, unit })} columns>
+          <WebGroup title="Current weather">
             <WebRow label="Enhanced accuracy" desc="Let the radar correct the current conditions for your area." toggle="ws-radar-enhanced">
               <Toggle id="ws-radar-enhanced" checked={radarEnhanced} onChange={onRadarEnhancedChange} />
             </WebRow>
             {radarEnhanced && (
-              <WebRow
-                label="Sensitivity"
-                desc={sensitivityNote(radarSensitivity, radarOutsideUs)}
-              >
+              <WebRow label="Sensitivity" desc={sensitivityNote(radarSensitivity, radarOutsideUs)} stack>
                 <SegmentedControl value={radarSensitivity} onChange={onRadarSensitivityChange} options={RADAR_SENSITIVITY_OPTIONS} />
               </WebRow>
             )}
             {radarReading && <RadarReadout reading={radarReading} place={radarPlace} />}
           </WebGroup>
-        </WebPage>
+        </SourcesView>
       )
       break
     case 'storm':
@@ -421,6 +414,9 @@ export function WebSettings({
                   <ScrollText size={15} aria-hidden="true" />
                   What’s new
                 </button>
+              </WebRow>
+              <WebRow label="Build">
+                <span className="ws-version ws-build">{BUILD_LABEL}</span>
               </WebRow>
               {SHOW_APP_SETTINGS && (
                 <WebRow label="Android app">

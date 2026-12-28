@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { ChevronDown, Mountain, TriangleAlert } from 'lucide-react'
 import { alertIcon } from '../alertIcon'
 import { AlertModal } from '../WeatherAlerts'
+import { IceBuildup } from '../storm/IceBuildup'
 import { SceneryPicker } from '../storm/SceneryPicker'
 import { StormCrawl } from '../storm/StormCrawl'
 import { StormGlance } from '../storm/StormGlance'
@@ -20,6 +21,8 @@ import { StormTowns } from '../storm/StormTowns'
 import { useNearStorm } from '../../hooks/useNearStorm'
 import { useSnowNorm } from '../../hooks/useSnowNorm'
 import { useStormChange } from '../../hooks/useStormChange'
+import { hailSize } from '../../utils/alertLine'
+import { iceBuildup } from '../../utils/iceBuildup'
 import { outageRisk } from '../../utils/outageRisk'
 import { CLOSURE_WORDS, closureRisk, closureWhy, schoolDay } from '../../utils/schoolClosure'
 import { useSchoolClosures } from '../../utils/schoolSetting'
@@ -390,6 +393,7 @@ export function StormCenterPage({
   const tracked = useNearStorm({ location, now, on: active && wetStorm && !testScene && hasNwsAlerts(location) })
   const near = sample && brief?.kind === 'thunder' ? SAMPLE_NEAR : tracked
   const outage = brief && outageRisk({ brief, hourly, latitude: location.latitude, nowIso })
+  const ice = brief && iceBuildup({ brief, hourly, nowIso })
   const ready = brief && stormReady(brief, outage, nowIso)
   // Testing shows it on any day of the week.
   const askSchools = useSchoolClosures()
@@ -472,6 +476,7 @@ export function StormCenterPage({
         count && { big: leadWords(naiveMinutes(count[0]) - naiveMinutes(nowIso)), sub: count[1] },
         main,
         brief?.gustMax >= 25 && !isWindKind(brief.kind) && { big: formatWind(brief.gustMax, units), sub: 'top gusts' },
+        brief?.hail && { big: hailSize(brief.hail, units), sub: 'largest hail' },
       ]}
       note={calm?.note ?? (act ? TORNADO_NOTE[tornadoSeen(brief.alert)] : change ? holdUnits(`${change.since}: ${change.what}`) : null)}
     />
@@ -513,6 +518,11 @@ export function StormCenterPage({
   )
   const nearest = near && <Card id="near" label="The nearest strong storm"><StormNear storm={near} units={units} /></Card>
   const prep = ready && <Ready ready={ready} nowIso={nowIso} />
+  const icing = ice && (
+    <Card id="ice" title="Ice buildup" sub={holdUnits(`About ${formatPrecip(ice.total, units)} by ${dayWord(ice.to)} ${clock(ice.to)}`)}>
+      <IceBuildup ice={ice} units={units} nowIso={nowIso} />
+    </Card>
+  )
   const power = outage && <Card id="power" title="Power outage risk"><StormPower risk={outage} units={units} nowIso={nowIso} /></Card>
   const schools = closure && (
     <Card id="school" title="School closures" sub={`For ${dayWord(closure.date)}`}>
@@ -527,6 +537,7 @@ export function StormCenterPage({
     { id: 'ready', label: 'Get ready', card: prep },
     { id: 'sofar', label: 'So far', card: soFar },
     { id: 'glance', label: 'Timing', card: glance },
+    { id: 'ice', label: 'Ice', card: icing },
     { id: 'power', label: 'Power', card: power },
     { id: 'travel', label: 'Travel', card: roads },
     { id: 'school', label: 'Schools', card: schools },
@@ -565,7 +576,7 @@ export function StormCenterPage({
       {mobile ? (
         <div inert={dressing} className={`sc sc--mobile${dressing ? ' is-away' : ''}${brief ? '' : ' is-calm'}${graph ? ' has-graph' : ''}${safety ? ' has-steps' : ''}`}>
           {hero}
-          {brief ? <div ref={dressing ? null : under} className="sc-under">{graph}{safety}{nearest}{prep}{soFar}{glance}{power}{roads}{schools}{towns}{foot}</div> : foot}
+          {brief ? <div ref={dressing ? null : under} className="sc-under">{graph}{safety}{nearest}{prep}{soFar}{glance}{icing}{power}{roads}{schools}{towns}{foot}</div> : foot}
         </div>
       ) : (
         <div inert={dressing} className={`web-page sc sc--desk${dressing ? ' is-away' : ''}${brief ? '' : ' is-calm'}`}>

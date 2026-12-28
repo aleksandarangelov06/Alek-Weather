@@ -7,7 +7,7 @@ import { placeName } from './location'
 import { samePlace } from './notifications'
 import { getIconSet } from './iconSet'
 import { APP_VERSION } from './version'
-import { getWeatherInfo } from './weatherCodes'
+import { currentInfo, getWeatherInfo } from './weatherCodes'
 
 const PLAN_KEY = 'alek-weather-boot'
 const ICONS_KEY = 'alek-weather-boot-icons'
@@ -23,7 +23,7 @@ const ICON_DP = 136   // the loading screen's icon (.loading-cycle-host)
 const ART_PAD_DP = 12 // room around it for what an icon draws outside its box
 
 export function heroIcon(code, current) {
-  return getWeatherInfo(code, !current.is_day, current.severe_storm).icon
+  return currentInfo(code, current).icon
 }
 
 function hourKey(ms, timezone) {

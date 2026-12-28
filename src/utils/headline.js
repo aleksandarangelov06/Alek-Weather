@@ -36,6 +36,7 @@ export function weatherHeadline(data, code, place = '') {
   const si = nowSlot(minutely, cur.time)
   const rate = si >= 0 ? (minutely.precipitation[si] ?? 0) : null
 
+  if (code === 97) return at(`Hail in ${p}`, 'Hail right now')
   if (THUNDER_CODES.has(code)) {
     return code !== 95 || cur.severe_storm
       ? at(`Severe storms in ${p}`, 'Severe storms right now')

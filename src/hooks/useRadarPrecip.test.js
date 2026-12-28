@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { mrmsDbz, mrmsSweeps, sweepVerdict, radarVerdict, FAINT_FLOOR_DBZ, RAIN_DBZ, SNOW_DBZ, STRONG_DBZ } from './useRadarPrecip'
+import { hailOverhead, mrmsDbz, mrmsSweeps, sweepVerdict, radarVerdict, FAINT_FLOOR_DBZ, RAIN_DBZ, SNOW_DBZ, STRONG_DBZ } from './useRadarPrecip'
 
 const px = (r, g, b, a = 255) => `${r} ${g} ${b} ${a}`
+
+it('takes hail from the type map only over the spot, and not from one pixel', () => {
+  const map = (at) => Array.from({ length: 9 }, (_, i) => (at.includes(i) ? [128, 1, 254, 255] : [255, 50, 50, 255])).flat()
+  expect(hailOverhead(map([4, 5, 8]))).toBe(true)
+  expect(hailOverhead(map([4]))).toBe(false)
+  expect(hailOverhead(map([0, 1, 2, 3]))).toBe(false)
+})
 
 describe('mrmsDbz', () => {
   it('reads calibration band medians back into their bands', () => {

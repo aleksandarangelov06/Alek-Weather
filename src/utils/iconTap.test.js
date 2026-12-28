@@ -12,7 +12,7 @@ describe('tapMoves', () => {
     expect(tapMoves('stormStrong')).toContain('strike')
   })
   it('has a reaction for every icon', () => {
-    const ids = ['sun', 'moon', 'sunSmall', 'sunCloud', 'cloud', 'sunRain', 'rain', 'rainLight', 'rainHeavy', 'snow', 'snowflake', 'storm', 'stormStrong', 'therm', 'fog']
+    const ids = ['sun', 'moon', 'sunSmall', 'sunCloud', 'cloud', 'sunRain', 'rain', 'rainLight', 'rainHeavy', 'moonCloud', 'moonRain', 'drizzle', 'mix', 'sleet', 'blizzard', 'haze', 'hazeNight', 'wind', 'freezing', 'snow', 'snowflake', 'storm', 'stormStrong', 'therm', 'fog']
     expect(ids.filter(id => !tapMoves(id).length)).toEqual([])
     expect(tapMoves(undefined)).toEqual([])
   })

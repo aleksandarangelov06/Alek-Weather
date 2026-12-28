@@ -18,6 +18,7 @@ import { wetLine } from './wetLine'
 import { detailColor } from '../../utils/colorCoding'
 import { isSnowing, dewPointF, getAQIInfo, getHumidityInfo, getPrecipInfo, getVisibilityInfo, getWindInfo } from '../../utils/conditions'
 import {
+  currentInfo,
   getUVLabel, getWeatherInfo, getWindDirection, liveWeatherCode, nowcastHourlyCode, precipTier,
   SUN_ORANGE, tempInk, tempStyle, toTemp,
 } from '../../utils/weatherCodes'
@@ -169,7 +170,7 @@ export function PlaceBar({
 // the next hours ({ wet, rest }) to place itself. `hours` false leaves out the row of hours at the foot.
 export function NowPanel({ weather, unit, units, colorCoding, liveCode, aside = null, hours = true }) {
   const { current, hourly, timezone } = weather
-  const info = getWeatherInfo(liveCode, !current.is_day, current.severe_storm)
+  const info = currentInfo(liveCode, current)
   const { lo, hi } = dayRange(weather, 0)
   // From the evening on, today's high is behind us: the low still to come.
   const now = localNow(timezone)
@@ -269,14 +270,14 @@ function NextHours({ weather, liveCode, unit, colorCoding }) {
   )
 }
 
-function RadarPanel({ location, weather, liveCode, radarSource, weatherAnimations, onNavigate }) {
+function RadarPanel({ location, weather, liveCode, radarSource, radarFx, onNavigate }) {
   return (
     <section className="card wh-panel wh-radar" aria-label="Radar">
       <WeatherRadar
         location={location}
         timezone={weather.timezone}
         source={radarSource}
-        rainFx={weatherAnimations}
+        rainFx={radarFx}
         snow={isSnowing(weather.current)}
         dry={precipTier(liveCode) === 0}
         onOpen={() => onNavigate('today')}

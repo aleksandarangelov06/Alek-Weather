@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Activity, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { loadStormCenter, preloadStormCenter } from './stormCenterChunk'
 import { ChunkBoundary, RetryButton } from './ChunkBoundary'
 import { StormBar } from './storm/StormBar'
@@ -6,7 +6,7 @@ import { StormIntro } from './storm/StormIntro'
 import { stormIntroDue } from './storm/stormIntroOnce'
 import { StormSign } from './storm/StormSign'
 import { STORM_BOLT } from './stormBolt'
-import { useGrow } from '../hooks/useGrow'
+import { useGrow, useLanded } from '../hooks/useGrow'
 import { stormUrgency } from '../utils/stormCenter'
 import './StormSheet.css'
 
@@ -62,6 +62,7 @@ function Shown({ onShown }) {
 export function StormSheet({ tint, closing = false, onClose, ...pageProps }) {
   const ref = useRef(null)
   useGrow(ref, closing)
+  const landed = useLanded(ref)
   const [crawlSlot, setCrawlSlot] = useState(null)
   const [intro, setIntro] = useState(() => stormIntroDue({ animate: pageProps.weatherAnimations }))
   const [shown, setShown] = useState(false)
@@ -82,7 +83,10 @@ export function StormSheet({ tint, closing = false, onClose, ...pageProps }) {
       <div className="sc-sheet-scroll" onScroll={trackBar}>
         <ChunkBoundary fallback={fallback} onRetry={freshImpl}>
           <Suspense fallback={null}>
-            <StormCenterImpl {...pageProps} crawlSlot={crawlSlot} onShown={markShown} mobile active />
+            {/* Made in small steps as the sheet opens, and shown once it has landed. */}
+            <Activity mode={landed ? 'visible' : 'hidden'}>
+              <StormCenterImpl {...pageProps} crawlSlot={crawlSlot} onShown={markShown} mobile active />
+            </Activity>
           </Suspense>
         </ChunkBoundary>
       </div>

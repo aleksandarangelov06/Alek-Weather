@@ -15,7 +15,7 @@ const Panel = memo(function Panel({ id, active, render }) {
 
   return (
     <div
-      className={`web-panel${entering ? ' web-panel--entering' : ''}`}
+      className={`web-panel${active ? ' web-panel--shown' : ''}${entering ? ' web-panel--entering' : ''}`}
       id={`web-panel-${id}`}
       role="tabpanel"
       aria-labelledby={`web-tab-${id}`}

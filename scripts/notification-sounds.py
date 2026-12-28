@@ -1,4 +1,4 @@
-"""Makes the notification sounds from scratch: severe, alerts, soon and small. All are breath across a
+"""Makes the notification sounds from scratch: severe, alerts, soon, small and storm. All are breath across a
 bottle: two notes each, one for small. Only severe has a room's echo. 48 kHz, 24-bit, stereo in
 docs/notification-sounds, and as top-quality Ogg in the Android app (res/raw/notify_*.ogg). Run from the repo root:
 python scripts/notification-sounds.py (needs numpy and soundfile)."""
@@ -133,8 +133,10 @@ room = make_room(1.6, ((250, 700, 0.272), (700, 2000, 0.32), (2000, 5000, 0.24),
 # A big drop to a long, low note.
 save('severe', -18.5, 2.54, room, 0.45, (0, 0.9, full_breath(A4, 0.2)), (0.24, 1, full_breath(D4, 0.8)))
 # A smaller drop.
-save('alerts', -20.5, 1.7, close, 0.12, (0, 0.9, breath(B4, 0.16)), (0.2, 1, breath(G4, 0.6)))
+save('alerts', -20.5, 1.85, close, 0.12, (0, 0.9, breath(B4, 0.22)), (0.27, 1, breath(G4, 0.7)))
 # A jump up.
 save('soon', -21, 1.66, close, 0.12, (0, 0.85, breath(G4, 0.13)), (0.16, 1, breath(D5, 0.55)))
 # One note.
 save('small', -23, 1.5, close, 0.12, (0, 1, breath(A4, 0.45)))
+# A high start and a drop: between severe and alerts in loudness.
+save('storm', -19.5, 2, close, 0.12, (0, 0.9, full_breath(D5, 0.16)), (0.2, 1, full_breath(A4, 0.65)))

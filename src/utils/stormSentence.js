@@ -1,4 +1,5 @@
 // The phone's Storm Center opens with what's coming, large, and when, under it.
+import { hailSize } from './alertLine'
 import { briefCountdown, briefHead, clock, holdUnits, isWindKind, leadWords, spanWords, stormName, whenWords } from './stormBrief'
 import { stormSpan } from './stormSpan'
 import { formatPrecip, formatWind, snowText } from './units'
@@ -64,7 +65,7 @@ export function stormSentence(b, nowIso, units) {
   if (b.phase === 'act') {
     const count = briefCountdown(b, nowIso)
     const left = count && `${leadWords(hoursBetween(nowIso, count[0]) * 60)} left`
-    return done(briefHead(b, nowIso)[0], [b.event, SEEN[tornadoSeen(b.alert)], left].filter(Boolean).join(', '))
+    return done(briefHead(b, nowIso)[0], [b.event, SEEN[tornadoSeen(b.alert)], b.hail && `hail up to ${hailSize(b.hail, units)}`, left].filter(Boolean).join(', '))
   }
 
   const name = stormName(b)[0]
@@ -96,6 +97,8 @@ export function stormSentence(b, nowIso, units) {
   if (hasModel && !official && b.kind === 'ice') more.push(`${formatPrecip(b.total, units)} of rain that freezes on contact`)
   if (official) more.push(`Official forecast${o.local ? `, locally ${rangeText({ lo: null, hi: o.local }, b.kind, units).toLowerCase()}` : ''}`)
   if (!windy && b.gustMax >= GUSTY) more.push(`${more.length ? 'gusts' : 'Gusts'} to ${formatWind(b.gustMax, units)}`)
+
+  if (b.hail) more.push(`${more.length ? 'hail' : 'Hail'} up to ${hailSize(b.hail, units)}`)
 
   if (!now) {
     if (!b.end) return done(what, `From ${whenWords(b.onset, nowIso, 'short')}`)

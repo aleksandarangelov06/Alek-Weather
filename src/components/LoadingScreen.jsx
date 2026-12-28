@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cloneBootStage } from '../utils/bootStage'
-import { handOffLoadingIcon, joinLaunchMotion } from '../utils/iconHandoff'
+import { handOffLoadingIcon, handOffLoadingWords, joinLaunchMotion } from '../utils/iconHandoff'
 import { getWeatherInfo } from '../utils/weatherCodes'
 import { ChangingIcon } from './ChangingIcon'
 
@@ -25,6 +25,7 @@ function useLoadingLine() {
  * `place` it's for. Until that's known it's the app's logo, as on the launch screen.
  */
 export function LoadingScreen({ place = '', now = null }) {
+  const screenRef = useRef(null)
   const iconRef = useRef(null)
   const hostRef = useRef(null)
   const stageRef = useRef(null)
@@ -40,6 +41,10 @@ export function LoadingScreen({ place = '', now = null }) {
   useLayoutEffect(() => () => {
     if (iconRef.current) handOffLoadingIcon(iconRef.current.firstElementChild, { fly: true })
     else if (stageRef.current) handOffLoadingIcon(stageRef.current)
+  }, [])
+  useLayoutEffect(() => {
+    const screen = screenRef.current
+    return () => handOffLoadingWords(screen)
   }, [])
 
   useEffect(() => {
@@ -77,7 +82,7 @@ export function LoadingScreen({ place = '', now = null }) {
   }, [])
 
   return (
-    <div className={`loading-screen loading-cycle${launching ? ' loading-cycle--launch' : ''}${held ? ' loading-cycle--held' : ''}`} role="status">
+    <div ref={screenRef} className={`loading-screen loading-cycle${launching ? ' loading-cycle--launch' : ''}${held ? ' loading-cycle--held' : ''}`} role="status">
       <div className={`loading-cycle-host${icon ? ' is-known' : ''}`} aria-hidden="true">
         <div ref={hostRef} className="loading-cycle-logo" />
         {icon && <div ref={iconRef} className="loading-cycle-live"><ChangingIcon id={icon} /></div>}

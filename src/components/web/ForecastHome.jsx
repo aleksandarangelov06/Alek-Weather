@@ -60,7 +60,7 @@ function DayInWords({ weather, unit, units, words, radarClear, onOpen }) {
 export function ForecastHome(props) {
   const {
     weather, location, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
-    radarSource, weatherAnimations, active = true, openRequest = null, onNavigate,
+    radarSource, radarFx, active = true, openRequest = null, onNavigate,
   } = props
   const { current, timezone } = weather
   const liveCode = liveWeatherCode(current, weather.minutely_15, radarClear)
@@ -107,7 +107,7 @@ export function ForecastHome(props) {
               location={location}
               timezone={timezone}
               source={radarSource}
-              rainFx={weatherAnimations}
+              rainFx={radarFx}
               snow={isSnowing(current)}
               dry={precipTier(liveCode) === 0}
               onOpen={() => onNavigate('radar')}

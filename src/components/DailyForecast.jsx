@@ -1,7 +1,7 @@
 import { memo, useState, useRef, useEffect } from 'react'
 import { Droplet, Snowflake, Sunrise, Sunset } from 'lucide-react'
 import {
-  FROST_FROM, GLOW_FROM, SNOW_CODES, dayRain, getDayInfo, liveWeatherCode, precipTier, tempInk, tempRamp, tempStyle, toTemp,
+  FROST_FROM, GLOW_FROM, SNOW_CODES, dayRain, getDayInfo, liveWeatherCode, precipTier, tempInk, tempRamp, tempStyle, toTemp, withWind,
 } from '../utils/weatherCodes'
 import { LandingIcon } from './LandingIcon'
 import { WeatherIcon } from './WeatherIcon'
@@ -154,7 +154,7 @@ export const DailyForecast = memo(function DailyForecast({ daily, hourly, snowDa
     return LIGHT_RAIN.has(code) && pop != null && pop < PRECIP_SHOW_AT && !raining ? OVERCAST : code
   })
 
-  const infos = codes.map((code, i) => getDayInfo(code, daily.time[i] === todayStr ? null : dayRain(daily, i)))
+  const infos = codes.map((code, i) => withWind(getDayInfo(code, daily.time[i] === todayStr ? null : dayRain(daily, i)), code, daily.wind_speed_10m_max?.[i], daily.wind_gusts_10m_max?.[i]))
 
   // Today's chance is for the hours left, not a shower that's been and gone.
   const popsLeft = (hourly?.time ?? []).flatMap((t, i) => {

@@ -34,7 +34,7 @@
 .app.sky-active .web-page.wh.fh .wh-tiles { background-image: none; }
 
 /* Home shows the reading itself, so the place card doesn't repeat it. */
-.app:has(.web-panel:not([hidden]) > .fh) .wp-now { display: none; }
+.app:has(.web-panel--shown > .fh) .wp-now { display: none; }
 
 /* ── Home itself: no cards but the radar's. The parts are on the page, set apart by space. ── */
 
@@ -80,7 +80,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 20px clamp(28px, 3vw, 48px);
 }
-.fh-falling:not(:has(> *)) { display: none; }
+.fh-falling:empty { display: none; }
 .app .web-page.wh.fh-home .fh-falling > .card:not(.card .card) {
   margin: 0;
   padding: 0;

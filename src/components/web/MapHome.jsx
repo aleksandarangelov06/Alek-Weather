@@ -17,7 +17,7 @@ import { isChristmas } from '../../utils/christmas'
 import { buildBriefing, placeNow } from '../../utils/briefing'
 import { isSnowing } from '../../utils/conditions'
 import { resolveStyle } from '../../utils/alertStyle'
-import { dayRain, getDayInfo, liveWeatherCode, tempInk, toTemp } from '../../utils/weatherCodes'
+import { dayRain, getDayInfo, withWind, liveWeatherCode, tempInk, toTemp } from '../../utils/weatherCodes'
 import { rainEnds } from '../../utils/rainSoon'
 import { niceBounds, smoothPath, useMeasure } from './chartUtils'
 import {
@@ -25,7 +25,7 @@ import {
 } from '../../utils/mapLayers'
 import { isMarineAlert, isMinorAlert } from '../../utils/alertTypes'
 import { inMrmsDomain } from '../../utils/mrms'
-import { sitesNear } from '../../utils/radarCoverage'
+import { RADAR_CHOICES, sitesNear } from '../../utils/radarCoverage'
 import { dayRange, localNow, weekdayLabel } from './webData'
 import './HomePage.css'
 import './MapHome.css'
@@ -37,7 +37,7 @@ const DEFAULT_LAYERS = { alerts: true, stations: true, storms: true, outlook: 0,
 // The Radar tab starts quieter: the alerts that matter on land, and no radar site labels.
 const RADAR_TAB_LAYERS_KEY = 'alek-weather-radar-tab-layers'
 const RADAR_TAB_LAYERS = { alerts: true, stations: false, storms: true, outlook: 0, marine: false, advisories: false }
-const STATIONS_LISTED = 5
+const STATIONS_LISTED = 3
 
 // Whether the layers leave an alert type off the map.
 const isHidden = (name, { marine, advisories }) => (
@@ -237,19 +237,25 @@ function AlertKey({ state, layers, onRetry }) {
   )
 }
 
-// The nearest stations to the middle of the map, to lock the radar onto one.
-function StationList({ map, sites, site, onPick }) {
+// The radar to use, which is saved, then the nearest stations to the middle of the map, to lock
+// onto one for now. Outside the US there's only the world radar.
+function RadarList({ map, place, sites, site, setting, inUs, onSource, onPick }) {
   const [spot] = useState(() => {
+    if (!map) return { lat: place.latitude, lon: place.longitude }
     const c = map.getCenter().wrap()
     return { lat: c.lat, lon: c.lng }
   })
   const near = sitesNear(sites, spot, STATIONS_LISTED)
-  if (!near.length) return <p className="wm-layers-note">{sites.length ? 'No US radar near this part of the map.' : 'Finding the nearest radars'}</p>
+  // `world`: the world radar, taken from the map's prompt.
+  const now = !site ? (inUs ? setting : 'auto') : site.world ? 'rainviewer' : null
   return (
-    <div className="wm-stations" role="group" aria-label="Radar stations nearby">
-      <button type="button" className={site ? undefined : 'is-on'} aria-pressed={!site} onClick={() => { if (site) onPick(null) }}>
-        <b>Automatic</b><small>Changes as you move the map</small>
-      </button>
+    <div className="wm-stations" role="group" aria-label="Radars">
+      {(inUs ? RADAR_CHOICES : RADAR_CHOICES.slice(0, 1)).map(({ id, label, note }) => (
+        <button key={id} type="button" className={now === id ? 'is-on' : undefined} aria-pressed={now === id} onClick={() => onSource(inUs ? id : null)}>
+          <b>{label}</b><small>{note}</small>
+        </button>
+      ))}
+      <p className="wm-layers-note wm-stations-head">{near.length ? 'Stations nearby' : sites.length ? 'No US radar near this part of the map.' : 'Finding the nearest radars'}</p>
       {near.map(({ site: s }) => (
         <button key={s.id} type="button" className={site?.id === s.id ? 'is-on' : undefined} aria-pressed={site?.id === s.id} onClick={() => { if (site?.id !== s.id) onPick(s) }}>
           <b>{s.label}</b><small>{s.name}</small>
@@ -263,28 +269,40 @@ function StationList({ map, sites, site, onPick }) {
 // where there isn't one.
 const MOSAIC_NAMES = { mrms: 'NOAA MRMS mosaic', rv: 'RainViewer mosaic' }
 
-function AutoSite({ source, sites, setting, place }) {
+function autoSite({ source, sites, setting, place }) {
   const found = source?.site ? sites.find((s) => s.id === source.site) : null
-  const label = found?.label ?? source?.site ?? MOSAIC_NAMES[source?.mosaic] ?? 'Automatic'
-  const picked = setting === 'rainviewer' || setting === 'mrms'
-  const note = source?.site ? [found?.name, 'nearest radar'].filter(Boolean).join(' · ')
-    : !source ? 'Finding the nearest radar'
-    : picked ? 'Chosen in Settings, under Radar'
-    // Automatic only lands on a mosaic here when the nearest radar couldn't be read.
-    : source.mosaic !== 'rv' && inMrmsDomain(place.latitude, place.longitude) ? 'The nearest radar isn’t available right now'
-    : 'A combined map of many radars'
+  return {
+    label: found?.label ?? source?.site ?? MOSAIC_NAMES[source?.mosaic] ?? 'Automatic',
+    name: source?.site ? [found?.name, 'nearest'].filter(Boolean).join(' · ')
+      : !source ? 'Finding the nearest radar'
+      // Automatic only lands on a mosaic here when the nearest radar couldn't be read.
+      : setting !== 'mrms' && source.mosaic !== 'rv' && inMrmsDomain(place.latitude, place.longitude) ? 'The nearest radar isn’t available right now'
+      : 'A combined map of many radars',
+  }
+}
+
+// The radar on the map. A click opens the others to choose from.
+function RadarCard({ radar, picked, onOpen, onClear }) {
   return (
-    <div className="wm-site-pick wm-site-pick--auto" title="Click a site on the map to lock onto it">
-      <RadioTower size={16} aria-hidden="true" />
-      <span>
-        <b>{label}</b>
-        <small>{note}</small>
-      </span>
+    <div className={`wm-site-pick${picked ? '' : ' wm-site-pick--auto'}`}>
+      <button type="button" className="wm-site-open" onClick={onOpen} aria-label={`Radar: ${radar.label}. Change`} title="Change the radar">
+        <RadioTower size={16} aria-hidden="true" />
+        <span>
+          <b>{radar.label}</b>
+          <small>{radar.name}</small>
+        </span>
+        {!picked && <ChevronRight size={16} aria-hidden="true" />}
+      </button>
+      {picked && (
+        <button type="button" className="wm-chip-x" onClick={onClear} aria-label="Stop using this station" title="Stop using this station">
+          <X size={14} />
+        </button>
+      )}
     </div>
   )
 }
 
-function LayerPanel({ map, layers, setLayers, site, onClearSite, outlook, autoSource, radarSetting, place, sites, onPickSite = null }) {
+function LayerPanel({ map, layers, setLayers, site, onClearSite, outlook, autoSource, radarSetting, onRadarSetting, place, sites, onPickSite }) {
   const [open, setOpen] = useStored(PANEL_KEY, true)
   const [listing, setListing] = useState(false)
   const [alertTypes, retryAlerts] = useAlertTypes(map, layers.alerts)
@@ -312,7 +330,7 @@ function LayerPanel({ map, layers, setLayers, site, onClearSite, outlook, autoSo
         <button
           type="button"
           className={`aw-glass wm-layers-btn${open ? ' is-open' : ''}`}
-          onClick={() => setOpen(!open)}
+          onClick={() => { setOpen(!open); setListing(false) }}
           aria-expanded={open}
           aria-controls="wm-layers-body"
         >
@@ -321,31 +339,32 @@ function LayerPanel({ map, layers, setLayers, site, onClearSite, outlook, autoSo
         </button>
       </div>
 
-      {open && (
+      {open && listing && (
         <div className="aw-glass wm-card wm-layers-body" id="wm-layers-body">
-          {site ? (
-            <div className="wm-site-pick">
-              <RadioTower size={16} aria-hidden="true" />
-              <span>
-                <b>{site.label}</b>
-                <small>{site.name}</small>
-              </span>
-              <button type="button" className="wm-chip-x" onClick={onClearSite} aria-label="Go back to the automatic radar" title="Back to automatic">
-                <X size={14} />
-              </button>
-            </div>
-          ) : (
-            <AutoSite source={autoSource} sites={sites} setting={radarSetting} place={place} />
-          )}
-
-          {onPickSite && map && (
-            <>
-              <button type="button" className="wm-legend-more" onClick={() => setListing(!listing)} aria-expanded={listing}>
-                {listing ? 'Hide stations' : 'Choose a station'}
-              </button>
-              {listing && <StationList map={map} sites={sites} site={site} onPick={(s) => { setListing(false); if (s) onPickSite(s); else onClearSite() }} />}
-            </>
-          )}
+          <button type="button" className="wm-radars-back" onClick={() => setListing(false)} aria-label="Back to layers" autoFocus>
+            <ChevronLeft size={16} aria-hidden="true" />
+            Radar
+          </button>
+          <RadarList
+            map={map}
+            place={place}
+            sites={sites}
+            site={site}
+            setting={radarSetting}
+            inUs={inMrmsDomain(place.latitude, place.longitude)}
+            onSource={(id) => { setListing(false); onClearSite(); if (id) onRadarSetting(id) }}
+            onPick={(s) => { setListing(false); onPickSite(s) }}
+          />
+        </div>
+      )}
+      {open && !listing && (
+        <div className="aw-glass wm-card wm-layers-body" id="wm-layers-body">
+          <RadarCard
+            radar={site ?? autoSite({ source: autoSource, sites, setting: radarSetting, place })}
+            picked={!!site}
+            onOpen={() => setListing(true)}
+            onClear={onClearSite}
+          />
 
           <Toggle on={layers.stations} onChange={set('stations')} icon={RadioTower} label="Radar sites" />
           <Toggle on={layers.storms} onChange={set('storms')} icon={MoveUpRight} label="Storm arrows" />
@@ -522,7 +541,7 @@ function DaysList({ weather, unit, colorCoding, onOpenDay }) {
     <div className="wm-days-wrap" ref={ref} style={{ '--wm-plot-h': `${DAYS_PLOT_H}px` }}>
       <ol className="wm-days">
         {daily.time.slice(0, n).map((date, i) => {
-          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i))
+          const info = withWind(getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i)), daily.weather_code[i], daily.wind_speed_10m_max?.[i], daily.wind_gusts_10m_max?.[i])
           const chance = daily.precipitation_probability_max?.[i] ?? 0
           const name = i === 0 ? 'Today' : weekdayLabel(date, timezone)
           return (
@@ -580,7 +599,7 @@ function DaysList({ weather, unit, colorCoding, onOpenDay }) {
 export function MapHome(props) {
   const {
     weather, location, alerts, unit, units, radarClear, radarTrend, airQuality, colorCoding, nowcastMode,
-    radarSource, weatherAnimations, active = true,
+    radarSource, onRadarSourceChange, radarFx, active = true,
     openRequest = null, homeReset = 0, onOpenPlace, radarOnly = false,
     stormKind, stormLabel, stormColor,
   } = props
@@ -606,11 +625,11 @@ export function MapHome(props) {
   // What Automatic is showing, as the radar reports it.
   const [radarSourceNow, setRadarSource] = useState(null)
   useEffect(() => {
-    if (!(layers.stations || radarOnly) || sites.length) return
+    if (sites.length) return
     let gone = false
     fetchRadarSites().then((list) => { if (!gone) setSites(list) }).catch(() => { /* no labels this time */ })
     return () => { gone = true }
-  }, [layers.stations, radarOnly, sites.length])
+  }, [sites.length])
 
   // A second click on the picked site goes back to automatic.
   const pickSite = (s) => {
@@ -710,7 +729,7 @@ export function MapHome(props) {
         source={site?.world ? 'rainviewer' : radarSource}
         site={site?.id ?? null}
         onRadarPick={setSite}
-        rainFx={weatherAnimations}
+        rainFx={radarFx}
         snow={isSnowing(current)}
         onMap={setMap}
         active={active && !overlay}
@@ -826,10 +845,11 @@ export function MapHome(props) {
         onClearSite={() => setSite(null)}
         autoSource={radarSourceNow}
         radarSetting={radarSource}
+        onRadarSetting={onRadarSourceChange}
         place={location}
         sites={sites}
         outlook={outlook}
-        onPickSite={radarOnly ? pickSite : null}
+        onPickSite={pickSite}
       />
 
       {pop && (

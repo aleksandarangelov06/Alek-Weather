@@ -181,8 +181,8 @@ function WeatherEngine() {
 
       <h3>Changing it or turning it off</h3>
       <p>
-        Look for Enhanced accuracy in Settings. On a phone it&apos;s under Radar.
-        It&apos;s on by default. With it off, the app shows whatever the forecast says. You can
+        Look for Enhanced accuracy in Settings, under Sources. It&apos;s on by
+        default. With it off, the app shows whatever the forecast says. You can
         also see what the forecast and the radar each say right now, and which
         one the app is using.
       </p>
@@ -220,10 +220,11 @@ function RadarMap() {
         behind, but it doesn&apos;t stop at the edge of one station&apos;s range.
       </p>
       <p>
-        On the Default setting you get both: the national map when you&apos;re
+        On Automatic you get both: the national map when you&apos;re
         zoomed out, and the nearest station once you zoom in. To stick with one,
-        go to Settings, then Radar. If you choose NEXRAD, anything beyond that
-        one station&apos;s range looks empty, even when it&apos;s raining there.
+        open the radar on your phone and tap the tower button, or on the website
+        open Layers on the radar map and click the radar at the top. If you choose the nearest station (NEXRAD),
+        anything beyond that one station&apos;s range looks empty, even when it&apos;s raining there.
       </p>
 
       <h3>The arrows</h3>

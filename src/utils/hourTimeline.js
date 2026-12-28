@@ -116,14 +116,16 @@ export function hourText(iso) {
 
 const BAR_TONE = {
   0: 'clear', 1: 'mainly', 2: 'partly', 3: 'overcast',
+  4: 'haze', 5: 'haze', 6: 'haze',
   45: 'fog', 48: 'fog',
   51: 'rain-light', 53: 'rain-light', 55: 'rain',
   56: 'ice', 57: 'ice', 66: 'ice', 67: 'ice',
   61: 'rain-light', 63: 'rain', 65: 'rain-heavy',
   80: 'rain-light', 81: 'rain', 82: 'rain-heavy',
+  68: 'snow-light', 76: 'snow-heavy',
   71: 'snow-light', 73: 'snow', 75: 'snow-heavy', 77: 'snow-light',
   85: 'snow-light', 86: 'snow-heavy',
-  95: 'storm', 96: 'storm', 99: 'storm',
+  95: 'storm', 96: 'storm', 97: 'storm', 99: 'storm',
 }
 // Names a band shortens, so each fits a narrow band in two lines. Its color says how heavy it is.
 const BAND_NAME = {
@@ -137,7 +139,7 @@ export const BAND_WORDS = [...new Set(
   ['Sunny', ...Object.entries(WEATHER_LABELS).flatMap(([code, label]) => (BAND_NAME[code] ?? label).split(' '))],
 )]
 
-const DRY_TONES = new Set(['sunny', 'clear', 'mainly', 'partly', 'overcast', 'fog'])
+const DRY_TONES = new Set(['sunny', 'clear', 'mainly', 'partly', 'overcast', 'fog', 'haze'])
 
 /** The sky in bands, one per stretch of the same weather: { tone, label, icon, start, end }, and
     `tall`, a fuller name for a band with room for three lines. An hour with `maybe` ("Maybe rain")

@@ -84,6 +84,15 @@ export function precipTypeUrl(z, x, y, time) {
   return `${TYPE_URL}?${q}`
 }
 
+/** What falls around a spot just now, `bbox` in degrees, as an image `size` pixels wide. */
+export function liveTypeUrl({ bbox, size }) {
+  const q = new URLSearchParams({
+    SERVICE: 'WMS', VERSION: '1.1.1', REQUEST: 'GetMap', LAYERS: 'conus_pcpn_typ', STYLES: '',
+    SRS: 'EPSG:4326', BBOX: bbox.join(','), WIDTH: size, HEIGHT: size, FORMAT: 'image/png', TRANSPARENT: 'true',
+  })
+  return `${TYPE_URL}?${q}`
+}
+
 /**
  * An image of a radar frame, in Web Mercator. A frame's `range` names its sweep: "live,<ms>"
  * on the live server, or "<from ms>,<to ms>" on MRMS_BASE.

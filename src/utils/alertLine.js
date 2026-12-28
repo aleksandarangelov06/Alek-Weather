@@ -34,11 +34,19 @@ function gustLine(text, props, units) {
   return mph ? `Gusts up to ${formatWind(mph, units)}` : null
 }
 
-function stormLine(text, props, units) {
+/** The largest hail an alert expects, in inches; null when it gives none worth naming. */
+export function hailInches(props) {
   const hail = paramNumber(props, 'maxHailSize')
+  return hail >= 0.75 ? hail : null
+}
+
+export const hailSize = (inches, units) => (units?.precip === 'mm' ? `${(inches * 2.54).toFixed(1)} cm` : `${inches} in`)
+
+function stormLine(text, props, units) {
+  const hail = hailInches(props)
   const gust = gustLine(text, props, units)
-  if (!hail || hail < 0.75) return gust
-  const size = units?.precip === 'mm' ? `${(hail * 2.54).toFixed(1)} cm` : `${hail} in`
+  if (!hail) return gust
+  const size = hailSize(hail, units)
   return gust ? `${gust}, hail up to ${size}` : `Hail up to ${size}`
 }
 

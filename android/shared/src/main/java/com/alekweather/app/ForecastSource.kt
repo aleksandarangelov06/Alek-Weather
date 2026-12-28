@@ -22,7 +22,7 @@ object ForecastSource {
     fun valid(id: String?): String = if (id != null && id in MODELS) id else AUTO
 
     /** Whether a weather code has anything falling. */
-    fun isWet(code: Int): Boolean = code in 51..67 || code in 71..77 || code in 80..86 || code in 95..99
+    fun isWet(code: Int): Boolean = code in 51..68 || code in 71..77 || code in 80..86 || code in 95..99
 
     /** Null for Automatic. */
     fun model(id: String): String? = MODELS[id]

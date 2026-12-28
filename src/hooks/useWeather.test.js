@@ -3,7 +3,7 @@ import {
   parseNWSIcon, pickMoreSevere, parseWindMph, nwsLocalKey,
   dedupeAlerts, collapseAlerts, distanceKm,
   obsToWmoCode, obsIsDry, preferForecastHour, confirmCurrentCode,
-  nwsFieldHorizons, nwsPeriodIcon, stampStationReading, stampSky, stampFog, applyRadar, alignDailyWithHourly, visibilityToMeters, markFog, dailyRangeFromHours,
+  nwsFieldHorizons, nwsPeriodIcon, stampStationReading, meltCurrent, stampSky, stampFog, applyRadar, alignDailyWithHourly, visibilityToMeters, markFog, dailyRangeFromHours,
 } from './useWeather'
 import { liveWeatherCode } from '../utils/weatherCodes'
 
@@ -169,6 +169,22 @@ describe('station observations', () => {
     }
     expect(obsToWmoCode(obs)).toBe(61)
   })
+  it('names hail for 15 minutes, then the storm that brought it', () => {
+    const presentWeather = [{ weather: 'thunderstorms' }, { weather: 'hail' }]
+    expect(obsToWmoCode({ timestamp: minutesAgo(10), presentWeather })).toBe(97)
+    expect(obsToWmoCode({ timestamp: minutesAgo(20), presentWeather })).toBe(95)
+  })
+  it("keeps hail seen now over a warning's storm, and takes it from the radar", () => {
+    const warned = { current: { weather_code: 97, weather_code_confirmed: true, weather_code_source: 'station', forecast_hour_code: 95 } }
+    confirmCurrentCode(warned, [{ properties: { event: 'Severe Thunderstorm Warning', severity: 'Severe' } }])
+    expect(warned.current.weather_code).toBe(97)
+    const overhead = { source: 'mrms', sampledAt: NOW.getTime(), sweeps: [{ time: NOW.getTime(), points: [56, 55, 54, 53, 52] }] }
+    const shown = (hail) => {
+      const { current, radarClear } = applyRadar({ current: { weather_code: 95, temperature_2m: 78, relative_humidity_2m: 80 } }, { ...overhead, hail })
+      return liveWeatherCode(current, null, radarClear)
+    }
+    expect([shown(true), shown(false)]).toEqual([97, 95])
+  })
   it('drops precipitation reports older than 45 minutes', () => {
     expect(obsToWmoCode({ timestamp: minutesAgo(50), textDescription: 'Light Rain' })).toBeNull()
   })
@@ -269,7 +285,7 @@ describe('nwsPeriodIcon', () => {
   })
   it('keeps a real blizzard, and any other icon', () => {
     expect(nwsPeriodIcon(period('blizzard', 'Blizzard'))).toBe('blizzard')
-    expect(nwsPeriodIcon(period('blizzard', 'Heavy Snow and Blowing Snow'))).toBe('blizzard')
+    expect(nwsPeriodIcon(period('blizzard', 'Heavy Snow and Blowing Snow'))).toBe('heavy_snow')
     expect(nwsPeriodIcon(period('rain,40', 'Rain'))).toBe('rain')
     expect(nwsPeriodIcon(undefined)).toBeNull()
   })
@@ -338,10 +354,33 @@ describe('station reading over the forecast hour', () => {
     stampStationReading(data, [report({ relativeHumidity: q(83.767625846462) })])
     expect(data.current.relative_humidity_2m).toBe(84)
   })
+  it('names smoke or haze over the clouds, unless the station sees far', () => {
+    const sky = (extra, hour = 3) => {
+      const data = place()
+      Object.assign(data.current, { nws_hourly: true, forecast_hour_code: hour })
+      stampSky(data, [report(extra)])
+      return data.current
+    }
+    expect(sky({ presentWeather: [{ weather: 'smoke' }] })).toMatchObject({ weather_code: 4, sky_code: 4, sky_source: 'station' })
+    expect(sky({ visibility: q(6000) }, 5)).toMatchObject({ weather_code: 5, sky_source: 'forecast' })
+    expect(sky({ visibility: q(16093) }, 5).weather_code).toBe(3)
+  })
   it("shows the station's sky over the model's", () => {
     const data = place()
     stampSky(data, [report()])
     expect(data.current).toMatchObject({ weather_code: 3, sky_source: 'station', station_id: 'KDEN', cloud_cover: 95 })
+  })
+  it('keeps a covered sky when the station only sees a gap in it', () => {
+    const read = (amount, cloud_cover, forecast_hour_code = 3) => {
+      const data = place()
+      Object.assign(data.current, { cloud_cover, weather_code: 3, forecast_hour_code })
+      stampSky(data, [report({ cloudLayers: [{ amount }] })])
+      return data.current
+    }
+    expect(read('SCT', 92)).toMatchObject({ weather_code: 3, sky_code: 3, sky_source: 'forecast', cloud_cover: 92 })
+    expect(read('SCT', 81)).toMatchObject({ weather_code: 3 }) // the NWS's "Mostly Cloudy"
+    expect(read('SCT', 60, 2)).toMatchObject({ weather_code: 2, sky_source: 'station' })
+    expect(read('CLR', 92)).toMatchObject({ weather_code: 0, sky_source: 'station' })
   })
   it('calls saturated air under very low cloud fog, whatever its sensor sees', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false }))) // the sensor's past
@@ -434,6 +473,26 @@ describe('alignDailyWithHourly', () => {
     alignDailyWithHourly(daily, hourly, null, { time: hour(24, 15), nws_hourly: true }, 'UTC', null)
     expect(daily.weather_code).toEqual([61, 71])
     expect(daily.precipitation_probability_max).toEqual([60, 90])
+  })
+})
+
+describe('rain the forecast calls sleet or snow', () => {
+  // Over Bel Air at 3:52 PM on December 27, 2026: 42 degrees, light rain, and an NWS hour of
+  // "Slight Chance Sleet" with the rain-and-snow icon.
+  const shown = (current) => {
+    const data = { current: { weather_code: 3, forecast_hour_code: 71, cloud_cover: 100, ...current } }
+    meltCurrent(data)
+    applyRadar(data, { source: 'mrms', sweeps: [{ time: 1, points: [29, 28, 29, 28, 29] }] })
+    return liveWeatherCode(data.current, null, data.radarClear)
+  }
+
+  it('is rain where the air is too warm for snow', () => {
+    expect(shown({ temperature_2m: 42, relative_humidity_2m: 78 })).toBe(61)
+  })
+  it('stays snow near freezing, and where a station sees it', () => {
+    expect(shown({ temperature_2m: 34, relative_humidity_2m: 90 })).toBe(75)
+    const seen = { weather_code: 71, weather_code_confirmed: true, weather_code_source: 'station' }
+    expect(shown({ ...seen, temperature_2m: 42, relative_humidity_2m: 78 })).toBe(71)
   })
 })
 

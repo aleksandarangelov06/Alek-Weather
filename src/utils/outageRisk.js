@@ -14,7 +14,7 @@ const WET_SNOW = [[1.5, 0], [3, 0.1], [6, 0.3], [10, 0.55], [18, 0.9]]
 const LEAF_MPH = 5
 const SOAKED_MPH = 4
 const SOAKED_IN = 2
-const ICE_STICKS = 0.7 // of freezing rain, the share that stays on
+export const ICE_STICKS = 0.7 // of freezing rain, the share that stays on
 
 function along(scale, v) {
   if (!(v > scale[0][0])) return 0

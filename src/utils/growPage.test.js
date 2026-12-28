@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxFrame, cardFrame, clipFrames, stillFrames } from './growPage'
+import { boxFrame, cardFrame, isSteady, stillFrames } from './growPage'
 
 const page = { width: 400, height: 800 }
 
@@ -15,18 +15,6 @@ describe('cardFrame', () => {
     const [, bottom, radius] = clipPath.match(/0px 0px (.+)px 0px round (.+)px/).map(Number)
     expect((page.height - bottom) * s).toBeCloseTo(box.height)
     expect(radius * s).toBeCloseTo(10)
-  })
-
-  it('keeps what is behind the page to the same box, all the way', () => {
-    const a = { left: 20, top: 300, s: 0.25, h: 200, r: 40 }
-    const frames = clipFrames(a, { left: 0, top: 0, s: 1, h: 800, r: 0 }, page)
-    const boxOf = ({ clipPath }) => clipPath.match(/-?[\d.]+(?=px)/g).map(Number)
-    expect(boxOf(frames[0])).toEqual([300, 280, 450, 20, 10])
-    // Halfway: 0.625 of the size, showing 500 of its 800.
-    const [top, right, bottom, left] = boxOf(frames[8])
-    expect(400 - left - right).toBeCloseTo(400 * 0.625)
-    expect(800 - top - bottom).toBeCloseTo(500 * 0.625)
-    expect(boxOf(frames.at(-1))).toEqual([0, 0, 0, 0, 0])
   })
 
   it('never clips by less than nothing for a card taller than the page', () => {
@@ -58,5 +46,15 @@ describe('stillFrames', () => {
       expect(at('top') + y * at('s')).toBeCloseTo(0)
       expect(s * at('s')).toBeCloseTo(1)
     })
+  })
+})
+
+describe('isSteady', () => {
+  it('waits out a slow first frame, but not for good', () => {
+    expect(isSteady([0])).toBe(false)
+    expect(isSteady([0, 16, 33])).toBe(true)
+    expect(isSteady([0, 60, 76])).toBe(false)
+    expect(isSteady([0, 60, 76, 93])).toBe(true)
+    expect(isSteady([0, 60, 121])).toBe(true)
   })
 })

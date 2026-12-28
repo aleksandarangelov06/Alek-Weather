@@ -1,7 +1,7 @@
 import { RAIN_CODES, SNOW_CODES, THUNDER_CODES } from './weatherCodes'
 
 const FREEZING_CODES = new Set([56, 57, 66, 67])
-const HEAVY_SNOW_CODES = new Set([75, 86])
+const HEAVY_SNOW_CODES = new Set([75, 76, 86])
 const HEAVY_RAIN_CODES = new Set([65, 82])
 const MODERATE_RAIN_CODES = new Set([55, 63, 81])
 const FOG_CODES = new Set([45, 48])

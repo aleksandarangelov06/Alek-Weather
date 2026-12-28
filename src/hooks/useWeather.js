@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { nowcastHourlyCode, precipTier, livePrecipRate, radarForSnow, matchRainCodes, nameLikelyHours, reconcileDryCodes, skyCode, SNOW_CODES, startOfHourCodes } from '../utils/weatherCodes'
+import { precipIsSnow, AIR_CODES, isHazy, nowcastHourlyCode, precipTier, livePrecipRate, meltedCode, radarForSnow, matchRainCodes, nameLikelyHours, reconcileDryCodes, skyCode, SNOW_CODES, startOfHourCodes } from '../utils/weatherCodes'
 import { gridHourly, gridHourlySpans, localHourKey } from '../utils/nwsGrid'
-import { layNwsAmounts } from '../utils/nwsAmounts'
+import { layNwsAmounts, layNwsIce } from '../utils/nwsAmounts'
 import { sampleRadar, radarVerdict } from './useRadarPrecip'
 import { IS_ANDROID_APP } from '../utils/version'
 import { deadline, fetchWithin } from '../utils/fetchTimeout'
@@ -76,7 +76,7 @@ const NWS_ICON_TO_WMO = {
   sct: 2, wind_sct: 2,
   bkn: 3, wind_bkn: 3, ovc: 3, wind_ovc: 3,
   fog: 45, ice_fog: 48,
-  haze: 3, dust: 3, smoke: 3,
+  haze: AIR_CODES.haze, dust: AIR_CODES.dust, smoke: AIR_CODES.smoke,
   drizzle: 51,
   rain: 61,
   rain_showers: 80,
@@ -87,13 +87,13 @@ const NWS_ICON_TO_WMO = {
   snow_showers: 85, snow_showers_hi: 85,
   fzra: 67, rain_fzra: 67, snow_fzra: 67,
   sleet: 77, rain_sleet: 77,
-  rain_snow: 71, snow_sleet: 71, blizzard: 75,
+  rain_snow: 68, snow_sleet: 71, blizzard: 76, heavy_snow: 75,
   tornado: 99, hurricane: 99, tropical_storm: 65,
 }
 
 const NWS_ICON_PRIORITY = [
   'tornado', 'hurricane', 'tsra', 'tsra_sct', 'tsra_hi',
-  'blizzard',
+  'blizzard', 'heavy_snow',
   // Ice comes before plain rain or snow, so a day with both never hides it.
   'fzra', 'rain_fzra', 'snow_fzra', 'tropical_storm',
   'sleet', 'rain_sleet', 'snow_sleet', 'rain_snow',
@@ -126,7 +126,8 @@ export function nwsPeriodIcon(period) {
   const icon = parseNWSIcon(period?.icon)
   if (icon !== 'blizzard') return icon
   const text = period.shortForecast ?? ''
-  if (!text || /blizzard|heavy snow/i.test(text)) return icon
+  if (/blizzard/i.test(text)) return icon
+  if (!text || /heavy snow/i.test(text)) return 'heavy_snow' // the app's own name: the NWS has no icon for it
   const rest = parseNWSIcon(period.icon, 'blizzard')
   if (rest && precipTier(NWS_ICON_TO_WMO[rest]) > 0) return rest
   if (/snow/i.test(text.replace(/(blowing|drifting) snow/gi, ''))) return 'snow'
@@ -287,11 +288,11 @@ function mergeNWSGridHourly(hourly, maps, horizons) {
 // WMO code severity for finding the worst condition in a day, by what the code means
 // rather than its number. Keep in step with wmoSeverity in NwsForecast.kt.
 const WMO_SEVERITY = [
-  [8, [95, 96, 99]],         // thunderstorm
-  [7, [75, 86]],             // heavy snow, blizzard
+  [8, [95, 96, 97, 99]],     // thunderstorm, hail
+  [7, [75, 76, 86]],             // heavy snow, blizzard
   [6, [56, 57, 66, 67]],     // freezing rain or drizzle
   [5, [65, 82]],             // heavy rain
-  [4, [71, 73, 77, 85]],     // snow, sleet
+  [4, [68, 71, 73, 77, 85]], // snow, sleet, rain and snow
   [3, [61, 63, 80, 81]],     // rain, showers
   [2, [51, 53, 55]],         // drizzle
   [1, [45, 48]],             // fog
@@ -474,14 +475,17 @@ export function distanceKm(lat1, lon1, lat2, lon2) {
   return Math.sqrt(x * x + y * y) * 111.32
 }
 
-const MAX_OBS_AGE_MIN = { thunder: 25, precip: 45, snow: 75, fog: 75, reading: 75 }
+const MAX_OBS_AGE_MIN = { hail: 15, thunder: 25, precip: 45, snow: 75, fog: 75, reading: 75 }
 
-function classifyObs(obs, allowThunder) {
+function classifyObs(obs, allowThunder, allowHail = allowThunder) {
   const pw = obs.presentWeather ?? []
   const has = (w) => pw.some(x => x.weather?.includes(w))
   const intensityOf = (w) => pw.find(x => x.weather?.includes(w))?.intensity
+  if (allowHail && has('hail')) return 97
   if (allowThunder && has('thunder')) return 95
   if (has('freezing_rain') || has('freezing_drizzle')) return 67
+  if (has('ice_pellets')) return 77
+  if (has('snow') && has('rain')) return 68
   if (has('snow')) {
     const i = intensityOf('snow')
     return i === 'heavy' ? 75 : i === 'light' ? 71 : 73
@@ -495,8 +499,11 @@ function classifyObs(obs, allowThunder) {
 
   // presentWeather is often empty; fall back to the text summary.
   const txt = (obs.textDescription ?? '').toLowerCase()
+  if (allowHail && /\bhail\b/.test(txt)) return 97
   if (allowThunder && txt.includes('thunderstorm')) return 95
   if (txt.includes('freezing')) return 67
+  if (txt.includes('ice pellets') || txt.includes('sleet')) return 77
+  if (txt.includes('snow') && txt.includes('rain')) return 68
   if (txt.includes('snow')) return txt.includes('heavy') ? 75 : txt.includes('light') ? 71 : 73
   if (txt.includes('rain') || txt.includes('shower')) return txt.includes('heavy') ? 65 : txt.includes('light') ? 61 : 63
   if (txt.includes('drizzle')) return 53
@@ -509,7 +516,7 @@ export function obsToWmoCode(obs) {
   const ageMin = (Date.now() - new Date(obs.timestamp).getTime()) / 60000
   if (!(ageMin >= 0)) return null
 
-  const code = classifyObs(obs, ageMin <= MAX_OBS_AGE_MIN.thunder)
+  const code = classifyObs(obs, ageMin <= MAX_OBS_AGE_MIN.thunder, ageMin <= MAX_OBS_AGE_MIN.hail)
   if (code == null) return null
 
   const limit = code === 45 ? MAX_OBS_AGE_MIN.fog
@@ -613,13 +620,39 @@ export function stampStationReading(data, reports) {
   }
 }
 
+// The NWS gives an hour with a slight chance of sleet its rain-and-snow icon, which reads as snow,
+// and the radar would then grade plain rain as heavy snow. The measured air settles which it is.
+// What a station sees falling stays. Runs after stampStationReading.
+export function meltCurrent(data) {
+  const c = data.current
+  if (!c) return
+  c.forecast_hour_code = meltedCode(c.forecast_hour_code, c)
+  if (!c.weather_code_confirmed) c.weather_code = meltedCode(c.weather_code, c)
+}
+
+// Smoke, haze or dust, if the nearest station with a report sees any, else if the NWS has it for
+// this hour and that station can't see as far as it's able to.
+function hazeNow(c, reports) {
+  const near = (reports ?? []).find(obsIsFresh)
+  const seen = Object.keys(AIR_CODES).find((k) => near?.presentWeather?.some((w) => w.weather?.includes(k)))
+  if (seen) return [AIR_CODES[seen], 'station']
+  const clear = near && (obsValue(near.visibility) ?? 0) >= STATION_VISIBILITY_CAP_M
+  return c.nws_hourly && isHazy(c.forecast_hour_code) && !clear ? [c.forecast_hour_code, 'forecast'] : null
+}
+
 // The sky from the nearest station that reports one, else from the NWS hour, over the
 // model's. sky_code is also what shows once the radar finds nothing falling (weatherCodes).
 export function stampSky(data, reports) {
   const c = data.current
   if (!c) return
   const obs = (reports ?? []).find((o) => obsIsFresh(o) && obsSky(o))
-  if (obs) {
+  // A station's sensor looks straight up, so a gap passing over it reads as scattered cloud.
+  // Where the forecast has the sky covered, it stays covered.
+  const covered = (c.nws_hourly && c.forecast_hour_code === 3) || (c.cloud_cover != null && skyCode(c.cloud_cover) === 3)
+  if (obs && obsSky(obs)[0] === 2 && covered) {
+    c.sky_code = 3
+    c.sky_source = 'forecast'
+  } else if (obs) {
     const [code, least, most] = obsSky(obs)
     c.sky_code = code
     c.sky_source = 'station'
@@ -631,7 +664,10 @@ export function stampSky(data, reports) {
   } else if (c.nws_hourly && c.forecast_hour_code != null) {
     c.sky_code = precipTier(c.forecast_hour_code) === 0 ? c.forecast_hour_code : skyCode(c.cloud_cover)
     c.sky_source = 'forecast'
-  } else return
+  }
+  const haze = hazeNow(c, reports)
+  if (haze) [c.sky_code, c.sky_source] = haze
+  if (!c.sky_source) return
   if (!c.weather_code_confirmed && c.weather_code != null && precipTier(c.weather_code) === 0) c.weather_code = c.sky_code
 }
 
@@ -768,7 +804,8 @@ export function confirmCurrentCode(data, alerts) {
 
   const hourCode = data.current?.forecast_hour_code ?? null
   const currentCode = data.current?.weather_code
-  const best = precipTier(hourCode ?? -1) >= precipTier(currentCode ?? -1) ? hourCode : currentCode
+  // Hail someone has seen is news no forecast hour has.
+  const best = currentCode !== 97 && precipTier(hourCode ?? -1) >= precipTier(currentCode ?? -1) ? hourCode : currentCode
   if (best != null && precipTier(best) > 0) {
     data.current.weather_code = best
     data.current.weather_code_confirmed = true
@@ -781,7 +818,8 @@ export function confirmCurrentCode(data, alerts) {
     const event = warning.properties?.event ?? ''
     data.current.weather_code = /thunderstorm/i.test(event) ? 95
       : /freezing (rain|drizzle)|ice storm/i.test(event) ? 67
-      : /snow|blizzard|winter/i.test(event) ? 75
+      : /blizzard/i.test(event) ? 76
+      : /snow|winter/i.test(event) ? 75
       : 65
     data.current.weather_code_confirmed = true
     data.current.weather_code_source = 'warning'
@@ -1109,6 +1147,7 @@ async function overlayNws(data, nwsChain, alertsPromise, checkRain = null) {
         }
       }
       if (gridMaps) mergeNWSGridHourly(data.hourly, gridMaps, horizons)
+      if (grid) layNwsIce(data.hourly, grid, (ms) => localHourKey(new Date(ms), data.timezone))
       const amounts = grid && layNwsAmounts(data.hourly, grid, (ms) => localHourKey(new Date(ms), data.timezone))
 
       if (nwsHourlyMerged || gridMaps) stampCurrentFromNWS(data, gridMaps)
@@ -1140,6 +1179,7 @@ async function overlayNws(data, nwsChain, alertsPromise, checkRain = null) {
         data.current.station_name = obs.stationName ?? null
       }
       stampStationReading(data, reports)
+      meltCurrent(data)
       stampSky(data, reports)
       stampFog(data, reports, around)
       if (data.current && dry && obsCode == null) data.current.station_dry = true
@@ -1175,6 +1215,7 @@ export function applyRadar(data, obs) {
   data.radarClear = v.clear
   if (cur) {
     cur.radar_dbz = v.dbz
+    cur.radar_hail = v.clear === false && !!obs?.hail && !precipIsSnow(cur)
     cur.radar_trend = v.trend
     cur.radar_reason = v.reason
   }
@@ -1204,9 +1245,9 @@ const SHARED_READINGS_KEY = 'alek-weather-readings'
 const LEGACY_READING_KEY = 'alek-weather-last-reading'
 const MAX_READINGS = 5
 const LAST_READING_MAX_AGE_MS = 24 * 60 * 60 * 1000
-// Raise this when the way an hour or a day is named changes (matchRainCodes, nameLikelyHours, alignDailyWithHourly): the names are
+// Raise this when the way now, an hour or a day is named changes (stampSky, matchRainCodes, nameLikelyHours, alignDailyWithHourly): the names are
 // saved with the reading, so one from before is shown but counts as stale, and is fetched again.
-const READING_RULES = 7
+const READING_RULES = 9
 
 const readingKey = (loc) => `${loc.latitude.toFixed(2)},${loc.longitude.toFixed(2)}`
 

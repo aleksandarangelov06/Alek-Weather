@@ -13,32 +13,8 @@
 :root[data-shell="mobile"][data-platform][data-platform] .app > .search-overlay--main.search-overlay--sky::before {
   content: none;
 }
-:root[data-shell="mobile"] .app:is(.sky-active, :has(> .search-overlay--sky)):not(:has(> .explore)) > .search-backdrop {
+:root[data-shell="mobile"] .app:is(.sky-active, :has(> .search-overlay--sky)) > .search-backdrop:has(+ .search-overlay--main) {
   background: none;
-}
-
-/* .detail-page already hides what's under it; search and saved places do the same here.
-   Explore, opened from search, keeps its own dimmed ground, so nothing changes under it.
-   App.jsx says when they're open (.app--search-over, .app--saved-over). Asking :has() for a
-   page that is :not(.closing) would restyle the whole forecast for every element added to
-   it, which made launch stutter. */
-:root[data-shell="mobile"] .app.sky-active.app--search-over.app--search-over:not(:has(> .explore)) > :not(.search-overlay, .search-backdrop, .help-page),
-:root[data-shell="mobile"] .app.app--search-over.app--search-over:has(> .search-overlay--sky):not(:has(> .explore)) > :not(.search-overlay, .search-backdrop, .help-page),
-:root[data-splash-sky][data-shell="mobile"] .app.app--saved-over:has(> .saved-cities-page) > :not(.saved-cities-page, .help-page) {
-  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards, detailPageHide 0s 0.16s forwards;
-}
-/* Not over the splash: its parts have exits of their own once a place is picked. */
-:root[data-shell="mobile"] .app.sky-active:not(.app--on-splash):has(> .search-overlay--main.closing) > :not(.search-overlay, .search-backdrop, .help-page) {
-  animation: detailPageUnderOut 0.2s cubic-bezier(0, 0, 0.2, 1) backwards;
-}
-
-/* Swiped back, a see-through page would show the forecast through itself: keep that hidden
-   until the page has gone. */
-html[data-pb-page] .app.sky-active:has(> .detail-page--open) > :not(.detail-page) {
-  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards, detailPageHide 0s 0.16s forwards;
-}
-html[data-pb-page] .app.sky-active:has(> .detail-page.closing) > :not(.detail-page) {
-  animation: detailPageUnderOut 0.2s cubic-bezier(0, 0, 0.2, 1) backwards;
 }
 
 /* Saved places is colored for a plain page; on the sky it takes search's inks. */

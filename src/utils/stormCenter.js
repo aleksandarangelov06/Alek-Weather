@@ -607,7 +607,8 @@ export function stormCenterState({ weather, alerts, liveCode, start }) {
   const underway = !!outlook && outlook.startIdx === 0
   if (nowScore >= 40 || freezingNow || underway) {
     const tier = precipTier(liveCode)
-    const label = liveCode >= 95 ? 'Thunderstorm now'
+    const label = liveCode === 97 ? 'Hail now'
+      : liveCode >= 95 ? 'Thunderstorm now'
       : freezingNow ? 'Freezing rain now'
       : SNOW_CODES.has(liveCode) && tier >= 3 ? 'Heavy snow now'
       // No thunder this minute, so it doesn't say there is: the reading may be light rain.

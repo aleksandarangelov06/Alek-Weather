@@ -5,6 +5,7 @@ import { alertSections } from '../utils/alertSections'
 import { resolveStyle } from '../utils/alertStyle'
 import { alertParagraphs } from '../utils/alertText'
 import { alertSourceName } from '../utils/worldAlerts'
+import { preloadAlertMap } from './alertMapChunk'
 import { alertIcon } from './alertIcon'
 import { AlertMessage, LinkedText } from './AlertText'
 import { ChunkBoundary } from './ChunkBoundary'
@@ -18,7 +19,7 @@ const MAP_AFTER_MS = 420
 function AreaButton({ alert, location, onMap }) {
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    const t = setTimeout(() => setReady(true), MAP_AFTER_MS)
+    const t = setTimeout(() => { setReady(true); preloadAlertMap() }, MAP_AFTER_MS)
     return () => clearTimeout(t)
   }, [])
   const none = <span className="alert-page-map-none">The map couldn’t load</span>

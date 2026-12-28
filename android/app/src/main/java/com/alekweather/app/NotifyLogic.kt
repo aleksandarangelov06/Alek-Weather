@@ -167,6 +167,33 @@ object NotifyLogic {
     /** At or above this chance, the forecast speaks for itself. */
     const val CONFIDENT_PROB = 90
 
+    /**
+     * Rain is first announced when it starts within this long. Checks are about an hour
+     * apart, so the notice comes roughly 1.5 to 2.5 hours ahead: time to get home.
+     */
+    const val RAIN_LEAD_MIN = 150
+
+    /**
+     * The hour to notify about, or null when nothing starts within [RAIN_LEAD_MIN]. [hours]
+     * are severities from the current hour on, 0 for dry, and [minute] is how far into it we are.
+     * It is the worst hour of the spells that start in time, except that severe weather waits
+     * until it is itself that close: a storm late in a long rain gets its own notice then.
+     */
+    fun rainPeak(hours: List<Int>, minute: Int): Int? {
+        val reach = (RAIN_LEAD_MIN + minute) / 60
+        var last: Int? = null
+        var peak: Int? = null
+        for (j in hours.indices) {
+            if (hours[j] <= 0) continue
+            // Past the lead time, only the rest of a spell that began within it.
+            if (j > reach && (last == null || j - last > NEW_EVENT_GAP_HOURS)) break
+            last = j
+            if (j > reach && hours[j] >= QUIET_BYPASS_SEVERITY) continue
+            if (peak == null || hours[j] > hours[peak]) peak = j
+        }
+        return peak
+    }
+
     /** [peakProb] is null when the forecast carried no probabilities. */
     fun likelyEnough(severity: Int, peakProb: Int?): Boolean =
         peakProb == null || severity >= RAIN_SEVERITY || peakProb >= MIN_LIGHT_PROB
@@ -239,8 +266,8 @@ object NotifyLogic {
         event != null && start != null &&
             !start.isBefore(event.start.minusHours(1)) && start.isBefore(event.end)
 
-    private val HEAVY = mapOf(65 to "Rain", 82 to "Rain Showers", 75 to "Snow", 86 to "Snow Showers")
-    private val SNOW = setOf(71, 73, 75, 77, 85, 86)
+    private val HEAVY = mapOf(65 to "Rain", 82 to "Rain Showers", 75 to "Snow", 76 to "Snow", 86 to "Snow Showers")
+    private val SNOW = setOf(68, 71, 73, 75, 76, 77, 85, 86)
     private val RAIN = setOf(51, 53, 55, 61, 63, 65, 80, 81, 82)
 
     /**

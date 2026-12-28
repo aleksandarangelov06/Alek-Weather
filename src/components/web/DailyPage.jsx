@@ -9,7 +9,7 @@ import { detailColor } from '../../utils/colorCoding'
 import { dayWindow, direction, rateActivities, scoreColor, scoreLabel } from '../../utils/todayOutlook'
 import { WeatherIcon } from '../WeatherIcon'
 import {
-  formatHour, formatTime, getUVLabel, dayRain, getDayInfo, getWeatherInfo, nowcastHourlyCode,
+  formatHour, formatTime, getUVLabel, dayRain, getDayInfo, withWind, getWeatherInfo, nowcastHourlyCode,
   tempInk, tempStyle, toTemp,
   FIRM_DAYS,
 } from '../../utils/weatherCodes'
@@ -234,7 +234,7 @@ function WeekBoard({ daily, timezone, unit, colorCoding, selected, onSelect, gro
     <div className="web-board" ref={ref} style={{ '--board-n': n, '--board-plot-h': `${BOARD_PLOT_H}px` }}>
       <div className="web-board-cols" role="tablist" aria-label="Day" onKeyDown={onKeyDown}>
         {daily.time.map((date, i) => {
-          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i))
+          const info = withWind(getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i)), daily.weather_code[i], daily.wind_speed_10m_max?.[i], daily.wind_gusts_10m_max?.[i])
           const chance = daily.precipitation_probability_max?.[i] ?? 0
           const isSel = selected === i
           return (
@@ -506,7 +506,7 @@ function DayView({ weather, i, onSelect, unit, units, colorCoding, airQuality, g
   const { daily, timezone } = weather
   const date = daily.time[i]
   const n = daily.time.length
-  const info = getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i))
+  const info = withWind(getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i)), daily.weather_code[i], daily.wind_speed_10m_max?.[i], daily.wind_gusts_10m_max?.[i])
   const low = daily.temperature_2m_min[i]
   const high = daily.temperature_2m_max[i]
   const rel = weekdayLabel(date, timezone)
@@ -642,7 +642,7 @@ export function DailyPage({ weather, unit, units, colorCoding, airQuality = null
 
       <div className="card web-days-card">
         {daily.time.map((date, i) => {
-          const info = getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i))
+          const info = withWind(getDayInfo(daily.weather_code[i], i === 0 ? null : dayRain(daily, i)), daily.weather_code[i], daily.wind_speed_10m_max?.[i], daily.wind_gusts_10m_max?.[i])
           const chance = daily.precipitation_probability_max?.[i] ?? 0
           const low = daily.temperature_2m_min[i]
           const high = daily.temperature_2m_max[i]

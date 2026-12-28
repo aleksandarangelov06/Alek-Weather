@@ -193,38 +193,6 @@
   border-radius: 50%;
 }
 
-.radar-coverage-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 12px 16px 4px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: color-mix(in srgb, #f59e0b 12%, transparent);
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.45;
-}
-.radar-coverage-note > svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-  color: #f59e0b;
-}
-.radar-coverage-note p {
-  margin: 0;
-}
-.radar-coverage-link {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
 .settings-card + .color-coding-desc {
   margin-top: 26px;
 }
@@ -778,22 +746,14 @@
   to   { opacity: 0; }
 }
 
-/* ── Sources: each forecast, with its today and tomorrow in columns ── */
-.source-head,
+/* ── A choice in a list, with a check beside it ── */
 .source-row {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) 62px 62px;
+  grid-template-columns: 22px minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
   padding: 12px 16px;
 }
-.source-head {
-  padding-block: 12px 0;
-  font-size: 12px;
-  text-align: center;
-  color: var(--text-secondary);
-}
-.source-head > :first-child { grid-column: 3; }
 .source-row {
   width: 100%;
   border: 0;
@@ -804,9 +764,7 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-/* No forecast beside the name: just what the source is. */
-.source-row--plain { grid-template-columns: 22px minmax(0, 1fr); }
-.ws-group .source-row--plain { padding-inline: 22px; }
+.ws-group .source-row { padding-inline: 22px; }
 .source-row + .source-row { border-top: 1px solid var(--border); }
 .source-row:active { background: var(--hover-subtle); }
 @media (hover: hover) {
@@ -822,7 +780,7 @@
   border: 2px solid var(--text-tertiary);
   border-radius: 50%;
 }
-.source-row[aria-checked="true"] .source-check {
+[aria-checked="true"] > .source-check {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--md-on-primary, var(--bg, #fff));
@@ -832,54 +790,119 @@
   font-size: 15px;
   font-weight: 500;
 }
-.source-day {
+.source-name small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 400; line-height: 1.3; color: var(--text-secondary); }
+/* ── Sources: a card for each forecast, with its accuracy on the back ── */
+.source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 12px;
+}
+.source-card { display: grid; min-width: 0; perspective: 900px; }
+.source-turn {
+  display: grid;
+  min-width: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.is-flipped > .source-turn { transform: rotateY(180deg); }
+/* Both sides share one cell, so a card keeps its size as it turns. */
+.source-turn > .source-face.settings-card {
+  grid-area: 1 / 1;
+  position: relative;
+  display: grid;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.source-turn > .source-face--back.settings-card { transform: rotateY(180deg); }
+/* The website's entrance for cards would hold each side at no transform, undoing the turn,
+   so there the grid comes in as one. */
+.web-page .source-turn > .source-face.settings-card { animation: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .web-page .source-grid { animation: web-card-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+}
+.is-on .source-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.source-front,
+.source-back {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  font-size: 14px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  min-width: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  font-family: var(--font);
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.source-day-icon,
-.source-day-icon > svg { display: block; width: 26px !important; height: 26px !important; }
-.source-day-low { font-weight: 400; color: var(--text-secondary); }
-.source-day--none { min-height: 45px; justify-content: center; color: var(--text-tertiary); }
+:is(.source-front, .source-back):active { background: var(--hover-subtle); }
+@media (hover: hover) {
+  :is(.source-front, .source-back):hover { background: var(--hover-subtle); }
+}
+:is(.source-front, .source-back):focus-visible { outline: 2px solid var(--accent); outline-offset: -5px; }
+.source-front > .source-check { margin: 3px 0 9px; }
+.source-target {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.source-target:active { background: var(--hover-subtle); }
+@media (hover: hover) {
+  .source-target:hover { background: var(--hover-subtle); }
+}
+.source-target:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.source-ring { display: block; width: 40px; height: 40px; }
+.source-ring circle { fill: none; stroke: color-mix(in srgb, var(--text-secondary) 22%, transparent); stroke-width: 3; }
+.source-ring .source-ring-fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+.source-ring text { fill: var(--text-primary); font: 600 10px var(--font); font-variant-numeric: tabular-nums; }
+.source-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.source-now-icon,
+.source-now-icon > svg { display: block; flex: none; width: 38px !important; height: 38px !important; }
+.source-now-text { display: grid; min-width: 0; font-size: 12.5px; line-height: 1.25; }
+.source-now-text > b { font-size: 20px; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .source-failed {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--border);
+  padding: 12px 4px 0;
   font-size: 14px;
   color: var(--text-secondary);
 }
-
-/* The card at the top: what the source in use says it's like now. */
-.source-now {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-.source-now-temp {
-  flex: none;
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-}
-
-.source-more { margin-top: 16px; }
-:is(.source-more, .notify-system) [aria-expanded="true"] .about-chevron { transform: rotate(180deg); }
-
 .source-badge {
   display: block;
   width: fit-content;
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   padding: 2px 8px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -887,56 +910,43 @@
   font-weight: 500;
   color: var(--text-primary);
 }
-/* How often each source was right: one bar each, best first, the one in use in color. */
-.source-chart.settings-card { margin-top: 10px; padding: 14px 16px !important; }
-.source-chart-about {
-  margin: 14px 0 6px;
+.source-back { gap: 12px; }
+.source-back-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   font-size: 15px;
   font-weight: 500;
-  color: var(--text-primary);
 }
-.source-bars {
-  position: relative;
-  height: calc(var(--rows) * 36px);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.source-bars > li {
-  position: absolute;
-  inset: 0 0 auto;
+.source-back-name > svg { flex: none; color: var(--text-secondary); }
+.source-score {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) 40px;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  transform: translateY(calc(var(--at) * 36px));
-  transition: transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1);
-  font-size: 14px;
-  color: var(--text-secondary);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  font-size: 13px;
 }
-.source-bar { height: 14px; }
+.source-score b { font-weight: 500; }
+.source-score-none { grid-column: 1 / -1; font-size: 12px; line-height: 1.3; color: var(--text-secondary); }
+.source-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text-secondary) 20%, transparent);
+}
 .source-bar > span {
   display: block;
   height: 100%;
-  border-radius: 0 4px 4px 0;
-  background: color-mix(in srgb, var(--text-secondary) 55%, transparent);
-  transition: width 0.5s cubic-bezier(0.3, 1.3, 0.5, 1), background-color 0.3s;
-  animation: source-bar-grow 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+  border-radius: inherit;
+  background: var(--accent);
 }
-@keyframes source-bar-grow { from { width: 0; } }
-.source-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
-.source-bars > .is-on { font-weight: 600; color: var(--text-primary); }
-.source-bars > .is-on .source-bar > span { background: var(--accent); }
-.source-chart-from {
-  margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
+.source-score-note { margin-top: auto; font-size: 12px; color: var(--text-secondary); }
 @media (prefers-reduced-motion: reduce) {
-  .source-bars > li, .source-bar > span { transition: none; animation: none; }
+  .source-turn { transition: none; }
 }
+
+.notify-system [aria-expanded="true"] .about-chevron { transform: rotate(180deg); }
 
 /* Settings > Storm Center: the scene over the list of them, in about a phone's shape or a
    computer's. */

@@ -6,8 +6,10 @@ export function keepBootStage() {
   template = stage.cloneNode(true)
 }
 
-export function liftNativeBoot() {
-  try { window.AndroidBoot?.lift() } catch { /* an older APK */ }
+/** `reveal`: the forecast is behind it, so its words go first instead of fading over the forecast's. */
+export function liftNativeBoot(reveal = false) {
+  const boot = window.AndroidBoot
+  try { reveal && boot?.reveal ? boot.reveal() : boot?.lift() } catch { /* an older APK */ }
 }
 
 const GONE_MAX_MS = 3000 // in case it never says so

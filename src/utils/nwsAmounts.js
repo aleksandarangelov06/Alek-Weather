@@ -1,7 +1,7 @@
 // The National Weather Service's own rain and snow amounts, over the model's. They come in
 // blocks of hours, six as a rule, so each block's total is shared out among its hours: evenly
 // among the ones forecast to be wet, leaning toward the ones the model has most of it in.
-import { precipTier, SNOW_CODES } from './weatherCodes'
+import { FREEZING_CODES, precipTier, SNOW_CODES } from './weatherCodes'
 import { gridBlocks } from './nwsGrid'
 
 const HOUR_MS = 3600000
@@ -47,4 +47,23 @@ export function layNwsAmounts(hourly, grid, keyOf) {
     snow: lay('snowfall', grid.snowfallAmount, (c) => SNOW_CODES.has(c),
       (i) => hourly.temperature_2m?.[i] <= SNOW_BELOW_F),
   }
+}
+
+/**
+ * The NWS's forecast of ice building up, in inches, as `hourly.ice_accumulation`: like rain, each
+ * hour's is at its end. Hours the NWS has no word on are null. A block's ice goes to its icy hours.
+ */
+export function layNwsIce(hourly, grid, keyOf) {
+  const blocks = gridBlocks(grid.iceAccumulation)
+  if (!blocks.length) return
+  const at = new Map(hourly.time.map((t, i) => [t, i]))
+  const row = hourly.time.map(() => null)
+  for (const { from, hours, value } of blocks) {
+    const all = Array.from({ length: hours }, (_, h) => at.get(keyOf(from + h * HOUR_MS))).filter((i) => i != null && i + 1 < row.length)
+    const icy = all.filter((i) => FREEZING_CODES.has(hourly.weather_code?.[i]))
+    const share = icy.length ? icy : all
+    for (const i of all) row[i + 1] = 0
+    for (const i of share) row[i + 1] = (value * (all.length / hours)) / share.length
+  }
+  hourly.ice_accumulation = row
 }

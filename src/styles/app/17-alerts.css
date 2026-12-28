@@ -660,7 +660,8 @@
   position: fixed;
   inset: 0;
   z-index: 700;
-  background: var(--bg);
+  --ground: #f2f3f0;
+  background: var(--ground);
   /* It's outside .app, which is where the app's type is set. */
   font-family: var(--font);
   animation: alertFadeIn 0.2s ease;
@@ -668,12 +669,14 @@
 /* Only if the map takes a while: it grows in by itself. */
 .alert-map-overlay--loading { animation: alertFadeIn 0.2s ease 0.18s backwards; }
 :root[data-theme="dark"] .alert-map-overlay {
+  --ground: #0c0c0c;
   --plate: rgb(34 36 41 / 0.78);
   --plate-ink: #fff;
   --plate-soft: rgb(255 255 255 / 0.72);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .alert-map-overlay {
+    --ground: #0c0c0c;
     --plate: rgb(34 36 41 / 0.78);
     --plate-ink: #fff;
     --plate-soft: rgb(255 255 255 / 0.72);
@@ -683,7 +686,17 @@
   position: absolute;
   inset: 0;
   isolation: isolate;
-  background: var(--bg);
+  background: var(--ground);
+  opacity: 0;
+}
+/* Once it's all drawn (AlertAreaMap). At once under the small map's picture, which fades off it. */
+.alert-map--in { opacity: 1; animation: alertFadeIn 0.25s ease; }
+.alert-map--in:has(+ .alert-map-picture) { animation: none; }
+.alert-map-picture {
+  right: auto;
+  bottom: auto;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
 }
 .alert-map-glass {
   position: absolute;

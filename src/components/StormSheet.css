@@ -129,3 +129,6 @@
   --text-secondary: #c3d9ea;
   color: #fff;
 }
+
+/* It's made once the sheet has landed. */
+.sc-sheet-scroll > * { animation: sc-sheet-in 0.25s ease; }

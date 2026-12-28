@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { HouseFilled, UpdatedText } from '../CurrentWeather'
 import { WeatherIcon } from '../WeatherIcon'
-import { getWeatherInfo, toTemp } from '../../utils/weatherCodes'
+import { currentInfo, toTemp } from '../../utils/weatherCodes'
 import { placeName, sameCity, shortPlaceName } from '../../utils/location'
 import { useHeaderSlot } from './useHeaderSlot'
 import './MapHome.css'
@@ -64,7 +64,7 @@ function PlaceCard({
   }
 
   const { current, timezone } = weather
-  const info = getWeatherInfo(liveCode ?? current.weather_code, !current.is_day, current.severe_storm)
+  const info = currentInfo(liveCode ?? current.weather_code, current)
   const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: timezone })
   const size = room >= ROOM_FULL ? 'full' : room >= ROOM_META ? 'meta' : room >= ROOM_NAME ? 'name' : 'icon'
   const PlaceIcon = isHome ? HouseFilled : MapPin

@@ -146,6 +146,7 @@ function indicesFor(hourly, dateStr, from, to) {
 function wetKindOf(code) {
   if (THUNDER_CODES.has(code)) return 'storm'
   if (FREEZING_CODES.has(code)) return 'ice'
+  if (code === 68) return 'mix'
   if (SNOW_CODES.has(code)) return 'snow'
   if (SHOWER_CODES.has(code)) return 'showers'
   if (DRIZZLE_CODES.has(code)) return 'drizzle'
@@ -153,7 +154,7 @@ function wetKindOf(code) {
   return null
 }
 
-const KIND_RANK = { storm: 5, ice: 4, sleet: 3.5, snow: 3, rain: 2, showers: 2, drizzle: 1 }
+const KIND_RANK = { storm: 5, ice: 4, sleet: 3.5, mix: 3.2, snow: 3, rain: 2, showers: 2, drizzle: 1 }
 
 /** An hour's precipitation: { kind, sure } when likely or possible, else null. Sleet counts as snow here. */
 export function hourWet(hourly, i) {
@@ -187,7 +188,7 @@ function mainKind(wets) {
   return others.length && (wets.length - others.length) * 2 < wets.length ? mainKind(others) : worst
 }
 
-const accessoryFor = (kind) => (kind === 'snow' || kind === 'ice' || kind === 'sleet' ? 'boots' : 'umbrella')
+const accessoryFor = (kind) => (['snow', 'ice', 'sleet', 'mix'].includes(kind) ? 'boots' : 'umbrella')
 
 /**
  * Boots or an umbrella for heading out now, from what's falling this hour, else in the next
@@ -232,8 +233,8 @@ function skyOf(hourly, idx) {
 
 const gustAt = (hourly, i) => hourly.wind_gusts_10m?.[i] ?? hourly.wind_speed_10m?.[i] ?? 0
 
-const PART_WET_WORD = { storm: 'Storms', ice: 'Icy', sleet: 'Sleet', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
-const MAYBE_WORD = { storm: 'Storms possible', ice: 'Ice possible', sleet: 'Maybe sleet', snow: 'Maybe snow' }
+const PART_WET_WORD = { storm: 'Storms', ice: 'Icy', sleet: 'Sleet', mix: 'Rain, snow', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
+const MAYBE_WORD = { storm: 'Storms possible', ice: 'Ice possible', sleet: 'Maybe sleet', mix: 'Maybe rain, snow', snow: 'Maybe snow' }
 
 /** One part of the day: temperature, one word, and an icon key. */
 function summarizePart(hourly, idx, part) {
@@ -251,11 +252,11 @@ function summarizePart(hourly, idx, part) {
   if (sure.length) {
     const kind = worstKind(sure)
     word = PART_WET_WORD[kind]
-    icon = kind === 'showers' ? 'rain' : kind === 'sleet' ? 'snow' : kind
+    icon = kind === 'showers' ? 'rain' : kind === 'sleet' || kind === 'mix' ? 'snow' : kind
   } else if (wets.length) {
     const kind = worstKind(wets)
     word = MAYBE_WORD[kind] ?? 'Maybe rain'
-    icon = kind === 'snow' || kind === 'sleet' ? 'snow' : kind === 'storm' ? 'storm' : 'drizzle'
+    icon = ['snow', 'sleet', 'mix'].includes(kind) ? 'snow' : kind === 'storm' ? 'storm' : 'drizzle'
   } else if (foggy) {
     word = 'Foggy'; icon = 'fog'
   } else if (gust >= 30) {
@@ -300,8 +301,8 @@ function rangeText(fromLabel, toLabel) {
   return same ? `${fromLabel.replace(/ (AM|PM)$/, '')} to ${toLabel}` : `${fromLabel} to ${toLabel}`
 }
 
-const WET_NOUN = { storm: 'Storms', ice: 'Freezing rain', sleet: 'Sleet', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
-const MAYBE_NOUN = { storm: 'storms', ice: 'freezing rain', sleet: 'sleet', snow: 'snow', rain: 'rain', showers: 'showers', drizzle: 'drizzle' }
+const WET_NOUN = { storm: 'Storms', ice: 'Freezing rain', sleet: 'Sleet', mix: 'Rain and snow', snow: 'Snow', rain: 'Rain', showers: 'Showers', drizzle: 'Drizzle' }
+const MAYBE_NOUN = { storm: 'storms', ice: 'freezing rain', sleet: 'sleet', mix: 'rain and snow', snow: 'snow', rain: 'rain', showers: 'showers', drizzle: 'drizzle' }
 
 /** Rain that turns to snow, or the other way: "Rain until 7 AM, then snow from 1 to 6 PM." */
 function changeStory(hourly, [a, b], start, end, slack = 1) {
@@ -352,7 +353,7 @@ function spellStory(hourly, idx, partList, day, underway, throughout = underway 
   const times = hourly.time
   const wet = idx.map(i => ({ i, w: wetOf(hourly, i) }))
   const sure = wet.filter(x => x.w?.sure)
-  const isSnowy = (x) => x.w.kind === 'snow' || x.w.kind === 'sleet'
+  const isSnowy = (x) => ['snow', 'sleet', 'mix'].includes(x.w.kind)
   if (sure.length) {
     const start = idx[0], end = idx[idx.length - 1]
     // Rain and snow are told apart, each with its own hours.

@@ -16,3 +16,15 @@
 .sc-risk-bar { display: flex; gap: 4px; margin: 8px 0 10px; }
 .sc-risk-bar i { flex: 1; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--text-primary) 14%, transparent); }
 .sc-risk-bar .on { background: var(--level); }
+
+/* Ice building up (IceBuildup.jsx). */
+.sc-ice { --ice: #45c1d8; }
+.sc-ice > p { margin-top: 4px; color: var(--text-secondary); }
+.sc-ice-plot { position: relative; margin: 14px 0 6px; }
+.sc-ice-plot svg { display: block; overflow: visible; }
+.sc-ice-fill { fill: var(--ice); fill-opacity: 0.32; }
+.sc-ice-line { fill: none; stroke: var(--ice); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.sc-ice-mark { stroke: color-mix(in srgb, var(--text-primary) 45%, transparent); stroke-width: 1; stroke-dasharray: 3 4; }
+.sc-ice-now { fill: var(--text-primary); }
+.sc-ice-plot span { position: absolute; left: 0; translate: 0 calc(-100% - 3px); font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--text-secondary); }
+.sc-ice-plot .early { left: auto; right: 6px; translate: 0 3px; color: var(--text-primary); }

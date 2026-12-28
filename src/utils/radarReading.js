@@ -15,6 +15,12 @@ const UNSURE_TEXT = {
   unknown: "Can't read it",
 }
 
+// Undoes any clear-sky swap the radar made.
+const beforeRadar = (cur) => (cur.radar_base ? { ...cur, ...cur.radar_base } : cur)
+
+/** The code for the weather now without the radar's word on it. */
+export const codeBeforeRadar = (weather) => liveWeatherCode(beforeRadar(weather.current), weather.minutely_15, null)
+
 // What Enhanced accuracy is doing right now at the viewed place, for Settings:
 // the forecast's condition, the radar's reading, and the one the app shows.
 // Null until there is a forecast.
@@ -24,9 +30,8 @@ export function radarReading(weather, enhanced, sensitivity = 'balanced') {
   const minutely = weather.minutely_15
   const label = (code) => getWeatherInfo(code, false, !!cur.severe_storm).label
 
-  // The forecast's own condition, before any clear-sky swap the radar made.
-  const base = cur.radar_base ? { ...cur, ...cur.radar_base } : cur
-  const forecastCode = liveWeatherCode(base, minutely, null)
+  const base = beforeRadar(cur)
+  const forecastCode = codeBeforeRadar(weather)
 
   const clear = weather.radarClear ?? null
   const reason = cur.radar_reason ?? null

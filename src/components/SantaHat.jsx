@@ -12,6 +12,11 @@ const SEAT = {
   snowflake: [16.6, 4.6, 10],
   therm: [9, 6, -24],
   fog: [20, 7, 14],
+  moonCloud: [21.4, 13.6, 14],
+  moonRain: [21.8, 6.4, 14],
+  haze: [18, 6.4, 14],
+  hazeNight: [15, 4, -8],
+  wind: [24, 5.4, 14],
 }
 // The outline thermometer stands upright.
 const LINE_SEAT = { therm: [16.6, 5, 10] }

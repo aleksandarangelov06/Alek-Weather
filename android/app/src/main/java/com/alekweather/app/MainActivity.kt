@@ -68,6 +68,7 @@ class MainActivity : AppCompatActivity() {
     /** The app's icon is still up, or on its way to being the launch screen's (see [fadeSystemSplash]). */
     @Volatile private var arriving = false
     private var liftWhenArrived = false
+    private var bootWordsFirst = false
 
     @Volatile private var boot: BootOverlay? = null
 
@@ -371,7 +372,7 @@ class MainActivity : AppCompatActivity() {
         boot = null
         // The page's own bar colors, held back while the launch screen was over it.
         pageBars?.let { (status, nav) -> setBarIcons(status, nav) }
-        overlay.lift {
+        overlay.lift(bootWordsFirst) {
             (overlay.parent as? ViewGroup)?.removeView(overlay)
             // The page's icon was waiting for this to set off (nativeBootGone in bootStage.js).
             if (!isDestroyed) web.evaluateJavascript("window.alekBootGone && window.alekBootGone()", null)
@@ -433,6 +434,15 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun lift() {
             runOnUiThread { liftBoot() }
+        }
+
+        /** The same, with the forecast behind it rather than the page's own loading screen. */
+        @JavascriptInterface
+        fun reveal() {
+            runOnUiThread {
+                bootWordsFirst = true
+                liftBoot()
+            }
         }
     }
 

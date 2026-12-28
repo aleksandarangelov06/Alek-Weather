@@ -9,8 +9,10 @@ const POP_MS = 450
 const POP_DELAY_MS = 60     // a beat into the launch screen's fade, so the pop is seen
 const POP_EASE = 'cubic-bezier(0.34, 1.56, 0.64, 1)' // overshoots a touch, then settles
 const GHOST_MS = 200
+const YIELD_MS = 120
 const GHOST_EASE = 'cubic-bezier(0.4, 0, 1, 1)'
 const HERO_ICON = '.current-card .current-icon > svg'
+const HEADER_ICONS = '.header-now-icon' // its copies, which take over once the page scrolls (useHeaderDock.js)
 
 function reducedMotion() {
   return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -43,7 +45,8 @@ const BEND_EASE = 'cubic-bezier(0.3, 0, 0.3, 1)'
 const ARRIVE_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 const TURN_MS = 140 // the old icon's share of SWAP_MS, when it has to go before the new one comes
 
-const LAUNCH_HOLD_MS = 140 // a browser's launch screen is mostly gone before its icon sets off
+const WORDS_MS = 120
+const LAUNCH_HOLD_MS = 200 // a browser's launch screen is mostly gone before its icon sets off
 const LAUNCH_ICON = 136, LAUNCH_BLOCK = 242 // the icon, and the icon with the text under it (.loading-cycle)
 
 let launchClearing = null // while the APK's launch screen fades: a promise of it having gone
@@ -64,18 +67,28 @@ export function joinLaunchMotion(el) {
   return true
 }
 
-// A copy of the icon `el`, fixed where `rect` is. Same classes as the loading screen, so the
-// line glyphs keep its colours over the sky.
+// A copy of the icon `el`, for `settle` to put where `rect` is. Same classes as the loading
+// screen, so the line glyphs keep its colours over the sky.
 function makeGhost(el, rect) {
   const ghost = document.createElement('div')
   ghost.className = 'loading-cycle loading-ghost'
   ghost.setAttribute('aria-hidden', 'true')
-  Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` })
+  Object.assign(ghost.style, { left: '0px', top: '0px', width: `${rect.width}px`, height: `${rect.height}px` })
   const live = document.createElement('div')
   live.className = 'loading-cycle-ghost-icon'
   live.appendChild(el.cloneNode(true))
   ghost.appendChild(live)
   return { ghost, live }
+}
+
+// Puts the copy in the page, over `rect` on the screen. It's part of the page, so it scrolls
+// with it and its place in the current card stays where it was headed.
+function settle(ghost, parent, rect) {
+  if (ghost.parentElement !== parent) parent.appendChild(ghost)
+  Object.assign(ghost.style, { left: '0px', top: '0px' })
+  const at = ghost.getBoundingClientRect()
+  ghost.style.left = `${rect.left - at.left}px`
+  ghost.style.top = `${rect.top - at.top}px`
 }
 
 /**
@@ -99,17 +112,32 @@ export function handOffLoadingIcon(el, { fly = false } = {}) {
   // After the commit, once the forecast is in the page.
   queueMicrotask(() => {
     if (screen.isConnected || !parent.isConnected) return // still loading after all
-    parent.appendChild(ghost)
+    settle(ghost, parent, rect)
     resumeMotion(live, times)
-    // A transformed ancestor would move a fixed box: put it back where the icon was.
-    const at = ghost.getBoundingClientRect()
-    if (Math.abs(at.left - rect.left) > 0.5 || Math.abs(at.top - rect.top) > 0.5) {
-      ghost.style.left = `${rect.left * 2 - at.left}px`
-      ghost.style.top = `${rect.top * 2 - at.top}px`
-    }
     // The launch screen's icon may still be fading over this one: it waits in place for that.
     if (fly && !reducedMotion() && flyToHero(ghost, rect, { gone: launchClearing })) return
     fadeOut(ghost).finished.catch(() => {}).finally(() => ghost.remove())
+  })
+}
+
+/** LoadingScreen is going: its words fade out where they were, as the forecast comes in. Call as above. */
+export function handOffLoadingWords(screen) {
+  if (document.documentElement.dataset.boot === 'cover') return
+  const parent = screen?.parentElement
+  if (!parent || typeof screen.animate !== 'function') return
+  const ghosts = [...screen.querySelectorAll('.loading-cycle-text, .loading-cycle-studio')].map((el) => {
+    const rect = el.getBoundingClientRect()
+    const { ghost } = makeGhost(el, rect)
+    ghost.classList.add('loading-ghost--words')
+    return [ghost, rect]
+  })
+  queueMicrotask(() => {
+    if (screen.isConnected || !parent.isConnected) return // still loading after all
+    for (const [ghost, rect] of ghosts) {
+      settle(ghost, parent, rect)
+      ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: WORDS_MS, easing: 'ease-out', fill: 'forwards' })
+        .finished.catch(() => {}).finally(() => ghost.remove())
+    }
   })
 }
 
@@ -133,7 +161,7 @@ export async function flyLaunchIcon(boot, gone = null) {
     height: LAUNCH_ICON,
   }
   const { ghost, live } = makeGhost(icon, from)
-  parent.appendChild(ghost)
+  settle(ghost, parent, from)
   if (!joinLaunchMotion(live)) resumeMotion(live, motionTimes(icon))
   const flight = flyToHero(ghost, from, gone ? { gone } : { delay: LAUNCH_HOLD_MS })
   if (flight) return flight
@@ -171,12 +199,16 @@ function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
   const to = icon?.getBoundingClientRect()
   if (!to?.width || to.bottom <= 0 || to.top >= window.innerHeight) return null
   const page = icon.closest('.weather-left, .weather-right')
+  // What the ghost is placed in, to tell how far the page has scrolled since it set off.
+  const groundAt = () => (ghost.offsetParent ?? document.documentElement).getBoundingClientRect()
+  let ground0 = groundAt()
   // The page is still sliding in: aim for where the icon comes to rest, not where it is now.
   const aim = (rect) => {
     const slide = page ? new DOMMatrix(getComputedStyle(page).transform) : new DOMMatrix()
+    const now = groundAt()
     return {
-      x: rect.left - slide.m41 + rect.width / 2 - (from.left + from.width / 2),
-      y: rect.top - slide.m42 + rect.height / 2 - (from.top + from.height / 2),
+      x: rect.left - slide.m41 + rect.width / 2 - (from.left + from.width / 2) - (now.left - ground0.left),
+      y: rect.top - slide.m42 + rect.height / 2 - (from.top + from.height / 2) - (now.top - ground0.top),
     }
   }
   const path = ({ x, y }) => [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) scale(${to.width / from.width})` }]
@@ -185,7 +217,9 @@ function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
   // Its box, not the icon: that can be swapped for another while this one is in the air.
   // Not by opacity: the header's scroll effect (useHeaderDock.js) sets that on the same box, again
   // as the page settles, and the newer animation wins. The icon showed under the one flying in.
-  const hidden = icon.parentElement.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: delay + FLY_MS, fill: 'forwards' })
+  const copies = [...document.querySelectorAll(HEADER_ICONS)]
+  const hidden = [icon.parentElement, ...copies].map((el) => (
+    el.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: delay + FLY_MS, fill: 'forwards' })))
   const flight = ghost.animate(
     path(goal),
     { duration: FLY_MS, delay, easing: FLY_EASE, fill: 'both' },
@@ -193,7 +227,9 @@ function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
   // An alert arriving meanwhile pushes the forecast down: bend toward the icon's new place.
   let bend = null
   let start = goal // where the flight itself is headed
+  let waiting = !!gone
   const follow = () => {
+    if (waiting) return
     const rect = document.querySelector(HERO_ICON)?.getBoundingClientRect()
     if (!rect?.width) return
     const now = aim(rect)
@@ -214,19 +250,58 @@ function flyToHero(ghost, from, { delay = 0, gone = null } = {}) {
   const watch = page && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(follow) : null
   watch?.observe(page)
   const resume = calmPage(ghost)
+  // Scrolled far enough that the header's copy has taken over from the card's icon: there's
+  // nothing to land on, so this one gives way to that copy.
+  let frame = 0
+  let done
+  const look = () => {
+    frame = 0
+    if (waiting) return
+    const box = document.querySelector(HERO_ICON)?.parentElement
+    if (box && getComputedStyle(box).opacity === '0') done(true)
+  }
+  const onScroll = () => { if (!frame) frame = requestAnimationFrame(look) }
+  const giveWay = new Promise((resolve) => {
+    done = resolve
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    flight.finished.catch(() => {}).then(() => bend?.finished).catch(() => {}).then(() => {
+      document.removeEventListener('scroll', onScroll, { capture: true })
+      look()
+      done(false)
+    })
+  })
+  // Until the launch screen has gone, its icon is over this one and doesn't scroll: this one
+  // stays right under it, whatever the page does, and joins the page as it sets off.
   if (gone) {
     flight.pause()
-    gone.then(() => flight.play())
-  }
-  return flight.finished
-    .then(() => bend?.finished)
-    .finally(() => watch?.disconnect())
-    .then(() => { resume(); return land(ghost, document.querySelector(HERO_ICON)) }, resume)
-    .then((leaving) => {
-      hidden.cancel()
-      if (leaving) leaving.finished.catch(() => {}).finally(() => ghost.remove())
-      else ghost.remove()
+    ghost.style.position = 'fixed'
+    settle(ghost, ghost.parentElement, from)
+    gone.then(() => {
+      ghost.style.position = ''
+      settle(ghost, ghost.parentElement, from)
+      ground0 = groundAt()
+      waiting = false
+      follow()
+      onScroll()
+      flight.play()
     })
+  }
+  return giveWay.then((gaveWay) => {
+    watch?.disconnect()
+    resume()
+    const leaving = gaveWay ? yieldTo(ghost, copies) : land(ghost, document.querySelector(HERO_ICON))
+    hidden.forEach((a) => a.cancel())
+    if (leaving) leaving.finished.catch(() => {}).finally(() => ghost.remove())
+    else ghost.remove()
+  })
+}
+
+// The flown icon fades out as the header's copy fades in.
+function yieldTo(ghost, copies) {
+  for (const el of copies) {
+    el.firstElementChild?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GHOST_MS, easing: 'ease-out' })
+  }
+  return ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: YIELD_MS, easing: 'ease-out', fill: 'forwards' })
 }
 
 // The forecast's icon takes over from the one that flew in, exactly where that is. Returns the

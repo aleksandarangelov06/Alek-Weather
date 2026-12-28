@@ -1,4 +1,4 @@
-import { FORECAST_SNOW_DB, HAIL, HAIL_INDEX, RAIN, RAIN_STEPS, SNOW, SNOW_STEPS, rainIndex, snowIndex } from './radarColors'
+import { isHailPixel, FORECAST_SNOW_DB, HAIL, HAIL_INDEX, RAIN, RAIN_STEPS, SNOW, SNOW_STEPS, rainIndex, snowIndex } from './radarColors'
 
 export const T = 256 // source and screen tile size, CSS px
 
@@ -314,7 +314,7 @@ export function decodeKinds(px, forecast) {
     const r = px[j], g = px[j + 1], b = px[j + 2]
     if (forecast) out[i] = b > g && g > r ? SNOW : RAIN
     else if (r > 180 && g > 180 && b > 180) out[i] = SNOW
-    else out[i] = r > 120 && b > 120 && g < 40 ? HAIL : RAIN
+    else out[i] = isHailPixel(r, g, b) ? HAIL : RAIN
     far[i] = 0
     any = true
   }

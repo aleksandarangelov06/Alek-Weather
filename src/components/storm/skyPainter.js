@@ -2,6 +2,7 @@
 // easing from one to the next. The sky and ground are a shader; what stands on the ground
 // (scenery/), rain, snow and lightning go on a second canvas in front.
 import { LOW_END } from '../../utils/device'
+import { isPageMoving } from '../../utils/growPage'
 import { makeStreakSprite } from '../../utils/rainStreak'
 import rangeUrl from './range.webp'
 import { makeScenery } from './scenery'
@@ -496,6 +497,8 @@ export function createStormSky({ sky: skyCanvas, front, horizon, wide, place, co
 
   const frame = (ts) => {
     raf = requestAnimationFrame(frame)
+    // It holds still as the page opens or closes, to leave the phone room for that.
+    if (isPageMoving()) { last = ts; return }
     const dt = Math.min(0.1, (ts - last) / 1000)
     if (LOW_END && dt < 1 / 32) return
     last = ts

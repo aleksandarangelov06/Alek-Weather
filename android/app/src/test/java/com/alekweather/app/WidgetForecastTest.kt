@@ -97,6 +97,9 @@ class WidgetForecastTest {
         assertNull(StationWeather.codeAt(60, rain, ""))
         assertEquals(75, StationWeather.codeAt(60, emptyList(), "Heavy Snow"))
         assertEquals(95, StationWeather.codeAt(10, listOf(StationWeather.Weather("thunderstorms", null)), "Thunderstorm"))
+        val hail = listOf(StationWeather.Weather("thunderstorms", null), StationWeather.Weather("hail", null))
+        assertEquals(97, StationWeather.codeAt(10, hail, ""))
+        assertEquals(95, StationWeather.codeAt(20, hail, ""))
         assertTrue(StationWeather.isDry(20, emptyList(), "Mostly Cloudy"))
         assertFalse(StationWeather.isDry(20, emptyList(), ""))
         assertFalse(StationWeather.isDry(90, emptyList(), "Clear"))
@@ -135,5 +138,14 @@ class WidgetForecastTest {
         assertEquals(71 + 2, SettledForecast.codeForRate(3, 0.03, sky = 3, snow = true))
         assertEquals(3, SettledForecast.codeForRate(3, 0.01, sky = 3, snow = false))
         assertEquals(45, SettledForecast.codeForRate(45, 0.1, sky = 3, snow = false))
+    }
+
+    @Test fun aMixAndABlizzardKeepTheirNames() {
+        assertEquals(68, SettledForecast.codeForSnow(68, 1.0))
+        assertTrue(ForecastSource.isWet(68) && ForecastSource.isWet(76))
+        assertTrue(!ForecastSource.isWet(4))
+        assertEquals("Rain and Snow", WeatherCodes.label(68))
+        assertEquals("Blizzard", WeatherCodes.label(76))
+        assertEquals("Haze", WeatherCodes.label(5))
     }
 }

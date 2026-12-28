@@ -4,6 +4,7 @@ import { hourLabel } from './webData'
 
 function nameOf(code) {
   if (code === 77) return 'Sleet'
+  if (code === 68) return 'Rain and snow'
   if (FREEZING_CODES.has(code)) return 'Freezing rain'
   return SNOW_CODES.has(code) ? 'Snow' : 'Rain'
 }

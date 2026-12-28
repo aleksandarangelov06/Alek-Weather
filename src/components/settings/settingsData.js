@@ -133,20 +133,9 @@ export function unitsViewProps(bodyProps) {
   }
 }
 
-export const RADAR_SOURCES = [
-  { id: 'auto',       name: 'Default',    desc: 'The national radar zoomed out, the nearest station zoomed in' },
-  { id: 'mrms',       name: 'MRMS',       desc: 'NOAA’s national radar, smooth at any zoom' },
-  { id: 'nexrad',     name: 'NEXRAD',     desc: 'The nearest station: the sharpest, but only reaches about 140 miles (230 km)' },
-  { id: 'rainviewer', name: 'RainViewer', desc: 'Covers the world, with less detail and fewer updates' },
-]
-export const radarSourceName = (id) => RADAR_SOURCES.find((s) => s.id === id)?.name
-
 export function radarViewProps(bodyProps) {
   return {
-    radarSource: bodyProps.radarSource,
-    onRadarSourceChange: bodyProps.onRadarSourceChange,
     radarOutsideUs: bodyProps.radarOutsideUs,
-    onRadarHelpOpen: bodyProps.onRadarHelpOpen,
     radarEnhanced: bodyProps.radarEnhanced,
     onRadarEnhancedChange: bodyProps.onRadarEnhancedChange,
     radarSensitivity: bodyProps.radarSensitivity,
@@ -162,10 +151,9 @@ export function sourcesViewProps(bodyProps) {
     onSourceChange: bodyProps.onForecastSourceChange,
     state: bodyProps.forecastSourceState,
     weather: bodyProps.sourceWeather,
-    radarClear: bodyProps.sourceRadarClear,
     location: bodyProps.sourceLocation,
     unit: bodyProps.unit,
   }
 }
 
-export const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', radar: 'Radar', units: 'Units', theme: 'Theme', iconstyle: 'Icon Style', notifications: 'Notifications', detailtiles: 'Detail Tiles', sources: 'Sources', storm: 'Storm Center', whatsnew: 'What’s New', search: 'Search' }
+export const SUB_VIEW_TITLES = { colorcoding: 'Color Coding', units: 'Units', theme: 'Theme', iconstyle: 'Icon Style', notifications: 'Notifications', detailtiles: 'Detail Tiles', sources: 'Sources', storm: 'Storm Center', whatsnew: 'What’s New', search: 'Search' }

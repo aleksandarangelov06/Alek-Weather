@@ -344,23 +344,24 @@
   transform-origin: 0 0;
   pointer-events: none;
 }
-/* The forecast is just there, behind the page, as it sets off. A fade of its own made its words
-   drop out for a frame on a phone as it ended. */
-html[data-page-shrinks] .app:has(> .detail-page.closing) > :not(.detail-page),
-html[data-page-shrinks] .app:has(> .search-overlay--main.closing) > :not(.search-overlay, .search-backdrop) {
-  animation: none !important;
-}
-
-.app:has(> .detail-page--open) > :not(.detail-page) {
+/* The forecast under a page, as coverForecast.js marks it. Never ask for it as > :not(.a-page)
+   after a :has(): that restyles the whole app each time (hasRules.test.js). The repeats are for
+   it to win over the blocks' own animations. */
+.app > [data-under="hidden"][data-under][data-under][data-under] {
   animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards, detailPageHide 0s 0.16s forwards;
 }
-.app:has(> .detail-page.closing) > :not(.detail-page) {
+/* On phones it's only clear, not hidden: drawing it all again as the page set off for its card
+   froze the start of the move. coverForecast.js keeps screen readers out of it. */
+:root[data-shell="mobile"] .app > [data-under="hidden"][data-under][data-under][data-under] {
+  animation: detailPageUnder 0.16s cubic-bezier(0, 0, 0.2, 1) forwards;
+}
+.app > [data-under="back"][data-under][data-under][data-under] {
   animation: detailPageUnderOut 0.2s cubic-bezier(0, 0, 0.2, 1) backwards;
 }
-/* predictiveBack.js sets this on <html>. Asking :has() for [data-pb] instead would
-   restyle the whole page for every element added to it, map tiles included. */
-html[data-pb-page] .app:has(> .detail-page) > :not(.detail-page) {
-  animation: none;
+/* Just there, behind the page, as it sets off for its card. A fade of its own made its words drop
+   out for a frame on a phone as it ended. */
+.app > [data-under="still"] {
+  animation: none !important;
 }
 /* Two, so the fade can run on the GPU: with visibility in it, the forecast is redrawn every frame. */
 @keyframes detailPageUnder    { to   { opacity: 0; } }

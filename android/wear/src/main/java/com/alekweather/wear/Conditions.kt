@@ -12,6 +12,9 @@ object Conditions {
         1 to Entry("Mainly Clear", R.drawable.wx_sun_small, R.drawable.wx_moon),
         2 to Entry("Partly Cloudy", R.drawable.wx_sun_cloud, R.drawable.wx_cloud),
         3 to Entry("Overcast", R.drawable.wx_cloud),
+        4 to Entry("Smoke", R.drawable.wx_haze, R.drawable.wx_haze_night),
+        5 to Entry("Haze", R.drawable.wx_haze, R.drawable.wx_haze_night),
+        6 to Entry("Dust", R.drawable.wx_haze, R.drawable.wx_haze_night),
         45 to Entry("Foggy", R.drawable.wx_fog_bright),
         48 to Entry("Rime Fog", R.drawable.wx_fog_bright),
         51 to Entry("Light Drizzle", R.drawable.wx_sun_rain, R.drawable.wx_rain),
@@ -24,9 +27,11 @@ object Conditions {
         65 to Entry("Heavy Rain", R.drawable.wx_rain_heavy),
         66 to Entry("Light Freezing Rain", R.drawable.wx_rain),
         67 to Entry("Freezing Rain", R.drawable.wx_rain),
+        68 to Entry("Rain and Snow", R.drawable.wx_mix),
         71 to Entry("Light Snow", R.drawable.wx_snow_light),
         73 to Entry("Moderate Snow", R.drawable.wx_snow),
         75 to Entry("Heavy Snow", R.drawable.wx_snow_heavy),
+        76 to Entry("Blizzard", R.drawable.wx_blizzard),
         77 to Entry("Sleet", R.drawable.wx_snow_light),
         80 to Entry("Light Showers", R.drawable.wx_sun_rain, R.drawable.wx_rain),
         81 to Entry("Moderate Showers", R.drawable.wx_rain),
@@ -35,6 +40,7 @@ object Conditions {
         86 to Entry("Heavy Snow Showers", R.drawable.wx_snow_heavy),
         95 to Entry("Thunderstorm", R.drawable.wx_storm),
         96 to Entry("Heavy Thunderstorm", R.drawable.wx_storm_strong),
+        97 to Entry("Hail", R.drawable.wx_hail),
         99 to Entry("Severe Thunderstorm", R.drawable.wx_storm_strong),
     )
 
@@ -54,8 +60,8 @@ object Conditions {
         0, 1 -> if (isDay) R.drawable.ic_notify_sun else R.drawable.ic_wear_moon
         2 -> if (isDay) R.drawable.ic_notify_sun else R.drawable.ic_notify_cloud
         56, 57, 66, 67 -> R.drawable.ic_notify_ice
-        71, 73, 75, 77, 85, 86 -> R.drawable.ic_notify_snow
-        95, 96, 99 -> R.drawable.ic_notify_storm
+        68, 71, 73, 75, 76, 77, 85, 86 -> R.drawable.ic_notify_snow
+        95, 96, 97, 99 -> R.drawable.ic_notify_storm
         in 51..82 -> R.drawable.ic_notify_rain
         else -> R.drawable.ic_notify_cloud
     }

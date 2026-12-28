@@ -391,6 +391,13 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10), 0 8px 28px rgb(0 0 0 / 0.28), 0 1px 3px rgb(0 0 0 / 0.2);
 }
 
+/* On its way out: a blur is worked out again for every frame the page moves. */
+.sc-sheet[data-shrinks] .sc.sc--mobile :is(.sc-panel, .sc-play) {
+  background: rgb(22 24 31 / 0.86);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .sc-card h3 {
   margin: 0;
   font-family: var(--sc-face);

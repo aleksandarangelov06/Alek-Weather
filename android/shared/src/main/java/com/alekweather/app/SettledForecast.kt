@@ -37,7 +37,7 @@ object SettledForecast {
 
     private val PLAIN_RAIN = setOf(51, 53, 55, 61, 63, 65)
     private val SHOWERS = setOf(80, 81, 82)
-    private val SNOW = setOf(71, 73, 75, 77, 85, 86)
+    private val SNOW = setOf(68, 71, 73, 75, 76, 77, 85, 86)
     /** Light, moderate and heavy of each kind. */
     private val FAMILIES = listOf(listOf(51, 53, 55), listOf(61, 63, 65), listOf(80, 81, 82), listOf(71, 73, 75))
 
@@ -245,7 +245,7 @@ object SettledForecast {
 
     /** A snow code raised to suit [rate] (inches of snow an hour), never lowered. Sleet stays. */
     fun codeForSnow(code: Int, rate: Double): Int {
-        if (code !in SNOW || code == SLEET) return code
+        if (code !in SNOW || code == SLEET || code == 68) return code
         val showers = code == 85 || code == 86
         val to = when {
             rate >= 1 -> if (showers) 86 else 75
@@ -267,7 +267,7 @@ object SettledForecast {
         }?.optString("event")?.lowercase(Locale.US) ?: return
         val hour = hourCode(data, now) ?: -1
         val code = current.optInt("weather_code", -1)
-        val best = if (tier(hour) >= tier(code)) hour else code
+        val best = if (code != 97 && tier(hour) >= tier(code)) hour else code
         val warned = when {
             tier(best) > 0 -> best
             (rateNow(data) ?: 0.0) < TRACE -> return
@@ -365,10 +365,10 @@ object SettledForecast {
 
     /** 0 none, 1 light, 2 moderate, 3 heavy, 4 severe: precipTier in weatherCodes.js. */
     private fun tier(code: Int?): Int = when (code) {
-        51, 56, 61, 66, 71, 77, 80, 85 -> 1
+        51, 56, 61, 66, 68, 71, 77, 80, 85 -> 1
         53, 55, 57, 63, 67, 73, 81 -> 2
-        65, 75, 86 -> 3
-        82, 95, 96, 99 -> 4
+        65, 75, 76, 86 -> 3
+        82, 95, 96, 97, 99 -> 4
         else -> 0
     }
 

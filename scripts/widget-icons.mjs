@@ -64,11 +64,15 @@ const REST = {
   rainLight: [[12, 23.8, 6.6], [19.8, 25.6, 7.6]],
   rain: [[8.6, 23.8, 8], [15.8, 27.2, 9], [23, 23.6, 7.4]],
   rainHeavy: [[8.2, 23.8, 8.2], [15.6, 27.4, 9], [23, 23.8, 7.8]],
+  moonRain: [[9.8, 25.8, 6.4], [16.2, 27.6, 7.4], [22.6, 25.6, 6]],
+  drizzle: [[8.6, 24.2, 4.7], [15.8, 27, 5.2], [23, 24, 4.4]],
+  mix: [[10.4, 25, 8.4]],
   storm: [],
   stormStrong: [],
 }
 const REST_FLAKES = {
   snow: { size: 0.78, shift: [[-1, -0.2], [0, 0.4], [1, -0.2]] },
+  blizzard: { size: 0.78, shift: [[-1, -0.2], [0, 0.4], [1, -0.2]] },
   snowHeavy: { size: 0.72, shift: [[-0.6, -0.2], [-0.4, 0.4], [-0.2, -0.2], [0.2, 0.4], [0.4, -0.2], [0.6, 0.4]] },
 }
 const round = (v) => Math.round(v * 100) / 100
@@ -96,6 +100,10 @@ function restFlakes(name, body) {
 
 for (const name of Object.keys(REST)) svgs[name] = restDrops(name, svgs[name])
 for (const name of Object.keys(REST_FLAKES)) svgs[name] = restFlakes(name, svgs[name])
+
+// Freezing rain is the rain icon with its outer drops frozen (FreezingGlyph.jsx).
+let nth = 0
+svgs.freezing = svgs.rain.replaceAll(ART.drop, () => (nth++ === 1 ? ART.drop : ART.iceDrop))
 
 // White mist for dark surfaces, a shaded one for the rest.
 svgs.fogBright = svgs.fog

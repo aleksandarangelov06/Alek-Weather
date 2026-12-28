@@ -59,7 +59,7 @@ export function StormBackground({ location, animations, wide = false }) {
   const list = (
     <div role="radiogroup" aria-label="Background" className="storm-options">
       {OPTIONS.map(({ id, label, desc }) => (
-        <button key={id} type="button" role="radio" aria-checked={id === chosen} className="source-row source-row--plain" onClick={() => choose(id)}>
+        <button key={id} type="button" role="radio" aria-checked={id === chosen} className="source-row" onClick={() => choose(id)}>
           <span className="source-check" aria-hidden="true">{id === chosen && <Check size={14} strokeWidth={3} />}</span>
           <span className="source-name">
             {label}

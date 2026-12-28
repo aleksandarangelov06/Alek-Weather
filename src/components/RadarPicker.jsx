@@ -2,19 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { fetchRadarSites } from '../utils/mapLayers'
 import { inMrmsDomain } from '../utils/mrms'
-import { nearestSite, sitesNear } from '../utils/radarCoverage'
+import { RADAR_CHOICES, sitesNear } from '../utils/radarCoverage'
 import { haptic } from '../utils/haptics'
 import './RadarPicker.css'
 
-const SOURCES = [
-  { id: 'auto', label: 'Automatic' },
-  { id: 'mrms', label: 'National radar' },
-  { id: 'rainviewer', label: 'World radar' },
-]
 const STATIONS = 3
 
 /**
- * The phone's radar sheet: the source, kept in Settings, and the stations near the map's center,
+ * The phone's radar sheet: the source, which is saved, and the stations near the map's center,
  * used until the radar is closed. `site` is the station picked, `world` the world radar taken
  * from a prompt.
  */
@@ -39,8 +34,6 @@ export function RadarPicker({ map, home, source, site, world, onSource, onSite, 
   const near = sitesNear(state.sites, spot, STATIONS)
   const inUs = inMrmsDomain(home.lat, home.lon)
   const now = site ? null : world ? 'rainviewer' : source
-  // Settings can hold the radar to the place's nearest station: that one is ticked.
-  const station = site ?? (now === 'nexrad' ? nearestSite(state.sites, home)?.site.id : null)
   const choose = (apply) => () => { haptic(); apply(); onClose() }
 
   return (
@@ -52,7 +45,7 @@ export function RadarPicker({ map, home, source, site, world, onSource, onSite, 
           <button ref={closeRef} type="button" className="radar-picker-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </header>
         <div className="radar-picker-body">
-          {inUs ? SOURCES.map((s) => (
+          {inUs ? RADAR_CHOICES.map((s) => (
             <Row key={s.id} on={now === s.id} label={s.label} onClick={choose(() => onSource(s.id))} />
           )) : (
             <p className="radar-picker-note">This place uses the world radar.</p>
@@ -62,7 +55,7 @@ export function RadarPicker({ map, home, source, site, world, onSource, onSite, 
           {near.map(({ site: s }) => (
             <Row
               key={s.id}
-              on={station === s.id}
+              on={site === s.id}
               label={s.label}
               note={s.name}
               onClick={choose(() => onSite(site === s.id ? null : s))}

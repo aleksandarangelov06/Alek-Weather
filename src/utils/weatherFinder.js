@@ -112,7 +112,7 @@ export const MORE_PLACES = MORE_ROWS.map(([name, admin1, country_code, latitude,
 }))
 
 const isCode = (...codes) => (c) => codes.includes(c.weather_code)
-const isSnow = isCode(71, 73, 75, 77, 85, 86)
+const isSnow = isCode(68, 71, 73, 75, 76, 77, 85, 86)
 const isRain = isCode(61, 63, 65, 80, 81, 82)
 const isIcy = isCode(56, 57, 66, 67)
 const gust = (c) => c.wind_gusts_10m ?? 0
@@ -125,10 +125,10 @@ export const WEATHER_TYPES = [
   { id: 'rain', label: 'Rain', reach: 12, test: isCode(63, 81), near: isRain },
   { id: 'light-rain', label: 'Light rain', reach: 12, test: isCode(61, 80) },
   { id: 'drizzle', label: 'Drizzle', test: isCode(51, 53, 55) },
-  { id: 'thunder', label: 'Thunderstorm', reach: 8, test: isCode(95, 96, 99) },
-  { id: 'heavy-snow', label: 'Heavy snow', reach: 72, test: isCode(75, 86), near: isSnow },
+  { id: 'thunder', label: 'Thunderstorm', reach: 8, test: isCode(95, 96, 97, 99) },
+  { id: 'heavy-snow', label: 'Heavy snow', reach: 72, test: isCode(75, 76, 86), near: isSnow },
   { id: 'snow', label: 'Snow', reach: 72, test: isCode(73), near: isSnow },
-  { id: 'light-snow', label: 'Light snow', reach: 72, test: isCode(71, 77, 85) },
+  { id: 'light-snow', label: 'Light snow', reach: 72, test: isCode(68, 71, 77, 85) },
   { id: 'freezing', label: 'Freezing rain', reach: 72, test: isIcy },
   { id: 'fog', label: 'Fog', test: isCode(45, 48) },
   { id: 'wind', label: 'Strong wind', reach: 80, test: (c) => gust(c) >= 35, by: (c) => -gust(c) },

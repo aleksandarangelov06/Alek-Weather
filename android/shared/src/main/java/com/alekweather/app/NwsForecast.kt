@@ -313,7 +313,8 @@ object NwsForecast {
         val icon = parseIcon(url)
         if (icon != "blizzard") return icon
         val text = period.optString("shortForecast").lowercase(Locale.US)
-        if (text.isEmpty() || "blizzard" in text || "heavy snow" in text) return icon
+        if ("blizzard" in text) return icon
+        if (text.isEmpty() || "heavy snow" in text) return "heavy_snow" // the app's own name
         val rest = parseIcon(url, skip = "blizzard")
         // Code 51 is the first of the WMO's precipitation codes.
         if (rest != null && (ICON_TO_WMO[rest] ?: OVERCAST) >= 51) return rest
@@ -381,11 +382,11 @@ object NwsForecast {
      * rather than its number. Mirrors wmoSeverity in useWeather.js.
      */
     private fun wmoSeverity(code: Int): Int = when (code) {
-        95, 96, 99 -> 8 // thunderstorm
-        75, 86 -> 7 // heavy snow, blizzard
+        95, 96, 97, 99 -> 8 // thunderstorm
+        75, 76, 86 -> 7 // heavy snow, blizzard
         56, 57, 66, 67 -> 6 // freezing rain or drizzle
         65, 82 -> 5 // heavy rain
-        71, 73, 77, 85 -> 4 // snow, sleet
+        68, 71, 73, 77, 85 -> 4 // snow, sleet, rain and snow
         61, 63, 80, 81 -> 3 // rain, showers
         51, 53, 55 -> 2 // drizzle
         45, 48 -> 1 // fog
@@ -399,7 +400,7 @@ object NwsForecast {
         "sct" to 2, "wind_sct" to 2,
         "bkn" to 3, "wind_bkn" to 3, "ovc" to 3, "wind_ovc" to 3,
         "fog" to 45, "ice_fog" to 48,
-        "haze" to 3, "dust" to 3, "smoke" to 3,
+        "haze" to 5, "dust" to 6, "smoke" to 4,
         "drizzle" to 51,
         "rain" to 61,
         "rain_showers" to 80,
@@ -411,14 +412,14 @@ object NwsForecast {
         "snow_showers" to 85, "snow_showers_hi" to 85,
         "fzra" to 67, "rain_fzra" to 67, "snow_fzra" to 67,
         "sleet" to 77, "rain_sleet" to 77,
-        "rain_snow" to 71, "snow_sleet" to 71, "blizzard" to 75,
+        "rain_snow" to 68, "snow_sleet" to 71, "blizzard" to 76, "heavy_snow" to 75,
         "tornado" to 99, "hurricane" to 99, "tropical_storm" to 65,
     )
 
     /** Most severe first. Mirrors NWS_ICON_PRIORITY in useWeather.js. */
     private val ICON_PRIORITY = listOf(
         "tornado", "hurricane", "tsra", "tsra_sct", "tsra_hi",
-        "blizzard",
+        "blizzard", "heavy_snow",
         "fzra", "rain_fzra", "snow_fzra", "tropical_storm",
         "sleet", "rain_sleet", "snow_sleet", "rain_snow",
         "rain", "rain_showers", "rain_showers_hi",

@@ -3,10 +3,10 @@
 
 export function skyClass(code, isDay) {
   if (code == null) return ''
-  if (code === 95 || code === 96 || code === 99) return 'sky-storm'
+  if (code >= 95 && code <= 99) return 'sky-storm'
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return isDay ? 'sky-rain-day' : 'sky-rain-night'
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return isDay ? 'sky-snow-day' : 'sky-snow-night'
-  if (code === 45 || code === 48) return 'sky-fog'
+  if ((code >= 68 && code <= 77) || code === 85 || code === 86) return isDay ? 'sky-snow-day' : 'sky-snow-night'
+  if (code === 45 || code === 48 || (code >= 4 && code <= 6)) return 'sky-fog'
   if (code === 3) return isDay ? 'sky-overcast-day' : 'sky-overcast-night'
   if (code === 2) return isDay ? 'sky-partly-day' : 'sky-partly-night'
   return isDay ? 'sky-clear-day' : 'sky-clear-night'

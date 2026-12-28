@@ -27,7 +27,9 @@ object WeatherNotifier {
     const val CHANNEL_SEVERE = "weather_severe_2"
     /** Advisories, watches and other lesser alerts. */
     const val CHANNEL_ALERTS = "weather_alerts_3"
-    /** Precipitation on the way. */
+    /** Thunderstorms, freezing rain and violent downpours on the way: heads-up, at any hour. */
+    const val CHANNEL_STORM = "weather_storm"
+    /** Milder precipitation on the way. */
     const val CHANNEL_RAIN = "weather_rain_2"
     /** Rain or snow starting where you are within the hour, from the 15-minute nowcast. */
     const val CHANNEL_SOON = "weather_soon_2"
@@ -76,8 +78,13 @@ object WeatherNotifier {
                 soundUri(context, R.raw.notify_alerts),
             ),
             channel(
-                CHANNEL_RAIN, "Rain, snow & storms", NotificationManager.IMPORTANCE_DEFAULT,
-                "When precipitation is on the way",
+                CHANNEL_STORM, "Incoming storms", stormImportance(nm),
+                "Thunderstorms, freezing rain and violent downpours, about 2 hours ahead",
+                soundUri(context, R.raw.notify_storm),
+            ),
+            channel(
+                CHANNEL_RAIN, "Rain & snow", NotificationManager.IMPORTANCE_DEFAULT,
+                "When rain or snow is on the way, about 2 hours ahead",
                 soundUri(context, R.raw.notify_soon),
             ),
             channel(
@@ -98,6 +105,13 @@ object WeatherNotifier {
         nm.createNotificationChannels(channels.map { carryOver(context, nm, it) })
         REPLACED.values.flatten().forEach(nm::deleteNotificationChannel)
         nm.deleteNotificationChannel(LEGACY_CHANNEL)
+    }
+
+    /** Storms used to come on the rain channel: if that was turned off, they start out off too. */
+    private fun stormImportance(nm: NotificationManager): Int {
+        val rain = (listOf(CHANNEL_RAIN) + REPLACED[CHANNEL_RAIN].orEmpty()).firstNotNullOfOrNull(nm::getNotificationChannel)
+        val off = nm.getNotificationChannel(CHANNEL_STORM) == null && rain?.importance == NotificationManager.IMPORTANCE_NONE
+        return if (off) NotificationManager.IMPORTANCE_NONE else NotificationManager.IMPORTANCE_HIGH
     }
 
     /** @param sound null for the phone's own notification sound (silent at low importance). */
@@ -144,6 +158,7 @@ object WeatherNotifier {
     fun channelFor(kind: String): String? = when (kind) {
         "severe" -> CHANNEL_SEVERE
         "alerts" -> CHANNEL_ALERTS
+        "storm" -> CHANNEL_STORM
         "rain" -> CHANNEL_RAIN
         "soon" -> CHANNEL_SOON
         "conditions" -> CHANNEL_CONDITIONS
@@ -319,7 +334,7 @@ object WeatherNotifier {
             "Test: ${channel.name}",
             "This is how these notifications look and sound.",
             when (kind) {
-                "severe" -> R.drawable.ic_note_storm
+                "severe", "storm" -> R.drawable.ic_note_storm
                 "alerts" -> R.drawable.ic_note_alert
                 "soon" -> R.drawable.ic_note_soon
                 "conditions" -> R.drawable.ic_note_wind

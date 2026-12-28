@@ -373,6 +373,13 @@
   white-space: nowrap;
 }
 
+/* Long, and there to be copied. */
+.ws-build {
+  white-space: normal;
+  text-align: right;
+  user-select: text;
+}
+
 .ws-footer {
   display: flex;
   justify-content: center;
@@ -400,7 +407,8 @@
   margin-bottom: 0;
 }
 
-.ws-col.ws-legacy > .color-coding-desc { margin-block: 4px; }
+.ws-sources-list { gap: 0; }
+.ws-sources-list > .color-coding-desc { margin: 0 4px 10px; }
 
 @media (max-width: 860px) {
   .ws-layout {

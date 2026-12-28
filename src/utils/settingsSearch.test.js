@@ -22,8 +22,11 @@ describe('settings search', () => {
     expect(names('km/h')).toEqual(['Wind'])
   })
   it('puts the settings named so ahead of the ones only related', () => {
-    expect(names('radar')[0]).toBe('Radar')
+    expect(names('accuracy')[0]).toBe('Enhanced Accuracy')
     expect(names('notif')[0]).toBe('Notifications')
+  })
+  it('finds the radar’s switch on the Sources page', () => {
+    expect(find('radar')[0]).toMatchObject({ label: 'Enhanced Accuracy', view: 'sources' })
   })
   it('needs every word, and gives nothing for an empty or unknown search', () => {
     expect(names('icon style')).toEqual(['Icon Style'])

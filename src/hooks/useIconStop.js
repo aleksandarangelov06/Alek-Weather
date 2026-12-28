@@ -9,8 +9,8 @@ function notePoses(root) {
   const notes = []
   for (const icon of root.querySelectorAll('.weather-icon')) {
     // Drops finish the fall they're in. Each one's pool and splash go by the same clock.
-    const falls = [...icon.querySelectorAll('.wi-part--drops .wi-mote')].map((el) => running(el, 'wi-drop') ?? 0)
-    for (const part of icon.querySelectorAll('.wi-part--drops, .wi-part--pools, .wi-part--splashes')) {
+    const falls = [...icon.querySelectorAll('.wi-part--drops .wi-mote, .wi-part--pellets .wi-mote')].map((el) => running(el, 'wi-drop') ?? running(el, 'wi-drop-ice') ?? running(el, 'wi-pellet') ?? running(el, 'wi-hail') ?? 0)
+    for (const part of icon.querySelectorAll('.wi-part--drops, .wi-part--pools, .wi-part--splashes, .wi-part--pellets')) {
       part.querySelectorAll('.wi-mote').forEach((el, i) => {
         // From one fall back, so the last splash isn't cut off.
         notes.push([el, { '--fall-at': `calc(var(--fall-ms) * ${-(1 + (falls[i] ?? 0))})`, '--falls-more': '1' }])
@@ -20,10 +20,12 @@ function notePoses(root) {
       const turn = (running(el, 'wi-spin') ?? 0) * 360
       notes.push([el, { '--stop-turn': `${(turn % RAY_STEP) - 90}deg` }])
     }
-    for (const el of icon.querySelectorAll('.wi-part--body, .wi-part--puff, .wi-part--mist, .wi-part--hang, .wi-part--caps .wi-mote, .wi-part--bars .wi-mote, .wi-sway, .wi-part--glints > path')) {
+    for (const el of icon.querySelectorAll('.wi-part--body, .wi-part--puff, .wi-part--mist, .wi-part--hang, .wi-part--moon, .wi-part--caps .wi-mote, .wi-part--bars .wi-mote, .wi-sway, .wi-part--glints > path')) {
       const { transform, translate, scale, opacity } = getComputedStyle(el)
       notes.push([el, { '--stop-from': transform, '--stop-shift': translate, '--stop-scale': scale, '--stop-fade': opacity }])
     }
+    // How far a gust has blown through (wi-draw).
+    for (const el of icon.querySelectorAll('.wi-draw')) notes.push([el, { '--stop-dash': getComputedStyle(el).strokeDashoffset }])
   }
   // All read first, then written, so the page is only laid out once.
   for (const [el, vars] of notes) for (const [name, value] of Object.entries(vars)) el.style.setProperty(name, value)

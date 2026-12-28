@@ -310,6 +310,23 @@ class NotifyLogicTest {
         assertEquals(1080, NotifyLogic.clampSummaryAt(1080))
     }
 
+    // ---- How far ahead rain is announced ----
+
+    @Test fun rainWaitsUntilItIsCloseEnough() {
+        val storm = listOf(0, 0, 0, 95, 95)
+        assertNull(NotifyLogic.rainPeak(storm, 0))
+        assertEquals(3, NotifyLogic.rainPeak(storm, 30))
+        assertEquals(2, NotifyLogic.rainPeak(storm.drop(1), 0))
+        assertNull(NotifyLogic.rainPeak(listOf(0, 0, 0, 0), 0))
+    }
+
+    @Test fun rainPeakLooksAtTheWholeSpellButHoldsBackSevere() {
+        assertEquals(5, NotifyLogic.rainPeak(listOf(0, 25, 25, 25, 25, 60), 0))
+        assertEquals(1, NotifyLogic.rainPeak(listOf(0, 25, 25, 25, 25, 95), 0))
+        // A later spell doesn't hide the near one.
+        assertEquals(1, NotifyLogic.rainPeak(listOf(0, 25, 0, 0, 0, 0, 60), 0))
+    }
+
     // ---- Rain starting soon ----
 
     /** Slots every 15 minutes ending at 14:00, 14:15, ...; values are mm. */
