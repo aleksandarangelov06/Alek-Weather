@@ -119,12 +119,16 @@ abstract class AlekWidgetProvider(private val kind: WidgetKind) : AppWidgetProvi
         super.onReceive(context, intent)
     }
 
+    /**
+     * Also runs every half hour on the system's own widget timer (updatePeriodMillis). Samsung and
+     * others hold back the periodic work of an app that hasn't been opened lately; this still comes.
+     */
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         for (id in ids) WidgetRenderer.update(context, kind, id)
         WidgetRefreshWorker.schedule(context)
         val cache = WidgetData.cache(context)
         val age = System.currentTimeMillis() - (cache?.optLong("fetchedAt") ?: 0L)
-        if (cache == null || age > STALE_MS) WidgetRefreshWorker.refreshNow(context)
+        if ((cache == null || age > STALE_MS) && WidgetRefresh.claim(context)) WidgetRefreshWorker.refreshNow(context)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
@@ -141,7 +145,7 @@ abstract class AlekWidgetProvider(private val kind: WidgetKind) : AppWidgetProvi
     }
 
     companion object {
-        private const val STALE_MS = 30 * 60 * 1000L
+        private const val STALE_MS = 25 * 60 * 1000L // under the timer's half hour, so no turn is missed by seconds
         const val ACTION_REFRESH = "com.alekweather.app.action.WIDGET_REFRESH"
     }
 }
@@ -152,7 +156,18 @@ object WidgetRefresh {
     /** How long the button spins at most, should the fetch never report back. */
     private const val PENDING_MS = 90 * 1000L
 
+    private const val CLAIMED = "refresh_claimed_at"
+    private const val CLAIM_MS = 2 * 60 * 1000L
+
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** True once per couple of minutes: each kind of widget is updated apart, and one fetch serves them all. */
+    fun claim(context: Context): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - prefs(context).getLong(CLAIMED, 0L) in 0 until CLAIM_MS) return false
+        prefs(context).edit().putLong(CLAIMED, now).apply()
+        return true
+    }
 
     fun request(context: Context) {
         // Every tap fetches, except while the last one's fetch is still out.

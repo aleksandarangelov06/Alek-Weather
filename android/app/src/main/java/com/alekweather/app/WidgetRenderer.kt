@@ -593,7 +593,7 @@ object WidgetRenderer {
             for ((i, d) in days.withIndex()) {
                 val c = RemoteViews(context.packageName, R.layout.cell_day_col)
                 c.text(context, R.id.day, d.label, pal.text)
-                c.setImageViewResource(R.id.icon, WeatherCodes.icon(d.code, true, pal.lightSurface))
+                c.setImageViewResource(R.id.icon, if (d.windy) R.drawable.wx_wind else WeatherCodes.icon(d.code, true, pal.lightSurface))
                 c.show(R.id.icon, pictured)
                 if (pictured && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) c.square(R.id.icon, picture.toFloat())
                 c.text(context, R.id.pop, pop(d.pop), pal.rain)

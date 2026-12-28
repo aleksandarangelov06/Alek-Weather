@@ -1,11 +1,14 @@
 package com.alekweather.app
 
 import android.content.Context
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
@@ -27,6 +30,7 @@ import org.json.JSONObject
 object WidgetData {
     private const val CACHE_FILE = "widget_forecast.json"
     private const val NOTIFY_FILE = "notify_forecast.json"
+    private const val NWS_HOST = "https://api.weather.gov/"
     private const val AQI_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 
     /** The cached forecast, or null when there is none for the widgets' place. */
@@ -132,7 +136,7 @@ object WidgetData {
     fun fetch(context: Context, lat: Double, lon: Double): JSONObject {
         val startedAt = System.currentTimeMillis()
         val source = NotifyStore(context).forecastSource
-        val nws = { url: String -> httpGet(url, nws = true) }
+        val nws = { url: String -> httpGet(url, nws = url.startsWith(NWS_HOST)) }
 
         // Another country's own alerts, where it has them.
         val abroad = WorldAlerts.Source.values().filter { it.covers(lat, lon) }.flatMap { country ->
@@ -265,6 +269,14 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
 
         private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
+        /**
+         * Expedited, so battery saving is less likely to hold it back. Before Android 12 that would
+         * need a foreground service and its notification, so there it stays ordinary work.
+         */
+        private fun OneTimeWorkRequest.Builder.promptly() = apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        }
+
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(30, TimeUnit.MINUTES)
                 .setConstraints(network)
@@ -284,13 +296,13 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
             if (!WidgetKind.anyPlaced(context)) return
             val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
                 .setConstraints(network)
-                .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+                .apply { if (delaySeconds > 0) setInitialDelay(delaySeconds, TimeUnit.SECONDS) else promptly() }
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(ONE_SHOT_WORK, ExistingWorkPolicy.REPLACE, request)
         }
 
         fun refreshFromTap(context: Context) {
-            val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>().setInputData(workDataOf(TAP to true)).build()
+            val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>().setInputData(workDataOf(TAP to true)).promptly().build()
             WorkManager.getInstance(context).enqueueUniqueWork(ONE_SHOT_WORK, ExistingWorkPolicy.REPLACE, request)
         }
     }

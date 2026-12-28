@@ -13,9 +13,9 @@ object NwsForecast {
 
     /**
      * Lays the NWS's forecast, and what the nearest stations measure and see right now, over
-     * [data]. Without [forecasts], only the stations. With [grid], also the feels-like temperature
-     * and the gusts, from a larger file. [checkHours] gets the merged hours and which of them are
-     * the NWS's, before the days take their weather from them.
+     * [data]. Without [forecasts], only the stations. With [grid], also its feels-like temperature,
+     * gusts and amounts, from a larger file, and the stations' newest reports. [checkHours] gets the merged hours and which of them are
+     * the NWS's, before the days take their weather from them. Returns whether this hour is the NWS's.
      */
     fun overlay(
         data: JSONObject, lat: Double, lon: Double, zone: ZoneId, forecasts: Boolean = true, grid: Boolean = false,
@@ -25,31 +25,46 @@ object NwsForecast {
         val props = JSONObject(get("$POINTS_URL/$point")).optJSONObject("properties") ?: return false
 
         val hourly = data.optJSONObject("hourly")
-        var covered = emptySet<String>()
+        val gridUrl = props.optString("forecastGridData").ifEmpty { null }
+        val gridData = if (!grid || !forecasts || hourly == null || gridUrl == null) null else try {
+            JSONObject(get(gridUrl)).optJSONObject("properties")
+        } catch (e: Exception) {
+            null // Keep Open-Meteo's.
+        }
+        // Past these the NWS forecasts in blocks, and Open-Meteo's hours stand.
+        val horizons = gridData?.let { NwsGrid.horizons(it, zone) }.orEmpty()
+
+        var reached = emptySet<String>()
         var mergedHourly = false
         val hourlyUrl = props.optString("forecastHourly").ifEmpty { null }
         if (forecasts && hourly != null && hourlyUrl != null) {
             try {
                 periodsOf(get(hourlyUrl))?.let {
-                    covered = mergeHourly(hourly, it, zone)
+                    reached = mergeHourly(hourly, it, zone, horizons)
                     mergedHourly = true
-                    try {
-                        checkHours?.invoke(hourly, covered)
-                    } catch (e: Exception) {
-                        // Unchecked, the NWS's hours stand.
-                    }
                 }
             } catch (e: Exception) {
                 // Keep Open-Meteo's hourly.
             }
         }
+        val covered = reached.filter { covers(horizons, "weather_code", it) }.toSet()
+        val nwsNow = "${LocalDateTime.now(zone).toString().take(13)}:00" in covered
 
-        val gridUrl = props.optString("forecastGridData").ifEmpty { null }
-        if (grid && forecasts && hourly != null && gridUrl != null) {
+        var amounts: NwsGrid.Covered? = null
+        if (gridData != null && hourly != null) {
             try {
-                JSONObject(get(gridUrl)).optJSONObject("properties")?.let { mergeGrid(hourly, it, zone) }
+                mergeGrid(hourly, gridData, zone, horizons)
+                amounts = NwsGrid.layAmounts(hourly, gridData, zone)
             } catch (e: Exception) {
                 // Keep Open-Meteo's.
+            }
+        }
+        if (mergedHourly || gridData != null) stampHour(data, gridData, zone, nwsNow)
+        if (mergedHourly && hourly != null) {
+            try {
+                checkHours?.invoke(hourly, covered)
+            } catch (e: Exception) {
+                // Unchecked, the NWS's hours stand.
             }
         }
 
@@ -63,57 +78,108 @@ object NwsForecast {
             }
         }
 
-        if (mergedHourly && daily != null && hourly != null) alignDaily(daily, hourly, zone, covered)
-        if (mergedHourly) stampHour(data, zone)
-        // Both read the same reports; each is fetched once.
-        val held = HashMap<String, String>()
-        val once = { url: String -> held.getOrPut(url) { get(url) } }
-        val stations = props.optString("observationStations")
-        try {
-            StationWeather.near(stations, lat, lon, once)?.let { stampSeen(data, it) }
-        } catch (e: Exception) {
-            // Keep the forecast's weather.
-        }
-        try {
-            stampStation(data, stations, lat, lon, zone, once)
-        } catch (e: Exception) {
-            // Keep the forecast's current temperature.
-        }
-        return mergedHourly
+        if (mergedHourly && daily != null && hourly != null) alignDaily(daily, hourly, zone, reached, horizons["weather_code"])
+        if (daily != null && hourly != null) amounts?.let { addUpDays(daily, hourly, it) }
+        stampStations(data, props.optString("observationStations"), lat, lon, zone, grid, get)
+        return nwsNow
     }
 
-    /**
-     * This hour of the merged forecast is the weather now, until a station says otherwise. Rain
-     * that Open-Meteo has falling now stays, and rain only the NWS has must be likely
-     * (preferForecastHour in useWeather.js).
-     */
-    private fun stampHour(data: JSONObject, zone: ZoneId) {
+    private fun covers(horizons: Map<String, String>, field: String, key: String): Boolean =
+        horizons[field]?.let { key < it } ?: true
+
+    /** This hour of the merged forecast is the weather now, until a station says otherwise (stampCurrentFromNWS). */
+    private fun stampHour(data: JSONObject, grid: JSONObject?, zone: ZoneId, nwsNow: Boolean) {
         val current = data.optJSONObject("current") ?: return
         val hourly = data.optJSONObject("hourly") ?: return
-        val times = hourly.optJSONArray("time") ?: return
-        val now = LocalDateTime.now(zone).toString().take(13)
-        val i = (0 until times.length()).firstOrNull { times.optString(it).startsWith(now) } ?: return
+        val i = hourOf(hourly, zone) ?: return
         for (field in listOf("temperature_2m", "apparent_temperature", "relative_humidity_2m", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "is_day")) {
             val values = hourly.optJSONArray(field) ?: continue
             if (!values.isNull(i)) current.put(field, values.get(i))
         }
-        val code = hourly.optJSONArray("weather_code")?.let { if (it.isNull(i)) null else it.optInt(i) } ?: return
-        if (ForecastSource.isWet(current.optInt("weather_code"))) return
-        if (!ForecastSource.isWet(code)) {
-            current.put("weather_code", code)
-        } else if ((hourly.optJSONArray("precipitation_probability")?.optInt(i) ?: 0) >= LIKELY_NOW_POP) {
-            current.put("weather_code", code).put("weather_code_confirmed", true)
+        hourly.optJSONArray("weather_code")?.let { if (!it.isNull(i)) current.put("forecast_hour_code", it.optInt(i)) }
+        hourly.optJSONArray("precipitation_probability")?.let { if (!it.isNull(i)) current.put("forecast_hour_pop", it.optInt(i)) }
+        if (nwsNow) current.put("nws_hourly", true)
+        if (grid == null) return
+        val hour = "${LocalDateTime.now(zone).toString().take(13)}:00"
+        gridHours(grid, "skyCover", zone) { it }[hour]?.let { current.put("cloud_cover", it) }
+        // The widgets read the dew point from this hour's slot.
+        gridHours(grid, "dewpoint", zone) { it * 9 / 5 + 32 }[hour]?.let { hourly.optJSONArray("dew_point_2m")?.put(i, it) }
+    }
+
+    private fun hourOf(hourly: JSONObject, zone: ZoneId): Int? {
+        val times = hourly.optJSONArray("time") ?: return null
+        val now = LocalDateTime.now(zone).toString().take(13)
+        return (0 until times.length()).firstOrNull { times.optString(it).startsWith(now) }
+    }
+
+    /** What the stations measure and see, over the forecast. The order is overlayNws's in useWeather.js. */
+    private fun stampStations(
+        data: JSONObject, stationsUrl: String, lat: Double, lon: Double, zone: ZoneId, newest: Boolean, get: (String) -> String,
+    ) {
+        val current = data.optJSONObject("current") ?: return
+        // Everything below reads the same reports; each is fetched once.
+        val held = HashMap<String, String>()
+        val once = { url: String -> held.getOrPut(url) { get(url) } }
+        val around = try {
+            StationReading.around(stationsUrl, lat, lon, once)
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val fresh = if (newest) StationFeed.latest(around.map { it.first }, get).mapKeys { StationReading.reportUrl(it.key) } else emptyMap()
+        val latest = { url: String ->
+            held.getOrPut(url) {
+                val feed = fresh[url]
+                if (feed == null) get(url) else StationFeed.newer(try { get(url) } catch (e: Exception) { null }, feed)
+            }
+        }
+        fun report(id: String): JSONObject? = try {
+            JSONObject(latest(StationReading.reportUrl(id))).optJSONObject("properties")
+        } catch (e: Exception) {
+            null
+        }
+
+        val seen = try {
+            StationWeather.near(stationsUrl, lat, lon, latest)
+        } catch (e: Exception) {
+            null
+        }
+        if (seen?.code != null) current.put("weather_code", seen.code).put("weather_code_confirmed", true)
+        try {
+            stampStation(data, stationsUrl, lat, lon, zone, latest)
+        } catch (e: Exception) {
+            // Keep the forecast's current temperature.
+        }
+        // The NWS's rain-and-snow icon stands for a slight chance of sleet too: the measured air settles it.
+        for (field in listOf("forecast_hour_code", "weather_code")) {
+            if (current.isNull(field) || (field == "weather_code" && current.optBoolean("weather_code_confirmed"))) continue
+            current.put(field, SettledForecast.meltedCode(current.optInt(field), current.optDouble("temperature_2m"), current.optDouble("relative_humidity_2m")))
+        }
+
+        val elevation = data.optDouble("elevation")
+        val near = around.filter { it.second <= StationReading.MAX_KM }.take(StationReading.MAX_TRIES).mapNotNull { report(it.first) }
+        StationSky.stamp(current, near)
+        val nearest = near.firstOrNull { StationReading.holds(it, elevation) }
+        if (nearest != null && (StationReading.value(nearest, "relativeHumidity") ?: 0.0) >= StationSky.DAMP_HUMIDITY) {
+            val usable = around.mapNotNull { (id, km) -> report(id)?.takeIf { StationReading.holds(it, elevation) }?.let { km to it } }
+            StationSky.stampFog(current, usable.ifEmpty { listOf(0.0 to nearest) })
+        }
+
+        if (seen?.dry != true) {
+            preferForecastHour(current)
+        } else if (seen.code == null && ForecastSource.isWet(current.optInt("weather_code"))) {
+            // Nothing is falling, whatever the forecast has for the hour.
+            current.put("weather_code", current.optInt("sky_code", OVERCAST)).put("weather_code_confirmed", true)
         }
     }
 
-    private fun stampSeen(data: JSONObject, seen: StationWeather.Seen) {
-        val current = data.optJSONObject("current") ?: return
-        val code = when {
-            seen.code != null -> seen.code
-            // Nothing is falling, whatever the forecast has for the hour.
-            seen.dry && ForecastSource.isWet(current.optInt("weather_code")) -> OVERCAST
-            else -> return
-        }
+    /** Rain that only the NWS has for this hour must be likely. */
+    private fun preferForecastHour(current: JSONObject) {
+        if (!current.optBoolean("nws_hourly") || current.optBoolean("weather_code_confirmed")) return
+        val code = current.optInt("forecast_hour_code", -1)
+        if (!ForecastSource.isWet(code) || ForecastSource.isWet(current.optInt("weather_code"))) return
+        if (current.optInt("forecast_hour_pop") < LIKELY_NOW_POP) return
+        // Fog is seen, the rain only expected.
+        if (current.optInt("sky_code", -1) == 45 && SettledForecast.isRain(code)) return
         current.put("weather_code", code).put("weather_code_confirmed", true)
     }
 
@@ -126,19 +192,16 @@ object NwsForecast {
         current.put("temperature_2m", reading.tempF).put("apparent_temperature", reading.feelsF)
         reading.humidity?.let { current.put("relative_humidity_2m", it) }
         // The widgets read the dew point from this hour's slot.
-        val hourly = data.optJSONObject("hourly")
-        val dew = hourly?.optJSONArray("dew_point_2m")
-        val times = hourly?.optJSONArray("time")
-        if (reading.dewF == null || dew == null || times == null) return
-        val now = LocalDateTime.now(zone).toString().take(13)
-        for (i in 0 until times.length()) if (times.optString(i).startsWith(now)) dew.put(i, reading.dewF)
+        val hourly = data.optJSONObject("hourly") ?: return
+        val dew = hourly.optJSONArray("dew_point_2m") ?: return
+        if (reading.dewF != null) hourOf(hourly, zone)?.let { dew.put(it, reading.dewF) }
     }
 
     private fun periodsOf(body: String): JSONArray? =
         JSONObject(body).optJSONObject("properties")?.optJSONArray("periods")?.takeIf { it.length() > 0 }
 
-    /** Returns the hours whose weather is now the NWS's. */
-    private fun mergeHourly(hourly: JSONObject, periods: JSONArray, zone: ZoneId): Set<String> {
+    /** Returns the hours the NWS lists, past its horizons too. */
+    private fun mergeHourly(hourly: JSONObject, periods: JSONArray, zone: ZoneId, horizons: Map<String, String>): Set<String> {
         val times = hourly.optJSONArray("time") ?: return emptySet()
         val codes = hourly.optJSONArray("weather_code") ?: return emptySet()
         val probs = hourly.optJSONArray("precipitation_probability")
@@ -154,28 +217,31 @@ object NwsForecast {
             }
         }
 
-        mergeReadings(hourly, times, periods, zone)
+        mergeReadings(hourly, times, periods, zone, horizons)
 
         for (i in 0 until times.length()) {
             // Open-Meteo hourly timestamps are already local ("2026-08-08T13:00").
             val key = times.optString(i).take(13) + ":00"
-            codeByHour[key]?.let { codes.put(i, it) }
-            if (probs != null) probByHour[key]?.let { probs.put(i, it) }
+            if (covers(horizons, "weather_code", key)) codeByHour[key]?.let { codes.put(i, it) }
+            if (probs != null && covers(horizons, "precipitation_probability", key)) probByHour[key]?.let { probs.put(i, it) }
         }
         return codeByHour.keys
     }
 
     /** The rest of what an hour says: its temperature, humidity and wind, and whether it is day. */
-    private fun mergeReadings(hourly: JSONObject, times: JSONArray, periods: JSONArray, zone: ZoneId) {
+    private fun mergeReadings(
+        hourly: JSONObject, times: JSONArray, periods: JSONArray, zone: ZoneId, horizons: Map<String, String>,
+    ) {
         val byHour = HashMap<String, JSONObject>()
         for (i in 0 until periods.length()) {
             val p = periods.optJSONObject(i) ?: continue
             hourKey(p.optString("startTime"), zone)?.let { byHour[it] = p }
         }
         for (i in 0 until times.length()) {
-            val p = byHour[times.optString(i).take(13) + ":00"] ?: continue
+            val key = times.optString(i).take(13) + ":00"
+            val p = byHour[key] ?: continue
             fun put(field: String, value: Any?) {
-                if (value != null) hourly.optJSONArray(field)?.put(i, value)
+                if (value != null && covers(horizons, field, key)) hourly.optJSONArray(field)?.put(i, value)
             }
             put("temperature_2m", if (p.isNull("temperature")) null else p.optDouble("temperature"))
             put("relative_humidity_2m", p.optJSONObject("relativeHumidity")?.let { if (it.isNull("value")) null else it.optDouble("value") })
@@ -233,15 +299,15 @@ object NwsForecast {
      * The next two days' feels-like temperature and gusts. The grid's values each hold for a
      * stretch: "2026-12-24T18:00:00+00:00/PT3H".
      */
-    private fun mergeGrid(hourly: JSONObject, grid: JSONObject, zone: ZoneId) {
+    private fun mergeGrid(hourly: JSONObject, grid: JSONObject, zone: ZoneId, horizons: Map<String, String>) {
         val times = hourly.optJSONArray("time") ?: return
         val feels = listOf("windChill", "heatIndex", "apparentTemperature")
             .fold(emptyMap<String, Double>()) { all, field -> all + gridHours(grid, field, zone) { it * 9 / 5 + 32 } }
         val gusts = gridHours(grid, "windGust", zone) { it / KMH_PER_MPH }
         for (i in 0 until times.length()) {
             val key = times.optString(i).take(13) + ":00"
-            feels[key]?.let { hourly.optJSONArray("apparent_temperature")?.put(i, it) }
-            gusts[key]?.let { hourly.optJSONArray("wind_gusts_10m")?.put(i, it) }
+            if (covers(horizons, "apparent_temperature", key)) feels[key]?.let { hourly.optJSONArray("apparent_temperature")?.put(i, it) }
+            if (covers(horizons, "wind_gusts_10m", key)) gusts[key]?.let { hourly.optJSONArray("wind_gusts_10m")?.put(i, it) }
         }
     }
 
@@ -263,10 +329,11 @@ object NwsForecast {
 
     /**
      * Names each day by its worst hour still to come, and gives it their highest chance
-     * (alignDailyWithHourly in useWeather.js). The day the NWS's hours run out in keeps its own.
+     * (alignDailyWithHourly in useWeather.js). The day the NWS's hours run out in, or turn to blocks
+     * at [horizon], keeps its own.
      */
-    private fun alignDaily(daily: JSONObject, hourly: JSONObject, zone: ZoneId, covered: Set<String>) {
-        val lastDay = covered.maxOrNull()?.take(10) ?: return
+    private fun alignDaily(daily: JSONObject, hourly: JSONObject, zone: ZoneId, reached: Set<String>, horizon: String?) {
+        val lastDay = listOfNotNull(reached.maxOrNull() ?: return, horizon).min().take(10)
         val dailyPops = daily.optJSONArray("precipitation_probability_max")
         val hourPops = hourly.optJSONArray("precipitation_probability")
         val dates = daily.optJSONArray("time") ?: return
@@ -300,6 +367,27 @@ object NwsForecast {
             }
             if (peakCode >= 0) dailyCodes.put(d, peakCode)
             if (peakPop >= 0) dailyPops?.put(d, peakPop)
+        }
+    }
+
+    /** Each day's rain, snow and top wind from its hours, where the NWS has amounts (deriveDailyFromNWS). */
+    private fun addUpDays(daily: JSONObject, hourly: JSONObject, covered: NwsGrid.Covered) {
+        val dates = daily.optJSONArray("time") ?: return
+        val times = hourly.optJSONArray("time") ?: return
+        val winds = hourly.optJSONArray("wind_speed_10m")
+        for (d in 0 until dates.length()) {
+            val day = (0 until times.length()).filter { times.optString(it).startsWith(dates.optString(d)) }
+            fun total(field: String, to: String, hours: Set<Int>) {
+                val amounts = hourly.optJSONArray(field) ?: return
+                if (day.none { it in hours }) return
+                // An hour's amount is stamped at its end.
+                val sum = day.sumOf { h -> amounts.optDouble(h + 1).takeIf { it.isFinite() } ?: 0.0 }
+                daily.optJSONArray(to)?.put(d, Math.round(sum * 100) / 100.0)
+            }
+            total("precipitation", "precipitation_sum", covered.rain)
+            total("snowfall", "snowfall_sum", covered.snow)
+            day.mapNotNull { h -> winds?.optDouble(h)?.takeIf { it.isFinite() } }.maxOrNull()
+                ?.let { daily.optJSONArray("wind_speed_10m_max")?.put(d, it) }
         }
     }
 

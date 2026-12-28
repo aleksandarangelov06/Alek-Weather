@@ -13,10 +13,10 @@ import org.json.JSONObject
  */
 data class StationReading(val tempF: Double, val feelsF: Double, val dewF: Double?, val humidity: Double?) {
     companion object {
-        private const val MAX_KM = 16.0
+        const val MAX_KM = 16.0
         private const val MAX_CLIMB_M = 150.0
         private const val MAX_AGE_MS = 75 * 60 * 1000L
-        private const val MAX_TRIES = 3
+        const val MAX_TRIES = 3
         private val BAD_QC = setOf("X", "Q", "B") // rejected, questioned, bad
 
         /** Null when no station near [lat], [lon] has a current reading. [elevation] is the place's, in meters. */
@@ -33,17 +33,28 @@ data class StationReading(val tempF: Double, val feelsF: Double, val dewF: Doubl
         }
 
         /** The stations close enough to speak for the place, nearest first. */
-        fun ids(stationsUrl: String, lat: Double, lon: Double, get: (String) -> String): List<String> {
+        fun ids(stationsUrl: String, lat: Double, lon: Double, get: (String) -> String): List<String> =
+            around(stationsUrl, lat, lon, get).filter { it.second <= MAX_KM }.map { it.first }
+
+        /** The stations out to [StationSky.AROUND_KM] with how far each is, nearest first. */
+        fun around(stationsUrl: String, lat: Double, lon: Double, get: (String) -> String): List<Pair<String, Double>> {
             if (stationsUrl.isEmpty()) return emptyList()
             val stations = JSONObject(get("$stationsUrl?limit=8")).optJSONArray("features") ?: return emptyList()
             return (0 until stations.length()).mapNotNull { stations.optJSONObject(it) }.mapNotNull { station ->
                 val at = station.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
                 val id = station.optJSONObject("properties")?.optString("stationIdentifier").orEmpty()
                 if (id.isEmpty()) null else id to km(lat, lon, at.optDouble(1), at.optDouble(0))
-            }.filter { it.second <= MAX_KM }.sortedBy { it.second }.map { it.first }
+            }.filter { it.second <= StationSky.AROUND_KM }.sortedBy { it.second }
         }
 
         fun reportUrl(id: String) = "https://api.weather.gov/stations/$id/observations/latest"
+
+        /** Whether a report is current, and its station about as high as the place. */
+        fun holds(obs: JSONObject, elevation: Double): Boolean = try {
+            read(obs, elevation) != null
+        } catch (e: Exception) {
+            false
+        }
 
         private fun read(obs: JSONObject, elevation: Double): StationReading? {
             val at = OffsetDateTime.parse(obs.optString("timestamp")).toInstant().toEpochMilli()
@@ -60,7 +71,8 @@ data class StationReading(val tempF: Double, val feelsF: Double, val dewF: Doubl
             )
         }
 
-        private fun value(obs: JSONObject, name: String): Double? {
+        /** A report's measurement, unless the NWS doubts it. */
+        fun value(obs: JSONObject, name: String): Double? {
             val q = obs.optJSONObject(name) ?: return null
             if (q.optString("qualityControl") in BAD_QC) return null
             return q.optDouble("value").takeIf { it.isFinite() }

@@ -39,6 +39,10 @@ describe('settings search', () => {
     expect(names('theme color')).toEqual([])
     expect(names('theme color', { ...ALL, style: 'android' })).toEqual(['Theme Color'])
   })
+  it('offers the widgets’ battery setting only while the phone may stop them', () => {
+    expect(names('battery')).toEqual([])
+    expect(names('battery', { ...ALL, widgetsHeld: true })).toEqual(['Keep Widgets Updated'])
+  })
   it('covers the Web style with its own names and sections', () => {
     const web = (query, on) => searchSettings(webSettingsIndex({ ...ALL, styles: true, guides: true, ...on }), query)
     expect(web('dark mode')[0]).toMatchObject({ label: 'Color scheme', view: 'appearance' })

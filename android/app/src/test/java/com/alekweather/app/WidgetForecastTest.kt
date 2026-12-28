@@ -140,6 +140,58 @@ class WidgetForecastTest {
         assertEquals(45, SettledForecast.codeForRate(45, 0.1, sky = 3, snow = false))
     }
 
+    @Test fun snowInWarmAirIsRain() {
+        assertEquals(61, SettledForecast.meltedCode(68, 48.0, 80.0))
+        assertEquals(68, SettledForecast.meltedCode(68, 33.0, 80.0))
+        assertEquals(61, SettledForecast.meltedCode(71, 45.0, Double.NaN))
+        assertEquals(63, SettledForecast.meltedCode(63, 45.0, 80.0))
+    }
+
+    @Test fun lightRainWithLittleChanceIsCloud() {
+        assertEquals(3, WidgetSnapshot.likelyCode(61, 15))
+        assertEquals(61, WidgetSnapshot.likelyCode(61, 20))
+        assertEquals(61, WidgetSnapshot.likelyCode(61, null))
+        assertEquals(63, WidgetSnapshot.likelyCode(63, 15))
+    }
+
+    @Test fun aBlockOfRainGoesToItsWetHours() {
+        val model = List(7) { 0.0 }
+        val block = NwsGrid.Block(listOf(0, 1, 2, 3, 4, 5), 6, 0.6)
+        val wet = NwsGrid.share(model, listOf(block), { it in 2..3 }, { false })
+        assertEquals(6, wet.size)
+        assertEquals(0.3, wet.getValue(2), 1e-9)
+        assertEquals(0.0, wet.getValue(0), 1e-9)
+        assertEquals(0.1, NwsGrid.share(model, listOf(block), { false }, { false }).getValue(0), 1e-9)
+        // Half goes by where the model has it.
+        val leaning = NwsGrid.share(listOf(0.0, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0), listOf(block), { it in 2..3 }, { false })
+        assertEquals(0.45, leaning.getValue(2), 1e-9)
+    }
+
+    @Test fun theNwsHoursEndWhereItsBlocksStart() {
+        val hours = (0..5).map { "2026-12-24T0$it:00" to 1 }
+        val blocks = (6..9).map { "2026-12-24T0$it:00" to 6 }
+        assertEquals("2026-12-24T06:00", NwsGrid.horizon(hours + blocks, "2026-12-24T00:00"))
+        assertNull(NwsGrid.horizon(hours, "2026-12-24T00:00"))
+        // A calm night told as one stretch isn't the end of the hourly forecast.
+        val later = (10..13).map { "2026-12-24T$it:00" to 1 }
+        assertNull(NwsGrid.horizon(hours + blocks + later, "2026-12-24T00:00"))
+    }
+
+    @Test fun oneCloseStationSpeaksForTheFog() {
+        fun at(km: Double, seen: Double, humidity: Double = 95.0, base: Double = Double.POSITIVE_INFINITY) =
+            StationSky.Sight(km, seen, humidity, base)
+        assertEquals(800.0, StationSky.sight(listOf(at(5.0, 800.0), at(20.0, 16000.0)))!!, 0.0)
+        assertEquals(1609.0, StationSky.sight(listOf(at(5.0, 16000.0, 99.0, 60.0)))!!, 0.0)
+        assertEquals(4000.0, StationSky.sight(listOf(at(10.0, 2000.0), at(10.0, 8000.0)))!!, 1e-6)
+        assertNull(StationSky.sight(emptyList()))
+    }
+
+    @Test fun theFeedsReportsReadLikeTheNws() {
+        assertEquals(listOf("rain" to "light", "fog" to null), StationFeed.weatherIn("-RA BR"))
+        assertEquals(emptyList<Pair<String, String?>>(), StationFeed.weatherIn("VCSH"))
+        assertNull(StationFeed.weatherIn("PL"))
+    }
+
     @Test fun aMixAndABlizzardKeepTheirNames() {
         assertEquals(68, SettledForecast.codeForSnow(68, 1.0))
         assertTrue(ForecastSource.isWet(68) && ForecastSource.isWet(76))

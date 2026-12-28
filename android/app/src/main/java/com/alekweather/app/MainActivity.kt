@@ -786,6 +786,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** For the settings row that keeps the widgets going (see [WidgetBattery]). */
+        @JavascriptInterface
+        fun widgetsHeldBack(): Boolean = WidgetBattery.mayStopThem(applicationContext)
+
+        /** The app's App info page: its battery setting has no page of its own to open. */
+        @JavascriptInterface
+        fun openAppInfo() {
+            runOnUiThread {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }
+
         /** One kind's page in system notification settings, where its sound is picked. */
         @JavascriptInterface
         fun openSound(kind: String) {

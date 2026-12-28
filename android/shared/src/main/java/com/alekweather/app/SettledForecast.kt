@@ -14,7 +14,8 @@ import kotlin.math.sqrt
 /**
  * The forecast as the app would show it, for the widgets, the notifications and the watch while
  * the app is closed: from the source in Settings, with the NWS, its stations and the app's
- * checks (useWeather.js, weatherCodes.js). Only the radar is missing.
+ * checks (useWeather.js, weatherCodes.js). Only the radar is missing. A change to those has to
+ * be made here too.
  */
 object SettledForecast {
     const val NWS_ALERTS_URL = "https://api.weather.gov/alerts/active"
@@ -45,7 +46,7 @@ object SettledForecast {
 
     /**
      * [alerts]: the NWS's active ones, null when they couldn't be had (light rain under an alert
-     * isn't questioned, so then none is). [grid]: also the NWS's own feels-like and gusts.
+     * isn't questioned, so then none is). [grid]: also the NWS's own feels-like, gusts and amounts, and the stations' newest reports.
      * Throws only if Open-Meteo can't be had.
      */
     fun fetch(
@@ -58,6 +59,14 @@ object SettledForecast {
         val hourly = data.optJSONObject("hourly")
         if (hourly != null) ForecastSource.startOfHour(hourly)
         val zone = zoneOf(data)
+        // Once on Open-Meteo's own forecast, then again on the whole (settle), as in the app.
+        LocalDateTime.now(zone).let { now ->
+            dropUnlikely(data, now)
+            nameLikely(data, now)
+            matchRain(data, now)
+            markFog(data)
+            ForecastSource.dayRanges(data, now)
+        }
         var nwsHourly = false
         try {
             nwsHourly = NwsForecast.overlay(
@@ -119,11 +128,11 @@ object SettledForecast {
 
     private fun url(lat: Double, lon: Double): String =
         "$URL?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,cloud_cover," +
+            "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,cloud_cover,visibility," +
             "wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl" +
             "&hourly=temperature_2m,apparent_temperature,weather_code,precipitation_probability,precipitation,snowfall," +
-            "is_day,pressure_msl,dew_point_2m,uv_index,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,snowfall_sum,sunrise,sunset" +
+            "is_day,visibility,pressure_msl,dew_point_2m,uv_index,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,snowfall_sum,wind_speed_10m_max,sunrise,sunset" +
             MINUTELY +
             "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7"
 
@@ -138,6 +147,31 @@ object SettledForecast {
         nowcastHours(data, now, nwsHourly)
         nowcastNow(data)
     }
+
+    /** Open-Meteo can call the sky plain overcast while its own visibility says fog (markFog). */
+    private fun markFog(data: JSONObject) {
+        fun foggy(part: JSONObject, seen: Double, humidity: Double, units: String): Boolean {
+            val meters = if (data.optJSONObject(units)?.optString("visibility") == "ft") seen * 0.3048 else seen
+            return part.has("visibility") && meters < FOG_VISIBILITY_M && (humidity.isNaN() || humidity >= FOG_HUMIDITY)
+        }
+        data.optJSONObject("current")?.let { c ->
+            if (c.isNull("weather_code") || !foggy(c, c.optDouble("visibility"), c.optDouble("relative_humidity_2m"), "current_units")) return@let
+            c.put("sky_code", 45)
+            val code = c.optInt("weather_code")
+            if (!ForecastSource.isWet(code) && code != 48) c.put("weather_code", 45)
+        }
+        val hourly = data.optJSONObject("hourly") ?: return
+        val seen = hourly.optJSONArray("visibility") ?: return
+        val codes = hourly.optJSONArray("weather_code") ?: return
+        val humidity = hourly.optJSONArray("relative_humidity_2m")
+        for (i in 0 until codes.length()) {
+            if (codes.isNull(i) || codes.optInt(i) == 48 || ForecastSource.isWet(codes.optInt(i))) continue
+            if (foggy(hourly, seen.optDouble(i), humidity?.optDouble(i) ?: Double.NaN, "hourly_units")) codes.put(i, 45)
+        }
+    }
+
+    private const val FOG_VISIBILITY_M = 1000
+    private const val FOG_HUMIDITY = 90
 
     /** Rain the forecast itself calls all but impossible is cloud (reconcileDryCodes). */
     private fun dropUnlikely(data: JSONObject, now: LocalDateTime) {
@@ -265,7 +299,8 @@ object SettledForecast {
                 !it.optString("messageType").equals("Cancel", ignoreCase = true) &&
                 (millis(it.optString("onset")) ?: 0L) <= at && (millis(it.optString("expires")) ?: Long.MAX_VALUE) > at
         }?.optString("event")?.lowercase(Locale.US) ?: return
-        val hour = hourCode(data, now) ?: -1
+        if ("thunderstorm" in event) current.put("severe_storm", true)
+        val hour = meltedCode(hourCode(data, now) ?: -1, current.optDouble("temperature_2m"), current.optDouble("relative_humidity_2m"))
         val code = current.optInt("weather_code", -1)
         val best = if (code != 97 && tier(hour) >= tier(code)) hour else code
         val warned = when {
@@ -273,7 +308,8 @@ object SettledForecast {
             (rateNow(data) ?: 0.0) < TRACE -> return
             "thunderstorm" in event -> 95
             "freezing rain" in event || "freezing drizzle" in event || "ice storm" in event -> 67
-            "snow" in event || "blizzard" in event || "winter" in event -> 75
+            "blizzard" in event -> 76
+            "snow" in event || "winter" in event -> 75
             else -> 65
         }
         current.put("weather_code", warned).put("weather_code_confirmed", true)
@@ -337,9 +373,12 @@ object SettledForecast {
         return (0 until times.length()).firstOrNull { times.optString(it).startsWith(hour) }?.let { codes.optInt(it, -1) }
     }
 
-    /** The sky when nothing falls, by its cloud. */
-    private fun sky(current: JSONObject): Int {
-        val cover = current.optDouble("cloud_cover")
+    /** The sky when nothing falls: a station's or the NWS's word for it, else by its cloud. */
+    private fun sky(current: JSONObject): Int =
+        if (current.isNull("sky_code")) skyFor(current.optDouble("cloud_cover")) else current.optInt("sky_code")
+
+    /** The sky by its cloud cover (%). */
+    fun skyFor(cover: Double): Int {
         return when {
             cover.isNaN() || cover >= 85 -> 3
             cover >= 40 -> 2
@@ -353,15 +392,31 @@ object SettledForecast {
         val f = current.optDouble("temperature_2m")
         val humidity = current.optDouble("relative_humidity_2m")
         if (f.isNaN()) return false
-        if (humidity.isNaN()) return f <= 33
-        val t = (f - 32) / 1.8
-        val rh = humidity.coerceIn(5.0, 99.0)
-        val wetBulb = t * atan(0.151977 * sqrt(rh + 8.313659)) + atan(t + rh) - atan(rh - 1.676331) +
-            0.00391838 * rh.pow(1.5) * atan(0.023101 * rh) - 4.686035
-        return wetBulb <= 0.5
+        return if (humidity.isNaN()) f <= 33 else wetBulbC(f, humidity) <= 0.5
     }
 
-    private fun isRain(code: Int) = code in PLAIN_RAIN || code in SHOWERS
+    private val MELTED = mapOf(
+        56 to 51, 57 to 53, 66 to 61, 67 to 63, 68 to 61, 71 to 61, 73 to 63, 75 to 65, 76 to 65, 77 to 61, 85 to 80, 86 to 81,
+    )
+
+    /** A forecast's code for the air it is in: snow, sleet and ice are rain where it's too warm for them. */
+    fun meltedCode(code: Int, f: Double, humidity: Double): Int {
+        val rain = MELTED[code] ?: return code
+        val warm = if (f.isNaN()) false else if (humidity.isNaN()) f > 40 else wetBulbC(f, humidity) > 2.5
+        return if (warm) rain else code
+    }
+
+    private fun wetBulbC(f: Double, humidity: Double): Double {
+        val t = (f - 32) / 1.8
+        val rh = humidity.coerceIn(5.0, 99.0)
+        return t * atan(0.151977 * sqrt(rh + 8.313659)) + atan(t + rh) - atan(rh - 1.676331) +
+            0.00391838 * rh.pow(1.5) * atan(0.023101 * rh) - 4.686035
+    }
+
+    fun isSnowCode(code: Int) = code in SNOW
+
+    /** Plain rain or showers. */
+    fun isRain(code: Int) = code in PLAIN_RAIN || code in SHOWERS
 
     /** 0 none, 1 light, 2 moderate, 3 heavy, 4 severe: precipTier in weatherCodes.js. */
     private fun tier(code: Int?): Int = when (code) {

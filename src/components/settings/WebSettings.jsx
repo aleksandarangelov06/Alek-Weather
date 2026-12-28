@@ -10,6 +10,8 @@ import { IS_PHONE, IS_DESKTOP } from '../../utils/device'
 import { UNIT_GROUPS, UNIT_GROUP_KEYS } from '../../utils/units'
 import { colorsTemperatures } from '../../utils/colorCoding'
 import { searchSettings, webSettingsIndex } from '../../utils/settingsSearch'
+import { openBatterySettings, WIDGETS_HELD_NOTE } from '../../utils/notifications'
+import { useWidgetsHeldBack } from '../../hooks/useWidgetsHeldBack'
 import { pointAtSetting } from '../../utils/pointAtSetting'
 import { setSchoolClosures, useSchoolClosures } from '../../utils/schoolSetting'
 import { HELP_TOPICS } from '../../utils/helpTips'
@@ -182,7 +184,9 @@ export function WebSettings({
   // The setting picked from the results, until its section is up.
   const picked = useRef(null)
   const contentRef = useRef(null)
+  const widgetsHeld = useWidgetsHeldBack()
   const index = webSettingsIndex({
+    widgetsHeld,
     app: SHOW_APP_SETTINGS,
     notifying: notifyEnabled && notifyPermission === 'granted',
     nearby: !!openTo,
@@ -421,6 +425,11 @@ export function WebSettings({
               {SHOW_APP_SETTINGS && (
                 <WebRow label="Android app">
                   <span className="ws-version">{ANDROID_VERSION_LABEL}</span>
+                </WebRow>
+              )}
+              {widgetsHeld && (
+                <WebRow label="Keep widgets updated" desc={WIDGETS_HELD_NOTE}>
+                  <button className="ws-btn" onClick={openBatterySettings}>Open</button>
                 </WebRow>
               )}
               {onHelpOpen && (

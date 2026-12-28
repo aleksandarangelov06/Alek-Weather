@@ -19,6 +19,8 @@ if (DEV_SHELL) {
     permission: () => 'granted',
     requestPermission: () => {},
     openSettings: () => log('would open system notification settings'),
+    widgetsHeldBack: () => true,
+    openAppInfo: () => log('would open the app info page'),
     openSound: (kind) => log(`would open the system sound setting for ${kind}`),
     testSound: (kind) => { log(`would send a test notification for ${kind}`); return kind === 'tomorrow' ? 'silent' : 'ok' },
     syncSettings: () => {},

@@ -29,6 +29,17 @@ describe('widgetReading', () => {
     expect(reading({ radarClear: false }, { weather_code: 3 }).forecast.current.weather_code).toBeGreaterThanOrEqual(51)
   })
 
+  it('tells the day’s snow and wind, and a severe storm, apart', () => {
+    const weather = {
+      current: { time: '2026-12-24T13:15', weather_code: 95, weather_code_confirmed: true, severe_storm: true },
+      hourly: { time, weather_code: time.map(() => 3) },
+      daily: { time: ['2026-12-24'], precipitation_sum: [0.5], snowfall_sum: [3.5], wind_speed_10m_max: [32] },
+    }
+    const { current, daily } = reading({ weather }).forecast
+    expect(current.severe_storm).toBe(true)
+    expect(daily).toMatchObject({ snowfall_sum: [3.5], wind_speed_10m_max: [32] })
+  })
+
   it('has the 15-minute steps from the top of this hour', () => {
     const steps = Array.from({ length: 200 }, (_, i) => new Date(Date.UTC(2026, 11, 24, 0, i * 15)).toISOString().slice(0, 16))
     const weather = {

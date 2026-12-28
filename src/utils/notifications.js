@@ -109,6 +109,18 @@ export function openNotificationSettings() {
   try { bridge()?.openSettings() } catch { /* older shell without the method */ }
 }
 
+/** Whether widgets are on the home screen and the phone's battery saving may stop them (WidgetBattery.kt). */
+export function widgetsHeldBack() {
+  try { return bridge()?.widgetsHeldBack?.() === true } catch { return false }
+}
+
+/** Alek Weather's App info page, which leads to its battery setting. */
+export function openBatterySettings() {
+  try { bridge()?.openAppInfo() } catch { /* older shell without the method */ }
+}
+
+export const WIDGETS_HELD_NOTE = 'Your phone may pause them to save battery. Tap Open, then Battery, then Unrestricted.'
+
 /** One kind's page in system notification settings, where its sound is picked. */
 export function openSoundSettings(kind) {
   const b = bridge()

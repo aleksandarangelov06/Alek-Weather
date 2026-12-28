@@ -5,11 +5,11 @@ import { liveWeatherCode, nowcastHourlyCode } from './weatherCodes'
 
 // What WidgetSnapshot (WidgetModel.kt) and the notices (WeatherCheckWorker.kt) read.
 const CURRENT = ['time', 'temperature_2m', 'apparent_temperature', 'is_day', 'relative_humidity_2m',
-  'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'pressure_msl']
+  'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'pressure_msl', 'severe_storm']
 const HOURLY = ['time', 'temperature_2m', 'apparent_temperature', 'precipitation_probability', 'is_day', 'pressure_msl', 'dew_point_2m',
   'uv_index', 'relative_humidity_2m', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m']
 const DAILY = ['time', 'weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max',
-  'precipitation_sum', 'sunrise', 'sunset']
+  'precipitation_sum', 'snowfall_sum', 'wind_speed_10m_max', 'sunrise', 'sunset']
 const HOURS = 48
 // From the top of this hour: the three hours a notice of rain looks ahead, wherever in it now is.
 const STEPS = 16

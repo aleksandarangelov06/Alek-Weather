@@ -11,6 +11,8 @@ import { setSchoolClosures, useSchoolClosures } from '../utils/schoolSetting'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { armPageTransition } from '../utils/pageTransition'
 import { useGrow } from '../hooks/useGrow'
+import { useWidgetsHeldBack } from '../hooks/useWidgetsHeldBack'
+import { openBatterySettings, WIDGETS_HELD_NOTE } from '../utils/notifications'
 import { StudioMark } from './settings/StudioMark'
 import { InfoRow, SettingRow, SegmentedControl, Toggle } from './settings/controls'
 import {
@@ -51,6 +53,7 @@ function LinkRow({ label, value, current, onOpen }) {
 // `split`: the sub-page named by `current` is open beside this list, so its rows only link
 // there, without the controls that would show twice.
 function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onDarkModeChange, unit, onUnitChange, nowcastMode, onNowcastModeChange, stormCenter, onStormCenterChange, onColorCodingOpen, onUnitsOpen, onThemeOpen, onNotificationsOpen, onDetailTilesOpen, onSourcesOpen, onStormOpen, onWhatsNewOpen, forecastSource, platformTheme, haptics, onHapticsChange, installPrompt, onInstall, openTo, openToNote, openToOff, onOpenToChange, colorSettings, notifyEnabled, notifyPermission, detailTileOrder, detailTilesHidden, onSecret }) {
+  const widgetsHeld = useWidgetsHeldBack()
   return (
     <>
       <div className="settings-group-label">General</div>
@@ -90,6 +93,11 @@ function SettingsBody({ split = false, current = null, onHelpOpen, darkMode, onD
             <SettingRow label="Haptics">
               <Toggle id="toggle-haptics" checked={haptics} onChange={onHapticsChange} />
             </SettingRow>
+            {widgetsHeld && (
+              <InfoRow label="Keep Widgets Updated" info={WIDGETS_HELD_NOTE} shown>
+                <button className="install-btn" onClick={openBatterySettings}>Open</button>
+              </InfoRow>
+            )}
           </>
         )}
       </div>
@@ -285,7 +293,9 @@ export function SettingsPage({ onBack, onDismiss, inline, page, modal, closing, 
   const picked = useRef(null)
   const undoPoint = useRef(null)
   const [picks, setPicks] = useState(0)
+  const widgetsHeld = useWidgetsHeldBack()
   const index = settingsIndex({
+    widgetsHeld,
     app: SHOW_APP_SETTINGS,
     notifying: bodyProps.notifyEnabled && bodyProps.notifyPermission === 'granted',
     nearby: !!bodyProps.openTo,

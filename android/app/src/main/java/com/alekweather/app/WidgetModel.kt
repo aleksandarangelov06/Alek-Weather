@@ -49,7 +49,7 @@ class WidgetSnapshot(
 
     class Hour(val label: String, val tempF: Double, val code: Int, val isDay: Boolean, val pop: Int?, val time: LocalDateTime? = null)
     /** [code] is for the icon only: see SettledForecast.dayIconCode. */
-    class Day(val label: String, val code: Int, val hiF: Double, val loF: Double, val pop: Int?)
+    class Day(val label: String, val code: Int, val hiF: Double, val loF: Double, val pop: Int?, val windy: Boolean = false)
     /** [id]: the NWS alert's id, so a tap can open it in the app. */
     class Alert(val event: String, val until: LocalDateTime?, val id: String? = null)
     /** Today's sunrise and sunset. */
@@ -63,6 +63,10 @@ class WidgetSnapshot(
 
     companion object {
         private const val DRY_CODE = 3
+        private const val SEVERE_STORM = 99
+        private val LIGHT_RAIN = setOf(51, 61, 80)
+        private const val CHANCE_FROM = 20
+        const val WINDY_MPH = 30
         /** Past this, the "current" block is too old to stand for right now. */
         private const val STALE_CURRENT_MIN = 90L
         private const val NOTE_WINDOW = 12
@@ -98,13 +102,19 @@ class WidgetSnapshot(
 
             val idx = hourIndex(times, now) ?: return null
             fun popAt(i: Int): Int? = hPop?.intOrNull(i)
-            // Settled already, by the app or by SettledForecast; shown as it is.
-            fun codeAt(i: Int): Int = hCode?.optInt(i, DRY_CODE) ?: DRY_CODE
+            // Settled already, by the app or by SettledForecast; only light rain with no chance worth
+            // giving becomes cloud, as in the app's lists. The next two hours aren't left to chance.
+            val soon = now.plusHours(2).toString().take(16)
+            fun codeAt(i: Int): Int {
+                val code = hCode?.optInt(i, DRY_CODE) ?: DRY_CODE
+                return if (times.optString(i) <= soon) code else likelyCode(code, popAt(i))
+            }
 
             val ageMin = Duration.between(fetchedAt, now).toMinutes()
             val stale = ageMin > STALE_CURRENT_MIN
             val tempF = if (stale) hTemp?.doubleOrNull(idx) else current.doubleOrNull("temperature_2m") ?: hTemp?.doubleOrNull(idx)
-            val code = if (stale || current.isNull("weather_code")) codeAt(idx) else current.optInt("weather_code")
+            val code = if (stale || current.isNull("weather_code")) codeAt(idx) else
+                current.optInt("weather_code").let { if (it == 95 && current.optBoolean("severe_storm")) SEVERE_STORM else it }
             val isDay = if (stale) hDay?.optInt(idx, 1) != 0 else current.optInt("is_day", hDay?.optInt(idx, 1) ?: 1) != 0
 
             val hours = (0 until MAX_HOURS).mapNotNull { k ->
@@ -127,6 +137,7 @@ class WidgetSnapshot(
             val dLo = daily.optJSONArray("temperature_2m_min")
             val dPop = daily.optJSONArray("precipitation_probability_max")
             val dWet = daily.optJSONArray("precipitation_sum")
+            val dWind = daily.optJSONArray("wind_speed_10m_max")
             val dSnow = daily.optJSONArray("snowfall_sum")
             // The day's total counts its snow too, melted: dayRain in weatherCodes.js.
             fun rainOn(i: Int) = dWet?.doubleOrNull(i)?.let { it - (dSnow?.doubleOrNull(i) ?: 0.0) / 7 }
@@ -140,13 +151,16 @@ class WidgetSnapshot(
                 if (i >= dDates.length()) return@mapNotNull null
                 val hi = dHi?.doubleOrNull(i) ?: return@mapNotNull null
                 val lo = dLo?.doubleOrNull(i) ?: return@mapNotNull null
+                val pop = dPop?.intOrNull(i)
+                val sky = (dCode?.optInt(i, DRY_CODE) ?: DRY_CODE).let { if (k == 0 && isWet(code)) it else likelyCode(it, pop) }
                 Day(
                     label = if (k == 0) "Today" else LocalDate.parse(dDates.optString(i)).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US),
                     // Today goes by the hours still to come, not all it has had.
-                    code = SettledForecast.dayIconCode(dCode?.optInt(i, DRY_CODE) ?: DRY_CODE, if (k == 0) null else rainOn(i)),
+                    code = SettledForecast.dayIconCode(sky, if (k == 0) null else rainOn(i)),
                     hiF = hi,
                     loF = lo,
-                    pop = dPop?.intOrNull(i),
+                    pop = pop,
+                    windy = sky <= DRY_CODE && (dWind?.doubleOrNull(i) ?: 0.0) >= WINDY_MPH,
                 )
             }
 
@@ -218,6 +232,9 @@ class WidgetSnapshot(
             }
             return null
         }
+
+        /** Cloud for light rain whose chance is too low to mention: settledCode in hourTimeline.js. */
+        fun likelyCode(code: Int, pop: Int?): Int = if (code in LIGHT_RAIN && pop != null && pop < CHANCE_FROM) DRY_CODE else code
 
         fun isWet(code: Int): Boolean = ForecastSource.isWet(code)
 
@@ -375,7 +392,7 @@ object WeatherCodes {
 
     /** Whether the wind is what you'd notice under a dry sky: withWind in weatherCodes.js. */
     private fun windy(snap: WidgetSnapshot) =
-        snap.code in 0..3 && ((snap.windMph ?: 0.0) >= 30 || (snap.gustMph ?: 0.0) >= 45)
+        snap.code in 0..3 && ((snap.windMph ?: 0.0) >= WidgetSnapshot.WINDY_MPH || (snap.gustMph ?: 0.0) >= 45)
 
     fun labelNow(snap: WidgetSnapshot): String = if (windy(snap)) "Windy" else label(snap.code)
 

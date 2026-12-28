@@ -7,6 +7,16 @@
 export const RELEASES = [
   {
     date: '2026-12-27',
+    android: '3.8',
+    notes: [
+      { text: 'Widgets update more reliably with the app closed, especially on Samsung phones.' },
+      { text: 'Widgets match the app’s forecast more closely.' },
+      { text: 'New Keep Widgets Updated setting, on phones that need it.' },
+      { text: 'Bug fixes.' },
+    ],
+  },
+  {
+    date: '2026-12-27',
     android: '3.7',
     web: '4.1.7',
     notes: [
